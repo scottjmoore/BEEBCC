@@ -59,3 +59,35 @@ evidence exists here.
   `.gitignore` travels with the repository.
 - Next action: M0 — repository/tool inventory (delegate to `researcher`), then the
   smallest LLVM-MOS probe and zero-page allocation measurement (PLAN.md §4).
+
+---
+
+## 2026-12-15 — M0 started: prove the architecture
+
+- Milestone: M0 (PLAN.md §4). Sequence: (1) environment inventory via `researcher`;
+  (2) platform-configuration decision from inventory + upstream evidence;
+  (3) smallest LLVM-MOS probes via `implementer` (leaf, nested calls, pointer copy,
+  16-bit divide at -O0/-O2/-Os); (4) zero-page &70–&8F experiment; (5) independent
+  DFS assembly control + emulator runs via `emulator`; (6) vbcc/cc65 comparison where
+  installed; (7) decision in `docs/decisions/0001-toolchain.md`.
+- Delegation: one sub-agent at a time (AGENTS.md hard rule 1). Strata endpoint
+  verified reachable (127.0.0.1:8280, model loaded) before launch.
+- 2026-12-15 — launched `researcher` (session `ses_d844e3ea9ffe6YoMVOohka63Vc`)
+  with the M0 inventory brief: compilers, emulators, disk tools, ROMs (hashes),
+  SearXNG reachability, upstream llvm-mos-sdk platform check. Evidence expected at
+  `docs/hardware/m0-inventory.md` and `artifacts/m0/`.
+
+---
+
+## 2026-12-15 — Versioned git hooks (director task, run parallel with M0 inventory)
+
+- Stashed the pre-commit guard in `tools/githooks/pre-commit` (mode 100755) with
+  `tools/githooks/README.md` (activation + test instructions).
+- This clone wired via `git config core.hooksPath tools/githooks`; the ad-hoc
+  `.git/hooks/pre-commit` copy removed so the versioned file is the single
+  source of truth. AGENTS.md hard rule 5 updated.
+- Re-tested through core.hooksPath: force-added dummy `HOOKTEST.pdf` → commit
+  refused (exit 1), dummy removed and unstaged.
+- No second sub-agent launched; `tools/` is outside the researcher's edit scope
+  (no file overlap).
+- Next action: process the researcher inventory report when it lands.

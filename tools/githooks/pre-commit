@@ -1,0 +1,15 @@
+#!/bin/sh
+# Block non-open-source material from entering the repository (PLAN.md §11.4).
+# .gitignore is the first line of defence; this hook catches force-added files.
+# Version-controlled source: tools/githooks/pre-commit. Activate a fresh clone
+# with: git config core.hooksPath tools/githooks
+blocked='(^|/)references/|\.(rom|pdf|ssd|dsd|uef)$'
+staged=$(git diff --cached --name-only)
+hits=$(printf '%s\n' "$staged" | grep -Ei "$blocked")
+if [ -n "$hits" ]; then
+	echo "pre-commit: refusing to commit non-open-source material:" >&2
+	printf '%s\n' "$hits" >&2
+	echo "Keep such files local; see .gitignore and AGENTS.md hard rule 5." >&2
+	exit 1
+fi
+exit 0

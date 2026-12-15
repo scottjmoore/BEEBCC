@@ -38,9 +38,11 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
 5. **Keep the build local; never commit non-open-source material.** No unpinned
    network dependencies, no hard-coded home directories. Copyrighted manuals,
    ROMs, and disk images (`references/`, `*.pdf`, `*.rom`, `*.ssd`, `*.dsd`,
-   `*.uef`) are gitignored and additionally blocked by a local pre-commit hook;
-   keep them outside version control entirely. Generated files stay out of source
-   directories (`build/`, `artifacts/` are ignored).
+   `*.uef`) are gitignored and additionally blocked by the versioned
+   pre-commit hook (`tools/githooks/pre-commit`; activate a fresh clone with
+   `git config core.hooksPath tools/githooks`); keep such material outside
+   version control entirely. Generated files stay out of source directories
+   (`build/`, `artifacts/` are ignored).
 
 ## Delegation protocol
 
