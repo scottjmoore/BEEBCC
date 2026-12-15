@@ -231,3 +231,18 @@ evidence exists here.
   v0.9.7. No releases/assets → source build required (decision 5 confirmed).
   No local clone exists in Workspace. Full commit SHA to be recorded at
   clone time by the emulator dispatch.
+- DFS geometry investigation (director, read-only + /tmp probes):
+  - Classic geometry established: 40 tracks × 10 sectors × 256 B = 102,400 B
+    `.ssd`; full DFS catalogue layout transcribed from NAUG §16.3.3.
+  - beebasm `-do` writes a SPARSE image (512-B catalogue + file sectors;
+    probe: 1,024 B for 2 files; catalogue entries match NAUG layout) — open
+    question whether B-Em boots it; fallback = own disk builder expands to
+    full geometry. beebasm is GPL-3+ (local tool only).
+  - mmb_utils "200Kb SSD" mystery RESOLVED: 80-track × 10-sector (Opus-era)
+    geometry — not the classic Model B format; M1 baseline stays 40-track.
+  - B-Em headless automation VERIFIED: SDL_VIDEODRIVER=dummy/offscreen,
+    cwd=repo root, 8 s `-disc -autoboot` run stayed alive (exit 124 =
+    timeout kill), no errors. Capture strategy + boot confirmation pending
+    emulator dispatch.
+  - iDSK is a stub; bin2dsk.sh avoided (network); bbcim/dc2dsk unverified.
+  - Full findings: `docs/hardware/dfs-geometry.md` (new).
