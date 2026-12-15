@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "build": {
+      "permissions": [
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "researcher", "effect": "allow" },
+        { "action": "subagent", "resource": "implementer", "effect": "allow" },
+        { "action": "subagent", "resource": "emulator", "effect": "allow" },
+        { "action": "subagent", "resource": "qa", "effect": "allow" },
+        { "action": "subagent", "resource": "performance", "effect": "allow" }
+      ]
+    }
+  }
+}
