@@ -246,3 +246,21 @@ evidence exists here.
     emulator dispatch.
   - iDSK is a stub; bin2dsk.sh avoided (network); bbcim/dc2dsk unverified.
   - Full findings: `docs/hardware/dfs-geometry.md` (new).
+- SPEC.md skeleton written (DRAFT / PRE-FREEZE, repo root): data-model rows
+  tagged [M] (bootstrap-measured: 8/16/32/64-bit ints, 16-bit pointers and
+  size_t, unsigned plain char, -fshort-enums, -flto inspection rule, zp
+  0x70 mechanism, NAUG §2.10 reservation) vs [P] (target-verification
+  pending). Freeze rule recorded per PLAN §7. Root file is director-owned;
+  no sub-agent can edit it.
+- ROM corroboration for decision 3 — third independent source found: B-Em's
+  own machine definition `[model_03]` "BBC B w/8271 FDC" = `fdc=i8271`,
+  `65c02=false`, `os=os12`, `rom13=dfs09`, `rom15=basic2`, `tube=none` —
+  exactly the PLAN model-b contract (32 KiB, NMOS, MOS 1.20, named DFS).
+  `dfs09.rom` strings confirm "Acorn DFS 0.90"; `dfs226.rom` is "Acorn 1770
+  DFS 2.26" (1770 FDC — not the Model B baseline). The emulator dispatch
+  should start from an equivalent of `[model_03]`.
+- Director inventory after this package: all remaining M0 work is either in
+  the implementer's active trees (targets/, toolchain/, build/, artifacts/,
+  tests/) or blocked on its platform/probe output (0001 decision, emulator
+  brief finalisation, M1 manifests, ABI.md). Declaring director queue empty
+  per AGENTS.md "idle is a decision" until the platform report lands.

@@ -1,0 +1,83 @@
+# SPEC.md — BeebCC supported language and machine contract
+
+Status: **DRAFT / PRE-FREEZE** — not a compatibility promise. Per PLAN.md §7,
+`SPEC.md` freezes only after layout probes have been generated and run on
+target. Every row below is tagged:
+
+- **[M]** measured — verified on the pinned toolchain (2026-12-15 bootstrap,
+  evidence: `artifacts/m0/toolchain.txt`, `artifacts/m0/probes/`).
+- **[P]** pending — planned or expected, awaiting target verification
+  (M0 step 3 probes / emulator runs / M2 layout probes).
+
+Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
+24.0.0git @ llvm-mos `a40207a3…` (see `toolchain/pins.md`,
+`docs/decisions/0001-toolchain.md`).
+
+## 1. Language profile
+
+| Property | Value | Tag |
+|---|---|---|
+| Standard profile | C99 core development profile; tested C11 features added incrementally (PLAN §7) | [P] |
+| Environment | Freestanding (no hosted libc assumption) | [M] (SDK platform model) |
+| Frontend | clang 24.0.0git (llvm-mos fork) | [M] |
+
+## 2. Data model
+
+| Property | Value | Tag |
+|---|---|---|
+| `char` | 8-bit | [M] `_Static_assert` |
+| `short` | 16-bit | [M] |
+| `int` | 16-bit | [M] |
+| `long` | 32-bit | [M] |
+| `long long` | 64-bit | [M] |
+| Pointers (data + function) | 16-bit, flat model | [M] |
+| `size_t`, `ptrdiff_t` | 16-bit | size_t [M]; ptrdiff_t [P] |
+| Endianness | Little endian | [P] (confirm via target probes) |
+| Plain `char` signedness | **Unsigned** (`-fno-signed-char` in platform config) | [M] |
+| Enums | `-fshort-enums` in effect (16-bit or smaller where possible) | [M] (config) / [P] (layout) |
+| Floating point | Document actual support + link cost when probed (M2) | [P] |
+| VLAs / atomics / wider arithmetic | Document actual support + link cost (M2) | [P] |
+
+## 3. Zero page and workspace
+
+| Property | Value | Tag |
+|---|---|---|
+| Portable profile workspace | `__rc0`..`__rc31` = `&70`–`&8F` (32 bytes) | [M] (SDK mechanism verified; bbc platform is first user of 0x70) |
+| Mechanism | SDK `imag-regs.ld` + `ASSERT(__rc31 == 0x8F)` | [M] |
+| MOS coexistence | Whether MOS clobbers `&70–&8F` during OS calls (MOS-only vs BASIC-present scenarios) | [P] — M0 step 4, hardware verification |
+| Documented user reservation | NAUG §2.10: BASIC reserves `&70–&8F` for user machine code; `&0–&6F` is BASIC's workspace | [M] (documentation) |
+| Software stack | RAM-based `__stack`, loaded via crt0 into `__rc0/__rc1`; location per target manifest | [P] (M1 manifests) |
+| Page-one stack budget | Return addresses + nested MOS calls + interrupt headroom — measured separately (PLAN §6) | [P] |
+
+## 4. Runtime and helpers
+
+| Property | Value | Tag |
+|---|---|---|
+| Runtime helpers pulled in per probe | leaf / nested calls / pointer copy / 16-bit divide | [P] — M0 step 3 (in progress) |
+| Runtime overhead, BSS, loaded bytes | per opt level (-O0/-O2/-Os) | [P] — M0 step 3 |
+| Compilation inspection rule | `-fno-lto` per translation unit (platform configs enable `-flto` by default; bare `-S`/`-c` emit IR) | [M] |
+
+## 5. MOS bindings (M2 incremental)
+
+OSWRCH (`&FFEE`), OSNEWL (`&FFE7`) first (M1); then OSRDCH, OSBYTE, OSWORD,
+OSCLI, OSFILE, OSGBPB — each documented with register results, carry, control
+blocks, Escape, file errors, cleanup. All [P].
+
+## 6. Targets
+
+Target manifests (machine, CPU, MOS, filing system, ROM ids, display, load/exec
+addresses, zero-page ownership, stack budgets, exclusions) land with M1.
+Provisional model-b profile: load base `&1900`, MODE 7 ceiling `&7C00`,
+`dfs09.rom` + `os12.rom` hypothesis (M0 emulator dispatch confirms; see
+`docs/hardware/dfs-geometry.md`, `docs/hardware/m0-inventory.md`). [P]
+
+## 7. Assembly interoperability
+
+See `ABI.md` (to be drafted from M0 step-3 probe data and M2 layout probes).
+Cross-language call tests (C→asm, asm→C, mixed opt levels) are M2 deliverables. [P]
+
+## Freeze rule
+
+No binary-compatibility claim until §2–§3 [P] rows are converted to [M] by
+target-verified layout probes, and the freeze is recorded in
+`docs/decisions/` with the probe evidence.
