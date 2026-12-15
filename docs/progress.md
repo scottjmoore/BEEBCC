@@ -311,3 +311,36 @@ evidence exists here.
   section + open-items refresh; `ABI.md` skeleton written (DRAFT/PRE-FREEZE,
   [M]/[P] tagged — calling convention, zp, interop, startup/exit, freeze
   rule). Committed with this entry.
+
+---
+
+## 2026-12-15 — INCIDENT: Strata engine crash (follow-up implementer lost)
+
+- The follow-up implementer (`ses_d8409f09fffeU5VFbVd8X7oTjw`) terminated in
+  `error`: supervisor reported "the GPU reported a fatal error 3 times in 10
+  minutes, so the engine is not started again" — last error: "verify: layer
+  35 never rang (an illegal memory access was encountered)". Policy: a
+  request after 10 minutes tries again; the next request restarts it.
+- Diagnostics at discovery (~23:21–23:30):
+  - Strata server process alive (control :8097 profile
+    `launch-gsq-rco-iq3_xxs-256k`; API :8280) but `/v1/models` returns an
+    EMPTY list — engine down, not yet restarted.
+  - RTX 2070 (GPU 0): idle, 18 MiB used, 40 C. RTX 5060 Ti (GPU 1):
+    **15,546/16,311 MiB used (95%)**, 60 C, driver 620.85.02, CUDA 13.5.
+  - The single large consumer is PID 3966104 = **basalt (the director's own
+    engine)**: `basalt --serve --model Qwen4-35B-A3B-NVFP4.basalt --kv k8v4
+    --max-context 524288 --spec 6 --pool-workers 11` = 14,794 MiB on the
+    5060 Ti. NOT touched (self-preservation). Ollama: no models loaded —
+    not a contributor at discovery time.
+  - Temperatures/power nominal; no driver errors visible. Likely factor:
+    VRAM contention/pressure on the 5060 Ti (and/or an engine/quant kernel
+    fault) — for the owner to resolve; not actionable by the agent team.
+- Partial-work check: **clean** — `git status` clean; `tests/m0/` unchanged
+  (hello-bbc.c from the previous run); `artifacts/m0/probes/` contains only
+  earlier-run files (22:23–22:25); `platform-build.txt` never written. The
+  dead agent produced no recoverable output; the follow-up brief is re-runnable
+  as-is once the engine is back.
+- Action: log incident; probe engine recovery via Strata's read-only CLI
+  (`status`, `engine`, `logs`); re-dispatch the identical follow-up brief
+  when `/v1/models` lists the model again. No service restarts or process
+  kills by the agent team — owner decision.
