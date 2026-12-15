@@ -132,4 +132,43 @@ evidence exists here.
   with `toolchain/**` (PLAN §3 assigns pins/checksums/bootstrap to that tree;
   director-owned change).
 - Evidence committed: `docs/hardware/m0-inventory.md` (+ `artifacts/m0/`
-  local-only).
+  local-only). Commit `2ea206a` pushed.
+- Strata endpoint re-verified reachable before dispatch (hard rule).
+- 2026-12-15 — launched `implementer` (session `ses_d8439967cffeD10LBiEgezRKBY`)
+  with the M0 toolchain-bootstrap brief: pin+acquire llvm-mos compiler/SDK
+  (prebuilt preferred, source-build fallback), verify 6502 compile, inspect
+  `mos-platform/{cpm65,sim,common}` for the smallest bbc platform design,
+  write `toolchain/pins.md` + `toolchain/bootstrap.sh`. Evidence expected in
+  `artifacts/m0/{toolchain.txt,sdk-structure.txt,probes/}`.
+
+---
+
+## 2026-12-15 — M0 toolchain bootstrap: results and decisions (director)
+
+- Implementer report spot-verified: `toolchain/pins.md` + `bootstrap.sh` (mode
+  755) present; prefix `build/toolchain/llvm-mos` exists; `clang --version`
+  = 24.0.0git @ llvm-mos `a40207a3` matching pins; independent recompile of
+  `probe-leaf.c` at -Os succeeds with real 6502 assembly (`.zeropage
+  __rc0..`). Committed with this entry.
+- Pinned: llvm-mos-sdk **v23.4.0** = `327de902ffc49f8455ca5447b7682bc77be5de05`;
+  prebuilt asset `llvm-mos-linux.tar.xz` SHA-256
+  `0b1dbc8a2b15db88a1a400a687ea24cf1a38548c5ba9fdd61a473e4580ba00c1`
+  (GitHub digest and local recompute match). Method: prebuilt release
+  (rolling prereleases rejected as unversioned). Bootstrap tested: idempotent
+  reinstall; bad-asset test fails loudly (exit 1).
+- Decisions/findings recorded for M0:
+  1. Probes must use `-fno-lto` per translation unit — platform configs enable
+     `-flto` by default, so bare `-S`/`-c` emit IR/bitcode.
+  2. Plain char is **unsigned** in this toolchain (`-fno-signed-char`) — record
+     for SPEC.md (PLAN §7 requires explicit signedness).
+  3. Zero-page mechanism matches PLAN §6 exactly (`__rc0=0x70`,
+     `INCLUDE imag-regs.ld`, `ASSERT(__rc31==0x8F)`); no upstream platform
+     uses 0x70 — bbc will be the first.
+  4. MOS's own zero-page usage vs `&70–&8F` still needs hardware verification
+     (M0 step 4 — emulator dispatch).
+  5. Prebuilt ships no LICENSE files — §12 packaging gap; llvm-mos is
+     Apache-2.0 WITH LLVM-exception, compatible with our MIT — record in 0001.
+  6. Extending_SDK wiki unreachable (Cloudflare 403) — platform design is
+     source-derived (`artifacts/m0/sdk-structure.txt`); acceptable evidence.
+  7. Sequencing: bbc platform creation next (implementer), then emulator
+     dispatch (B-Em bring-up, assembly control, step-4 zero-page MOS program).

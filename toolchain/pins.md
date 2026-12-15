@@ -1,0 +1,83 @@
+# Toolchain pins — LLVM-MOS compiler + SDK (M0, PLAN.md §3–4)
+
+Pinned 2026-12-15 by the `implementer` sub-agent for BeebCC M0 step 2.
+Acquisition method: **official prebuilt release** (no source build required;
+the cmake-4.5.1/make-4.4.1 fallback was available but not exercised).
+Reproduce with `toolchain/bootstrap.sh` (idempotent, repo-relative paths).
+
+## Pins
+
+| Item | Repo | Revision | Details |
+|---|---|---|---|
+| SDK + prebuilt toolchain | `llvm-mos/llvm-mos-sdk` | tag **v23.4.0** = commit `327de902ffc49f8455ca5447b7682bc77be5de05` (2026-10-18) | Official stable release, published 2026-10-26T20:29:15Z |
+| Release asset (Linux x86-64) | — | `llvm-mos-linux.tar.xz` | 115,572,452 bytes; SHA-256 `0b1dbc8a2b15db88a1a400a687ea24cf1a38548c5ba9fdd61a473e4580ba00c1` (GitHub-published digest **and** locally recomputed — match) |
+| Asset URL | — | — | `https://github.com/llvm-mos/llvm-mos-sdk/releases/download/v23.4.0/llvm-mos-linux.tar.xz` |
+| Compiler inside the asset | `llvm-mos/llvm-mos` | commit `a40207a371b60ff787ece46817d9c0f62eada719` (2026-10-25) | Self-reported by the binary: `clang version 24.0.0git (... a40207a3...)`, target `mos`; `LLD 24.0.0` same commit. Verified to exist in the llvm-mos repo via the GitHub API |
+| Compiler fix cited by release notes | `llvm-mos/llvm-mos` | `13eb6a592a68ac0a6c42b1bf41281067e3c66acc` (2026-10-05) | Listed in the v23.4.0 release body; informational, the build SHA above is authoritative |
+| SDK source clone (inspection + future platform work) | `llvm-mos/llvm-mos-sdk` | `327de902ffc49f8455ca5447b7682bc77be5de05` | Cloned to `build/upstream/llvm-mos-sdk`, checked out at tag v23.4.0 |
+
+## Install location
+
+- **Prefix (absolute, outside version control):** `/home/scottmoore/AI/Projects/BEEBCC/build/toolchain/llvm-mos`
+  (covered by `.gitignore` `/build/`). Layout: `bin/` (clang-24, lld, llvm tools,
+  216 files incl. `mos-<platform>-clang` wrappers + `mos-<platform>.cfg`),
+  `lib/clang/24/{include,lib}` (SDK + clang headers, compiler builtins),
+  `lib/cmake/llvm-mos-sdk/`, `mos-platform/` (all 43 platform configs + prebuilt
+  per-platform libraries), `examples/`, `share/clang/`. ~459 MB apparent.
+- Downloaded asset retained at `build/toolchain/llvm-mos-linux.tar.xz` for
+  offline re-install (bootstrap reuses it after checksum verification).
+- Wrappers are self-locating ELF launchers (report `InstalledDir` from their own
+  location) — the prefix is relocatable; no hardcoded paths observed.
+- Nothing is linked into `~/.local/bin` (broken symlinks there; not on PATH —
+  director decision #4). Invoke via absolute paths or extend PATH per
+  `toolchain/pins.md` usage notes below.
+
+## Usage
+
+```sh
+TC=/home/scottmoore/AI/Projects/BEEBCC/build/toolchain/llvm-mos
+$TC/bin/mos-sim-clang -S -fno-lto probe.c -o probe.s   # real 6502 assembly
+$TC/bin/mos-sim-clang -Os -c -fno-lto probe.c -o probe.o
+$TC/bin/mos-sim-clang probe.c -o out.img               # full link (LTO on)
+$TC/bin/clang --version                                # compiler identity
+```
+
+Notes discovered during verification (evidence: `artifacts/m0/toolchain.txt`):
+
+- Platform configs enable `-flto` by default (`mos-common.cfg`), so plain
+  `-S`/`-c` emit LLVM IR/bitcode; codegen happens at link time. Pass `-fno-lto`
+  to inspect real 6502 assembly/ELF objects per TU, or disassemble a linked image.
+- The prebuilt also ships generic `bin/mos-clang`, `bin/mos-clang++`,
+  `bin/mos-common.cfg` — an SDK source build can be pointed at this prefix with
+  `-DLLVM_MOS=<prefix>` (see `cmake/find-mos-compiler.cmake`), which is the
+  route for building the future `bbc` platform from `build/upstream/llvm-mos-sdk`.
+- Zero-page knobs relevant to PLAN.md §6: `-mlto-zp=<N>` ("allocate N bytes of
+  zero page for use by the compiler in LTO") and `-mreserve-zp=<N>`. Linker-side:
+  `__rc0` in the platform `link.ld` + `INCLUDE imag-regs.ld` + `ASSERT(__rc31 == …)`.
+
+## Rejected alternative
+
+The `llvm-mos/llvm-mos` repo's rolling releases (`llvm-mos-linux-main`,
+`llvm-mos-linux-debug`, asset updated 2026-11-26) are **prereleases** rebuilt
+from a moving `main` with no versioned tags; `llvm-mos-linux-main` targets
+commit `b05db96bef682be2ead7d306bc430156912d2598`. The SDK repo's versioned
+releases (v23.4.0 stable, digest-published assets, release notes mapping to
+compiler commits) are the official distribution channel per the SDK README and
+give a stable, auditable pin. Not used.
+
+## Licensing
+
+- SDK: Apache-2.0 with LLVM exceptions (`build/upstream/llvm-mos-sdk/LICENSE`).
+- Compiler: `llvm-mos/llvm-mos` `LICENSE.TXT` + `NOTICE` (Apache-2.0 LLVM
+  exception family).
+- **Gap:** the prebuilt tarball ships no license files (only an unrelated
+  `examples/mega65/drums.license`). License texts must come from the source
+  clones; required for §12 release packaging. Recorded as a risk, not resolved here.
+
+## Verification summary
+
+All probes passed 2026-12-15 (full raw output: `artifacts/m0/toolchain.txt`,
+`artifacts/m0/probes/`): checksum match, `mos` target present, `-S`/`-c` at
+`-O0/-O2/-Os` with `-fno-lto`, `_Static_assert` width checks (8/16/32/64-bit
+ints, 16-bit pointers/size_t), `<stdint.h>`/`<stddef.h>` reachable, full link
+of a trivial `main` to a sim-platform image. No emulator runs (out of scope).
