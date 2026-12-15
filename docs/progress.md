@@ -172,3 +172,38 @@ evidence exists here.
      source-derived (`artifacts/m0/sdk-structure.txt`); acceptable evidence.
   7. Sequencing: bbc platform creation next (implementer), then emulator
      dispatch (B-Em bring-up, assembly control, step-4 zero-page MOS program).
+- Committed `c81948c` (pins + bootstrap + this log), pushed. Strata endpoint
+  re-verified before dispatch.
+- 2026-12-15 — launched `implementer` (session `ses_d8428469effeiwBotb5T80kMCz`)
+  with the bbc-platform brief: versioned platform under `targets/platform/bbc/`
+  (zp 0x70–0x8F, provisional Model B map, raw-image output), reproducible SDK
+  wiring via bootstrap/patches, in-tree SDK build against the prebuilt
+  compiler, hello-world link proof, then M0 step-3 probes (leaf, nested
+  calls, pointer copy, 16-bit divide at -O0/-O2/-Os with -fno-lto).
+
+---
+
+## 2026-12-15 — Director parallel package (while platform implementer runs)
+
+- Owner question answered: the director works concurrently with the one
+  active sub-agent (framework allows; no file overlap — implementer owns
+  targets/, toolchain/, build/, artifacts/; director owns docs/).
+- Zero-page documentation research (references/, read-only): NAUG §2.10
+  located verbatim — BASIC reserves &70–&8F for user machine code; &0–&6F
+  is BASIC's workspace; other zp locations "may be available" (ch. 12).
+  NAUG §6.6 map: MOS fixed workspaces are high-RAM; zp is "var.
+  allocations"; no fixed MOS 1.2 zp range in either local transcription.
+  Consequence: the step-4 probe must test both scenarios (MOS-only DFS
+  path and BASIC-present path). Recorded in the 0001 draft.
+- B-Em de-risked for the emulator dispatch: binary
+  `/home/scottmoore/Workspace/github/stardot/b-em/b-em` (ELF x86-64,
+  v-fb059ce) runs `--help` headlessly (exit 0); automation options
+  confirmed (-disc, -autoboot, -paste, -debug/-exec, -vroot/-vdir, -sp,
+  -Fx); ROMs at `roms/{general,os,tube}` (paths match inventory hashes).
+  No xvfb/beebjit binaries present — headless strategy and the beebjit
+  pinned build stay with the emulator dispatch.
+- Drafted `docs/decisions/0001-toolchain.md` (status DRAFT): pins,
+  acquisition + rejected alternatives, verified capabilities, zp documented
+  evidence, open items, decision rule. Decision line fills after M0
+  steps 3–4.
+- Committed + pushed with this entry.
