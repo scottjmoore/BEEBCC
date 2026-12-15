@@ -426,3 +426,26 @@ evidence exists here.
   "unimplemented:misc:write of TUBE region" — root cause + working Model B
   DFS configuration is an explicit emulator-dispatch task. Machine options
   noted: -watford, -opus, -dfs12 (built-in DFS v1.2 ROM for B+8271).
+
+---
+
+## 2026-12-15 (~23:45) — Strata recovery + emulator dispatch
+
+- Strata engine RECOVERED: model `loaded` on :8280; new engine processes
+  started 23:40. Topology resolved (owner/infra side — no agent action):
+  strata engine on the RTX 2070 (7.2/8 GiB used, ~17.7 GB host RSS —
+  CPU+GPU offload), basalt remains on the RTX 5060 Ti (15.5 GiB). No VRAM
+  contention. Incident closed.
+- Strata endpoint re-verified before dispatch (hard rule).
+- 2026-12-15 — launched `emulator` (session `ses_d83e9574dffey0t93wa1RvIvjF`)
+  with a priority-ordered brief: P1 bring-up + capture strategy (B-Em
+  headless verified; beebjit `-headless` flag + TUBE-region bail root
+  cause); P2 independent assembly control from disk (beebasm sparse vs full
+  40×10×256 geometry — which boots?); P3 MOS version (OSBYTE 0 with
+  os12.rom) + DFS pairing (dfs09 vs dfs226); P4 M0 step 4 zero-page
+  &70–&8F experiment (both NAUG §2.10 scenarios; post-exit MOS/DFS health).
+  Evidence -> `artifacts/m0/emulator/`; versioned fixtures may be added
+  under `tests/m0/` (director commits).
+- Director parallel package: SPEC.md §4 updated with step-3 measured data
+  ([M] promotions: helpers, image extents, NMOS scan verdicts, volatile-input
+  probe discipline).

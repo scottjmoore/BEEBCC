@@ -53,9 +53,11 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 
 | Property | Value | Tag |
 |---|---|---|
-| Runtime helpers pulled in per probe | leaf / nested calls / pointer copy / 16-bit divide | [P] — M0 step 3 (in progress) |
-| Runtime overhead, BSS, loaded bytes | per opt level (-O0/-O2/-Os) | [P] — M0 step 3 |
+| Runtime helpers pulled in per probe | crt0 base ~115–134 B (init-stack + exit-return, pulled on demand); 16-bit divide helpers ~700 B (p-div16, kept at all opt levels); no helpers beyond crt0 for leaf/nested/ptrcopy | [M] (M0 step 3, `artifacts/m0/probes/step3/`) |
+| Runtime overhead, BSS, loaded bytes | linked image extents O0/O2/Os: leaf 254/134/134 B; nested 862/260/260 B; ptrcopy 676/218/218 B; div16 990/930/930 B (TRIM extents; BSS + 2 KiB stack excluded) | [M] (same evidence) |
+| NMOS instruction legality | 12/12 linked images scan clean vs the documented-NMOS allowlist + nop-encoding check | [M] (`tests/m0/run-probes.sh`) |
 | Compilation inspection rule | `-fno-lto` per translation unit (platform configs enable `-flto` by default; bare `-S`/`-c` emit IR) | [M] |
+| Probe methodology | volatile inputs so -O2/-Os cannot constant-fold workloads; expected results hand-computed (target-width oracle) and host-gcc cross-checked | [M] (PLAN §9 discipline) |
 
 ## 5. MOS bindings (M2 incremental)
 
