@@ -264,3 +264,38 @@ evidence exists here.
   tests/) or blocked on its platform/probe output (0001 decision, emulator
   brief finalisation, M1 manifests, ABI.md). Declaring director queue empty
   per AGENTS.md "idle is a decision" until the platform report lands.
+
+---
+
+## 2026-12-15 — M0 bbc platform: implementer report (step budget reached) + director verification
+
+- Implementer (`ses_d8428469effeiwBotb5T80kMCz`) reached its 60-step cap:
+  Phase A (platform) mostly complete and proven; Phase B (step-3 probes) not
+  started. Per AGENTS.md: re-dispatch with narrower scope, never assume
+  completion.
+- Delivered + versioned: `targets/platform/bbc/{CMakeLists.txt,clang.cfg,
+  link.ld,stack.S,putchar.c,bbc.S}`; `toolchain/bootstrap.sh` extended
+  (steps 4-5: platform wiring, common+bbc-only build, Ninja cross-configure,
+  wrapper symlinks, hash idempotency marker, smoke test); `tests/m0/
+  hello-bbc.c`.
+- Director spot-verification — all pass: platform files present;
+  `mos-bbc-clang{,++,-cpp}` + `mos-bbc.cfg` installed in the prefix;
+  `build/sdk-bbc/smoke.img` = 95 B raw image; `hello-bbc.c` compiles to real
+  6502 asm (`.zeropage __rc0..`); **bootstrap re-run exit 0 via skip path
+  ("bbc SDK already installed", platform hash `a5bfb451…`)** — closes the
+  report's unfinished item "idempotency not re-verified".
+- Key claims recorded for 0001: `__rc0=0x70` + `ASSERT(__rc31==0x8F)`; lld
+  accepts the empty zp region; `-mlto-zp=0` (portable profile, only
+  &70–&8F); provisional ram `&1900–&7BFF` (25,344 B, MODE 7); 2 KiB
+  provisional stack (`__stack`=0x215F top, grows down); ABI measured (1st arg
+  A, 2nd X, return A; `__rc0/__rc1` = software stack; zp regs caller-saved
+  across calls); `TRIM(ram)` raw image excludes NOLOAD sections; `_fini` is a
+  section-chain marker; crt0 members pulled on demand.
+- Unfinished (handed to the follow-up dispatch): hello compile+link proof +
+  `artifacts/m0/platform-build.txt`; RAM-overflow negative fixture; the four
+  step-3 probes at -O0/-O2/-Os with `-fno-lto` + NMOS-legality scan +
+  measurement tables; TRIM(ram) re-check with real data/BSS; forced-zp stays
+  honestly "unproven" (inconclusive result stands).
+- Top risk carried forward: MOS zero-page usage vs &70–&8F unverified until
+  the hardware probe (emulator dispatch, M0 step 4).
+- Versioned platform work committed with this entry.
