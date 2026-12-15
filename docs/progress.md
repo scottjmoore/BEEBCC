@@ -299,3 +299,15 @@ evidence exists here.
 - Top risk carried forward: MOS zero-page usage vs &70–&8F unverified until
   the hardware probe (emulator dispatch, M0 step 4).
 - Versioned platform work committed with this entry.
+- 2026-12-15 — dispatched narrow follow-up `implementer`
+  (`ses_d8409f09fffeU5VFbVd8X7oTjw`): hello compile+link proof +
+  `platform-build.txt`; RAM-overflow negative fixture; TRIM(ram) re-check
+  with real data/BSS; forced-zp honest "unproven" note; the four step-3
+  probes via ONE batched runner script (`run-probes.sh`) with measurement
+  tables + NMOS-legality scan. Bootstrap idempotency removed from scope
+  (director-verified). Step-budget strategy mandated: write script → run
+  once → interpret.
+- Director parallel package (same turn): 0001 updated with the bbc-platform
+  section + open-items refresh; `ABI.md` skeleton written (DRAFT/PRE-FREEZE,
+  [M]/[P] tagged — calling convention, zp, interop, startup/exit, freeze
+  rule). Committed with this entry.

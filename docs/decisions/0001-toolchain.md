@@ -66,6 +66,35 @@ Evidence: `artifacts/m0/{toolchain.txt,probes/,sdk-structure.txt}`.
   `link.ld`, `stack.S` + crt0/putchar sources; analogues sim (smallest
   COMPLETE) and cpm65 (stack.S pattern, post-link tooling).
 
+## bbc platform (M0 step 2 — built, director-verified)
+
+Evidence: `targets/platform/bbc/`, `toolchain/bootstrap.sh` (steps 4–5),
+`docs/progress.md` (platform entry), `build/sdk-bbc/smoke.img`.
+
+- Wiring: bootstrap copies the in-repo platform into the pinned SDK clone,
+  narrows the build to `common` + `bbc`, cross-configures with Ninja against
+  the prebuilt compiler, installs into the prefix, creates
+  `mos-bbc-clang{,++,-cpp}` wrappers, hash-based idempotency marker + smoke
+  test. Director re-run: exit 0 via skip path (platform hash `a5bfb451…`).
+- Provisional memory map (model-b, MODE 7): ram `&1900–&7BFF` (25,344 B);
+  2 KiB provisional software stack (`.noinit`, `__stack`=0x215F top, grows
+  down); zero page `&70–&8F` only (`-mlto-zp=0`, portable profile); lld
+  accepts the zero-length zp region. M1 manifests fix per-mode values.
+- Image: `TRIM(ram)` raw output (no sim header), 95-byte smoke image, ELF
+  entry `&1900`; NOLOAD sections excluded from image extent (re-check with
+  real data/BSS pending in follow-up).
+- ABI measured on platform probes (at -O0): 1st arg A, 2nd arg X, return A;
+  `__rc0/__rc1` = software stack pointer; zp imaginary registers are
+  caller-saved across calls (compiler spills live values around calls) → bare
+  tail-jump MOS wrappers (`jmp $FFEE`) are compile-time-correct at -O0;
+  re-verification at -O2/-Os pending.
+- crt0: library members pulled on demand (`__do_copy_data`, `__do_zero_bss`,
+  `__do_init_stack`, exit-return); `_fini` is a section-chain marker defined
+  by `text-sections.ld`, not a library symbol.
+- Consequence note: installing the bbc SDK into the prebuilt prefix refreshes
+  `common` libraries from pinned sources — the upstream model, documented in
+  bootstrap.
+
 ## Zero-page contract — documented evidence
 
 Director research 2026-12-15, `references/` transcriptions (read-only):
@@ -91,12 +120,15 @@ Director research 2026-12-15, `references/` transcriptions (read-only):
 
 ## Open items before the final decision
 
-1. bbc platform build + hello-world link (in progress — implementer session
-   `ses_d8428469effeiwBotb5T80kMCz`).
+1. ~~bbc platform build~~ — DONE, director-verified (section above). Hello
+   compile+link proof, RAM-overflow negative fixture, TRIM re-check and the
+   four step-3 probes are in the follow-up implementer dispatch
+   (`ses_d8409f09fffeU5VFbVd8X7oTjw`).
 2. Step 3 probes at -O0/-O2/-Os: legal NMOS code, runtime helpers, zp
-   placement, stack use, byte counts.
+   placement, stack use, byte counts — follow-up dispatch.
 3. Step 4: &70–&8F MOS program executed in B-Em (`os12.rom` + `dfs09.rom`
-   hypothesis for model-b), MOS version via OSBYTE 0, DFS pairing confirmed.
+   hypothesis for model-b, corroborated by B-Em `[model_03]`), MOS version
+   via OSBYTE 0, DFS pairing confirmed.
 4. Step 5 comparison: deferred (no usable vbcc/cc65 6502); assembly control
    proceeds as reference.
 5. Licence packaging gap: prebuilt ships no LICENSE files; llvm-mos is
