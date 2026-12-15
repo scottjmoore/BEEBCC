@@ -420,3 +420,9 @@ evidence exists here.
   post-cooldown requests. Emulator dispatch remains gated on engine
   recovery; the owner's VRAM-contention decision (basalt 14.8 GiB on the
   16 GiB card vs the strata 256K profile) is pending.
+- Runtime probe (same turn): headless build requires the `-headless`
+  runtime flag (os_sound_null stubs bail otherwise). With it, beebjit
+  starts, loads discs and runs; the beebasm sparse-image probe reached
+  "unimplemented:misc:write of TUBE region" — root cause + working Model B
+  DFS configuration is an explicit emulator-dispatch task. Machine options
+  noted: -watford, -opus, -dfs12 (built-in DFS v1.2 ROM for B+8271).
