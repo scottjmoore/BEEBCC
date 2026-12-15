@@ -91,3 +91,45 @@ evidence exists here.
 - No second sub-agent launched; `tools/` is outside the researcher's edit scope
   (no file overlap).
 - Next action: process the researcher inventory report when it lands.
+
+---
+
+## 2026-12-15 — M0 inventory processed: findings and decisions (director)
+
+- Researcher report spot-verified before acting: evidence files present
+  (`docs/hardware/m0-inventory.md` 342 lines; 18 files in `artifacts/m0/`);
+  `~/.local/bin` symlinks confirmed broken (stale `Workspace/github.com/`
+  paths); `~/roms` empty; host clang reports 0 MOS/6502 targets.
+- Key facts: no 6502 C compiler installed; llvm-mos-sdk has no BBC platform
+  (43 platforms under `mos-platform/`); B-Em built but never run; beebjit,
+  cc65, b2/dfsutil/hfdutils unavailable; beebasm 1.10 + 64tass + vasm6502 +
+  mmb_utils available; B-Em repo carries 50 hashed ROMs (MOS family incl.
+  `os12.rom`, `dfs09`/`dfs226`, 13 Tube clients).
+- Reference-register mismatch: `references/Master_Reference_Manual.txt` is the
+  Watford *Advanced Reference Manual* (c) 1988, ISBN 0 948663 05 7 — NOT the
+  "Master Reference Manual, Part 1" cited in PLAN.md §14. Record in 0001;
+  treat the local text as an unidentified edition until resolved.
+- Decisions:
+  1. Critical path: pin + acquire llvm-mos compiler+SDK. Prefer an official
+     pinned prebuilt release (sha256 recorded); fall back to pinned source
+     build. Versioned pins/bootstrap/patches in `toolchain/`; installation
+     outside VCS (`build/toolchain/` or a recorded local prefix).
+  2. Platform: create the smallest `bbc` platform config (PLAN §4.2 fallback);
+     structural analogues `mos-platform/{cpm65,sim,common}`; design inputs
+     from an SDK clone inspection (no platform created yet).
+  3. model-b DFS hypothesis: `dfs09.rom` (8271 FDC) for the classic 32 KiB
+     Model B; confirm via OSBYTE 0 / `*FX0` MOS-version probe and a disk
+     boot test in B-Em (emulator dispatch). PLAN §2 "MOS 1.20" vs the
+     unextracted `os12.rom` string to be settled by the same probe.
+  4. All driver/emulator invocations must use absolute paths (broken
+     `~/.local/bin` symlinks; not on PATH).
+  5. beebjit: attempt a pinned source build for the M1 emulator matrix; on
+     failure record UNAVAILABLE and proceed B-Em-only with the gap logged.
+  6. vbcc/cc65 comparison (M0 step 5) deferred until the toolchain works;
+     assembly control (beebasm/64tass/vasm6502) proceeds meanwhile.
+  7. SearXNG degraded (engines timing out) — use direct fetches for §14.
+- Framework adjustment: `.opencode/agents/implementer.md` edit scope extended
+  with `toolchain/**` (PLAN §3 assigns pins/checksums/bootstrap to that tree;
+  director-owned change).
+- Evidence committed: `docs/hardware/m0-inventory.md` (+ `artifacts/m0/`
+  local-only).

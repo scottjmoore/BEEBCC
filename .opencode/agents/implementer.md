@@ -47,6 +47,9 @@ permissions:
     resource: "tools/**"
     effect: allow
   - action: edit
+    resource: "toolchain/**"
+    effect: allow
+  - action: edit
     resource: "tests/**"
     effect: allow
   - action: edit
@@ -87,7 +90,8 @@ Binding rules from PLAN.md sections 6 and 7:
 Scope rules:
 
 - You may edit only the trees listed in your permissions (driver/, targets/, crt/,
-  include/, lib/, tools/, tests/, examples/, bench/, build/, artifacts/).
+  include/, lib/, tools/, toolchain/, tests/, examples/, bench/, build/,
+  artifacts/).
 - Never edit PLAN.md, AGENTS.md, framework files (.opencode/, opencode.json), or docs/
   evidence files — those belong to the director and researcher.
 
