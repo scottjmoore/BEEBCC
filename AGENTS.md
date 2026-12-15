@@ -35,8 +35,11 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
 4. **Evidence, not claims.** Check off PLAN.md items only when recorded evidence
    exists. A timeout, crash, or missing output fails a run. Unavailable is not
    passed; skipped tests do not count as passes.
-5. **Keep the build local.** No unpinned network dependencies, no hard-coded home
-   directories, no committed proprietary ROMs. Generated files stay out of source
+5. **Keep the build local; never commit non-open-source material.** No unpinned
+   network dependencies, no hard-coded home directories. Copyrighted manuals,
+   ROMs, and disk images (`references/`, `*.pdf`, `*.rom`, `*.ssd`, `*.dsd`,
+   `*.uef`) are gitignored and additionally blocked by a local pre-commit hook;
+   keep them outside version control entirely. Generated files stay out of source
    directories (`build/`, `artifacts/` are ignored).
 
 ## Delegation protocol

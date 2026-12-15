@@ -36,3 +36,26 @@ evidence exists here.
   briefs (already an AGENTS.md rule).
 - Next action: M0 — repository/tool inventory (delegate to `researcher`), then the
   smallest LLVM-MOS probe and zero-page allocation measurement (PLAN.md §4).
+
+---
+
+## 2026-12-15 — Licence, repository, non-open-source guards
+
+- Licence: MIT selected (permissive; compatible with the Apache-2.0 LLVM-MOS
+  components M0 will pin). Added `LICENCE` (Copyright (c) 2026 Scott Moore).
+- Git: `git init -b main`; initial commit `1a07fd2` (12 files, 891 insertions).
+- Remote: private repo created with `gh repo create BEEBCC --private --source=.`
+  and `main` pushed. Verified via `gh repo view scottjmoore/BEEBCC
+  --json isPrivate,visibility` → `{"isPrivate":true,"visibility":"PRIVATE"}`.
+- Non-open-source policy (owner directive): `references/` (two copyrighted
+  manuals, ~1.3 MB) gitignored and never committed. `.gitignore` extended with
+  `*.pdf`, `*.ssd`, `*.dsd`, `*.uef` (alongside `*.rom`/`*.ROM`, `/build/`,
+  `/artifacts/`); local `.git/hooks/pre-commit` blocks force-added matches.
+  AGENTS.md hard rule 5 updated accordingly.
+- Hook test: force-added dummy `TESTBLOCK.pdf` → commit refused (exit 1), dummy
+  removed. Audits: `git ls-files` shows only the 12 open-source files; history
+  contains no blocked material.
+- Note: git does not version hooks — the pre-commit guard is local to this clone;
+  `.gitignore` travels with the repository.
+- Next action: M0 — repository/tool inventory (delegate to `researcher`), then the
+  smallest LLVM-MOS probe and zero-page allocation measurement (PLAN.md §4).
