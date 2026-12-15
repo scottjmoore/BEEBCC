@@ -224,3 +224,10 @@ evidence exists here.
   - docs/decisions/0000: consequence bullet added.
 - Precedent: the director parallel package above (0001 draft, zp research,
   B-Em de-risk) was produced under exactly this pattern.
+- Next-dispatch prep (same turn): beebjit pin research — upstream is
+  `scarybeasts/beebjit` (NOT hoglet67; C, default branch `master`, last
+  push 2026-12-12, license NOASSERTION — local test prerequisite only, never
+  bundled/distributed). Tags: **v0.9.8 = 0921edac44e4** (pin candidate),
+  v0.9.7. No releases/assets → source build required (decision 5 confirmed).
+  No local clone exists in Workspace. Full commit SHA to be recorded at
+  clone time by the emulator dispatch.
