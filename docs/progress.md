@@ -207,3 +207,20 @@ evidence exists here.
   evidence, open items, decision rule. Decision line fills after M0
   steps 3–4.
 - Committed + pushed with this entry.
+
+---
+
+## 2026-12-15 — Framework: director utilisation rule (owner directive)
+
+- Owner directive: keep the main (Basalt) agent as busy as possible; idle only
+  when there is genuinely no work. Codified in AGENTS.md:
+  - Hard rule 1 reworded — no idle wait between dispatches; cross-reference
+    to the new "Director utilisation" section.
+  - New section: five parallel work classes (next-dispatch prep,
+    director-owned trees, non-overlapping research, downstream artefacts,
+    integration/hygiene) and hard constraints (no file conflicts with the
+    active sub-agent's trees, no second sub-agent, prompt turnover, "idle is
+    a decision, not a default").
+  - docs/decisions/0000: consequence bullet added.
+- Precedent: the director parallel package above (0001 draft, zp research,
+  B-Em de-risk) was produced under exactly this pattern.

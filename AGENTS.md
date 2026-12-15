@@ -22,9 +22,11 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
 
 ## Hard rules
 
-1. **One sub-agent at a time.** Launch a single sub-agent, wait for its completion
-   report, then launch the next. Never have two sub-agents active concurrently.
-   Sub-agents cannot spawn sub-agents (enforced by permissions).
+1. **One sub-agent at a time.** Launch a single sub-agent; while it runs, the
+   director keeps working (see "Director utilisation") — never idle between
+   dispatches. Launch the next only after the previous report is processed.
+   Never have two sub-agents active concurrently. Sub-agents cannot spawn
+   sub-agents (enforced by permissions).
 2. **Model policy.** All sub-agent work runs on the Strata model above. Never
    override a sub-agent's model, and never launch a built-in agent (`general`,
    `explore`) that would inherit the main session's model. Never invoke Ollama
@@ -56,6 +58,44 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
   with a narrower scope rather than assuming completion.
 - Before delegating, confirm the Strata endpoint (127.0.0.1:8280) is reachable; if
   it is down, record the blocker in `docs/progress.md` instead of launching.
+
+## Director utilisation
+
+The main agent (Basalt) is director, producer, and programmer — and must stay
+productive while the one sub-agent runs. Report idle only when every pending
+work item is genuinely blocked on the sub-agent's output.
+
+While a sub-agent is active, the director works in parallel on:
+
+1. **Next-dispatch preparation** — draft the brief, gather exact paths,
+   versions, and inputs, and pre-verify prerequisites (the B-Em check before
+   the emulator dispatch is the model example).
+2. **Director-owned trees** — `docs/progress.md`, `docs/decisions/`,
+   `AGENTS.md`, and framework files: record findings, draft decision records,
+   keep the log current.
+3. **Non-overlapping research** — read-only investigation of `references/`,
+   `artifacts/`, upstream sources, and the web that does not touch the active
+   sub-agent's editable trees.
+4. **Downstream artefacts** — SPEC.md/ABI.md inputs, test plans,
+   acceptance-checklist mappings, and next-milestone skeletons.
+5. **Integration and hygiene** — verifying sub-agent claims, committing and
+   pushing finished evidence, reviewing results against the contract.
+
+Hard constraints on parallel work:
+
+- **No file conflicts.** The director never edits anything inside the active
+  sub-agent's editable trees while it runs (e.g. never touch targets/,
+  toolchain/, build/, artifacts/ while `implementer` is active). Needed
+  changes there are queued for after the sub-agent completes.
+- **No second sub-agent.** Hard rule 1 still applies: parallelism means
+  director + one sub-agent, never two sub-agents.
+- **Prompt turnover.** When a sub-agent report lands: spot-verify, record in
+  `docs/progress.md`, commit evidence, dispatch the next sub-agent — no gap
+  between completion and the next dispatch.
+- **Idle is a decision, not a default.** Before ending a turn with no
+  sub-agent running, inventory pending work (queued briefs, draftable docs,
+  open research questions, hygiene items). Only then may the director go
+  idle — and say so explicitly.
 
 ## Milestone workflow (PLAN.md §11)
 

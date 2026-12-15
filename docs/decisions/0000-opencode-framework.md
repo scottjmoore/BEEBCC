@@ -61,3 +61,8 @@ the project owner:
 - The Strata endpoint (127.0.0.1:8280) must be up for any delegation; the director
   checks it before launching. PLAN.md §3's `make doctor` becomes the automated
   inventory once M0 delivers it.
+- Director utilisation is codified in AGENTS.md (owner directive, 2026-12-15):
+  the main agent works concurrently with the single active sub-agent —
+  next-dispatch prep, director-owned docs, non-overlapping research,
+  downstream artefacts, integration/hygiene — and may idle only when every
+  pending item is blocked on the sub-agent's output.
