@@ -394,3 +394,29 @@ evidence exists here.
 - M0 status: steps 1–3 complete (inventory, platform, probes). Remaining:
   step 4 (zero-page MOS program on B-Em — top risk; needs Strata recovery
   for the emulator dispatch) and the 0001 decision fill-in.
+
+---
+
+## 2026-12-15 — Decision 5 RESOLVED: beebjit v0.9.8 built and verified (director)
+
+- Cloned scarybeasts/beebjit at tag v0.9.8 = `0921edac44e4…` (shallow,
+  build/upstream/, gitignored). Upstream `build_headless_opt.sh` failed
+  under gcc 16 (-Werror with new warnings + a clang-only flag); reran the
+  identical script with `-Werror` and `-Wno-unknown-warning-option` removed
+  — **upstream sources untouched**. Binary:
+  `build/upstream/beebjit/beebjit` (ELF x86-64, 705,536 B; -O3 -flto
+  -DBEEBJIT_HEADLESS; self-reports "beebjit 0.9.8").
+- Verification: `./beebjit -test` → "Tests OK!" (exit 0). test.rom is not
+  shipped in the repo; build.sh's -test-map self-tests not run (noted).
+- Automation surface confirmed from -h: -disc0/-disc1, -autoboot,
+  -writeable, -mutable (changes written back), **-rom <hex> <f>** (loads
+  os12.rom/dfs09.rom directly — no B-Em config dependency), -swram, -1770,
+  -master, -compact, -debug/-run/-print (instruction trace), -mode
+  jit|interp|inturbo, -fast, -test-map -expect <cycles> (deterministic
+  cycle checks for M0 step 6/M6), -log-file.
+- Evidence: `artifacts/m0/beebjit-build.txt` + `beebjit-build-noWerror.sh`
+  (reproducible relaxed build).
+- Strata endpoint still empty at ~23:59 UTC (~45 min post-crash) despite
+  post-cooldown requests. Emulator dispatch remains gated on engine
+  recovery; the owner's VRAM-contention decision (basalt 14.8 GiB on the
+  16 GiB card vs the strata 256K profile) is pending.
