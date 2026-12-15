@@ -344,3 +344,53 @@ evidence exists here.
   (`status`, `engine`, `logs`); re-dispatch the identical follow-up brief
   when `/v1/models` lists the model again. No service restarts or process
   kills by the agent team — owner decision.
+- CLI findings: `strata.py status` shows "Model qwen4-35b-a3b READY" with
+  GPU-1 telemetry 15.2/15.9 GiB (99%) — the same card basalt occupies
+  (14,794 MiB); recent completed requests carried 211k–217k-token inputs
+  (sub-agent sessions run near the 256K profile limit). `strata.py engine`
+  offers only `calibrate` (no manual restart); `strata.py logs`: "request
+  activity is unavailable on this server". Endpoint still empty at ~23:50
+  despite repeated post-cooldown requests.
+- Infra assessment for the owner: basalt (512K-context profile, ~14.8 GiB)
+  and the strata 256K profile cannot coexist on the 16 GiB 5060 Ti; the
+  slow sub-agent runs (minutes each) are consistent with VRAM pressure /
+  partial offload. Options: reduce basalt --max-context, reduce the strata
+  profile context, move engines across the two cards, or restart the strata
+  service after freeing VRAM. Owner decision; agents take no infra action.
+
+---
+
+## 2026-12-15 — M0 steps 2–3 COMPLETE (director-executed during outage)
+
+- Per the owner's standing directive ("never stop while there is work that
+  can be safely completed") and Basalt's programmer role, the follow-up
+  brief was executed DIRECTLY by the director while Strata is down. The work
+  was mechanical scripting — no LLM backend required — and it validates the
+  dead agent's platform claims by execution.
+- Versioned test infrastructure added: `tests/m0/{p-leaf,p-nested,
+  p-ptrcopy,p-div16,overflow-ram}.c` + `tests/m0/run-probes.sh` (batched
+  runner; evidence to gitignored `artifacts/m0/probes/step3/`).
+- Methodology corrections caught and fixed (PLAN §9 discipline):
+  1. First runner pass FLAGGED beq/bne/tya — the director's NMOS allowlist
+     was missing documented branches + tya (allowlist bug, not codegen);
+     fixed, added bcc bcs bmi bpl bvc bvs.
+  2. O2/Os constant-folded the literal-input probes (p-nested folded to
+     118 B) — probes hardened with volatile inputs; expected values
+     unchanged and host-gcc cross-checked (44 / 2 / 16 / q=234 r=96
+     sinks=-4290).
+- Results (evidence: `artifacts/m0/platform-build.txt`,
+  `artifacts/m0/probes/step3/summary-tables.txt`):
+  - Hello proof: images 343/215/145 B (O0/O2/Os), entry &1900, raw 6502.
+  - RAM-overflow fixture REJECTED (driver exit 1, lld region report; M1
+    translation requirement recorded in 0001 open item 6).
+  - TRIM(ram) verified on real data+BSS: image = LOADED extent exactly
+    (676 B = &1ba4−&1900 for p-ptrcopy O0).
+  - zp: `.zp.data/.zp.bss` size 0 at &90 in all 12 images; `__rc0`=0x70,
+    `__rc31`=0x8f asserts pass; 2 KiB `.noinit` stack, `__stack` at top.
+  - Probes (image B, O0/O2/Os): leaf 254/134/134; nested 862/260/260;
+    ptrcopy 676/218/218; div16 990/930/930 (divide helpers ~700 B kept at
+    all levels). NMOS allowlist scans CLEAN ×12; nop-encoding check clean.
+  - Runner verdict: PASS. Forced-zp placement: honestly UNPROVEN (recorded).
+- M0 status: steps 1–3 complete (inventory, platform, probes). Remaining:
+  step 4 (zero-page MOS program on B-Em — top risk; needs Strata recovery
+  for the emulator dispatch) and the 0001 decision fill-in.

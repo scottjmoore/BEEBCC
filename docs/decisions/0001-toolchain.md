@@ -124,16 +124,26 @@ Director research 2026-12-15, `references/` transcriptions (read-only):
    compile+link proof, RAM-overflow negative fixture, TRIM re-check and the
    four step-3 probes are in the follow-up implementer dispatch
    (`ses_d8409f09fffeU5VFbVd8X7oTjw`).
-2. Step 3 probes at -O0/-O2/-Os: legal NMOS code, runtime helpers, zp
-   placement, stack use, byte counts — follow-up dispatch.
+2. ~~Step 3 probes~~ — **DONE 2026-12-15** (director-executed during the
+   Strata outage; the follow-up session ended in the engine crash having
+   produced no output). Evidence: `artifacts/m0/platform-build.txt` +
+   `artifacts/m0/probes/step3/summary-tables.txt`; sources `tests/m0/`.
+   All four probes × -O0/-O2/-Os built; NMOS allowlist scans clean; RAM
+   overflow rejected by lld; zp region provably empty; TRIM extent verified.
+   Expected runtime results recorded for step-4 verification (44 / 2 / 16 /
+   q=234 r=96 sinks=-4290). Forced-zp placement remains honestly UNPROVEN.
 3. Step 4: &70–&8F MOS program executed in B-Em (`os12.rom` + `dfs09.rom`
    hypothesis for model-b, corroborated by B-Em `[model_03]`), MOS version
-   via OSBYTE 0, DFS pairing confirmed.
+   via OSBYTE 0, DFS pairing confirmed. BLOCKED on Strata engine recovery
+   (emulator dispatch) — incident logged in docs/progress.md.
 4. Step 5 comparison: deferred (no usable vbcc/cc65 6502); assembly control
    proceeds as reference.
 5. Licence packaging gap: prebuilt ships no LICENSE files; llvm-mos is
    Apache-2.0 WITH LLVM-exception — compatible with the project's MIT; §12
    packaging must add third-party notices.
+6. M1 requirement surfaced by the overflow fixture: lld cascades excess per
+   section; the driver must translate this into PLAN §6's clean report
+   (failing interval, excess bytes, largest contributors).
 
 ## Decision
 
