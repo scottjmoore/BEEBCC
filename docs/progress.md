@@ -1347,3 +1347,26 @@ clone (§12 determinism)**.
     run-m2.sh deprecation guard.
   - **IMPL#5c (queued, depends on 5b's BRK findings)**: OSFILE +
     OSGBPB bindings/fixtures (D4-D10 measurements ride with them).
+
+---
+
+## 2026-12-16 — Owner policy change #2: GPU topology / Strata concurrency ceiling (compliance action taken)
+
+- **Owner directive**: never run two sub-agents on Strata at the same time
+  (Strata = RTX 2070, 8 GB); when two agents are needed, run one on Basalt
+  (RTX 5060Ti, 16 GB).
+- **Compliance action**: two Strata agents were in flight when the rule
+  landed (EMU#3 keyboard-feasibility + IMPL#5b file-bindings phase 1). The
+  newer dispatch (IMPL#5b, minutes old — minimal progress) was interrupted
+  via session.interrupt; its brief was preserved at
+  /tmp/opencode/beebcc-check/impl-5b-brief.md and re-dispatched on Basalt
+  (`basalt/qwen4-35b-a3b`, verified via the models tool — standard tier;
+  new session ses_d8063365dffe). EMU#3 continues as the ONLY Strata agent.
+  Net work lost: zero.
+- AGENTS.md hard rule 2 updated (owner policy change, second today; the
+  first was the two-agent ceiling, d734e17). The "never override a
+  sub-agent's model" exception is narrow: second concurrent agent only.
+- Long-brief pattern note: the re-dispatch call initially exceeded the
+  tool argument limit (long prompt degeneration) — switched to the
+  FILE-BRIEF pattern (brief written to /tmp, dispatch via a compact
+  pointer). Use for future long briefs.

@@ -34,6 +34,18 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
    `explore`) that would inherit the main session's model. Never invoke Ollama
    agents or models (`ollama-coder`, `ollama-qwen35`, any `ollama/*` model):
    they share the same GPU as Strata and cannot run concurrently with it.
+   **Owner policy change (2026-12-16, second change today — GPU topology):
+   Strata runs on the RTX 2070 (8 GB) — NEVER two Strata sub-agents at the
+   same time.** When two agents are needed, the second runs on **Basalt**
+   (RTX 5060Ti, 16 GB): pass `model: basalt/qwen4-35b-a3b` (verified via
+   the models tool 2026-12-16; standard tier) to the sub-agent tool. This
+   explicit owner instruction is the ONLY exception to "never override a
+   sub-agent's model", and applies only when a second concurrent agent is
+   needed; single dispatches stay on Strata. The Strata endpoint check
+   (127.0.0.1:8280) applies to Strata dispatches. [Compliance note: when
+   this rule landed, two Strata agents were in flight; the newer (IMPL#5b,
+   minutes old) was interrupted and re-dispatched on Basalt — the 2070
+   returned to a single agent.]
 3. **Contract first.** PLAN.md and the target manifests govern. Sub-agents never
    edit PLAN.md, AGENTS.md, or framework files; only the director does.
 4. **Evidence, not claims.** Check off PLAN.md items only when recorded evidence
