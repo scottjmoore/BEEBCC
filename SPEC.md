@@ -106,9 +106,19 @@ results, carry, control blocks, Escape, file errors, cleanup.
   not found\r\r" + "Bad program" + TERMINATION; the fatal path is
   trapable + rescuable (longjmp proven). Bindings must NOT assume
   return; optional handler/resume contract offered.
-- OSWORD, OSFILE, OSGBPB: OSFILE/OSGBPB **in flight** (IMPL#5c —
-  rescue contract per the findings above; D4-D10 measurements ride
-  with them); OSWORD queued. [P]
+- OSWORD: queued. **OSFILE + OSGBPB: PARTIAL LANDED (IMPL#5c, run-1
+  measured; run-2 verification pending)**: `osfile(op, block)` +
+  `osgpbp(op, block)` + `osgpbp_ex` (carry-visibility). OSGBPB core
+  measured: round-trip PASS; handle at XY+0; complete-write pointer
+  advance; **D10 EOF side resolved** — at-EOF op-4 read = C=1 +
+  block update (non-fatal); far-past-EOF op-3 read = fatal
+  DFS-composed "File read only". OSFILE: ERROR-PATH CONTRACT in
+  mos.h (binding must not assume return; optional handler/resume —
+  mechanism proven); run-1 SV0 block-layout death diagnosed + fix
+  applied (end-field hypothesis — run-2 confirms). P1 attribution
+  resolved at vector level (MOS generic answered A=5; DFS via
+  filing-system protocol). D5/D8 pending run-2; D7 deferred to the
+  exit/BRK dispatch. [M partial]
 
 M1 observation for the OSNEWL binding doc: MOS 1.20 OSNEWL emits LF CR
 (`0a 0d`) on the beebjit RS423 tap (explicit OSWRCH CR+LF shows CR LF); on

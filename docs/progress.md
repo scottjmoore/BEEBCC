@@ -1454,3 +1454,54 @@ clone (§12 determinism)**.
   rescue contract + D4/D5/D7/D8/D10 + SYN1 rerun + FILEV
   attribution — **Basalt**, second agent) + **QA#7** (5b evidence
   audit — **Strata**; GPU policy compliant: 2070 single agent).
+
+---
+
+## 2026-12-16 — IMPL#5c processed: OSFILE/OSGBPB bindings landed + OSGBPB core MEASURED (run 1); 5b probe defect found; 5c2 re-dispatched
+
+- IMPL#5c (Basalt, file-brief) — step budget hit; SUBSTANTIAL PARTIAL:
+  bindings/fixtures/runner landed + build clean + run-1 measured
+  (director spot-verified: summary verdict, osgbp tokens, syn1rep
+  tokens, wrapper sources, defect mechanism); run-2 verification pending:
+  - **OSGBPB core measured (run 1, bjj-osgbp-O0 exit 0)**: write
+    complete (pointer advanced 0→8, count zeroed — complete-transfer
+    update); **round-trip PASS** (R2=01); **D10 EOF side RESOLVED**:
+    op-4 at-EOF read = C=1 + block update (non-fatal; file length =
+    8 written bytes, NOT the 16K create-default); far-past-EOF op-3
+    read = **fatal** DFS-composed "File read only" + "Bad program"
+    (same message-composition mechanism as 5b's "File open"); handle
+    at XY+0 confirmed; block-update fields exactly per NAUG. Fixture
+    reordered after the E3 death (required phases before risky
+    probes; EFA last) — run-2 confirms.
+  - **OSFILE landed (wrapper + ERROR-PATH CONTRACT in mos.h)**:
+    run-1 died silently inside SV0 — diagnosis: block end-field
+    (+14..+15)=0000 → inverted/huge save range [start, 0); fix
+    applied (end=start+64, host-style top bytes) — run-2
+    verification pending (D4 end-field hypothesis).
+  - **P1 attribution resolved at vector level (run-1 header,
+    evidence banked)**: IFLAG=30 BRKV=B402 FILEV=FF1B FINDV=FF2A
+    GBPBV=FF27 BYTEV=E772 — all vectors in the MOS ROM band
+    (&C000-&FFFF), none in the DFS sideways band → **MOS generic
+    answered A=5; DFS participates via the filing-system protocol
+    (messages), not vector hijack**.
+  - **5b probe defect found (DIRECTOR DECISION: fix AFTER QA#7
+    audit — the audit target stays the committed 5b state)**:
+    brk_osfind_syntax loads X/Y then `jsr osfind` — the wrapper
+    overwrites X/Y from stale __rc2/__rc3 → 5b's SYN names never
+    reached OSFIND; 5b's "SYN1 instability" was NAME-POINTER
+    CONTAMINATION. Corrected raw-entry probe (brk_osfind_name,
+    additive) + syn1rep.c 5× measurement: **4/5 BRK+rescue, 1/5
+    plain (first iteration only)** — the empty-name BRK path is
+    real, iteration-state-dependent. Runner tally bug pending
+    (token spec T01..T05 vs T1..T5 mismatch — run-1 rate line
+    wrongly read 0/5; director verified the raw tokens).
+  - D5/D8 not measured (run-1 died before those phases — run-2);
+    D7 disc-full: **DIRECTOR DEFERRAL** (honest gap for now; the
+    exit/BRK dispatch owns §7 disc-full tests; fill-loop recipe
+    optional there).
+  - Invariants: zp 0 + __rc31=8f ×3 images; NMOS clean; call sites
+    confirm the corrected ABI; evidence discipline clean (only new
+    paths; 5b's evidence untouched).
+- Dispatched: **5c2 re-dispatch (Basalt)** — runner fixes + run-2 +
+  verdicts (narrow brief carrying 5c's state). QA#7 remains QUEUED
+  (EMU#3b holds the Strata slot + two-agent ceiling).

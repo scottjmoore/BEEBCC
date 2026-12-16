@@ -184,3 +184,93 @@ brk_fileblk:
 brk_fname:
 	.ascii "NOFILE"
 	.byte $0D
+
+; ---------------------------------------------------------------------
+; IMPL#5c ADDITIONS (appended — 5b's committed probes/data are UNTOUCHED;
+; QA#7 audits them concurrently).
+;
+; 6. brk_of_blk (data word) + brk_osfile_op(uint8_t op) -> uint8 —
+;    rescue protocol around a RAW OSFILE call (jsr $FFDD — NOT via the
+;    osfile wrapper). op arrives in A (arg1 slot rule); the 18-byte
+;    control-block pointer arrives via the brk_of_blk data word (same
+;    cross-TU discipline as brk_syn_name — the probe deliberately does
+;    NOT touch __rc2/__rc3). WHY RAW ENTRY: the osfile/osgpbp/osfind
+;    WRAPPERS move X/Y from __rc2/__rc3, so a probe that sets X/Y and
+;    then calls a wrapper has its setup CLOBBERED (IMPL#5c finding on
+;    5b's brk_osfind_syntax: its ldx/ldy brk_syn_name is dead —
+;    `jsr osfind` overwrites X/Y from stale __rc2/__rc3, so 5b's
+;    SYN1/SYN2 name pointer was never the fixture's string; candidate
+;    explanation for the SYN1 run-to-run instability, BRK+rescue h=01
+;    vs plain h=11 — artifacts/m2/bjj-osfind-O0-2 vs -O0-3). 5b's
+;    committed probe is left as-is for the director/QA; the raw-entry
+;    form below is the corrected pattern.
+;
+; 7. brk_gpb_blk (data word) + brk_osgpbp_op(uint8_t op) -> uint8 —
+;    same pattern around a RAW OSGBPB call (jsr $FFD1); the 13-byte
+;    block pointer via brk_gpb_blk; op in A.
+;
+; 8. brk_osfind_name(uint8_t op) -> uint8 — CORRECTED OSFIND probe:
+;    raw jsr $FFCE with X/Y loaded from brk_syn_name (no wrapper, no
+;    clobber). Used by tests/m2/syn1rep.c (the SYN1 empty-name rate
+;    measurement, IMPL#5c deliverable 4).
+;
+; Rescue semantics (unchanged from item 4): on a fired+armed BRK the
+; handler longjmps to the post-call label with SP at probe entry;
+; A/X/Y are NOT preserved — callers must not inspect the return
+; value after a rescue (the hit counter is the signal).
+; ---------------------------------------------------------------------
+
+	.section .text.brk_osfile_op, "ax", @progbits
+	.global brk_osfile_op
+brk_osfile_op:
+	tsx
+	stx brk_sp_saved
+	lda #<brk_ofop_resume
+	sta brk_resume_addr
+	lda #>brk_ofop_resume
+	sta brk_resume_addr+1
+	ldx brk_of_blk
+	ldy brk_of_blk+1
+	jsr $FFDD
+brk_ofop_resume:
+	rts
+
+	.section .text.brk_osgpbp_op, "ax", @progbits
+	.global brk_osgpbp_op
+brk_osgpbp_op:
+	tsx
+	stx brk_sp_saved
+	lda #<brk_gpop_resume
+	sta brk_resume_addr
+	lda #>brk_gpop_resume
+	sta brk_resume_addr+1
+	ldx brk_gpb_blk
+	ldy brk_gpb_blk+1
+	jsr $FFD1
+brk_gpop_resume:
+	rts
+
+	.section .text.brk_osfind_name, "ax", @progbits
+	.global brk_osfind_name
+brk_osfind_name:
+	tsx
+	stx brk_sp_saved
+	lda #<brk_ofn_resume
+	sta brk_resume_addr
+	lda #>brk_ofn_resume
+	sta brk_resume_addr+1
+	ldx brk_syn_name
+	ldy brk_syn_name+1
+	jsr $FFCE
+brk_ofn_resume:
+	rts
+
+	.section .data
+	.global brk_of_blk
+	.global brk_gpb_blk
+brk_of_blk:
+	.byte 0
+	.byte 0
+brk_gpb_blk:
+	.byte 0
+	.byte 0

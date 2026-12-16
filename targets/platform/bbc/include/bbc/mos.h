@@ -165,4 +165,105 @@ uint8_t osfind(uint8_t op, const char *name);
  * closed handle really released) needs OSGBPB reads — IMPL#5c. */
 uint8_t osfind_close(uint8_t y);
 
+/* ---------------------------------------------------------------------
+ * ERROR-PATH CONTRACT — optional BRK-handler/resume (IMPL#5b/5c).
+ *
+ * The file-service bindings (osfile, osgpbp/osgpbp_ex, and the error
+ * paths of osfind/osfind_close) MUST NOT be written assuming a
+ * return: MEASURED on model-b + DFS-0.9 (IMPL#5b, commit 2f60ab6,
+ * evidence dirs artifacts/m2/bjj-brkprob-* and bjj-osfind-O0-*),
+ * LOAD-class OSFILE
+ * operations and the DFS double-open path can TERMINATE the program
+ * instead of returning — a DFS message ("File not found", "File
+ * open") followed by "Bad program" (basic.rom @&BEA2) and the
+ * termination path. Well-formed plain failures (A=5 on a missing
+ * name, OSFIND on a missing name) DO return plainly (measured:
+ * A=5 -> a=00, no BRK; OSFIND -> h=0).
+ *
+ * The proven rescue mechanism (tests/m2/files-probes.S brk_handler,
+ * IMPL#5b probes P2/DP — a fired BRK was counted and control resumed):
+ *   1. Before a risky call: save SP (TSX/STX) and set a resume
+ *      address = the post-call point;
+ *   2. Install the handler at BRKV (&0202, RAM): SEI; count the hit;
+ *      restore SP (TXS); JMP (resume) — longjmp back to the post-call
+ *      point with the stack at probe entry;
+ *   3. Make BRK trapable: BRK traps ONLY when I=0 (entry I=0
+ *      measured on this stack; CLI when I=1);
+ *   4. Arm the handler gate around the call only; disarm after.
+ * On rescue, A/X/Y are NOT preserved (rescue semantics: control
+ * returns; register values are garbage — never inspect them).
+ * Restore BRKV and the I state afterwards; expect DFS state to be
+ * dirty after a rescue (the fixtures bank all safe disc evidence
+ * BEFORE any armed phase).
+ *
+ * DESIGN DECISION (error exposure): the platform does NOT install or
+ * own a handler — the binding tail-jumps and never assumes return.
+ * Which calls to wrap, where to resume, and whether a death is
+ * acceptable is CALLER policy; the mechanism above is the exposure
+ * point. The fixture-local probes (brk_osfile_op, brk_osgpbp_op,
+ * brk_osfind_name in files-probes.S) call the MOS entries DIRECTLY
+ * (raw $FFDD/$FFD1/$FFCE) — never through the C wrappers — because
+ * the wrappers move X/Y from __rc2/__rc3 and would clobber a probe's
+ * register setup (IMPL#5c finding on 5b's brk_osfind_syntax).
+ * ------------------------------------------------------------------- */
+
+/* MOS OSFILE (&FFDD): whole-file load/save through the 18-byte
+ * control block (NAUG §16.1.1/§16.1.2, 11002-11074; mos-bindings.md
+ * §5). Entry: A = operation (0 save, 1 catalogue write, 2 load-addr
+ * write, 3 exec-addr write, 4 attribute write, 5 catalogue read,
+ * 6 delete, 7 create-defined-size [Master series; model-b support
+ * measured — D8], 255 load); X,Y = control-block address (X = LSB).
+ * Block (D4-derived; field map measured on target by tests/m2/
+ * osfile.c): +0/+1 filename pointer (CR terminated — the CALLER
+ * supplies the CR), +2..+5 load address, +6..+9 execution address,
+ * +10..+13 start/length, +14..+17 end/attributes (attribute byte at
+ * +14); 4-byte fields LSB first; host addresses lo/hi + &FF &FF top
+ * bytes. The 16-bit pointer argument arrives in __rc2 (lo) / __rc3
+ * (hi) — the measured pointer rule; the wrapper sets X = lo, Y = hi
+ * and tail-jumps.
+ * Return: uint8_t = A — MEANINGFUL ONLY AFTER OP 5 (0 = file not
+ * found, 1 = file found, 2 = directory found, &FF = attribute set —
+ * ADFS only); for every other op A is UNDEFINED (NAUG:11064-11074) —
+ * the uint8_t return exists for ABI uniformity and must not be
+ * interpreted. X,Y are preserved by MOS; other registers undefined;
+ * interrupts may be enabled. Some operations UPDATE the block
+ * (length/attributes after save; catalogue info after op 5) — the
+ * fixture dumps the block around each op.
+ * ERROR PATHS: do not assume a return (see the ERROR-PATH CONTRACT
+ * above; LOAD-class ops can die — IMPL#5b measured). */
+uint8_t osfile(uint8_t op, const void *block);
+
+/* MOS OSGBPB (&FFD1): handle-based block I/O (NAUG §16.1.5,
+ * 11175-11242; mos-bindings.md §6). Entry: A = action (1 = write at
+ * the specified sequential pointer, 2 = append at the current
+ * pointer, 3 = read from a specified position, 4 = read from the
+ * current position; 5-8 Master/NFS/catalogue — not M2); X,Y =
+ * 13-byte control-block address (X = LSB). THE FILE HANDLE IS AT
+ * XY+0 OF THE BLOCK — NOT in a register (NAUG:11184); the handle
+ * comes from osfind (64/128/192). Block: +0 handle, +1..+4 memory
+ * address (4 bytes LSB first; host lo/hi + &FF &FF), +5..+8 byte
+ * count (4 bytes), +9..+12 sequential pointer (4 bytes).
+ * The 16-bit pointer argument arrives in __rc2 (lo) / __rc3 (hi);
+ * the wrapper sets X = lo, Y = hi and tail-jumps.
+ * Return: A, X, Y are PRESERVED by MOS (A still = the action — NOT
+ * a result); C=0 = transfer completed, C=1 = NOT completed. The
+ * carry is caller-saved and NOT part of the C contract: the plain
+ * form DISCARDS it (its uint8_t return is the preserved action
+ * number — ABI uniformity, not a result). On C=1 the block is
+ * UPDATED: +5..+8 = bytes NOT transferred, +1..+4 = next memory
+ * address due, +9..+12 = next-pointer value (NAUG:11232-11242;
+ * EOF-vs-error semantics measured by tests/m2/osgpbp.c — D10).
+ * ERROR PATHS: do not assume a return (ERROR-PATH CONTRACT above). */
+uint8_t osgpbp(uint8_t op, const void *block);
+
+/* OSGBPB with status (carry-visibility design — osrdch_ex
+ * precedent): same MOS call, but C is converted into the HIGH byte
+ * of the uint16_t return — lo = A (the preserved action number, NOT
+ * a result), hi = 1 when C=1 (transfer incomplete; the block was
+ * updated) or 0 when C=0 (complete). The wrapper converts C by
+ * branch (bcs), never by register arithmetic; pha/pla balanced.
+ * Use this form whenever the C=1 result matters (short/EOF
+ * transfers are real results, not errors — D10). */
+uint16_t osgpbp_ex(uint8_t op, const void *block);
+
 #endif /* BBC_MOS_H */
