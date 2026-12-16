@@ -1,0 +1,46 @@
+# M2 freeze plan — ABI freeze gate pipeline (director skeleton, 2026-12-16)
+
+Status: **PLAN — skeleton drafted while runtime-core runs**; the freeze
+is M2's last gate (PLAN §7 freeze rule: "No binary-compatibility claim
+until §2–§3 [P] rows are converted to [M]"). Checklist authority:
+docs/m2-abi-promotion.md "Freeze gate checklist". This plan sequences
+what remains between runtime-core landing and the M2 close.
+
+## Remaining [P] rows → resolution paths
+
+| [P] row (source) | Resolution path | Size |
+|---|---|---|
+| Optional facilities: standard profile, floating point, VLAs/atomics/wider arithmetic (worksheet group F; SPEC §2 rows) | **runtime-core dispatch P6** (in flight — feature table + link costs) | in flight |
+| Asm-side aggregate interop (ABI.md:66/108 — "NOT exercised [P follow-up]") | **freeze-prep probe dispatch** (extend the interop pattern: asm-side aggregate pass/return, mixed opt levels) | small probe |
+| Stack direction / alignment (ABI.md:71 — "Not yet probed") | **freeze-prep probe dispatch** (stack-direction probe: 6502 descends — verify + document; software-stack alignment convention) | small probe |
+| Per-binding flag/clobber tables (ABI.md:70/105 — "[P per-binding]") | **director integration** — the measurements are LANDED (SPEC §5 per-binding notes: carry rules, X/Y clobbers incl. OSWORD &00's measured table, preservation findings); the tables are an aggregation task, not new probes | director task |
+| Page-one stack budget (worksheet group G) | **RECORDED DEFERRAL → M6** (instrumented measurement milestone; reason recorded per checklist item 1) | deferral row |
+| SPEC.md [P] tags (9 — inventory at freeze time) | triage at freeze: each → [M] via landed evidence, or a recorded deferral | freeze pass |
+| OSWORD A4 true-overlong fixture gap (OSWORD2 open question 4 — boundary-only measured) | **freeze-prep probe dispatch** (small: FEED a truly-overlong line or max<8 + spec update + runner re-run; the queued "next fixture-touching dispatch") | small fixture fix |
+| HWSP=&F1 vs stack.hw &0100 floor (EXIT/BRK worksheet group E — freeze TOP open question) | **freeze adjudication**: director decision with the measurement — manifest-comment refinement vs RUN-path-assumption correction (evidence: S9 TSX probe + *RUN entry-chain JSR nesting analysis); ADR 0003 applies (measurement recorded, both sides) | freeze decision |
+| Double-open flip mechanism / disc-full BRK-chain armed rescue / &B402 attribution / D9 OSCLI inventory / D7 OSGBPB-write half | **RECORDED DEFERRALS** (open questions with honest status — none blocks the freeze per checklist item 1's "explicitly deferred with a recorded reason"; each is a candidate for M3+ or the M6 harness) | deferral rows |
+
+## Pipeline sequence
+
+1. **runtime-core lands** (in flight) → process (feature table = group F rows resolved; link costs banked).
+2. **Freeze-prep probe dispatch** (ONE small dispatch: asm-side aggregates + stack direction/alignment + OSWORD overlong fix — all tests/m2/-small-probe scope; trees disjoint from nothing else running at that point).
+3. **Director integration**: per-binding flag/clobber tables (aggregation from SPEC §5 landed measurements) + SPEC [P] triage + deferral rows recorded in the worksheet.
+4. **QA#8 — M2 close audit** (independent verification per PLAN §11.6: the freeze evidence base — re-derive sample verdicts from committed state, the usual §9 meta/image-fact checks; symmetric to QA#5/#6/#7).
+5. **Freeze decision record** (docs/decisions/0004-abi-freeze.md: the freeze + the compiler/SDK pair of record per pins.md + checklist verification + deferral ledger) → **M2 CLOSES**.
+6. HWSP adjudication rides step 3/5 (director decision, ADR 0003 discipline).
+
+## Notes
+
+- The freeze-prep dispatch is deliberately ONE small dispatch (three
+  small items) — GPU policy makes serial small dispatches cheap; the
+  alternative (director-completing the probes) risks the
+  evidence-quality bar (probes need runner discipline + metas).
+- QA#8 precedes the freeze record (audit the evidence BEFORE claiming
+  the gate passed) — precedent: M1's QA audits preceded closure.
+- M3 consolidation (PLAN §8) starts after M2 closes: the M0-M2 test
+  suites assemble into standing regression fixtures ("assembly, not
+  rewrite" — the runner-pattern consistency held all milestone).
+- Carry-over backlog items (VERPROB hex variant, lld overflow
+  translation, startup-fixture non-foldable variant, hw-stack
+  high-water instrumentation) — triage at M3 planning (M3+ scope or
+  fold into freeze-prep if trivial).
