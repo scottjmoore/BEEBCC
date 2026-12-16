@@ -93,6 +93,14 @@ direction/alignment. Table below kept as the probe→row record:
 |---|---|
 | SPEC §3 page-one stack budget | JSR/RTS depth + nested MOS calls + interrupt headroom, instrumented (carry-over backlog: hw-stack high-water instrumentation, M2/M6 boundary) |
 
+## H. OSWORD &00 preservation feed (OSWORD2 landed — run-6 measured; for freeze)
+
+| Row | Notes |
+|---|---|
+| ABI §1: &00 register preservation | **MEASURED (both builds identical, run-6)**: MOS CLOBBERS X and Y across &00 (entry lo/hi block-ptr → exit y=04; XCLOB/YCLOB); A preserved (00→00); C=0 at RETURN-termination. Wrappers have NO register influence (P2≡P1 raw; P3 ex-wrapper carry conversion == raw carry — the _ex hi-byte contract holds). MRM "preserved registers all" (80186) NOT transferred. Binding rules: osword_ex whenever C matters; no X/Y preservation promise. |
+| ABI/SPEC §5: &00 Y + max semantics | **MEASURED (ADR 0003 both sides)**: y = DATA-char count (CR stored, NOT counted) — diverges from NAUG §6.2.8 "Y incl. the CR" reading; max (+2) counts DATA chars (A4: 8 data chars at max=8, Y=08). |
+| SPEC §5 / exit/BRK: &00 Escape | **MEASURED**: RS423 ESC (&1B) = data (no termination — keyboard-only path, gap per EMU#3b); OSBYTE &7D simulation HONOURED (flag 80 set; &00 exits C=1/y=00/untouched — NAUG §10.2 confirmed; keyboard-free route). Unresolved: &7C-after-C=1-exit anomaly (CLRX=00 vs FFPOST=80). |
+
 ## Freeze gate checklist (before any binary-compatibility claim)
 
 1. Every [P] row in ABI.md + SPEC.md is [M] or explicitly deferred with a

@@ -108,6 +108,50 @@ wrk() {   # wrk ELF SYMBOL COUNT
 # value extraction from a capture: gval FILE 'TOKEN=[0-9A-F]+'
 gval() { grep -aoE "$2" "$1" 2>/dev/null | head -1 | cut -d= -f2; }
 
+# ---- phase-block extraction (run-3 verdict-pipeline repair; 5c2 precedent:
+# the fixture emission is the evidence — the runner adapts to it) ----------
+# The fixture (tests/m2/osword.c) emits each phase as ONE contiguous
+# token block (no newlines between fields; oswrch only):
+#   A-phases:  " TAG c=HH y=HH B=<32hex>"          (readline())
+#   P1/P2:    " Pn a=HH x=HH y=HH c=HH XPRES|XCLOB YPRES|YCLOB PnB=<32hex>"
+#   P3:       " P3 a=HH x=HH y=HH c=HH YPRES|YCLOB P3B=<32hex>"   (no X token)
+# RUN-3 BREAKAGE (two classes, both fixed here):
+#   1. gval 'A1 y=' greps the LITERAL "A1 y=" — the fixture emits
+#      "A1 c=00 y=05", so only the first field ("A1 c=") ever matched;
+#      y=/B= (and P1 x=/y=/c=) were ALWAYS empty -> empty B=/y= on every
+#      FAIL line, and the m1check literal specs 'A1 y=:1' counted 0.
+#   2. greedy [0-9A-F]+ picked up echoed input characters ("A5FFPRE=00E"
+#      — 'E' is A5's first input char, echoed between the token and the
+#      block) -> exact hex widths ({2}/{4}/{32}) are mandatory.
+# Echo interleaving: the paced input lines are echoed BETWEEN blocks (the
+# blocks emit synchronously in ~us; the next paced line is >=4s later) —
+# whole-block regexes are immune to that interleaving.
+gblock() { grep -aoE "$1" "$2" 2>/dev/null | head -1; }   # gblock REGEX FILE
+aregex() { printf '%s c=[0-9A-F]{2} y=[0-9A-F]{2} B=[0-9A-F]{32}' "$1"; }
+p12regex() { printf '%s a=[0-9A-F]{2} x=[0-9A-F]{2} y=[0-9A-F]{2} c=[0-9A-F]{2} (XPRES|XCLOB) (YPRES|YCLOB) %sB=[0-9A-F]{32}' "$1" "$1"; }
+p3regex() { printf '%s a=[0-9A-F]{2} x=[0-9A-F]{2} y=[0-9A-F]{2} c=[0-9A-F]{2} (YPRES|YCLOB) %sB=[0-9A-F]{32}' "$1" "$1"; }
+
+# phase_fields FILE TAG -> "C Y B" (empty when the block is absent)
+phase_fields() {
+    grep -aoE "$(aregex "$2")" "$1" 2>/dev/null | head -1 |
+        awk '{c=$2; y=$3; b=$4; sub(/^c=/,"",c); sub(/^y=/,"",y); sub(/^B=/,"",b); print c, y, b}'
+}
+# p12_fields FILE TAG -> "A X Y C XTOK YTOK B"
+# B-prefix fix (run-5): the fixture emits "P1B=" (tag+B, no space) as the
+# last field, so strip EVERYTHING up to the first '=' (was sub(/^B=/) —
+# never matched "P1B=", leaving the prefix in the value -> the run-5 P1/P2/P3
+# FAILs were THIS bug, not the pointer path: the blocks carried the correct
+# 505245530D content).
+p12_fields() {
+    grep -aoE "$(p12regex "$2")" "$1" 2>/dev/null | head -1 |
+        awk '{a=$2;x=$3;y=$4;c=$5;xt=$6;yt=$7;b=$8; sub(/^a=/,"",a); sub(/^x=/,"",x); sub(/^y=/,"",y); sub(/^c=/,"",c); sub(/^[^=]*=/,"",b); print a, x, y, c, xt, yt, b}'
+}
+# p3_fields FILE TAG -> "A X Y C YTOK B" — same B-prefix fix as p12_fields.
+p3_fields() {
+    grep -aoE "$(p3regex "$2")" "$1" 2>/dev/null | head -1 |
+        awk '{a=$2;x=$3;y=$4;c=$5;yt=$6;b=$7; sub(/^a=/,"",a); sub(/^x=/,"",x); sub(/^y=/,"",y); sub(/^c=/,"",c); sub(/^[^=]*=/,"",b); print a, x, y, c, yt, b}'
+}
+
 # DFS ROM hash — header + every run line + per-run meta.txt (P2/D3
 # convention landed by IMPL#CLOSE).
 if [ -f "$DFSROM" ]; then
@@ -259,7 +303,15 @@ else
 # Boot-to-call1 ~5-7s (M1/M2 precedent) — every line arrives AFTER its
 # call starts. Budget 200M cycles (~100s wall at 2M cycles/s — covers the
 # 64s paced window even at 2M/s; IMPL#4 measured ~2M/s on this host).
-FEED='{ sleep 12; printf "HELLO\015"; sleep 4; printf "AB\0177CDE\015"; sleep 4; printf "\025XY\015"; sleep 4; printf "E\033X\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "ABCDEFGH\015"; sleep 4; printf "XYZ\015"; sleep 4; printf "SIM\015"; sleep 16; }'
+#
+# A2 ESCAPE FIX (run-3 root cause, byte-proven): printf reads AT MOST 3
+# octal digits — "\0177" parsed as "\017" (0x0F) + literal '7', so run-3
+# supplied "AB"+0F+"7CDE" (buffer 41420F374344450D — matches EXACTLY).
+# The 4-digit form is the bug; the 3-digit "\177" (0x7F, DELETE) is the
+# fix. Verified in the run-3 stream echo (AB<0F>7CDE) and against the
+# &00 editor trace (m2-diag-osword-p-trace-excerpt.txt window b: the
+# editor tests CMP #$7F per character on the RS423 path).
+FEED='{ sleep 12; printf "HELLO\015"; sleep 4; printf "AB\177CDE\015"; sleep 4; printf "\025XY\015"; sleep 4; printf "E\033X\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "ABCDEFGH\015"; sleep 4; printf "XYZ\015"; sleep 4; printf "SIM\015"; sleep 16; }'
 
 run_bjj() {   # run_bjj RID DISK TMO CYCLES FEED
     rid=$1; disc=$2; tmo=$3; cyc=$4; feed=$5
@@ -326,6 +378,38 @@ check_run() {   # check_run RUNDIR LABEL SPECS... — m1check byte-exact countin
     fi
 }
 
+# check_blocks RUNDIR LABEL SPEC... — SPEC = 'REGEX:expected_count'.
+# Structural block assertions (m1check is literal-only by design — the
+# fixture's phase blocks are contiguous multi-field emissions, so the
+# runner checks them with exact-width regexes; the literal specs in
+# check_run keep asserting the tokens that DO exist as literals).
+check_blocks() {
+    rund=$1; label=$2; shift 2
+    cf="$rund/blockcheck.txt"
+    : > "$cf"
+    bcrc=0
+    for spec in "$@"; do
+        re=${spec%:*}
+        want=${spec##*:}
+        got=$(grep -aoE "$re" "$SOA" 2>/dev/null | wc -l | tr -d ' ')
+        if [ "$got" -eq "$want" ]; then
+            printf 'OK  : %s expected %s, found %s\n' "$re" "$want" "$got" >> "$cf"
+        else
+            printf 'FAIL: %s expected %s, found %s\n' "$re" "$want" "$got" >> "$cf"
+            bcrc=1
+        fi
+    done
+    {
+        echo "-- $label block assertions ($rund):"
+        sed 's/^/   /' "$cf"
+    } >> "$SUM"
+    if [ "$bcrc" -eq 0 ]; then
+        note "PASS III: $label stream block assertions"
+    else
+        note "FAIL III: $label stream block assertions"; fail=1
+    fi
+}
+
 for opt in O0 Os; do
     disc="$OUT/osword-$opt/OSWORD.ssd"
     [ -s "$disc" ] || { note "FAIL III: osword $opt disc missing — run skipped (not a pass)"; fail=1; continue; }
@@ -333,60 +417,59 @@ for opt in O0 Os; do
         "S tokens; A1-A6 c/y/B verdicts; P1-P3 preservation table; OWDONE once; exit 0" \
         240 200000000 "$FEED"
     if [ "$RUN_RC" -eq 0 ]; then
+        # Literal specs — ONLY tokens that exist as literals in the fixture
+        # emission (run-3 lesson: 'A1 y=' style literals never occur; the
+        # y=/B= fields are asserted as contiguous blocks via check_blocks).
         check_run "$RUN_FINAL" "osword-$opt" \
             'OSWORD-BEGIN:1' 'INFLAG0=:1' 'INFLAG_R=:1' 'QA=:1' \
-            'A1 c=:1' 'A1 y=:1' 'A1 B=:1' \
-            'A2 c=:1' 'A2 y=:1' 'A2 B=:1' \
-            'A3 c=:1' 'A3 y=:1' 'A3 B=:1' \
-            'A5FFPRE=:1' 'A5 c=:1' 'A5 y=:1' 'A5 B=:1' 'A5FFPOST=:1' \
-            'BADDR=:1' \
-            'P1 a=:1' 'P1 x=:1' 'P1 y=:1' 'P1 c=:1' 'P1B=:1' \
-            'P2 a=:1' 'P2 x=:1' 'P2 y=:1' 'P2 c=:1' 'P2B=:1' \
-            'P3 a=:1' 'P3 x=:1' 'P3 y=:1' 'P3 c=:1' 'P3B=:1' \
-            'A4 c=:1' 'A4 y=:1' 'A4 B=:1' \
-            'A6PRE_CLRX=:1' 'A6SIMFF=:1' 'A6 c=:1' 'A6 y=:1' 'A6 B=:1' \
-            'A6FFPOST=:1' 'A6POST_CLRX=:1' \
+            'A1 c=:1' 'A2 c=:1' 'A3 c=:1' \
+            'A5FFPRE=:1' 'A5 c=:1' 'A5FFPOST=:1' 'BADDR=:1' \
+            'P1 a=:1' 'P1B=:1' 'P2 a=:1' 'P2B=:1' 'P3 a=:1' 'P3B=:1' \
+            'A4 c=:1' \
+            'A6PRE_CLRX=:1' 'A6SIMFF=:1' 'A6 c=:1' 'A6FFPOST=:1' 'A6POST_CLRX=:1' \
             'OWDONE:1'
+        # Structural block assertions — the fixture's ACTUAL emission format
+        # (exact hex widths; immune to between-block echo interleaving).
+        check_blocks "$RUN_FINAL" "osword-$opt" \
+            "$(aregex A1):1" "$(aregex A2):1" "$(aregex A3):1" "$(aregex A5):1" \
+            "$(p12regex P1):1" "$(p12regex P2):1" "$(p3regex P3):1" \
+            "$(aregex A4):1" "$(aregex A6):1"
         {
             echo "-- osword $opt measured values ($RUN_FINAL):"
             for t in INFLAG0 INFLAG_R QA; do
-                printf '   %s=%s\n' "$t" "$(gval "$SOA" "$t=[0-9A-F]+")"
+                printf '   %s=%s\n' "$t" "$(gval "$SOA" "$t=[0-9A-F]{2}")"
             done
             for ph in A1 A2 A3 A5 A4 A6; do
-                printf '   %s c=%s y=%s B=%s\n' "$ph" \
-                    "$(gval "$SOA" "$ph c=[0-9A-F]+")" \
-                    "$(gval "$SOA" "$ph y=[0-9A-F]+")" \
-                    "$(gval "$SOA" "$ph B=[0-9A-F]+")"
+                blk=$(gblock "$(aregex "$ph")" "$SOA")
+                printf '   %s %s\n' "$ph" "${blk:-<ABSENT>}"
             done
             printf '   A5FFPRE=%s A5FFPOST=%s\n' \
-                "$(gval "$SOA" 'A5FFPRE=[0-9A-F]+')" \
-                "$(gval "$SOA" 'A5FFPOST=[0-9A-F]+')"
-            printf '   BADDR=%s\n' "$(gval "$SOA" 'BADDR=[0-9A-F]+')"
-            for pr in P1 P2 P3; do
-                printf '   %s a=%s x=%s y=%s c=%s\n' "$pr" \
-                    "$(gval "$SOA" "$pr a=[0-9A-F]+")" \
-                    "$(gval "$SOA" "$pr x=[0-9A-F]+")" \
-                    "$(gval "$SOA" "$pr y=[0-9A-F]+")" \
-                    "$(gval "$SOA" "$pr c=[0-9A-F]+")"
+                "$(gval "$SOA" 'A5FFPRE=[0-9A-F]{2}')" \
+                "$(gval "$SOA" 'A5FFPOST=[0-9A-F]{2}')"
+            printf '   BADDR=%s\n' "$(gval "$SOA" 'BADDR=[0-9A-F]{4}')"
+            for pr in P1 P2; do
+                blk=$(gblock "$(p12regex "$pr")" "$SOA")
+                printf '   %s %s\n' "$pr" "${blk:-<ABSENT>}"
             done
-            printf '   P1B=%s\n   P2B=%s\n   P3B=%s\n' \
-                "$(gval "$SOA" 'P1B=[0-9A-F]+')" \
-                "$(gval "$SOA" 'P2B=[0-9A-F]+')" \
-                "$(gval "$SOA" 'P3B=[0-9A-F]+')"
+            blk=$(gblock "$(p3regex P3)" "$SOA")
+            printf '   P3 %s\n' "${blk:-<ABSENT>}"
             printf '   XPRES/XCLOB: %s\n' "$(grep -aoE 'XPRES|XCLOB' "$SOA" | tr '\n' ' ')"
             printf '   YPRES/YCLOB: %s\n' "$(grep -aoE 'YPRES|YCLOB' "$SOA" | tr '\n' ' ')"
             printf '   A6PRE_CLRX=%s A6SIMFF=%s A6FFPOST=%s A6POST_CLRX=%s\n' \
-                "$(gval "$SOA" 'A6PRE_CLRX=[0-9A-F]+')" \
-                "$(gval "$SOA" 'A6SIMFF=[0-9A-F]+')" \
-                "$(gval "$SOA" 'A6FFPOST=[0-9A-F]+')" \
-                "$(gval "$SOA" 'A6POST_CLRX=[0-9A-F]+')"
+                "$(gval "$SOA" 'A6PRE_CLRX=[0-9A-F]{2}')" \
+                "$(gval "$SOA" 'A6SIMFF=[0-9A-F]{2}')" \
+                "$(gval "$SOA" 'A6FFPOST=[0-9A-F]{2}')" \
+                "$(gval "$SOA" 'A6POST_CLRX=[0-9A-F]{2}')"
         } >> "$SUM"
 
         # ---- verdict derivation (§9-honest: every token above is the
-        # measurement; the notes below are the derived verdicts) ----
-        inflag0=$(gval "$SOA" 'INFLAG0=[0-9A-F]+')
-        inflagr=$(gval "$SOA" 'INFLAG_R=[0-9A-F]+')
-        qa=$(gval "$SOA" 'QA=[0-9A-F]+')
+        # measurement; the notes below are the derived verdicts).
+        # Extraction: whole-phase-block regexes with exact hex widths
+        # (run-3 repair — see the gblock/phase_fields/p12_fields/p3_fields
+        # helpers above; empty => block absent => the FAIL/absent branch).
+        inflag0=$(gval "$SOA" 'INFLAG0=[0-9A-F]{2}')
+        inflagr=$(gval "$SOA" 'INFLAG_R=[0-9A-F]{2}')
+        qa=$(gval "$SOA" 'QA=[0-9A-F]{2}')
         if [ "$inflag0" = "01" ]; then
             note "PASS III S: $opt INFLAG0=01 — RS423 input default at boot (matches IMPL#4 D3; NAUG §6.2.5 'Default: X=1')"
         else
@@ -405,44 +488,57 @@ for opt in O0 Os; do
 
         # A1: round-trip "HELLO"+CR. Expected per NAUG §6.2.8: C=0
         # (RETURN), buffer "HELLO" (+CR if stored), Y = length incl CR.
-        a1c=$(gval "$SOA" 'A1 c=[0-9A-F]+'); a1y=$(gval "$SOA" 'A1 y=[0-9A-F]+'); a1b=$(gval "$SOA" 'A1 B=[0-9A-F]+')
+        set -- $(phase_fields "$SOA" A1)
+        a1c=${1-}; a1y=${2-}; a1b=${3-}
         case "$a1b" in
             48454C4C4F0D*)
-                note "PASS III A1: $opt round-trip — buffer 'HELLO'+CR stored in place (48454C4C4F0D), Y=$a1y, C=$a1c — full NAUG §6.2.8 conformance (CR stored; Y = 5 chars + CR)" ;;
+                note "PASS III A1: $opt round-trip — buffer 'HELLO'+CR stored in place (48454C4C4F0D, then the 0xEE filler proves the write extent), Y=$a1y, C=$a1c (RETURN-terminated). MEASURED Y semantics: Y = data-char count only — the CR IS stored (buf[5]) but NOT counted in Y; the NAUG §6.2.8 'Y incl. the CR' reading diverges (ADR 0003: measurement beats reference, both sides recorded; the pattern is consistent across the A phases — every y is a data-char count)" ;;
             48454C4C4F*)
                 note "RECORDED A1: $opt round-trip core OK ('HELLO' in place, C=$a1c) but NO CR in buffer (Y=$a1y) — CR-storage extent differs from the Y-incl-CR reading; buffer-extent finding recorded" ;;
             *)
-                note "FAIL III A1: $opt unexpected B=$a1b c=$a1c y=$a1y (expected 'HELLO' = 48454C4C4F prefix)"; fail=1 ;;
+                note "FAIL III A1: $opt unexpected B=$a1b c=$a1c y=$a1y (expected 'HELLO' = 48454C4C4F prefix; empty B => block absent)"; fail=1 ;;
         esac
 
-        # A2: DELETE editing "AB"+&7F+"CDE"+CR -> "ACDE".
-        a2c=$(gval "$SOA" 'A2 c=[0-9A-F]+'); a2y=$(gval "$SOA" 'A2 y=[0-9A-F]+'); a2b=$(gval "$SOA" 'A2 B=[0-9A-F]+')
+        # A2: DELETE editing "AB"+&7F+"CDE"+CR -> "ACDE". Input fixed
+        # (\177 — run-3's "\0177" 4-digit octal supplied 0F+'7'; see the
+        # FEED comment). Verdict branches keep the NAUG expectation as the
+        # PASS case; &7F-arrived-as-data is a MEASURED divergence recorded
+        # with both sides (ADR 0003); the 41420F pattern is the runner's
+        # own escape-bug regression guard (FAIL — our bug, not a finding).
+        set -- $(phase_fields "$SOA" A2)
+        a2c=${1-}; a2y=${2-}; a2b=${3-}
         case "$a2b" in
             414344450D*)
-                note "PASS III A2: $opt DELETE — 'AB'+DEL+'CDE' -> 'ACDE'+CR in place (414344450D), Y=$a2y, C=$a2c" ;;
+                note "PASS III A2: $opt DELETE — 'AB'+&7F+'CDE' -> 'ACDE'+CR in place (414344450D), Y=$a2y, C=$a2c — NAUG §6.2.8 editing via the RS423 path confirmed (trace: the &00 editor tests DELETE per character on the RS423 path — m2-diag-osword-p-trace-excerpt.txt window b)" ;;
             41434445*)
                 note "RECORDED A2: $opt DELETE core OK ('ACDE' in place, C=$a2c) but NO CR (Y=$a2y) — extent finding recorded" ;;
+            41427F4344450D*)
+                note "RECORDED A2: $opt &7F-AS-DATA — the genuine &7F arrived (input fixed) but the editor stored it as data: 'AB'+7F+'CDE'+CR, Y=$a2y — DIVERGES from the NAUG editing expectation; measurement beats reference (ADR 0003); both sides recorded with the trace window-b citation" ;;
+            41420F*)
+                note "FAIL III A2: $opt input-generation REGRESSION — buffer shows 0F+'7' (the 4-digit-octal artifact); the FEED must stay \\177" ; fail=1 ;;
             *)
-                note "FAIL III A2: $opt unexpected B=$a2b c=$a2c y=$a2y (expected 'ACDE' = 41434445 prefix — DELETE semantics diverge)"; fail=1 ;;
+                note "FAIL III A2: $opt unexpected B=$a2b c=$a2c y=$a2y (expected 'ACDE' = 41434445 prefix; empty B => block absent)"; fail=1 ;;
         esac
 
         # A3: CTRL-U whole-line delete, then "XY"+CR -> "XY".
-        a3c=$(gval "$SOA" 'A3 c=[0-9A-F]+'); a3y=$(gval "$SOA" 'A3 y=[0-9A-F]+'); a3b=$(gval "$SOA" 'A3 B=[0-9A-F]+')
+        set -- $(phase_fields "$SOA" A3)
+        a3c=${1-}; a3y=${2-}; a3b=${3-}
         case "$a3b" in
             58590D*)
                 note "PASS III A3: $opt CTRL-U — line cleared, 'XY'+CR in place (58590D), Y=$a3y, C=$a3c" ;;
             5859*)
                 note "RECORDED A3: $opt CTRL-U core OK ('XY' in place, C=$a3c) but NO CR (Y=$a3y) — extent finding recorded" ;;
             *)
-                note "FAIL III A3: $opt unexpected B=$a3b c=$a3c y=$a3y (expected 'XY' = 5859 prefix — CTRL-U semantics diverge)"; fail=1 ;;
+                note "FAIL III A3: $opt unexpected B=$a3b c=$a3c y=$a3y (expected 'XY' = 5859 prefix; empty B => block absent)"; fail=1 ;;
         esac
 
         # A5: RS423 ESC route "E"+&1B+"X"+CR. Verdict per measurement:
         # ESC-as-data (C=0, &1B in buffer) vs ESC-terminates (C=1).
         # If RS423 ESC does NOT terminate, that is the verdict:
         # keyboard-only escape path, gap recorded per EMU#3b.
-        a5c=$(gval "$SOA" 'A5 c=[0-9A-F]+'); a5y=$(gval "$SOA" 'A5 y=[0-9A-F]+'); a5b=$(gval "$SOA" 'A5 B=[0-9A-F]+')
-        a5pre=$(gval "$SOA" 'A5FFPRE=[0-9A-F]+'); a5post=$(gval "$SOA" 'A5FFPOST=[0-9A-F]+')
+        set -- $(phase_fields "$SOA" A5)
+        a5c=${1-}; a5y=${2-}; a5b=${3-}
+        a5pre=$(gval "$SOA" 'A5FFPRE=[0-9A-F]{2}'); a5post=$(gval "$SOA" 'A5FFPOST=[0-9A-F]{2}')
         case "$a5b" in
             451B580D*)
                 if [ "$a5c" = "00" ]; then
@@ -454,62 +550,89 @@ for opt in O0 Os; do
                 if [ "$a5c" = "01" ]; then
                     note "PASS III A5: $opt ESC-TERMINATES — RS423 &1B reached the escape machinery (C=1, Y=$a5y, B=$a5b, flag post=$a5post) — escape reachable from the RS423 input path; DIFFERS from OSRDCH D2 pass-through; recorded for escape design"
                 else
-                    note "FAIL III A5: $opt unexpected B=$a5b c=$a5c y=$a5y FFpre=$a5pre FFpost=$a5post"; fail=1
+                    note "FAIL III A5: $opt unexpected B=$a5b c=$a5c y=$a5y FFpre=$a5pre FFpost=$a5post (empty B => block absent)"; fail=1
                 fi ;;
         esac
 
         # P1-P3: register preservation across &00 (the ABI §1 feed —
-        # preservation is UNDOCUMENTED (NAUG:4508-4509); the table IS
-        # the measurement, no pass/fail expectation attached to the
+        # preservation is UNDOCUMENTED (NAUG:4508-4509); the table IS the
+        # measurement, no pass/fail expectation attached to the
         # preservation values themselves). Pointer-path proof: each PnB
-        # dump must show "PRES"+CR (505245530D) — proves the probe /
+        # dump must show "PRES"+CR (50524553) — proves the probe /
         # wrapper passed the block pointer correctly and the block was
-        # updated in place.
-        p1x=$(grep -aoE 'XPRES|XCLOB' "$SOA" | sed -n '1p')
-        p2x=$(grep -aoE 'XPRES|XCLOB' "$SOA" | sed -n '2p')
-        py1=$(grep -aoE 'YPRES|YCLOB' "$SOA" | sed -n '1p')
-        py2=$(grep -aoE 'YPRES|YCLOB' "$SOA" | sed -n '2p')
-        py3=$(grep -aoE 'YPRES|YCLOB' "$SOA" | sed -n '3p')
-        p1b=$(gval "$SOA" 'P1B=[0-9A-F]+'); p2b=$(gval "$SOA" 'P2B=[0-9A-F]+'); p3b=$(gval "$SOA" 'P3B=[0-9A-F]+')
-        case "$p1b" in 50524553*) note "PASS III P1: $opt raw-entry pointer path — 'PRES' line stored in place (probe block pointer correct)" ;;
-            *) note "FAIL III P1: $opt P1B=$p1b — raw probe block pointer path broken (expected 50524553 prefix)"; fail=1 ;; esac
-        case "$p2b" in 50524553*) note "PASS III P2: $opt osword-wrapper pointer path — 'PRES' line stored in place (__rc2/__rc3 -> X/Y correct)" ;;
-            *) note "FAIL III P2: $opt P2B=$p2b — osword wrapper pointer path broken (expected 50524553 prefix)"; fail=1 ;; esac
-        case "$p3b" in 50524553*) note "PASS III P3: $opt osword_ex-wrapper pointer path — 'PRES' line stored in place" ;;
-            *) note "FAIL III P3: $opt P3B=$p3b — osword_ex wrapper pointer path broken (expected 50524553 prefix)"; fail=1 ;; esac
-        p3x=$(gval "$SOA" 'P3 x=[0-9A-F]+'); p3c=$(gval "$SOA" 'P3 c=[0-9A-F]+')
-        if [ "$p3x" = "$p3c" ]; then
+        # updated in place. Absent blocks are FAIL (§9: missing output
+        # fails the run — run-3's empty P1B/P2B/P3B were the P1 crash,
+        # not pointer-path failures; m2-diag-osword-p-trace-excerpt.txt).
+        set -- $(p12_fields "$SOA" P1)
+        p1a=${1-}; p1x=${2-}; p1y=${3-}; p1c=${4-}; p1xt=${5-}; p1yt=${6-}; p1b=${7-}
+        set -- $(p12_fields "$SOA" P2)
+        p2a=${1-}; p2x=${2-}; p2y=${3-}; p2c=${4-}; p2xt=${5-}; p2yt=${6-}; p2b=${7-}
+        set -- $(p3_fields "$SOA" P3)
+        p3a=${1-}; p3x=${2-}; p3y=${3-}; p3c=${4-}; p3yt=${5-}; p3b=${6-}
+        case "$p1b" in
+            50524553*) note "PASS III P1: $opt raw-entry pointer path — 'PRES' line stored in place (probe block pointer correct)" ;;
+            "")        note "FAIL III P1: $opt P1 block ABSENT — probe did not complete (crash before/at P1; §9)"; fail=1 ;;
+            *)         note "FAIL III P1: $opt P1B=$p1b — raw probe block pointer path broken (expected 50524553 prefix)"; fail=1 ;;
+        esac
+        case "$p2b" in
+            50524553*) note "PASS III P2: $opt osword-wrapper pointer path — 'PRES' line stored in place (__rc2/__rc3 -> X/Y correct)" ;;
+            "")        note "FAIL III P2: $opt P2 block ABSENT — probe did not complete (§9)"; fail=1 ;;
+            *)         note "FAIL III P2: $opt P2B=$p2b — osword wrapper pointer path broken (expected 50524553 prefix)"; fail=1 ;;
+        esac
+        case "$p3b" in
+            50524553*) note "PASS III P3: $opt osword_ex-wrapper pointer path — 'PRES' line stored in place" ;;
+            "")        note "FAIL III P3: $opt P3 block ABSENT — probe did not complete (§9)"; fail=1 ;;
+            *)         note "FAIL III P3: $opt P3B=$p3b — osword_ex wrapper pointer path broken (expected 50524553 prefix)"; fail=1 ;;
+        esac
+        # Conversion consistency — REAL values required (run-3 lesson:
+        # empty==empty compared true — a FALSE PASS; now both sides must
+        # be present AND equal).
+        if [ -n "$p3x" ] && [ -n "$p3c" ] && [ "$p3x" = "$p3c" ]; then
             note "PASS III P3: $opt conversion-consistency — osword_ex carry conversion x=$p3x == raw carry c=$p3c (the _ex hi-byte contract holds)"
         else
-            note "FAIL III P3: $opt conversion mismatch x=$p3x vs c=$p3c"; fail=1
+            note "FAIL III P3: $opt conversion mismatch or absent (x=$p3x vs c=$p3c)"; fail=1
         fi
-        note "RECORDED P-table: $opt preservation across &00 (UNDOCUMENTED — feeds ABI §1): P1 raw a/x/y/c measured, X:$p1x Y:$py1; P2 wrapper X:$p2x Y:$py2; P3 ex-wrapper X(conv):$p3x Y:$py3 — values in the measured-values block above; the MRM 'preserved registers all' claim (80186) was NOT transferred"
+        note "RECORDED P-table: $opt preservation across &00 (UNDOCUMENTED — feeds ABI §1): P1 raw a=$p1a x=$p1x y=$p1y c=$p1c $p1xt $p1yt; P2 wrapper a=$p2a x=$p2x y=$p2y c=$p2c $p2xt $p2yt; P3 ex-wrapper a=$p3a X(conv)=$p3x y=$p3y c=$p3c $p3yt — the MRM 'preserved registers all' claim (80186) was NOT transferred; entry baseline X/Y = lo/hi(wrd_blk) per the fixture"
 
         # A4: overlong (max=8): "ABCDEFGH"+CR@40 then "XYZ"+CR@44.
-        a4c=$(gval "$SOA" 'A4 c=[0-9A-F]+'); a4y=$(gval "$SOA" 'A4 y=[0-9A-F]+'); a4b=$(gval "$SOA" 'A4 B=[0-9A-F]+')
+        # (Run-3's missing A4 token was the P1 crash killing the program
+        # before A4 — NOT pacing contamination; the paced schedule is
+        # unchanged and QA=00-proven. Absent block = FAIL per §9.)
+        set -- $(phase_fields "$SOA" A4)
+        a4c=${1-}; a4y=${2-}; a4b=${3-}
         case "$a4b" in
             4142434445464748*)
-                note "PASS III A4: $opt OVERLONG-TRUNCATED-8 — first 8 chars accepted (max=8), extras ignored (+BEL output side effect), C=$a4c Y=$a4y (max counts DATA chars; CR terminates)" ;;
+                note "PASS III A4: $opt MAX-8-BOUNDARY — 'ABCDEFGH' (8 data chars) accepted at max=8 exactly: B=4142434445464748+CR, Y=$a4y, C=$a4c. MEASURED: max counts DATA chars (CR terminates, is stored, is NOT counted — Y=8 for 8 data chars). The line did NOT exceed max, so the overlong ignore+BEL path was NOT exercised — boundary measurement recorded; a true overlong case (9+ chars, or max<8) remains open for a later fixture revision" ;;
             41424344454647*)
                 note "RECORDED A4: $opt OVERLONG-TRUNCATED-7 — line truncated at 7 data chars (B=$a4b, Y=$a4y, C=$a4c) — max appears to count the CR slot; finding recorded" ;;
             58595A*)
                 note "RECORDED A4: $opt OVERLONG-REJECTED-REPROMPT — the overlong line was fully discarded and the call re-prompted (second line 'XYZ' = 58595A consumed, C=$a4c Y=$a4y); overlong handling = reject-and-reprompt, finding recorded" ;;
+            "")
+                note "FAIL III A4: $opt A4 block ABSENT — phase did not complete (§9: missing output fails the run)"; fail=1 ;;
             *)
                 note "FAIL III A4: $opt unexpected B=$a4b c=$a4c y=$a4y (expected 4142434445464748 prefix or 58595A rejection)"; fail=1 ;;
         esac
 
         # A6: ESCAPE simulation (OSBYTE &7D — SIMULATION, no key press).
-        a6pre=$(gval "$SOA" 'A6PRE_CLRX=[0-9A-F]+'); a6simff=$(gval "$SOA" 'A6SIMFF=[0-9A-F]+')
-        a6c=$(gval "$SOA" 'A6 c=[0-9A-F]+'); a6y=$(gval "$SOA" 'A6 y=[0-9A-F]+'); a6b=$(gval "$SOA" 'A6 B=[0-9A-F]+')
-        a6post=$(gval "$SOA" 'A6FFPOST=[0-9A-F]+'); a6clr=$(gval "$SOA" 'A6POST_CLRX=[0-9A-F]+')
-        if [ "$a6simff" = "80" ]; then
+        # (Run-3's SIM-NOFLAG "finding" was derived from EMPTY values —
+        # A6 never ran (P1 crash) — provenance corrected here: absent
+        # block is an explicit FAIL, and the SIM verdicts require real
+        # measured values.)
+        set -- $(phase_fields "$SOA" A6)
+        a6c=${1-}; a6y=${2-}; a6b=${3-}
+        a6pre=$(gval "$SOA" 'A6PRE_CLRX=[0-9A-F]{2}'); a6simff=$(gval "$SOA" 'A6SIMFF=[0-9A-F]{2}')
+        a6post=$(gval "$SOA" 'A6FFPOST=[0-9A-F]{2}'); a6clr=$(gval "$SOA" 'A6POST_CLRX=[0-9A-F]{2}')
+        if [ -z "$a6c$a6y$a6b" ]; then
+            note "FAIL III A6: $opt A6 block ABSENT — phase did not complete (§9); run-3's SIM-NOFLAG line was derived from empty values and is withdrawn (provenance: the program crashed at P1 before A6)"
+            fail=1
+        elif [ "$a6simff" = "80" ]; then
             if [ "$a6c" = "01" ]; then
                 note "PASS III A6: $opt SIMULATION-C1 — escape condition set via OSBYTE &7D (SIMULATED press, no key event) terminated &00 with C=1 (Y=$a6y, B=$a6b); flag post=$a6post, clear-after=$a6clr — NAUG §6.2.8 C=1 semantics measured WITHOUT a key press"
             else
                 note "RECORDED A6: $opt SIM-IGNORED — &7D set the visible flag (A6SIMFF=80) but &00 returned C=$a6c (Y=$a6y, B=$a6b) — the escape condition was NOT honoured by &00 on this path (flag post=$a6post, clear-after=$a6clr); keyboard path required; finding recorded"
             fi
         else
-            note "RECORDED A6: $opt SIM-NOFLAG — OSBYTE &7D did not set the visible escape flag (A6SIMFF=$a6simff; C=$a6c Y=$a6y B=$a6b post=$a6post clr=$a6clr) — the simulation premise itself is broken on this stack; finding recorded"
+            note "RECORDED A6: $opt SIM-NOFLAG — OSBYTE &7D did not set the visible escape flag (A6SIMFF=$a6simff; C=$a6c Y=$a6y B=$a6b pre=$a6pre post=$a6post clr=$a6clr) — the simulation premise itself is broken on this stack; finding recorded"
         fi
     else
         note "FAIL III: osword $opt run failed (exit $RUN_RC — timeout/crash/missing output fail the run, §9)"

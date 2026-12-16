@@ -143,7 +143,43 @@ results, carry, control blocks, Escape, file errors, cleanup.
   handler-dependent (flip); file-locked write/delete FATAL.
   Bindings must NOT assume return; optional handler/resume contract
   offered (mos.h ERROR-PATH CONTRACT).
-- OSWORD: queued. **OSFILE + OSGBPB — LANDED (IMPL#5c/5c2, runs 1-4;
+- **OSWORD — LANDED (IMPL#OSWORD/OSWORD2, runs 1-6, run-6 clean PASS
+  0 FAIL, BOTH builds, deterministic run-5≡run-6 byte-identical)**:
+  `osword(op, block)` (tail-jmp &FFF1 via WORDV) + `osword_ex(op,
+  block)` (carry-visible: pha/bcs/pla → C = hi byte). **&00 read-line
+  measured**: block +0/+1 buffer address, +2 max (**DATA chars** — CR
+  terminates, is stored, NOT counted), +3 min, +4 max-char;
+  round-trip PASS (HELLO → buffer, y=05, c=00); **DELETE (&7F)
+  editing WORKS via RS423** (AB+DEL+CDE → ACDE — the run-3
+  "divergence" was the fixture's octal-escape bug, byte-proven
+  `\0177`→`\017`+'7'); CTRL-U consumed by the editor; **RS423 ESC
+  (&1B) stored as DATA — does NOT terminate (keyboard-only escape
+  path; gap per EMU#3b; consistent with OSRDCH D2)**; **&7D escape
+  simulation HONOURED: sets &FF.7=80, &00 exits C=1/y=00/buffer
+  untouched/no input consumed (NAUG §10.2 confirmed — the
+  keyboard-free measurement route works)**. **Preservation (ABI §1
+  feed — undocumented → measured, both builds identical)**: MOS
+  **clobbers X and Y** across &00 (entry lo/hi block-pointer → exit
+  y=04; XCLOB/YCLOB), A preserved (00→00), C=0; **wrappers have NO
+  register influence (P2≡P1 raw)**; MRM "preserved registers all"
+  (80186) NOT transferred. **Y divergence (ADR 0003, both sides
+  recorded)**: measured y = data-char count vs NAUG §6.2.8 "Y incl.
+  the CR" reading. Binding rules: use `osword_ex` whenever C matters
+  (the plain wrapper discards it); no API promise of X/Y preservation.
+  **Root-caused en route (all trace-proven)**: the run-2 P-phase
+  crash = stack-imbalanced probe tails (pha×3/pla×2 → runaway →
+  BASIC-error residue); run-4's invalid P2/P3 = probes clobbering A
+  (op) → MOS received op=&29 (unknown-op path, no input consumed);
+  three runner extraction bugs fixed (literal-prefix mismatch,
+  greedy-width echo pickup, tag-prefix sub). Open (recorded, none
+  blocking): true-overlong path UNEXERCISED (A4 boundary-only —
+  fixture fix queued); &7C-after-C=1-exit anomaly (A6POST_CLRX=00
+  vs A6FFPOST=80). Evidence: `artifacts/m2/m2-osword-summary{,
+  -2..-6}.txt`, `bjj-osword-*` dirs (runs 1-6 preserved),
+  `m2-diag-osword-p-trace-excerpt.txt`, dry-parse proof. Fixture
+  integrity: osword.c UNCHANGED all dispatch (sha256 e6b3929c…
+  matches the run-3 record). [M]
+- **OSFILE + OSGBPB — LANDED (IMPL#5c/5c2, runs 1-4;
   run-4 clean PASS)**: `osfile(op, block)` + `osgpbp(op, block)` +
   `osgpbp_ex` (carry-visibility: C → high byte). Measured (DFS 0.90,
   MOS 1.2): **D4 confirmed** — op 0 saves [start, end): start

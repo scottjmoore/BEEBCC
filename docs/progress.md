@@ -1916,3 +1916,72 @@ clone (§12 determinism)**.
   pacing, run-4 full verdicts, report. Brief:
   /tmp/opencode/beebcc-check/osword2-brief.md. Basalt idle:
   exit/BRK sequenced behind (tree overlap — both need tests/m2/).
+
+---
+
+## 2026-12-16 — OSWORD2 processed: OSWORD CLOSES — M2 row 5 = 6/6; exit/BRK dispatched
+
+- OSWORD2 (Strata) — **COMPLETE; run-6 = RUNNER VERDICT PASS, 0 FAIL
+  / 0 UNAVAILABLE, both builds, deterministic (run-5≡run-6 streams
+  byte-identical — director cmp-verified)**. **M2 row 5: 6/6 CLOSED**
+  (OSRDCH/OSBYTE/OSCLI/OSFILE/OSGBPB/OSWORD + OSFIND).
+- Director spot-verification (all pass): run-6 verdict + 0 FAILs;
+  determinism (cmp byte-identical); preservation table (P1≡P2≡P3:
+  a=00 x=00 y=04 c=00 XCLOB/YCLOB, P*B=505245530D+zeros); A6
+  SIMFF=80/FFPOST=80; fixture integrity (osword.c sha256 e6b3929c…
+  UNCHANGED all dispatch — matches the run-3 record); evidence
+  dirs/summaries/excerpts present.
+- **P1 parser repair**: two breakage classes byte-proven (literal-
+  prefix mismatch — 'A1 y=' vs "A1 c=.. y=.."; greedy-width echo
+  pickup — "A5FFPRE=00E") → exact-width whole-block regexes +
+  check_blocks structural assertions + P3 conversion requires
+  non-empty both sides (kills the ""=="" false PASS). Dry-parse
+  proof banked BEFORE any new run (sha256 2ced60ef…).
+- **P2 re-judgment**: A1 PASS + A3 PASS (parser artifacts — values
+  present all along); A2 RECORDED→PASS (**our** input bug byte-proven:
+  printf 3-digit-octal `\0177`→`\017`+'7' = buffer 41420F374344450D
+  exactly; fixed `\177`; DELETE editing CONFIRMED via RS423:
+  AB+DEL+CDE→ACDE); A5 PASS ESC-AS-DATA finalized; A6 run-3
+  SIM-NOFLAG WITHDRAWN (empty-value artifact — A6 never ran).
+- **P3 two root causes, both trace-proven**: (1) run-3 crash =
+  stack-imbalanced probe tails (pha×3/pla×2 → RTS consumed A_left →
+  PC=&D801 runaway → BRK &001B → BASIC loop → "Bad program"/"Mistake"
+  residue) — trace proves P1 DID reach MOS with the correct block
+  (pointer path worked); fixed with balanced tails (disassembly-
+  verified, −14 B). (2) run-4 invalid P2/P3 = wrk/exw probes
+  clobbered A (op) with hi(wrd_blk) → MOS received op=&29 (unknown-op
+  paged-ROM path) → returned without consuming input (queue
+  misaligned — A4 consumed a PRES); fixed with pha/pla op
+  preservation (+4 B, disassembly-verified). P-trace excerpt banked
+  (158 lines, sha256 99520678…; ephemeral deleted per convention).
+- **Preservation table (the ABI §1 feed — worksheet group H added)**:
+  MOS CLOBBERS X/Y across &00 (XCLOB/YCLOB); A preserved; C=0 at
+  RETURN-termination; wrappers NO register influence (P2≡P1 raw; P3
+  carry conversion == raw); MRM 80186 claim NOT transferred. Binding
+  rules: osword_ex whenever C matters; no X/Y preservation promise.
+  **Y divergence (ADR 0003 both sides)**: y = data-char count (CR
+  stored not counted) vs NAUG "Y incl. CR"; max counts DATA chars.
+- **Escape findings (exit/BRK cross-ref)**: A5 — RS423 ESC = data
+  (keyboard-only path; gap per EMU#3b; consistent OSRDCH D2); A6 —
+  **&7D simulation HONOURED** (flag 80 set; &00 exits C=1/y=00/
+  untouched/no input — NAUG §10.2 confirmed; **keyboard-free
+  measurement route works**). Open anomaly: &7C-after-C=1-exit
+  (CLRX=00 vs FFPOST=80) — recorded unresolved.
+- Run records: run-4 RC=1 (runner bug — `$7` unbound set -u in a
+  double-quoted note; O0 values banked valid pre-crash), run-5 RC=1
+  (third runner bug — tag-prefix sub; block data correct), run-6
+  RC=0 PASS; Os-3 dir correctly reused the run-4 gap (fresh_rid).
+  Metas complete (beebjit 0921eda v0.9.8, rom hash, seed N/A, no
+  bails). Runs 1-3 + excerpts untouched (hashes verified).
+- **Director notes**: (1) verdict LINE wording ("overlong editing…
+  measured") slightly overstates — A4 measured BOUNDARY-only
+  (max=8 accepts 8 chars); the A4 note itself is §9-honest; true-
+  overlong fixture fix QUEUED (next fixture-touching dispatch).
+  (2) Cross-ride items moved to row 7 formally: D7 disc-full +
+  armed-vs-default attribution ride the exit/BRK dispatch.
+- Docs: SPEC §5 OSWORD entry [M]; acceptance-map row 5 → DONE 6/6;
+  promotion worksheet group H (preservation/Y/escape feed); m2-plan
+  OSWORD+OSWORD2 rows LANDED + sequenced item 2 (6/6).
+- Dispatched: **exit/BRK (Strata — 2070 slot free; brief updated with
+  the OSWORD2 escape findings — the &7D keyboard-free route)**.
+  Basalt idle: runtime-core sequenced behind (tree overlap).
