@@ -1188,3 +1188,60 @@ clone (§12 determinism)**.
   documented for vdfsenable=true flips.
 - Docs integrated: rom-versions.md resolution section; bem-headless.md
   VDFS section + metadata discipline; m2-plan dispatch table.
+
+---
+
+## 2026-12-16 — IMPL#4 processed: bindings landed — D1 RESOLVED (OSRDCH BLOCKING); A1 argument convention CORRECTED; run-1 violation owned + fixed
+
+- IMPL#4 (bindings dispatch) — run 4 RUNNER VERDICT: PASS (rc=0); all
+  three deliverables DONE; D1/D2/D3 resolved on target:
+  - **D1: OSRDCH is BLOCKING on an empty queue** (QA=00 → osrdch_ex()
+    blocked until the paced 'Z' at t=12s, returned a=5A C=0; -O0/-Os
+    identical; D1_DONE token proves non-hang completion). C=1 is NOT
+    the empty-queue signal — NAUG §3.2 candidate (a) wins. Scope:
+    RS423 path, interrupts enabled (V3 interrupts-disabled untested).
+  - D2: ESC pass-through on RS423 (a=1B, C=0, ESCPOST=00 — a received
+    ESC is data, not an escape event). **Keyboard path UNTESTABLE in
+    the harness** (beebjit stdin = serial-ULA only, source-verified) →
+    §7/launcher escape tests need B-Em or hardware.
+  - D3: input-stream default RS423 (INFLAG0=01 = NAUG §6.2.5:4223
+    "Default: X=1" — the contradicting expectation was wrong); &02
+    selection works both ways (V6 PASS).
+  - OSCLI: *FX2,1 executed via OSCLI (CLI_EFFECT_OK), *HELP DFS
+    returned "DFS 0.90"; V8/V10 PASS, V9 partial (page-crossing
+    works), V11/V12 untested (D9 safe-inventory policy).
+  - VERPROB: VER_120 + MTYPE=FF + MOSSTR "OS 1.20" — D13 MOS-ROM item
+    resolved at RUNTIME; DFS "0.90" string observed (*HELP DFS); DFS
+    ROM hash still to be recorded per-run (§7 discipline).
+- **A1 CORRECTION (load-bearing)**: IMPL#4 measured 16-bit ARGUMENTS
+  in __rc2/__rc3 (NOT A/X — the run-1 "Bad string" root cause).
+  Director re-fetched the pinned MOSCallingConv.td and CONFIRMED:
+  pointers → RS1-RS7 pairs (RS1 = __rc2/__rc3, "so indirect addressing
+  modes work without additional copying"); i8 → A/X/__rc2..__rc15;
+  i16+ non-pointer → stack (.td fallback); returns unchanged (uint16
+  → A/X; uint32 → A/X/__rc2/__rc3, measured). ABI §1 corrected
+  (header + further-arguments row); correction note
+  artifacts/m2/m2-diag-abi-a1-correction.txt; promotion draft left
+  untouched (report artifact). QA#6 verifies independently. Also
+  recorded: interrupt-entry CSR (A/X/Y/__rc2..__rc31 saved — .td,
+  §7 reentrancy basis) + variadic prototype requirement (.td).
+- Wrapper designs: osrdch (tail jmp, carry discarded) + osrdch_ex
+  (pha/bcs/pla → C in the high byte — lossless, no sentinel
+  collision); oscli caller-supplied CR (no strlen, no buffer writes);
+  **RTS+1 bias MEASURED** (manual return pushes before JMP-vectored
+  calls must be label-1 — run-1 KIL root cause; CNPV call-emulation
+  pattern reusable for vector routines).
+- **Process violation (owned, honest)**: run 2 overwrote run 1's
+  run-dir CONTENTS (fresh_rid wired only into the bail-retry path).
+  Run-1 verdicts survive intact (console + summary; 46
+  FAIL/KIL/Bad-string matches counted by the director; KIL diagnosis
+  in the trace excerpt); raw bytes of the run-1 dirs lost. Fixed
+  before run 3 (fresh-name chaining verified in runs 3/4). QA#6
+  audits the violation + fix. §9 note: failing cases preserved at
+  verdict level; raw-byte loss disclosed.
+- run-m2.sh hazard flagged for the director (fixed RUNID dirs +
+  summary rewrite would overwrite QA#5 evidence): IMPL#5 briefed to
+  use the run-m2-bindings.sh pattern + guard/deprecate run-m2.sh.
+- HEAD moved mid-series (source_rev per run recorded; the tree-state
+  field from 16e56ea in active use). No beebjit ASLR bails (12 runs,
+  retries unused). Changes committed for integration (7 paths).

@@ -26,9 +26,17 @@ director promotes.
 Integration pass landed: ABI §1 (CC_MOS slots + corrections C-1/C-2/C-3
 + save classes), ABI §3 (interop), ABI §5 + SPEC §2 (packed layout,
 ptrdiff_t, endianness, struct row), SPEC §5 (OSBYTE + corrected
-addresses). Residual [P] from IMPL#3 scope: asm-side aggregate
+addresses). **Post-integration correction (IMPL#4, 2026-12-16)**: the
+draft's A1 argument decomposition ("uint16 → A(lo)/X(hi)") was an
+untested inference — MEASURED correction: **pointers → RS1-RS7 pairs
+(first pointer arg = `__rc2`/`__rc3`); i8 → A/X/`__rc2`..; i16+
+non-pointer → stack** (.td rules + oscli/putstr call sites;
+`artifacts/m2/m2-diag-abi-a1-correction.txt`; director re-fetched the
+pinned .td and confirmed). ABI §1 corrected this pass; QA#6 verifies
+independently. Residual [P] from IMPL#3/#4 scope: asm-side aggregate
 interop; enum layout; inline-asm per-binding clobber tables; stack
-direction/alignment. Table below kept as the probe→row record:
+direction/alignment; i16-non-pointer-arg-on-stack (.td-derived, not
+yet measured). Table below kept as the probe→row record:
 
 | Row | Probe/fixture | Notes |
 |---|---|---|

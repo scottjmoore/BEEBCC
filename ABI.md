@@ -14,25 +14,48 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
 ## 1. Registers and calling convention
 
 Adopted convention: **CC_MOS** (pinned LLVM-MOS; upstream
-`MOSCallingConv.td` @ `a40207a3`, fetch-verified 2026-12-16 — content
-identical to current main). Argument and return slots are i8-granular
-with little-endian decomposition of wide values: uint8→A; uint16→
-A(lo)/X(hi); uint32→A/X/`__rc2`/`__rc3`; uint64→A/X/`__rc2`..`__rc7`.
-Return values use the same pool. Evidence: IMPL#3 measurement +
-pinned-source verification, `artifacts/m2/abi-promotion-draft.txt` §A
-(2026-12-16); corrections C-1/C-2/C-3 below supersede the pre-M2 text.
+`MOSCallingConv.td` @ `a40207a3`, fetch-verified twice — 2026-12-16
+IMPL#3 + director re-fetch).
+
+**Argument slots (A1 CORRECTED — IMPL#4 measurement,
+`artifacts/m2/m2-diag-abi-a1-correction.txt` + .td rules):**
+
+- i8 values: A, X, `__rc2`..`__rc15` in order [MEASURED].
+- **Pointers (16-bit): RS pairs starting at RS1 — the first pointer
+  argument goes to `__rc2`(lo)/`__rc3`(hi), up to 7 pointers (RS1–RS7
+  = `__rc2`..`__rc15`), overflow → stack** [MEASURED: oscli/putstr call
+  sites; .td `CCIfPtr<CCAssignToReg<[RS1..RS7]>>` — pointers are
+  "preferentially assigned to imaginary registers so indirect
+  addressing modes work without additional copying"]. **NOT A/X** —
+  the promotion draft's "uint16 → A(lo)/X(hi)" inference was wrong
+  for arguments (run-1 "Bad string" root cause).
+- i16/i32/i64 non-pointer values: **stack** (.td fallback — only i8
+  and pointers get registers; not yet measured on-target).
+- 8-bit direct-page pointers (addrspace 1): 8-bit pool (.td).
+
+**Return slots [MEASURED — IMPL#4 confirms]**: uint16 → A(lo)/X(hi);
+uint32 → A/X/`__rc2`/`__rc3`; uint64 spans A/X/`__rc2`..`__rc7`
+(IMPL#3). Values may be returned on the soft stack if registers are
+insufficient — callers reserve (.td).
+
+Interrupt entry: MOS_Interrupt_CSR saves A, X, Y, `__rc2`..`__rc31`
+(all except the stack pointers + flags — .td) — the basis for the §7
+reentrancy contract. Evidence: IMPL#3 + IMPL#4 measurement +
+pinned-source verification (`artifacts/m2/abi-promotion-draft.txt` §A
++ correction note); corrections C-1/C-2/C-3 below supersede the pre-M2
+text.
 
 | Property | Value | Tag |
 |---|---|---|
 | First argument | A | [M] (platform probe observation, -O0; CC_MOS slot 1) |
 | Second argument | X | [M] (same) |
-| Further arguments | `__rc2`..`__rc15` (slots 3–13); stack = OVERFLOW beyond the 13 register slots only — **not** the 3rd..13th arguments (C-1) | [M] (call-site listings + wrapper disassembly at -O0/-O2/-Os; upstream .td §A1) |
+| Further arguments | i8 values: `__rc2`..`__rc15` (slots 3–13 after A/X); **pointer arguments take RS pairs from `__rc2`** (header — NOT A/X); stack = overflow only (C-1) | [M] (call-site listings -O0/-O2/-Os; .td; IMPL#4 correction) |
 | Return value | A (uint8); same pool for wider returns (uint16 = A lo/X hi … uint64 = A/X/`__rc2`..`__rc7`) | [M] (§A2) |
 | Y register | **NOT an argument slot** — caller-saved scratch; the compiler uses it as a materialization temporary at call sites; asm writers must never assume Y holds a C argument (C-3) | [M] (§A5) |
 | Software stack pointer | `__rc0/__rc1` (`&70/&71`), loaded from `__stack` by crt0; RS0 = **callee-saved** | [M] |
 | Zp imaginary registers | `__rc0..__rc31` = `&70..&8F`. **Save classes (C-2)**: CALLER-SAVED = A/X/Y/C/N/V/Z + `__rc2`..`__rc19` (RS1–RS9); CALLEE-SAVED = `__rc0/__rc1` (RS0, software SP) + `__rc20`..`__rc31` (RS10–RS15). Code relying on clobbering the full zp range across calls **corrupts the software stack pointer** | [M] (upstream .td §A5 + measurement at -O0/-O2/-Os) |
 | Aggregates | Passed by pointer; returned through an implicit hidden pointer argument (function returns void) | [M] (§A3; exercised indirectly by layout.c P09) — **asm-side** aggregate interop NOT exercised [P follow-up] |
-| Variadic calls | Fixed args per the slots above; the ellipsis list is stack-passed | [M] (§A4 + layout.c P15 measured ×3 levels) |
+| Variadic calls | Fixed args per the slots above; the ellipsis list is stack-passed; **variadic functions must be called only if prototyped** (.td — the variadic and regular conventions differ) | [M] (§A4 + layout.c P15 measured ×3 levels; .td) |
 | Callbacks / function pointers | 16-bit pointers; indirect call via `__call_indir` | [M] (layout.c probe, `artifacts/m2/`) |
 | Decimal flag | Startup forces D=0 (CLD, `.init.050`) — REQUIRED by the runtime stack arithmetic (`clc; adc`). **Measured: MOS 1.20 leaves D=0 at entry** (route (a); `.init.040` PHP/PLA probe pre-CLD; `artifacts/m1/decimal-*`) — contract holds regardless of caller state. D is **callee-saved** across C calls (upstream .td §A5) | [M forced + measured] |
 | Flag assumptions / clobbers across MOS calls | Documented per binding as bindings land (M2); **carry is NOT part of the C contract** (caller-saved; inline-asm only — IMPL#3 E-4) | [P per-binding] |

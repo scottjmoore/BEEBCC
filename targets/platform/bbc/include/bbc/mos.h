@@ -2,7 +2,8 @@
  *
  * M1 set: OSWRCH (&FFEE), OSNEWL (&FFE7). M2 additions: OSBYTE (&FFF4) in
  * two forms — osbyte (uint8_t result = A) and osbyte16 (uint16_t result =
- * the X/Y result pair). Wrappers live in targets/platform/bbc/bbc.S.
+ * the X/Y result pair); IMPL#4 adds OSRDCH (&FFE0) in two forms (osrdch,
+ * osrdch_ex) and OSCLI (&FFF7). Wrappers live in targets/platform/bbc/bbc.S.
  *
  * ABI (measured at -O0/-O2/-Os, artifacts/m0 + artifacts/m2; ABI.md §1/§3;
  * authoritative source: pinned llvm-mos MOSCallingConv.td, CC_MOS):
@@ -72,5 +73,53 @@ uint8_t osbyte(uint8_t a, uint8_t x, uint8_t y);
  * by OSBYTE passes through the wrapper untouched, but it is NOT part of
  * the C contract (caller-saved, compiler-visible only via inline asm). */
 uint16_t osbyte16(uint8_t a, uint8_t x, uint8_t y);
+
+/* MOS OSRDCH (&FFE0): read one character from the currently selected
+ * input stream (NAUG §6.2.6). Entry: none. Exit: A = the character;
+ * C=0 = valid character read; C=1 = "a character has not been read due
+ * to an error" (NAUG:4252-4254 — the no-character-queue semantics are
+ * AMBIGUOUS in NAUG; measured on target by tests/m2/osrdch.c, see
+ * docs/hardware/mos-bindings.md D1); X and Y preserved; N/V/Z undefined;
+ * interrupt status preserved (may be enabled during the call).
+ * The carry flag is caller-saved and NOT part of the C contract, so the
+ * plain form DISCARDS it — use osrdch_ex whenever status matters.
+ * Clobbers A/X/Y per the caller-saved ABI; hardware stack untouched
+ * (tail jump). */
+uint8_t osrdch(void);
+
+/* OSRDCH with status (carry visibility design decision): same MOS call,
+ * but C is converted into the HIGH byte of the uint16_t return —
+ * low byte = the character (A), high byte = 1 if C=1 (not read due to
+ * an error), 0 if C=0 (valid read). Rationale: the carry flag cannot
+ * cross the C contract (caller-saved; inline-asm only), and a sentinel
+ * value (e.g. bit 7 of the character, or 0xFF) would collide with
+ * legitimate 8-bit character values; packing C into the return's high
+ * byte per the measured uint16_t return convention (A = lo, X = hi)
+ * preserves both values losslessly. The wrapper converts C by branch
+ * (bcs), never by arithmetic on the character; pha/pla balanced.
+ * Clobbers A/X/Y per the caller-saved ABI. */
+uint16_t osrdch_ex(void);
+
+/* MOS OSCLI (&FFF7): pass a *command to the command line interpreter —
+ * "the effects are the same as if the command had been issued from the
+ * keyboard" (NAUG §6.5.1). Entry: X and Y contain the address of the
+ * command string (X = LSB); the string MUST be terminated by a
+ * carriage return, &0D (NAUG:4548).
+ * CR-termination design decision: the CALLER supplies the CR (the
+ * wrapper does not scan for the string end and does not append — no
+ * strlen dependency, no write to the caller's buffer, exact control at
+ * the call site; fixtures write e.g. "*FX2,1\r"). The 16-bit pointer
+ * argument arrives in __rc2 (lo) / __rc3 (hi) — MEASURED at -O0/-Os call
+ * sites (IMPL#4: tests/m2/oscli.c listing; the ABI draft's "uint16 ->
+ * A/X" slot rule does NOT hold for 16-bit arguments — recorded for the
+ * ABI promotion); the wrapper sets X = lo, Y = hi (NAUG: X = LSB) and
+ * tail-jumps to &FFF7.
+ * EXIT CAVEAT (NAUG:4550-4552): ALL registers and status flags are
+ * undefined after the call, and "return to the calling routine may not
+ * occur in all cases" — never inspect flags after oscli(); the C
+ * return is void and carries no information; use only commands known
+ * to return (safe-inventory testing: tests/m2/oscli.c, D9). Hardware
+ * stack untouched (tail jump). */
+void oscli(const char *cmd);
 
 #endif /* BBC_MOS_H */

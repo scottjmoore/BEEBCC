@@ -76,9 +76,18 @@ results, carry, control blocks, Escape, file errors, cleanup.
   `&FFF4` call — BYTEV (&20A) interception NOT honoured
   (launcher-relevant); carry not part of the C contract. Evidence:
   `artifacts/m2/bjj-osbyte-*/` + promotion draft §E. [M]
-- OSRDCH + OSCLI: in flight (IMPL#4 — OSRDCH no-char semantics ambiguous
-  in NAUG, on-target resolution decisive; OSCLI exit flags undefined,
-  string CR-terminated). [P]
+- **OSRDCH + OSCLI — LANDED (IMPL#4, 2026-12-16)**: `osrdch()` (uint8,
+  tail jmp &FFE0) + `osrdch_ex()` (uint16: A=char lo, C→high byte —
+  carry is outside the plain C contract; lossless design, no sentinel
+  collision); `oscli(str)` (caller supplies the CR terminator; exit
+  flags undefined — never checked). **D1 RESOLVED: OSRDCH is BLOCKING
+  on an empty queue** (RS423 path, interrupts enabled; C=1 is NOT the
+  empty-queue signal — the NAUG ambiguity settled on target, -O0/-Os
+  identical). D2: ESC pass-through on RS423 (keyboard path untestable
+  in the harness — B-Em/hardware needed for §7 escape tests). D3:
+  default input source RS423 (NAUG-consistent, "Default: X=1").
+  Evidence: `artifacts/m2/bjj-osrdch-*/bjj-oscli-*` runs 3-4; runner
+  `run-m2-bindings.sh` (evidence-safe pattern). [M]
 - OSWORD, OSFILE, OSGBPB: queued (OSFILE/OSGBPB coupled file-bindings
   dispatch — DFS 'File not found' bypasses the A=0 convention, BRK
   handler design needed first; OSGBPB handle lives in the control block

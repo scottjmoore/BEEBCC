@@ -66,3 +66,68 @@ osbyte16:
 	txa
 	ldx __rc3
 	rts
+
+; M2 (IMPL#4): OSRDCH bindings — read a character from the currently
+; selected input stream. Entry address &FFE0 (NAUG §6.2.6; RDCHV vector
+; &210 — the stub indirects through it, same direct-stub convention as
+; oswrch/osnewl/osbyte). Exit: A = character; C=0 valid read, C=1
+; "not read due to an error"; X/Y preserved; N/V/Z undefined; interrupt
+; status preserved (may be enabled during the call).
+;
+; DESIGN — carry visibility: C is the documented error signal, but the
+; carry flag is caller-saved and NOT part of the C contract (reachable
+; only via inline asm). Two forms are therefore provided:
+;   osrdch()    — tail jump; returns A only; carry is discarded. For
+;                 callers that treat the input stream as a plain
+;                 character source (and know its error mode).
+;   osrdch_ex() — jsr/rts pair; converts C into the HIGH byte of a
+;                 uint16_t return (A = lo = character, X = hi = 1 when
+;                 C=1 else 0). No sentinel value: a bit-7 sentinel would
+;                 collide with a legitimate 8-bit character; the return
+;                 pair carries both values losslessly. pha/pla balanced
+;                 (hardware stack is shared with MOS — net zero).
+.section .text.osrdch, "ax", @progbits
+.global osrdch
+
+osrdch:
+	jmp $FFE0
+
+.section .text.osrdch_ex, "ax", @progbits
+.global osrdch_ex
+
+osrdch_ex:
+	jsr $FFE0
+	pha
+	bcs .osrdch_ex_err
+	pla
+	ldx #0
+	rts
+.osrdch_ex_err:
+	pla
+	ldx #1
+	rts
+
+; M2 (IMPL#4): OSCLI binding — command line interpreter. Entry &FFF7
+; (CLIV vector &208). NAUG §6.5: X and Y contain the address of the
+; command string (X = LSB); the string MUST be terminated by CR (&0D).
+; DESIGN — CR placement: the CALLER supplies the CR terminator; the
+; wrapper does not scan or append (no strlen dependency, no side effect
+; on the caller's buffer, exact control at the call site — recorded in
+; mos.h). C argument: 16-bit pointer -> __rc2 = lo, __rc3 = hi
+; (MEASURED at -O0/-Os call sites, IMPL#4 — the ABI draft A1 "uint16 ->
+; A(lo)/X(hi)" slot rule does NOT hold for 16-bit arguments; the first
+; run's "Bad string" from the CLI was exactly this mismatch: the wrapper
+; read A/X and passed a garbage pointer). The wrapper moves __rc2 -> X
+; (LSB per NAUG §6.5) and __rc3 -> Y, then tail-jumps.
+; EXIT CAVEAT (NAUG:4550-4552): ALL registers and flags are undefined
+; after OSCLI and "return may not occur in all cases" — the wrapper
+; cannot guarantee anything post-call; C callers must never inspect
+; flags after oscli() and must use only commands known to return.
+.section .text.oscli, "ax", @progbits
+.global oscli
+
+oscli:
+	lda __rc2
+	tax
+	ldy __rc3
+	jmp $FFF7
