@@ -979,3 +979,59 @@ clone (§12 determinism)**.
   on-target operation; high-water instrumentation tracked separately,
   group G). Remaining [P] rows promote only via director integration
   when named evidence exists.
+
+---
+
+## 2026-12-16 — IMPL#3 + RSR#2 landed: M2 core complete (all three deliverables); bindings reference ready
+
+- **IMPL#3 (M2 core) — RUNNER VERDICT: PASS**, all three deliverables DONE:
+  - **D1 OSBYTE binding**: `osbyte`/`osbyte16` wrappers (tail jump /
+    jsr-rts); measured **OSHWM=&1900, HIMEM=&7C00 (non-shadow),
+    HIMEM7=&7C00** — identical at all 3 opt levels, negative controls 0.
+    Launcher rule `load_base >= OSHWM` holds WITH EQUALITY (PART 3
+    predicted &0E00–&0F00; measured &1900 = manifest load.base, one past
+    memory.excl.low — boundary check must be >=, not >). BYTEV (&20A)
+    interception NOT honoured (limitation, launcher-relevant); carry not
+    in the C contract (inline-asm only).
+  - **D2 layout probes**: 15/15 PASS ×3 opt levels. **KEY FINDING: target
+    layout is PACKED (align 1, no padding)** — DataLayout a:8 +
+    measurement; natural-alignment hypothesis REFUTED (struct {u8,u16,
+    u32,u8} size 8; bitfields size 3). Promotion draft:
+    artifacts/m2/abi-promotion-draft.txt (sections A–E) — director
+    integration next (worksheet group B). **Corrections C-1/C-2/C-3 to
+    ABI.md §1** (current text wrong in two places): further args =
+    __rc2..__rc15 (stack = overflow only, NOT the 3rd..13th args);
+    only __rc2..__rc19 caller-saved — __rc0/__rc1 (software SP) +
+    __rc20..__rc31 are CALLEE-SAVED (clobbering the full zp range
+    corrupts the stack pointer); Y is NOT an argument slot.
+  - **D3 interop**: I01–I04 PASS (C↔asm both directions, mixed opt
+    levels, all -fno-lto; __rc2 slot validated both ways); NEG-M2-1
+    zp-overflow rejected with the exact lld report; gc-sections caveat
+    measured (unreferenced zp section silently dropped — fixture needs
+    the companion symbol reference).
+  - Pass-1 evidence preserved (artifacts/m2/pass1/: 4 layout FAILs —
+    all fixture errors: P06 oracle arithmetic, P10 stale-bytes
+    expectation, P09/P11 alignment hypotheses; + host-oracle va_arg UB
+    fix + runner word-split bug — all fixed with evidence, never
+    overwritten). No beebjit ASLR bails occurred (convention armed).
+- **RSR#2 (bindings reference) — LANDED, verified**: docs/hardware/
+  mos-bindings.md (593 lines). Director independently verified the
+  address CORRECTIONS against local sources: OSRDCH=&FFE0/RDCHV &210
+  (MRM:3574 + NAUG:4072), OSGBPB=&FFD1/GBPBV &21A (NAUG:4077) — the
+  dispatch brief had them SWAPPED. Highest-stakes finding: **D1 —
+  OSRDCH no-char semantics AMBIGUOUS in NAUG** (blocking vs immediate
+  C=1 undecidable from local docs) → resolution must be on-target
+  measurement (V2 decisive). 15 ambiguities logged; 32 on-target
+  verification items (V1–V32). OSCLI: CR-terminated string, exit
+  flags UNDEFINED (never check). OSFILE: DFS 'File not found' bypasses
+  the A=0 convention (needs BRK handler). OSGBPB: handle is IN the
+  control block (XY+0), not a register.
+- **beebjit-aslr.md uncommitted gap caught by RSR#2's git status** —
+  RSR#1's deliverable doc was missed by the fc083b6 staging (only
+  integration edits were staged); committed now. Lesson: stage the
+  deliverable file itself, not just the docs that discuss it.
+- **Next**: IMPL#4 dispatched (bindings: OSRDCH deep-dive resolving
+  D1/D2/D3 + OSCLI + OSBYTE-0/VERPROB version probe) + QA#5 (M2
+  evidence audit incl. independent packed-layout + OSBYTE
+  re-measurement); director integrates the promotion draft into
+  ABI.md/SPEC.md (worksheet group B) alongside them.
