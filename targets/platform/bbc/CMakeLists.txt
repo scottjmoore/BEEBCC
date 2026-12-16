@@ -31,10 +31,21 @@ merge_libraries(bbc-crt0
   common-exit-return
 )
 
-# Platform sources: MOS output wrapper and the provisional software stack.
+# Platform sources: MOS wrappers (oswrch/osnewl), the software stack, and
+# the M1 startup addition (cld, .init.050 — pulled in deterministically via
+# -Wl,-u,__bbc_crt0_init in clang.cfg).
 add_platform_library(bbc-c
   putchar.c
   bbc.S
   stack.S
+  crt0.S
 )
 target_include_directories(bbc-c SYSTEM BEFORE PUBLIC .)
+
+# Public MOS bindings (PLAN.md §5 program: #include <bbc/mos.h>). The SDK's
+# native mechanism (cf. cpm65's cpm.h) installs platform headers under
+# mos-platform/bbc/include, which mos-bbc.cfg already puts on -isystem.
+# Explicit DESTINATION keeps the bbc/ subdirectory (TYPE INCLUDE alone would
+# preserve the source's include/ prefix and double the directory).
+install(FILES include/bbc/mos.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/bbc)

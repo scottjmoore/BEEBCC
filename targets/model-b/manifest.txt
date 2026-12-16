@@ -1,0 +1,61 @@
+# ============================================================================
+# BeebCC target manifest — model-b
+# PLAN.md §2 (target contracts), §5.1 (first fixture), §6 (memory rules).
+#
+# Format: "KEY = VALUE" lines; '#' comments (whole-line or after a value).
+# Machine-parseable for the future driver (PLAN §3); consistency-checked
+# against the SDK platform files by tests/m1/check-manifest.sh.
+#
+# Why a BeebCC-specific file: the pinned llvm-mos-sdk v23.4.0 has no target
+# manifest mechanism (platform configuration = CMakeLists.txt + clang.cfg +
+# link.ld only — verified against the pinned clone, build/upstream/
+# llvm-mos-sdk, during M1). The SDK's native platform machinery remains the
+# wiring/build path; this manifest is the target-contract layer above it.
+# Decision rationale: M1 report (the director writes the ADR).
+#
+# Scope: this manifest FIXES the first model-b configuration required by
+# PLAN §5.1 — compatible DFS, MODE 7, load/exec base &1900. Other display
+# modes, other machines, and untested combinations are separate manifests /
+# rows; tested combinations are recorded individually in docs/ (per §2).
+# ============================================================================
+
+profile           = model-b
+machine           = BBC Model B, 32 KiB
+cpu               = nmos-6502
+cpu.rules         = documented NMOS 6502 only; no CMOS instructions, no undocumented opcodes (scan: tests/m1/run-m1.sh, allowlist pattern from tests/m0/run-probes.sh)
+mos               = 1.20
+rom.os            = os12.rom        # "OS 1.20" at file offset 0x2825; runtime-verified M0 (bjj-p3b)
+rom.dfs           = dfs09.rom       # "DFS 0.90"; runtime-verified M0 (*HELP DFS)
+rom.basic         = basic2.rom      # language for the !Boot chain
+filing_system     = dfs             # 8271 FDC; classic 40 tracks x 10 sectors x 256 B = 102,400 B .ssd (docs/hardware/dfs-geometry.md)
+tube              = disabled
+display.mode      = 7               # SAA5050 teletext; first configuration per PLAN §2
+display.ceiling   = 0x7C00          # exclusive ceiling, PLAN §6 table (MODE 7 row)
+load.base         = 0x1900
+exec.base         = 0x1900
+entry             = OS *RUN command JSRs to exec.base; return address on the hardware stack
+return            = payload RTSes to the caller; exit status in A (caller ignores it)
+decimal           = 0 at entry      # startup forces CLD (.init.050); caller state not assumed (unmeasured)
+zero_page         = 0x70-0x8F       # __rc0..__rc31 portable profile; no spare scratch; ASSERT __rc31 == 0x8F
+stack.ram         = 0x800           # 2 KiB software stack, .noinit (stack.S); provisional budget — manifest fixes it for MODE 7
+stack.hw          = 0x0100-0x01FF   # hardware stack: MOS/interrupt-owned; payload budgets JSR/RTS depth against it (PLAN §6)
+heap              = disabled        # PLAN §6: begin with the heap disabled
+memory.excl.low   = 0x0000-0x18FF   # below load base: MOS workspace, BASIC, vectors, hardware stack (independent owners)
+memory.excl.high  = 0x7C00-0x7FFF   # MODE 7 display RAM (independent owner)
+capacity          = 0x6300          # &7C00 - &1900 = 25,344 bytes (PLAN §6 table, MODE 7 row)
+
+# Launch/return contract (draft — M1 report; director integrates into ABI.md):
+#   Caller:  the OS *RUN command (typed at the BASIC prompt or from the
+#            disc's !Boot chain) loads the file at load.base and JSRs to
+#            exec.base. The caller's return address is pushed by JSR onto
+#            the hardware stack (&0100-&01FF).
+#   Payload: entered at exec.base = _start. Startup (link order):
+#            .init.050 CLD -> .init.100 stack init (__rc0/__rc1 = __stack,
+#            hardware SP save) -> .init.200 copy-data/zero-bss (on demand)
+#            -> .call_main JSR main -> .after_main __exit_return (_fini)
+#            -> RTS.
+#   Preserve: hardware stack balance (every JSR matched by RTS; SP restored
+#            to the entry value); zero page &70-&8F is the program's own
+#            (caller-saved across calls); MOS workspace/vectors untouched.
+#   Return:  RTS pops the caller's address; A holds the exit status.
+#   Verify:  the next command completes after the program returns.

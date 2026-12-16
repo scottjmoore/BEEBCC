@@ -15,3 +15,13 @@
 ; Tail jump: OSWRCH's RTS returns to our caller directly.
 oswrch:
 	jmp $FFEE
+
+.section .text.osnewl, "ax", @progbits
+.global osnewl
+
+; MOS OSNEWL (&FFE7): emit CR + LF (newline) via OSWRCH (M1, PLAN.md §5
+; step 3). Same tail-jump pattern as oswrch; same caller-saved ABI.
+; Capture note: on the beebjit -terminal RS423 tap CR/LF are VDU cursor
+; commands with known end-of-line artifacts (M0 finding) — see mos.h.
+osnewl:
+	jmp $FFE7
