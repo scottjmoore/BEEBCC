@@ -31,12 +31,13 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 | `long` | 32-bit | [M] |
 | `long long` | 64-bit | [M] |
 | Pointers (data + function) | 16-bit, flat model | [M] |
-| `size_t`, `ptrdiff_t` | 16-bit | size_t [M]; ptrdiff_t [P] |
-| Endianness | Little endian | [P] (confirm via target probes) |
+| `size_t`, `ptrdiff_t` | 16-bit; size_t unsigned, ptrdiff signed | [M] (IMPL#3 probes ×3 opt levels: -1 < 0, (size_t)-1 > 0; usable ranges measured) |
+| Endianness | Little endian | [M] (LE byte view: (uint8)&(uint16)0x1234 = 0x34; ×3 opt levels) |
 | Plain `char` signedness | **Unsigned** (`-fno-signed-char` in platform config) | [M] |
-| Enums | `-fshort-enums` in effect (16-bit or smaller where possible) | [M] (config) / [P] (layout) |
-| Floating point | Document actual support + link cost when probed (M2) | [P] |
-| VLAs / atomics / wider arithmetic | Document actual support + link cost (M2) | [P] |
+| Struct/union/bitfield layout | **PACKED — align 1, no padding**: {u8,u16,u32,u8} size 8 (a@0 b@1 c@3 d@7); {u16,u8} size 3; union size 4 (LE overlap, partial write preserves bytes); bitfields packed (size 3) | [M] (DataLayout `a:8` + measurement ×3 opt levels; `artifacts/m2/abi-promotion-draft.txt` §B; natural alignment REFUTED) |
+| Enums | `-fshort-enums` in effect (16-bit or smaller where possible) | [M] (config) / [P] (layout — not probed; residual) |
+| Floating point | Document actual support + link cost when probed (M2) | [P] (fp size 2 observed indirectly via __call_indir — weak, not promoted) |
+| VLAs / atomics / wider arithmetic | Document actual support + link cost (M2) | [P] (64-bit mul/div correctness measured: 10^10 product; 123456789000/7 = 17636684142 r6 via __udivdi3; link costs NOT measured) |
 
 ## 3. Zero page and workspace
 
@@ -61,9 +62,27 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 
 ## 5. MOS bindings (M2 incremental)
 
-OSWRCH (`&FFEE`), OSNEWL (`&FFE7`) first (M1); then OSRDCH, OSBYTE, OSWORD,
-OSCLI, OSFILE, OSGBPB — each documented with register results, carry, control
-blocks, Escape, file errors, cleanup. All [P].
+OSWRCH (`&FFEE`), OSNEWL (`&FFE7`) first (M1); then the remaining MOS
+entries — addresses per `docs/hardware/mos-bindings.md` (RSR#2,
+ROM-verified): OSBYTE `&FFF4`, OSRDCH `&FFE0`, OSCLI `&FFF7`, OSFILE
+`&FFDD`, OSGBPB `&FFD1`, OSWORD `&FFF1` — each documented with register
+results, carry, control blocks, Escape, file errors, cleanup.
+
+- **OSBYTE — LANDED (IMPL#3, 2026-12-16)**: `osbyte(a,x,y)` (tail jump;
+  returns A = the call number, NOT a result — OSBYTE preserves A, NAUG
+  §6.3.1) + `osbyte16(a,x,y)` (returns the X/Y pair as uint16: lo/hi).
+  Measured on target ×3 opt levels (identical): &83 OSHWM=&1900, &84
+  HIMEM=&7C00 (non-shadow), &85(X=7)=&7C00. Limitations recorded: direct
+  `&FFF4` call — BYTEV (&20A) interception NOT honoured
+  (launcher-relevant); carry not part of the C contract. Evidence:
+  `artifacts/m2/bjj-osbyte-*/` + promotion draft §E. [M]
+- OSRDCH + OSCLI: in flight (IMPL#4 — OSRDCH no-char semantics ambiguous
+  in NAUG, on-target resolution decisive; OSCLI exit flags undefined,
+  string CR-terminated). [P]
+- OSWORD, OSFILE, OSGBPB: queued (OSFILE/OSGBPB coupled file-bindings
+  dispatch — DFS 'File not found' bypasses the A=0 convention, BRK
+  handler design needed first; OSGBPB handle lives in the control block
+  XY+0, not a register). [P]
 
 M1 observation for the OSNEWL binding doc: MOS 1.20 OSNEWL emits LF CR
 (`0a 0d`) on the beebjit RS423 tap (explicit OSWRCH CR+LF shows CR LF); on

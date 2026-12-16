@@ -1035,3 +1035,37 @@ clone (§12 determinism)**.
   evidence audit incl. independent packed-layout + OSBYTE
   re-measurement); director integrates the promotion draft into
   ABI.md/SPEC.md (worksheet group B) alongside them.
+
+---
+
+## 2026-12-16 — ABI promotion integrated (worksheet group B): CC_MOS corrections + packed layout into the contracts
+
+- IMPL#3's promotion draft (artifacts/m2/abi-promotion-draft.txt §A–E)
+  integrated into ABI.md + SPEC.md by the director (QA#5 auditing the
+  underlying evidence in parallel; IMPL#4 working bindings):
+  - **ABI §1 rewritten**: CC_MOS documented (i8 slots A/X/__rc2..
+    __rc15, LE decomposition, same pool for returns; aggregates by
+    hidden pointer; variadics stack-passed; function pointers 16-bit).
+    **Corrections C-1/C-2/C-3 landed**: further args = __rc2..__rc15
+    (stack = overflow only); save classes (caller-saved __rc2..
+    __rc19; __rc0/__rc1 + __rc20..__rc31 CALLEE-SAVED — full-zp-
+    scratch assumption corrupts the software SP); Y is NOT an argument
+    slot. Carry documented as outside the C contract.
+  - **ABI §3**: interop promoted [M] (I01–I04, mixed opt, -fno-lto);
+    residual [P]: asm-side aggregate interop, per-binding clobber
+    tables.
+  - **ABI §5 + SPEC §2**: **PACKED struct layout** promoted [M]
+    (align 1, no padding; DataLayout a:8 + measurement ×3 levels;
+    natural alignment refuted; asm must use packed offsets);
+    ptrdiff_t + endianness promoted [M]; new struct/union/bitfield
+    row in SPEC §2; enum-layout/fp/wider-arithmetic residuals noted
+    with their partial evidence.
+  - **SPEC §5**: OSBYTE landed [M] (measured &1900/&7C00/&7C00 +
+    limitations: BYTEV not honoured, carry outside C contract);
+    OSRDCH/OSCLI in flight (IMPL#4); corrected addresses recorded
+    (OSRDCH=&FFE0, OSGBPB=&FFD1 per mos-bindings.md).
+- Residual [P] (worksheet ledger): stack direction/alignment; enum
+  layout; asm-side aggregates; inline-asm clobber tables; per-binding
+  flag docs (bindings dispatch); launcher runtime; exit/BRK paths;
+  optional facilities (fp/VLA/atomics — link costs); page-one stack
+  budget (M6).

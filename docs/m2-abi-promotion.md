@@ -21,7 +21,14 @@ director promotes.
 | ABI §3 hand-written asm workflow + NMOS legality | `[P]` → `[M]` | M0: beebasm fixtures + NMOS allowlist scan (`tests/m0/run-probes.sh`); M1: every runner image NMOS-scanned (`run-m1.sh`/`run-neg.sh`) |
 | SPEC §3 software stack | `[P] (M1 manifests)` → `[M]` | Manifest-fixed `stack.ram = 0x800`; crt0 loads `__rc0/__rc1` from `__stack` (disassembly-verified in all 6 M1 images); on-target operation at all 3 opt levels (`artifacts/m1/`). Indirect proof (working programs); high-water instrumentation tracked separately (group G) |
 
-## B. IN FLIGHT — IMPL#3 (M2 dispatch 3; report = the promotion input)
+## B. INTEGRATED by the director (2026-12-16 — IMPL#3 landed 99894b9; promotion draft `artifacts/m2/abi-promotion-draft.txt` §A–E; QA#5 auditing the underlying evidence in parallel)
+
+Integration pass landed: ABI §1 (CC_MOS slots + corrections C-1/C-2/C-3
++ save classes), ABI §3 (interop), ABI §5 + SPEC §2 (packed layout,
+ptrdiff_t, endianness, struct row), SPEC §5 (OSBYTE + corrected
+addresses). Residual [P] from IMPL#3 scope: asm-side aggregate
+interop; enum layout; inline-asm per-binding clobber tables; stack
+direction/alignment. Table below kept as the probe→row record:
 
 | Row | Probe/fixture | Notes |
 |---|---|---|
