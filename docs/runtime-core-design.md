@@ -50,6 +50,26 @@ acceptance, available runtime helpers and tested support").
 - **Link-cost baselines**: M1/M2 image sizes recorded (payloads
   845-2575 B range; launcher 3539-3541 B; M1 neg section D pattern =
   the measurement methodology: image size + section breakdown).
+- **Empirical link-cost baseline (director probe, 2026-12-16, /tmp —
+  the driver's link invocation + pull-in tests)**: the llvm-mos driver
+  passes `ld.lld --gc-sections -plugin-opt=-function-sections=1
+  -data-sections=1 -u __bbc_crt0_init ... -lc` — section-level GC is
+  DRIVER-BUILT-IN (not in any cfg). Measured images: bare (oswrch
+  only) **107 B** (-O0 -fno-lto) / **120 B** (-O2 -flto); memcpy
+  program **219 B** (clang INLINE-EXPANDS memcpy as a builtin — no
+  external symbol at -O0; cost is per-call-site code, not a shared
+  routine); printf("%d") **4937 B** (-O0) / **4782 B** (-O2 -flto) —
+  **printf ≈ 4.8 KB = ~19% of the &6300 (25,344 B) payload budget** —
+  the first cost driver to watch on the 32 KiB Model B; LTO DCE barely
+  shrinks it (the machinery is intrinsically large). stdio-minimal vs
+  stdio-full differential = feature-table work item 3. Two-level
+  removal evidence: archive granularity (malloc.cc never pulled — M1
+  neg D; printf members absent from bare/mem images) + section
+  granularity (QA#7: unused probe functions dropped from images not
+  calling them; bbc.S per-function .section directives). Budget
+  enforcement: link.ld MEMORY region fails the link with exact region
+  + excess bytes (M1 neg: "overflowed by 814 bytes"); runtime = the
+  launcher refusal (LAUNCH2 BIG case).
 
 ## Work items (from §7:188 + feature table)
 
