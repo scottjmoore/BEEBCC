@@ -449,3 +449,37 @@ evidence exists here.
 - Director parallel package: SPEC.md §4 updated with step-3 measured data
   ([M] promotions: helpers, image extents, NMOS scan verdicts, volatile-input
   probe discipline).
+
+---
+
+## 2026-12-16 (00:00–00:40) — Emulator investigation processed; execution re-dispatched
+
+- Emulator (`ses_d83e9574dffey0t93wa1RvIvjF`) reached max steps: investigation
+  + tool-building complete, ZERO emulator runs (honest PLAN §9 reporting —
+  run matrix empty, nothing claimed as passed).
+- Investigation results (source-verified by the agent): TUBE-region log
+  message is NON-FATAL (bbc.c:1118, cap 32; write-source attribution open);
+  beebjit loads classic 102,400 B .ssd (disc_ssd.c); B-Em recognises Acorn
+  DFS 40×10×256 (sdf-geo.c); B-Em MODE 7 capture route = teletext RAM at
+  &3C00/&7C00 (video.c:72/946) + debugger `m` dumps; beebjit `-terminal`
+  routes OSWRCH→stdout via an in-memory os12.rom patch; os12.rom =
+  "OS 1.20" @ 0x2825 — static resolution of the PLAN §2 MOS-version
+  question.
+- Tooling built: `tools/mkssd.py` — classic SSD builder + independent `read`
+  validator; catalogue encoding cross-checked against NAUG/beebasm/mmb_utils.
+- Director spot-verification (2026-12-16): mkssd.py usage/header correct;
+  `dd` on os12.rom confirms "OS 1.20" @ 0x2825 (16,384 B file); beebjit
+  `-terminal`/`-cycles` confirmed in source (main.c:294/253); B-Em headless
+  debugger loop re-run → exit 0; Strata endpoint healthy.
+- FRAMEWORK GAP FIXED (director-owned): the emulator agent's edit permissions
+  lacked tests/** — the cause of last session's fixture write refusals.
+  `.opencode/agents/emulator.md` updated (tests/** allowed; scope line
+  updated).
+- 2026-12-16 — `emulator` RE-DISPATCHED for the execution phase (session
+  `ses_d83b88d8bffeIQVHciFfv1XmSW`): fixtures (control.asm, zp-pattern,
+  zp-wrap, zp-mos) → beebasm+mkssd build + dual verification → beebjit runs
+  (cycles calibration, stream assertion, TUBE attribution) → B-Em runs
+  (teletext-bank capture, return + repeat) → P3 runtime (DFS 0.90, OSBYTE 0)
+  → P4 zp experiment (scenarios A/B, post-exit health) → optional probe
+  verification. Evidence → `artifacts/m0/emulator/`.
+- Committed: `tools/mkssd.py` + agent permission fix + this log.

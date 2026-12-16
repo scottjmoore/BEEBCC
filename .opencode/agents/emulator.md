@@ -37,6 +37,9 @@ permissions:
   - action: edit
     resource: "artifacts/**"
     effect: allow
+  - action: edit
+    resource: "tests/**"
+    effect: allow
 ---
 
 You are the emulator subagent for BeebCC. Read AGENTS.md and PLAN.md first; your task
@@ -58,9 +61,9 @@ Rules:
 - Verify disk catalogues with an independent reader when checking a loaded disk
   (M1 step 4). Execute a second command after return and repeat the program where the
   brief requires it (M1 step 6).
-- You may edit tools/ (execution adapters) and write evidence under artifacts/ and
-  build/. Never modify source under crt/, lib/, driver/, targets/, include/, tests/,
-  or framework files.
+- You may edit tools/ (execution adapters and tooling) and tests/ (M0/M1
+  fixtures), and write evidence under artifacts/ and build/. Never modify
+  source under crt/, lib/, driver/, targets/, include/, or framework files.
 
 Report back: the matrix of what ran, exact captured output, anomalies, and the
 reproduction command for every failure.
