@@ -10,6 +10,10 @@
 # Usage:
 #   m0run.sh RUNDIR TIMEOUT_SECS CWD -- COMMAND [ARGS...]
 #
+# Environment:
+#   M0RUN_EXPECTED  optional expected-result text; recorded verbatim in
+#                   meta.txt (§9 "expected result" field).
+#
 # RUNDIR is created (artifacts/m0/emulator/<run-id> convention). Exit status
 # of this script is the exit status of the recorded command (124 = timeout
 # kill, per GNU timeout).
@@ -46,6 +50,11 @@ done
     echo "# date_start_utc: $(date -u +%FT%TZ)"
     echo "# cwd: '$(shquote "$CWD")'"
     echo "# timeout_s: $TIMEOUT"
+    REV=$(git -C "$(dirname "$0")/.." rev-parse HEAD 2>/dev/null || echo unknown)
+    echo "# source_rev: $REV"
+    if [ -n "${M0RUN_EXPECTED-}" ]; then
+        echo "# expected: $(shquote "$M0RUN_EXPECTED")"
+    fi
     echo "# command:$CMD"
     echo "# env:"
     env | grep -E '^(SDL_VIDEODRIVER|SDL_AUDIODRIVER|DISPLAY|TERM|LANG)=' | sed 's/^/#   /'

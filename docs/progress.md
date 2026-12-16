@@ -801,3 +801,55 @@ QA independent verification (source rev d734e17, clean tree):
   by MY test-invocation quoting (argument concatenation mangled), not a
   tool regression; the execution path (line 42) was untouched by the
   edits. Clean re-tests (smoke2/3, variable-built args) pass.
+
+---
+
+## 2026-12-16 — QA#2 processed: M1 audit PASS (items 3–8); D1/D2/D3 dispositioned; QA#3 dispatched
+
+QA#2 (independent M1 audit + clean-checkout attempt) verdict: **items 3,
+4, 5, 6, 7 + record-keeping + docs-consistency PASS; item 8 PASS for
+build/report/determinism, PARTIAL for emulator-run reproduction (D2)**.
+Highlights: startup-proof binary-level verification (same-location
+check/sentinel, FAIL branch reachable, .bss NOLOAD across all 3 levels);
+NMOS methodology audit (data exclusion verified empirically); zp/heap
+independent re-checks (all 6 images); fresh run-neg re-run PASS; decimal
+chain re-verified on fresh build+run; clone bootstrap exit 0 (~4 min,
+all deps pinned); **6 images + O0 SSDs byte-identical repo vs fresh
+clone (§12 determinism)**.
+
+- **D1 (MEDIUM) — disclosed, enhancement queued M3**: startup-fixture
+  init-object checks constant-fold at -O2/-Os (QA binary-level proof;
+  director spot-confirmed: O2 .data size 0) → init-value verification
+  effective at -O0 only; BSS+chain+completion hold at all levels; ×2
+  double-invocation record is -O0-only. Disclosure added to startup.c
+  header + acceptance-map item 3. PLAN item 3 is satisfied by the -O0
+  proof (item 1 requires completion at all levels — met separately).
+  Non-foldable variant (volatile/external oracle) → M3 test
+  consolidation.
+- **D2 (MEDIUM) — FIXED**: tools/bootstrap-emulators.sh (versioned
+  beebjit acquisition: pinned clone at tag v0.9.8/0921edac…, embedded
+  relaxed gcc command — upstream script minus -Werror +
+  -Wno-unknown-warning-option; B-Em/beebasm = documented LOCAL
+  prerequisites with recorded revs) + pins.md emulator section.
+  **Fresh-build reproduction: exit 0, binary sha256 IDENTICAL to the
+  reference (12ddf575…, 705,536 B, "beebjit 0.9.8")** — full
+  determinism proof on this host. --check mode verified against the
+  existing build (PASS). Item 8's emulator-run reproduction gap closed
+  for beebjit; B-Em remains a local prerequisite by necessity (unpushed
+  rev, caveat in 0001).
+- **D3 (LOW) — partially fixed, rest disclosed**: m0run.sh now records
+  `source_rev` (git HEAD) + optional `M0RUN_EXPECTED` (§9 fields;
+  smoke-verified). Traces not retained per-run (maps+listings retained
+  ×6) — PARTIAL, disclosed in map. Relative-vs-absolute cwd inconsistency
+  noted (both reproducible). Historical metas keep the old form.
+- **Re-verification after the crt0 platform change** (deferred earlier):
+  run-m1.sh exit 0 ("all builds verified; startup chain OK; NMOS scans
+  clean; discs built + dual-verified") + run-neg.sh exit 0 (PASS) —
+  comment-only change confirmed non-drifting.
+- **QA#3 dispatched** (B-Em matrix evidence audit — verdict file claims
+  vs raw evidence, reproduce.sh re-run, disc-copy identity, failure
+  preservation, return-detection logic review; item 6 of the map).
+- M1 close status: items 1–7 + record-keeping evidenced; item 8 build/
+  report/determinism done + D2 remediated; awaiting QA#3 for the B-Em
+  audit, then M1 closes and M2 dispatches (skeleton:
+  /tmp/opencode/beebcc-check/m2-plan-draft.md).

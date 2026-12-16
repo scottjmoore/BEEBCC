@@ -81,3 +81,29 @@ All probes passed 2026-12-15 (full raw output: `artifacts/m0/toolchain.txt`,
 `-O0/-O2/-Os` with `-fno-lto`, `_Static_assert` width checks (8/16/32/64-bit
 ints, 16-bit pointers/size_t), `<stdint.h>`/`<stddef.h>` reachable, full link
 of a trivial `main` to a sim-platform image. No emulator runs (out of scope).
+
+## Emulator prerequisites (versioned acquisition — QA#2 D2 fix)
+
+The emulator half of the test report must be reproducible from versioned
+dependencies (PLAN §3/§12):
+
+- **beebjit (primary)** — pinned-source build via
+  `tools/bootstrap-emulators.sh`: repo `github.com/scarybeasts/beebjit`
+  (NOT hoglet67 — M0 inventory correction), tag `v0.9.8` = commit
+  `0921edac44e45a35b04324c7c00d83bf26864da3`. Reference binary sha256
+  `12ddf575b880779fbd6082446ba6acfb0218165b6f7a0c3f232c14e19037d29a`
+  (705,536 B, "beebjit 0.9.8") — informational; the SOURCE pin is
+  authoritative (binary bytes can vary with the host toolchain). The
+  gcc-16 build deviation (upstream script minus `-Werror` and
+  `-Wno-unknown-warning-option`; sources untouched) is documented in the
+  script header + `artifacts/m0/beebjit-build.txt` (gitignored).
+  `--check` verifies an existing build. Licence NOASSERTION: local test
+  prerequisite only — never bundled/distributed.
+- **B-Em (secondary)** — LOCAL prerequisite: `github.com/stardot/b-em`
+  rev `fb059ceb5f054e863d3e2f554572e3a8e6bc7f5f` — a LOCAL unpushed
+  commit (caveat in 0001): cannot be pinned to a public fetch. Headless
+  recipe: `docs/hardware/bem-headless.md`. ROMs (os12/dfs09/basic2)
+  never bundled; hashes in `docs/hardware/m0-inventory.md`.
+- **beebasm** — LOCAL prerequisite: `github.com/stardot/beebasm` rev
+  `92fff61ef1a2db3b804e2e53fbbc7f49c9ef0b3f` (M0 asm fixtures only;
+  M1+ runners do not use it).

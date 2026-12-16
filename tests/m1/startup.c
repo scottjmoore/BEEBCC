@@ -17,6 +17,15 @@
  * (Initialised objects are reloaded from disc each invocation, so they are
  * fresh by construction; BSS is the cross-invocation-sensitive region.)
  *
+ * Optimisation-level disclosure (QA#2 D1, 2026-12-16): at -O2/-Os the
+ * initialised-object checks (a) are constant-folded away by the compiler
+ * (e.g. the O2 image's .data size is 0; no object bytes in rodata) —
+ * runtime init-value verification is therefore effective at -O0 only.
+ * The BSS check (b), startup chain, and clean completion hold at all
+ * three levels; the ×2 double-invocation record exists at -O0 (typed
+ * repeat). A non-foldable variant (volatile reads / external oracle) is
+ * queued for the M3 test consolidation.
+ *
  * Stream: one line — "STARTUP OK" or "STARTUP FAIL:<tags>" — then osnewl().
  * Clean RTS return via __exit_return (the documented M1 entry/return path).
  */
