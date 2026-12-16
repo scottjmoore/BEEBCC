@@ -22,11 +22,13 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
 
 ## Hard rules
 
-1. **One sub-agent at a time.** Launch a single sub-agent; while it runs, the
+1. **At most two sub-agents, disjoint trees only.** The director may run up
+   to two sub-agents concurrently (owner policy change, 2026-12-16), and
+   only when their editable trees are disjoint (e.g. `emulator` writing
+   `artifacts/…` evidence alongside read-only `qa`). While they run, the
    director keeps working (see "Director utilisation") — never idle between
-   dispatches. Launch the next only after the previous report is processed.
-   Never have two sub-agents active concurrently. Sub-agents cannot spawn
-   sub-agents (enforced by permissions).
+   dispatches. Process each report before launching further work. Sub-agents
+   cannot spawn sub-agents (enforced by permissions).
 2. **Model policy.** All sub-agent work runs on the Strata model above. Never
    override a sub-agent's model, and never launch a built-in agent (`general`,
    `explore`) that would inherit the main session's model. Never invoke Ollama
@@ -87,8 +89,9 @@ Hard constraints on parallel work:
   sub-agent's editable trees while it runs (e.g. never touch targets/,
   toolchain/, build/, artifacts/ while `implementer` is active). Needed
   changes there are queued for after the sub-agent completes.
-- **No second sub-agent.** Hard rule 1 still applies: parallelism means
-  director + one sub-agent, never two sub-agents.
+- **Two-sub-agent ceiling.** Hard rule 1 still applies: at most two
+  sub-agents concurrent, only with disjoint editable trees; the director
+  keeps working alongside them.
 - **Prompt turnover.** When a sub-agent report lands: spot-verify, record in
   `docs/progress.md`, commit evidence, dispatch the next sub-agent — no gap
   between completion and the next dispatch.
