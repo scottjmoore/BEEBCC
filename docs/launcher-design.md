@@ -1,11 +1,14 @@
-# Launcher design — runtime load boundary checks (refined, director 2026-12-16)
+# Launcher design — runtime load boundary checks (IMPLEMENTED)
 
-Status: **DESIGN — implementation QUEUED** (launcher dispatch, sequenced
-after IMPL#5c file-bindings + EMU#3 escape-feasibility). Source design:
-`artifacts/m1/neg-contract-drafts.txt` PART 3 (M1 draft); this document
-refines it with the measured values and landed facts below. Contract:
-PLAN §6:151 (runtime half) + SPEC.md §6 (published preconditions; the M1
-"declared runtime gap" closes when the launcher exists).
+Status: **IMPLEMENTED + FORMALIZED (LAUNCH/LAUNCH2, 2026-12-16)** —
+`tools/launcher/` + `tests/launcher/`; formal evidence
+`artifacts/launcher/launcher-summary-3.txt` (PASS exit 0, both
+emulators). Open decisions below all RESOLVED (see resolution notes).
+Source design: `artifacts/m1/neg-contract-drafts.txt` PART 3 (M1
+draft); this document refined it with the measured values and landed
+facts below. Contract: PLAN §6:151 (runtime half) + SPEC.md §6
+(published preconditions; the M1 "declared runtime gap" is CLOSED —
+SPEC §6 updated).
 
 ## Goal
 
@@ -68,29 +71,36 @@ return nonzero. EVERY check runs before any payload write.
   precondition of the launcher itself (same pattern as PART 1, one
   level up).
 
-## Open design decisions (for the launcher dispatch)
+## Open design decisions — ALL RESOLVED (LAUNCH/LAUNCH2, 2026-12-16)
 
-1. **Load trigger**: (a) `*LOAD` via OSCLI — available now (IMPL#4) but
-   with caveats: caller-supplied CR, flags undefined after return, only
-   known-returning commands proven (`*LOAD` return behaviour on DFS 0.9
-   UNTESTED); (b) OSFILE load path — lands with IMPL#5c (prefer, with
-   the BRK findings from IMPL#5b's probe); (c) DFS loader mechanics
-   directly. Decision after 5c.
-2. **Payload length source**: (a) manifest-baked constant (launcher
-   generated from the same manifest as the payload — per-target build
-   step; mismatch vs the disc-directory length is itself a refusal
-   condition, checkable via DFS `*INFO`/catalog); (b) payload image
-   header (new image-format element — heavier); (c) disc-directory
-   read at runtime. Preference: (a) + directory cross-check.
-3. **Mode establishment**: verify-only (boot chain already established
-   MODE 7 — the M1 route) vs establish-via-OSCLI (`*MODE 7` — return
-   behaviour untested, IMPL#4 note). Preference: verify + refuse on
-   mismatch; OSCLI-establish as documented fallback.
-4. **Escape handling**: §7 requires Escape coverage for interactive
-   paths; EMU#3 source verdict: B-Em keyboard injection is FEASIBLE
-   via xdotool synthetic X11 events (no headless interface exists;
-   experiment execution = EMU#3b, in flight). Launcher escape-test
-   design waits for EMU#3b's proven recipe.
+1. **Load trigger = OSFILE op-255** (CONFIRMED by 5c2: load round-trip
+   R=01 via the load-address field; LD0 pattern from committed
+   evidence). NOT OSCLI *LOAD (return behaviour untested). op-255-
+   MISSING remains UNMEASURED (D6) — the design never relies on it
+   (presence is checked via op-5 FIRST).
+2. **Payload length = manifest-baked constant + cross-check SHIPPED**
+   — better route than the *INFO probe: **op-5 catalogue probe BEFORE
+   the load** (measured C5E existing → A=01 + length at blk+10..+11
+   LE; C5M missing → plain A=00 — in-block data, not stream; *INFO
+   observability probe skipped as unnecessary; director-endorsed
+   deviation). Mismatch vs the directory = refusal.
+3. **Mode establishment = verify + refuse on mismatch** (measurable
+   form: &84 current HIMEM == &85(mode 7) boundary AND &84 != &8000
+   shadow). OSCLI-establish = documented fallback only.
+4. **Escape = DOCUMENTED GAP** (EMU#3b verdict FINAL: synthetic X
+   events dead in this harness — keys+mouse+F10, both routes,
+   rootless Xwayland; real X session/hardware needed; the B-Em harness
+   is parameterised for a future positive control).
+5. **Placement = base &6400, extent [&6400, &7C00) = 6144 B**
+   (measurement-driven: the -O0 footprint 5606 B overflows a &7000/
+   3072-B extent; 538 B margin; max legitimate payload interval
+   [&1900, &6400) = 0x4B00 = 19,200 B). Transfer = JSR-via-trampoline
+   (portable C — no inline-asm exit machinery; observable round trip
+   PAYLOAD-DONE → BEEBCC DONE; launcher-RAM-survival precondition
+   enforced by the extent check). Runtime oversized case = synthetic
+   padded file (the real payload_big.c correctly FAILS at link — M1
+   build-time refusal re-confirmed; the runtime half is tested
+   independently of the build-time half).
 
 ## Test scope (M2, both emulators)
 

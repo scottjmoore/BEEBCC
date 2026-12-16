@@ -146,22 +146,27 @@ wrk() {   # wrk ELF SYMBOL COUNT — first COUNT instructions of a symbol
 
 # Section-extent helper: max end address of the ram sections + placement.
 # Usage: extent_info ELF -> prints "TEXT_ADDR MAX_END" (hex, no 0x).
+# LAUNCH2 fix (formal run 1): the parser must consume llvm-readelf -S TEXT
+# output — run 1 decoded the raw ELF BYTES with a readelf-style regex, which
+# never matches (fail-OPEN: .text at 0x0000, bogus extent PASS). Readelf
+# output via pipe; a readelf failure now yields 0000 0000 = fail-closed.
 extent_info() {
-    python3 - "$1" <<'PYEOF'
+    "$RE" -S "$1" 2>/dev/null | python3 -c '
 import re, sys
-out = open(sys.argv[1], 'rb').read().decode('utf-8', 'replace')
+out = sys.stdin.read()
 text_addr = None
 max_end = 0
-pat = re.compile(r'\[\s*\d+\]\s+(\.\S+)\s+(\S+)\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)')
+pat = re.compile(r"\[\s*\d+\]\s+(\.\S+)\s+(\S+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)")
 for m in pat.finditer(out):
-    name, typ, addr, off, size = m.group(1), m.group(2), int(m.group(3), 16), int(m.group(4), 16), int(m.group(5), 16)
-    if name == '.text':
+    name, typ = m.group(1), m.group(2)
+    addr, size = int(m.group(3), 16), int(m.group(5), 16)
+    if name == ".text":
         text_addr = addr
-    if name in ('.text', '.rodata', '.data', '.bss', '.noinit') and typ in ('PROGBITS', 'NOBITS'):
+    if name in (".text", ".rodata", ".data", ".bss", ".noinit") and typ in ("PROGBITS", "NOBITS"):
         if addr >= 0x1000:            # skip zp (addr 0x90) and header noise
             max_end = max(max_end, addr + size)
-print('%04x %04x' % (text_addr or 0, max_end))
-PYEOF
+print("%04x %04x" % (text_addr or 0, max_end))
+'
 }
 
 # zp profile checks — sets ZP_OK (1/0), prints sizes.
@@ -228,24 +233,30 @@ case_rid() {
 # ---- build helpers ------------------------------------------------------------
 # build_payload PROG CFILE — payload through the NORMAL driver (platform
 # link.ld, load/exec &1900 — the payload contract). Sets IMG, ELF.
+# LAUNCH2 fix (formal run 1): canonical file names payload_<lc>.{s,o,img,map}
+# (lc = lowercased PROG). Run 1 wrote $PROG.img while gen_case expected
+# payload_$PROG.img and payload_path/synth_oversized expected payload_<lc>.img
+# — three conventions, zero consumers found (smoke was manual commands; the
+# runner was never run end-to-end until LAUNCH2).
 build_payload() {   # build_payload PROG CFILE
     bprog=$1; bcfile=$2
+    blc=$(printf '%s' "$bprog" | tr 'A-Z' 'a-z')
     bd="$OUT/$bprog"
     mkdir -p "$bd"
-    if ! "$CC" "-O0" -fno-lto -S "$bcfile" -o "$bd/$bprog.s" >> "$bd/build.txt" 2>&1; then
+    if ! "$CC" "-O0" -fno-lto -S "$bcfile" -o "$bd/payload_$blc.s" >> "$bd/build.txt" 2>&1; then
         note "FAIL: $bprog asm listing"; IMG=""; return
     fi
-    if ! "$CC" "-O0" -fno-lto -c "$bcfile" -o "$bd/$bprog.o" >> "$bd/build.txt" 2>&1; then
+    if ! "$CC" "-O0" -fno-lto -c "$bcfile" -o "$bd/payload_$blc.o" >> "$bd/build.txt" 2>&1; then
         note "FAIL: $bprog compile"; IMG=""; return
     fi
-    if ! "$CC" "-O0" "$bd/$bprog.o" -o "$bd/$bprog.img" \
-            -Wl,-Map="$bd/$bprog.map" >> "$bd/build.txt" 2>&1; then
+    if ! "$CC" "-O0" "$bd/payload_$blc.o" -o "$bd/payload_$blc.img" \
+            -Wl,-Map="$bd/payload_$blc.map" >> "$bd/build.txt" 2>&1; then
         note "FAIL: $bprog link"; IMG=""; return
     fi
-    IMG="$bd/$bprog.img"
-    ELF="$bd/$bprog.img.elf"
+    IMG="$bd/payload_$blc.img"
+    ELF="$bd/payload_$blc.img.elf"
     {
-        echo "-- $bprog payload: image_bytes=$(stat -c %s "$bd/$bprog.img") disc_sha256=$(sha256sum "$bd/$bprog.img" | cut -d' ' -f1)"
+        echo "-- $bprog payload: image_bytes=$(stat -c %s "$bd/payload_$blc.img") disc_sha256=$(sha256sum "$bd/payload_$blc.img" | cut -d' ' -f1)"
         echo "-- zp region sizes (must be 0): $(zp_check "$ELF")"
     } >> "$SUM"
 }
@@ -292,12 +303,18 @@ gen_case() {   # gen_case CASE
     case "$gc" in
         MIS) gargs="--payload-len 845" ;;   # baked length irrelevant (presence check fires first)
         BIG) gargs="--payload-img $gd/payload_big_syn.img" ;;
-        *)   gargs="--payload-img $OUT/$gc/payload_$gc.img" ;;
+        # LAUNCH2 fix: canonical payload_<lc>.img via payload_path (run 1
+        # expected payload_$PROG.img — a name nothing ever produced).
+        *)   gargs="--payload-img $(payload_path "$gc")" ;;
     esac
     # shellcheck disable=SC2086
-    if ! sh "$ROOT/tools/launcher/gen-launcher.sh" --manifest "$ROOT/targets/model-b/manifest.txt" \
-            $gargs --name "$gname" --outdir "$gd" --case "$gc" > "$gd/gen.txt" 2>&1; then
-        note "FAIL: gen_case $gc (generator rc=$?; see $gd/gen.txt)"
+    sh "$ROOT/tools/launcher/gen-launcher.sh" --manifest "$ROOT/targets/model-b/manifest.txt" \
+        $gargs --name "$gname" --outdir "$gd" --case "$gc" > "$gd/gen.txt" 2>&1
+    grc=$?
+    # LAUNCH2 fix: capture the generator's REAL exit status (run 1 read $?
+    # AFTER `if !` — always 0, misleading FAIL lines).
+    if [ "$grc" -ne 0 ]; then
+        note "FAIL: gen_case $gc (generator rc=$grc; see $gd/gen.txt)"
         sed 's/^/   /' "$gd/gen.txt" >> "$SUM"
         fail=1
         return
@@ -697,8 +714,36 @@ run_bem_case() {   # run_bem_case CASE RID_BASE DISK MARKER_SYM EXPECTED TOKENS.
         fi
     done
     [ "$BEM_RC" -ne 0 ] && return
-    # stream verification (debugger dump reassembly; MODE 7 mask 0x7F)
-    if python3 "$ROOT/tools/streamcheck.py" bem "$EV/$brid/stdout.txt" --mask 0x7F "$@" > "$EV/$brid/streamcheck.txt" 2>&1; then
+    # stream verification (debugger dump reassembly; MODE 7 mask 0x7F).
+    # LAUNCH2 run-2 verdict: streamcheck.py's parse_bem_dump regex BLEEDS
+    # into the ASCII column when it starts with hex characters (every
+    # "BEEBCC ..." display line): pairs BE/EB/CC consume without spaces,
+    # split() yields 'BEEBCC' (6 chars), int() > 255 -> ValueError crash.
+    # streamcheck.py is an EXISTING tools/ file — outside LAUNCH2's trees
+    # (not editable here; defect recorded for the director). In-tree fix:
+    # strict 16-pair assertion copy (the runner's established filtered-
+    # assertion pattern — beebjit host-log interleaving handled the same
+    # way); the RAW stdout.txt remains the recorded evidence. Note: the
+    # first dump line (&7C00) is lost regardless — glued to the
+    # break-disassembly line (M1 caveat); the reassembly base shifts to
+    # &7C10; every launcher token starts >= &7C28 (verified in the run-2
+    # captures), so assertions are unaffected.
+    bam="$EV/$brid/bem-assert.txt"
+    bam_note=$(python3 - "$EV/$brid/stdout.txt" "$bam" <<'PYEOF'
+import re, sys
+src, dst = sys.argv[1], sys.argv[2]
+pat = re.compile(rb"^([0-9A-Fa-f]{4}) : ((?:[0-9A-Fa-f]{2} ){15}[0-9A-Fa-f]{2})")
+out = []
+for line in open(src, 'rb').read().splitlines():
+    m = pat.match(line)
+    if m:
+        out.append(m.group(1) + b" : " + m.group(2))
+open(dst, 'wb').write(b"\n".join(out) + (b"\n" if out else b""))
+print(f"bem-assert: {len(out)} strict dump lines kept (16 bytes each)")
+PYEOF
+)
+    note "   $bc assertion basis: $bam_note — $bam (strict 16-pair filter; raw stdout.txt kept; streamcheck.py ASCII-column defect = run-2 finding, director-recorded)"
+    if python3 "$ROOT/tools/streamcheck.py" bem "$bam" --mask 0x7F "$@" > "$EV/$brid/streamcheck.txt" 2>&1; then
         note "PASS E: $bc B-Em stream assertions ($*)"
     else
         note "FAIL E: $bc B-Em stream assertions:"
@@ -708,16 +753,27 @@ run_bem_case() {   # run_bem_case CASE RID_BASE DISK MARKER_SYM EXPECTED TOKENS.
 }
 
 if [ "$bem_available" -eq 1 ]; then
-    bem_cfg_verify "before"
-    # E-OK: passing case — marker lnch_done_dump (all pass-path output emitted)
-    RUN_EXPECTED="B-Em passing case: !Boot chain (*BASIC/MODE 7/*RUN LAUNCH) -> launcher checks pass -> payload runs -> clean return; stream tokens via MODE 7 display-RAM dumps; exit 0 expected" \
-    run_bem_case OK bem-lnc-ok "$(case_disc OK)" lnch_done_dump \
-        "BEEBCC LAUNCH v1" "BEEBCC LOAD OK" "BEEBCC LOADED" "PAYLOAD-RUN S=37" "PAYLOAD-DONE" "BEEBCC DONE"
-    # E-BIG: refusal case — marker lnch_refused_dump (diagnostic fully emitted)
-    RUN_EXPECTED="B-Em refusal case: oversized payload refused before any write — 'BEEBCC LOAD REFUSED: exceeds HIMEM' in the MODE 7 display-RAM dumps; payload tokens absent; exit 0 expected" \
-    run_bem_case BIG bem-lnc-big "$(case_disc BIG)" lnch_refused_dump \
-        "BEEBCC LOAD REFUSED: exceeds HIMEM"
-    bem_cfg_verify "after"
+    # cfg-verify GUARD (LAUNCH2 defect 2): runs proceed ONLY if the "before"
+    # verify passes (model=3 + vdfsenable=false, or successfully restored).
+    # A failed verify skips the runs and records them honestly (not passes).
+    if bem_cfg_verify "before"; then
+        # E-OK: passing case — marker lnch_done_dump (all pass-path output
+        # emitted). LAUNCH2 defect 1 fix: EXPECTED is the 5th POSITIONAL
+        # argument of run_bem_case (line ~663); the old RUN_EXPECTED env-prefix
+        # form landed the first TOKEN in the EXPECTED slot and dropped it.
+        run_bem_case OK bem-lnc-ok "$(case_disc OK)" lnch_done_dump \
+            "B-Em passing case: !Boot chain (*BASIC/MODE 7/*RUN LAUNCH) -> launcher checks pass -> payload runs -> clean return; stream tokens via MODE 7 display-RAM dumps; exit 0 expected" \
+            "BEEBCC LAUNCH v1" "BEEBCC LOAD OK" "BEEBCC LOADED" "PAYLOAD-RUN S=37" "PAYLOAD-DONE" "BEEBCC DONE"
+        # E-BIG: refusal case — marker lnch_refused_dump (diagnostic fully
+        # emitted). Same positional-EXPECTED form.
+        run_bem_case BIG bem-lnc-big "$(case_disc BIG)" lnch_refused_dump \
+            "B-Em refusal case: oversized payload refused before any write - 'BEEBCC LOAD REFUSED: exceeds HIMEM' in the MODE 7 display-RAM dumps; payload tokens absent; exit 0 expected" \
+            "BEEBCC LOAD REFUSED: exceeds HIMEM"
+        bem_cfg_verify "after"
+    else
+        note "UNAVAILABLE E: cfg verify 'before' FAILED — B-Em runs NOT performed (not passes; §9)"
+        unavail=1
+    fi
 fi
 
 # ==============================================================================

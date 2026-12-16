@@ -1721,3 +1721,71 @@ clone (§12 determinism)**.
 - Dispatched: **LAUNCH2 (Basalt — CLOSE holds Strata; GPU 1+1,
   trees disjoint: launcher trees vs tests/m2/)**. Brief:
   /tmp/opencode/beebcc-check/launch2-brief.md.
+
+---
+
+## 2026-12-16 — LAUNCH2 processed: launcher FORMALIZED — §6 gap CLOSED, ABI §4 launcher row PROMOTED; D-7 streamcheck root-fixed (director)
+
+- LAUNCH2 (Basalt) — **COMPLETE (P1/P2/P3)**: formal evidence run 3 =
+  **PASS exit 0** (`artifacts/launcher/launcher-summary-3.txt`). All
+  three claimed defects fixed + verified (section-E positional
+  EXPECTED; cfg-verify guard — failure branch implemented but
+  UNEXERCISED, disclosed; chmod 755 mode-only diff). **Four more
+  defects the formal run itself exposed** (the payoff of running the
+  runner end-to-end — runs 1-2 preserved as FAIL records): D-4
+  payload naming (3 conventions → 1 canonical); **D-5 fail-OPEN extent
+  decoder** (raw-ELF regex never matched → bogus extent PASS; fixed
+  readelf-based, fails closed); D-6 `$?`-after-`if` always-0 rc;
+  **D-7 streamcheck.py ASCII-column bleed** (existing tools/ file —
+  LAUNCH2 correctly did NOT edit; in-tree assertion-copy workaround,
+  raw kept).
+- **Zero smoke-claim disagreements**: every LAUNCH smoke claim
+  re-demonstrated formally. beebjit: OK full pass stream (byte-exact
+  counts; on-target OSHWM=1900 HIMEM=7C00 MODE=7C00) + BIG "exceeds
+  HIMEM" / MID "launcher extent" / MIS "file missing" refusals
+  (payload never written — no load tokens, load trigger never
+  reached); all exit 0, 0 ASLR bails, DFS hash per run. B-Em: OK+BIG
+  exit 0 (responder-check "format Acorn DFS" ×2; cfg verified
+  before/after; markers + break-at-marker/dump/bclear/q flow;
+  streamcheck OK 6/6 tokens + refusal diagnostic @184). Static
+  asserts: NMOS/zp clean ×6 images; payload_big REFUSED at link (lld
+  region report — M1 build-time rule re-confirmed); extent
+  0x6400→0x79e6/0x79e8 (margins 536-538 B); determinism (LNCMIS1.ssd
+  sha256 identical runs 1-3; launcher image hashes identical runs
+  2-3). 14 run dirs banked; LAUNCH2-RUN-HISTORY.txt ledger.
+- **Director integration (this commit)**:
+  - **D-7 ROOT FIX (tools/streamcheck.py — director tree)**: byte
+    column bounded to EXACTLY 16 whitespace-separated pairs
+    (`(?:[0-9A-Fa-f]{2}\s+){15}...`) — zero-space ASCII bleed
+    ("BEEBCC" all-hex) impossible; docstring records mechanism +
+    source. VERIFIED: crash reproduced pre-fix at the recorded line
+    (ValueError, summary-2 traceback); post-fix both crashing
+    captures parse (1008 B, base &7C10) with offsets matching
+    LAUNCH2's assertion-copy EXACTLY (24/184/281/293; BIG @184) —
+    raw evidence now works directly (the point of the fix); M1
+    compat verified (bem-m1-hello-O0: 2016 B, HELLO @542, PASS).
+  - **SPEC §6**: declared gap → **CLOSED** statement (LAUNCH2 report
+    text integrated: both-emulator verification, footprint numbers,
+    bootstrap caveat preconditions, escape gap).
+  - **ABI.md §4**: launcher row **PROMOTED [P runtime] → [M runtime]**
+    (measured contract: check order, refusal semantics, trampoline +
+    observable round trip, crt0 exit only, evidence dirs);
+    m2-abi-promotion.md group D → INTEGRATED; acceptance-map residual
+    [P] list updated (launcher removed) + stale EMU#2 note corrected
+    (vdfs RESOLVED — gate proven both directions).
+  - **docs/launcher-design.md**: status → IMPLEMENTED; all 4 open
+    decisions + placement recorded RESOLVED (op-255 trigger; op-5
+    cross-check shipped — better measured route than the *INFO probe;
+    verify+refuse; escape gap; &6400/6144-B/trampoline/synthetic-case).
+- Exit/BRK handoff note banked (LAUNCH2 §7): the launcher adds NO exit
+  machinery; refusal returns nonzero C via main (MOS ignores A per
+  manifest); pass path = crt0 __exit_return (measured round trip);
+  NO BRK handler installed; op-5-probe-first avoids load-path BRK
+  reliance — the exit/BRK dispatch treats the refusal shape as a
+  measured data point.
+- Open carried: op-255-missing UNMEASURED (D6 — never relied on);
+  escape gap documented; BYTEV limitation; beebjit-version-in-meta
+  convention question (CLOSE D3 covers the runner side).
+- **Uncommitted at run time**: run-3 metas record tree-dirty
+  (LAUNCH2 fixes) — this commit lands them; evidence tied via
+  recorded hashes + LAUNCH2-RUN-HISTORY.txt.

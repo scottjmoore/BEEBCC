@@ -67,11 +67,11 @@ direction/alignment. Table below kept as the probe→row record:
 | SPEC §5 bindings all [P] | OSBYTE lands with IMPL#3; OSRDCH/OSWORD/OSCLI/OSFILE/OSGBPB here — register results, carry, control blocks, Escape, file errors, cleanup (PLAN §7 checklist item) |
 | ABI §3 inline-assembly clobber documentation | rides with bindings or runtime-core dispatch |
 
-## D. QUEUED — launcher dispatch (dependency: IMPL#3's OSBYTE measurements)
+## D. INTEGRATED (was: QUEUED — launcher dispatch) — promoted 2026-12-16
 
 | Row | Notes |
 |---|---|
-| ABI §4 runtime launcher | `[P runtime, M2]`; design recorded (`artifacts/m1/neg-contract-drafts.txt` PART 3: OSBYTE &83/&84/&85 checks, 4-condition refusal rule, refuse-and-load-nothing); tests must include ≥1 refusal case |
+| ABI §4 runtime launcher | **PROMOTED [P runtime, M2] → [M runtime]** (LAUNCH/LAUNCH2): contract MEASURED on target — check order OSHWM(>=, equality holds at &1900) → mode verify (&84==&85(mode 7), shadow &8000 refused) → HIMEM bound → excl intervals + own extent → op-5 presence/length cross-check; refusal = diagnostic + load NOTHING (proven, 3 cases, both emulators) + nonzero C return; JSR-via-trampoline transfer with observable round trip; crt0 exit only. Design: `artifacts/m1/neg-contract-drafts.txt` PART 3 → refined `docs/launcher-design.md` → implemented `tools/launcher/`. Evidence: `artifacts/launcher/launcher-summary-3.txt` (PASS exit 0) + run dirs. ≥1 refusal case: REQUIRED + DELIVERED (BIG/MID/MIS). |
 
 ## E. QUEUED — exit/BRK dispatch
 

@@ -32,9 +32,18 @@ import sys
 
 
 def parse_bem_dump(text):
-    """Reassemble bytes from B-Em debugger dump lines, in address order."""
+    """Reassemble bytes from B-Em debugger dump lines, in address order.
+
+    Byte-column bound (LAUNCH2 D-7 root fix, 2026-12-16): B-Em dumps are
+    fixed 16 bytes/line (16x16, bem-headless.md item 9); the byte column
+    is matched as EXACTLY 16 whitespace-separated pairs. The old greedy
+    ``(?:[0-9A-Fa-f]{2}\\s*)+`` bled into the ASCII column when it started
+    with hex chars (e.g. "BEEBCC" — all hex; \\s* matched empty between
+    BE/EB/CC), yielding a 6-char token -> int() > 255 -> ValueError.
+    Requiring \\s+ BETWEEN pairs (max 15 separators) makes zero-space bleed
+    impossible while tolerating the observed single/wide spacing."""
     chunks = []
-    pattern = re.compile(r"^([0-9A-Fa-f]{4,6}) :\s*((?:[0-9A-Fa-f]{2}\s*)+)")
+    pattern = re.compile(r"^([0-9A-Fa-f]{4,6}) :\s*((?:[0-9A-Fa-f]{2}\s+){15}[0-9A-Fa-f]{2})")
     for line in text.splitlines():
         m = pattern.match(line)
         if not m:

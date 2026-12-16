@@ -203,12 +203,28 @@ preconditions"):
    section D; SDK `libc.a` contains `malloc.cc` but it is never pulled).
 10. Tube: disabled.
 
-**Declared gap (M1)**: launching OUTSIDE these preconditions is outside the
-contract. Incompatible memory configurations are refused at BUILD time
-(linker region/extent checks — `run-neg.sh` A/B/C, lld reports quoted in
-`artifacts/m1/neg-*`); there is NO runtime check refusing an incompatible
-LOAD until the M2 launcher exists (design: OSBYTE &83/&84/&85 checks,
-refusal rule — ABI.md §4). [M build-time] / [P runtime, M2]
+**Runtime gap CLOSED (M2/LAUNCH2, 2026-12-16)**: the M2 runtime
+load-boundary gap (declared [P runtime] at M1 close) is CLOSED for the
+model-b baseline. The runtime half (**tools/launcher/** — OSHWM `>=` /
+mode-verify &84==&85(mode 7) + shadow-refusal / HIMEM-bound / excl-
+intervals + launcher-extent checks + op-5 presence-length cross-check
++ op-255 load trigger + JSR-via-trampoline transfer) is implemented and
+**formally verified on BOTH emulators**: beebjit 4 cases (OK full pass
+stream + BIG "exceeds HIMEM" / MID "launcher extent" / MIS "file
+missing" refusals — payload never written, no load tokens in any
+refusal) + B-Em 2 cases (OK/BIG via MODE 7 display-RAM dumps).
+Evidence: `artifacts/launcher/launcher-summary-3.txt` (RUNNER VERDICT:
+PASS exit 0) + run dirs; build-time half re-confirmed (run 3: lld
+region report refuses the oversized payload). Declared extent
+[&6400, &7C00) = 6144 B; measured end-to-end 5606-5608 B incl. the
+2 KiB software stack (margin 536-538 B); max legitimate payload
+interval [&1900, &6400) = 0x4B00 = 19,200 B. Bootstrap caveat: the
+launcher's base (&6400) is fixed by the boot chain — three
+preconditions (disc directory records LAUNCH at &6400; boot chain
+establishes MODE 7 — the launcher VERIFIES and refuses on mismatch;
+outer authority owns the launcher's own placement). Escape/interactive
+path = documented gap (EMU#3b: synthetic X events dead in this
+harness). [M build-time] / [M runtime]
 
 ## 7. Assembly interoperability
 

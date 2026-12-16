@@ -168,15 +168,25 @@ text.
   OSWRCH CR+LF shows CR LF. On B-Em teletext captures the newline control
   bytes do not render as characters — the osnewl call count is the evidence
   there. [M observation]
-- Runtime load boundary checks (§6:151): **M1 has no runtime launcher** —
-  incompatible memory CONFIGURATIONS are refused at BUILD time (linker
-  region/extent checks: `tests/m1/run-neg.sh` sections A/B/C, lld reports
-  quoted) and the load preconditions are published (SPEC.md §6). Declared
-  gap: no runtime refusal of an incompatible LOAD until the M2 launcher
-  exists (design recorded: OSBYTE &83/&84/&85 boundary checks, refusal rule,
-  launcher footprint + bootstrap caveats — M1 implementer draft,
-  `artifacts/m1/neg-contract-drafts.txt` PART 3). [M build-time] / [P
-  runtime, M2]
+- Runtime load boundary checks (§6:151): **LANDED + MEASURED (M2
+  LAUNCH/LAUNCH2, 2026-12-16)** — the runtime launcher (tools/
+  launcher/) implements the §6:151 runtime half; check order OSHWM
+  (`>=`, equality holds at &1900) → mode verify (&84 == &85(mode 7)
+  boundary; shadow &8000 refused) → HIMEM bound (32-bit, no wrap) →
+  excl intervals + own extent → op-5 catalogue presence/length
+  cross-check; refusal = diagnostic (`BEEBCC LOAD REFUSED: <reason>`)
+  + **load NOTHING** (absence of load tokens + payload markers proven
+  in all 3 refusal cases, both emulators) + nonzero C return; transfer
+  = JSR-via-trampoline (JMP &1900, NMOS `4c 00 19`) with observable
+  round trip (PAYLOAD-DONE → BEEBCC DONE proves clean return); return
+  via the EXISTING crt0 exit only (no new exit machinery — exit/BRK
+  dispatch handoff: the launcher refusal shape is a measured data
+  point). Declared extent [&6400, &7C00) = 6144 B; measured 5606-5608
+  B end-to-end (margin 536-538 B); max legitimate payload 0x4B00.
+  Evidence: `artifacts/launcher/launcher-summary-3.txt` (PASS exit 0)
+  + bjj-lnc-{ok,big,mid,mis} + bem-lnc-{ok,big} run dirs. Build-time
+  half re-confirmed (lld region report). Escape/interactive path =
+  documented gap (EMU#3b). [M build-time] / [M runtime]
 - Failed-initialisation and MOS BRK paths, vector/workspace restoration:
   M2. [P]
 

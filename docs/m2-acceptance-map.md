@@ -30,21 +30,24 @@ fp size 2 observed indirectly (weak, not promoted). **QUEUED**.
 ## ABI freeze gate (§7: freeze only after target-verified probes)
 
 Ledger: `docs/m2-abi-promotion.md` (worksheet — every [P] row tracked;
-group B integrated 2026-12-16). Freeze requires: every [P] → [M] or
+group B integrated 2026-12-16; **launcher runtime row PROMOTED
+[P→M] 2026-12-16 — LAUNCH/LAUNCH2**). Freeze requires: every [P] → [M] or
 recorded deferral + decision record in `docs/decisions/`. Residual [P]
-after group B: stack direction/alignment; enum layout; asm-side
-aggregates; inline-asm clobber tables; per-binding flag docs; launcher
-runtime; exit/BRK paths; optional facilities; page-one stack budget
-(M6). **NOT FROZEN** — correct per contract (M2 in progress).
+after group B + launcher: stack direction/alignment; enum layout; asm-side
+aggregates; inline-asm clobber tables; per-binding flag docs; exit/BRK
+paths; optional facilities; page-one stack budget (M6). **NOT FROZEN** —
+correct per contract (M2 in progress).
 
 ## Emulator discipline note
 
 M2 fixtures run on beebjit (versioned acquisition; ASLR bail-retry
 convention per toolchain/pins.md). B-Em side: recipe
-docs/hardware/bem-headless.md; **vdfs-vs-dfs09 claim-order question
-open (EMU#2 in flight)** — B-Em disc-test expectations pending its
-answer. DFS ROM identity: DFS 0.90 (rom-versions.md; record hash
-ea8230cf… per run).
+docs/hardware/bem-headless.md; **vdfs-vs-dfs09 RESOLVED (EMU#2 LANDED:
+vdfs INERT at vdfsenable=false; DFS 0.90 mediates; gate proven both
+directions; M1 B-Em evidence VALID)** — record vdfsenable + responder-
+check ("Acorn DFS"/"format Acorn DFS") per run (LAUNCH2 B-Em section:
+responder-check ×2, cfg verified before/after). DFS ROM identity:
+DFS 0.90 (rom-versions.md; record hash ea8230cf… per run).
 
 ## Close condition
 
