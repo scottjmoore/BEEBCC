@@ -32,13 +32,15 @@ docs/m1-acceptance-map.md).
    need the binding before B-Em/beebjit input tests generalize. Then
    OSCLI, OSFILE, OSGBPB — register results, carry, control blocks,
    Escape, file errors, cleanup each.
-3. **Launcher implementation** (§6:151 runtime half): needs IMPL#3's
-   OSBYTE binding + measured values; design recorded in
-   artifacts/m1/neg-contract-drafts.txt PART 3 (checks &83/&84/&85,
-   mode-before-validation, 4-condition refusal rule, refuse-and-load-
-   nothing, launcher footprint + bootstrap caveats). Tests must include
-   ≥1 refusal case (oversized payload refused at load time, payload
-   never written).
+3. **Launcher implementation** (§6:151 runtime half): design REFINED +
+   permanent at **docs/launcher-design.md** (director 2026-12-16 —
+   measured boundaries: OSHWM=&1900 with the `>=` rule holding at
+   equality, HIMEM/HIMEM7=&7C00; BYTEV limitation; oscli caveats; open
+   decisions: load trigger after IMPL#5c, length source, mode
+   establishment, escape pending EMU#3; refusal-case test scope).
+   Source draft: artifacts/m1/neg-contract-drafts.txt PART 3.
+   Sequenced after IMPL#5c. Tests must include ≥1 refusal case
+   (oversized payload refused at load time, payload never written).
 4. **Exit/BRK paths** (§7): normal exit, failed init, MOS BRK; restore
    claimed vectors/workspace; test missing files, disk-full, Escape,
    repeated execution. Interrupt-sensitive code: assembly wrappers
