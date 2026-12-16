@@ -86,6 +86,37 @@ clang.cfg; PASS). First runnable fixtures: PLAN §5 hello + startup ×
 flight. See `docs/hardware/dfs-geometry.md`, `docs/hardware/m0-inventory.md`,
 `docs/hardware/bem-headless.md`. [M]
 
+**Published load/run preconditions (M1, route (a))** — per PLAN §6:151
+("If a raw image relies on a preconfigured machine, publish those
+preconditions"):
+
+1. Machine: BBC Model B, 32 KiB, NMOS 6502.
+2. ROMs: `os12.rom` (MOS "OS 1.20"), `dfs09.rom` ("DFS 0.90"), `basic2.rom`.
+3. Filing system: DFS 8271 FDC, classic 40×10×256 = 102,400 B `.ssd`.
+4. Boot route (a): the disc's !Boot chain (boot option 3) executes
+   `*BASIC` → `MODE 7` → `*RUN <NAME>`; the image does NOT set language or
+   mode itself (MRM:7931 — the !Boot chain establishes both explicitly).
+5. Loader: the OS `*RUN` command loads at `&1900` and JSRs to `&1900`; the
+   caller's return address is pushed on the hardware stack; the payload
+   RTSes back to the `*RUN` caller.
+6. Display: MODE 7 active; exclusive ceiling `&7C00` — the payload never
+   touches `&7C00–&7FFF`.
+7. Zero page: the payload owns `&70–&8F` only (portable profile; NAUG
+   §2.10 — BASIC reserves `&70–&8F` for user machine code); `&00–&6F`
+   (BASIC workspace) untouched; normal MOS writes attributed separately.
+8. Excluded intervals: `&0000–&18FF` (MOS/BASIC workspace, vectors, hardware
+   stack) and `&7C00–&7FFF` (MODE 7 display RAM) — independent owners.
+9. Heap: disabled — no allocator linked into any M1 image (`run-neg.sh`
+   section D; SDK `libc.a` contains `malloc.cc` but it is never pulled).
+10. Tube: disabled.
+
+**Declared gap (M1)**: launching OUTSIDE these preconditions is outside the
+contract. Incompatible memory configurations are refused at BUILD time
+(linker region/extent checks — `run-neg.sh` A/B/C, lld reports quoted in
+`artifacts/m1/neg-*`); there is NO runtime check refusing an incompatible
+LOAD until the M2 launcher exists (design: OSBYTE &83/&84/&85 checks,
+refusal rule — ABI.md §4). [M build-time] / [P runtime, M2]
+
 ## 7. Assembly interoperability
 
 See `ABI.md` (to be drafted from M0 step-3 probe data and M2 layout probes).

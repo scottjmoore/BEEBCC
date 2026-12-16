@@ -702,3 +702,39 @@ QA independent verification (source rev d734e17, clean tree):
 - Q5 recorded (M0 run metas lack the stdin pipeline — FYI for QA
   cross-checks); Q6 backlog (m0run.sh meta echo drops shell quoting —
   cosmetic §9 gap).
+
+---
+
+## 2026-12-16 — IMPL#2 report: negatives + decimal measurement verified + integrated
+
+- **Verification PASSED**: git status = 5 new files, zero modified tracked
+  (as claimed); `run-neg.sh` re-run by director: exit 0, "RUNNER VERDICT:
+  PASS — negatives rejected with lld reports; heap policy clean; decimal
+  entry measured"; decimal evidence chain intact (verdict ↔ run ↔ static
+  ordering proofs; stdout 178 B: `D0` ×1, `D1` ×0, `DECIMAL OK` ×1); all
+  three lld reports quoted verbatim; rejection dirs empty (no image). One
+  false alarm chased down: an evidence file appeared empty because my
+  parallel verification read it mid-rerun (race in MY tooling, not a
+  defect — re-checked: 169 B, correct content).
+- **Committed `3dcf1ec`**: neg-zp-overflow.c (.zeropage placement beyond
+  __rc31 → lld '.zp' region overflow 16 B), neg-footprint.c (small file,
+  big footprint: NOLOAD .bss + stack over 25,344 B capacity → .noinit
+  1864 B over — §6:153 distinction), decimal-probe.S + decimal-main.c
+  (.init.040 PHP/PLA probe pre-CLD), run-neg.sh (standing runner A–E incl.
+  heap-policy nm check D).
+- **Q3 ANSWERED: MOS 1.20 leaves D=0 at entry** (route (a), beebjit
+  os12.rom; ordering proof `_start == probe < __bbc_crt0_init`). Contract
+  unchanged (CLD forced regardless). Two runner bugs caught + fixed
+  honestly by the implementer (DFS 8-char name refusal; grep -a for binary
+  captures) — tests not weakened.
+- **Integrated**: ABI.md §1 decimal row → [M forced + measured]; §4 entry
+  state → measured + new M2-launcher bullet (declared gap, design pointer);
+  SPEC.md §6 → 10 published load/run preconditions (route (a)) + declared
+  gap ([M build-time]/[P runtime M2]); manifest decimal line → measured
+  (comment-only; check-manifest PASS re-verified).
+- Deferred (EMU agent still executing tools): crt0.S comment update +
+  bootstrap re-run (platform-hash path), m0run.sh meta-echo quoting fix.
+- **QA#2 dispatched** (slot freed): M1 acceptance audit (items 3–8 minus
+  B-Em matrix halves = UNAVAILABLE-pending), record-keeping (§5.6),
+  docs↔evidence consistency, clean-checkout reproducibility attempt
+  (staged: clone + check-manifest first; bootstrap timeboxed).

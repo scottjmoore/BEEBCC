@@ -21,7 +21,7 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
 | Return value | A | [M] (same) |
 | Software stack pointer | `__rc0/__rc1` (`&70/&71`), loaded from `__stack` by crt0 | [M] |
 | Zp imaginary registers | `__rc0..__rc31` = `&70..&8F`; caller-saved across calls (compiler spills live values around calls) | [M] at -O0; [P] at -O2/-Os |
-| Decimal flag | Startup forces D=0 (CLD, `.init.050`) — REQUIRED by the runtime stack arithmetic (`clc; adc`); MOS entry state measurement pending (M1 follow-up); contract independent of it | [M forced] / [P measured] |
+| Decimal flag | Startup forces D=0 (CLD, `.init.050`) — REQUIRED by the runtime stack arithmetic (`clc; adc`). **Measured: MOS 1.20 leaves D=0 at entry** (route (a); `.init.040` PHP/PLA probe pre-CLD; `artifacts/m1/decimal-*`) — contract holds regardless of caller state | [M forced + measured] |
 | Flag assumptions / clobbers across MOS calls | Documented per binding as bindings land (M2) | [P] |
 | Structures, variadic calls, callbacks | Layout probes + documentation (M2) | [P] |
 
@@ -69,9 +69,11 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
     startup forces D=0 (CLD, `.init.050`, first in link order via
     SORT_BY_INIT_PRIORITY). This is *required* by the runtime's stack
     arithmetic (`clc; lda __rc0; adc #$fc` — `adc` with D=1 would compute
-    in BCD and corrupt the pointer). What MOS 1.20 actually leaves in D is
-    unmeasured; the contract is independent of the answer (measurement
-    fixture: M1 follow-up). Hardware stack pointer is whatever the caller
+    in BCD and corrupt the pointer). **Measured: MOS 1.20 leaves D=0 at
+    program entry** on the tested route (`.init.040` PHP/PLA probe before
+    CLD; ordering proof `_start == probe < __bbc_crt0_init`; evidence
+    `artifacts/m1/decimal-*`; 2026-12-16). The contract is independent of
+    the caller state either way. Hardware stack pointer is whatever the caller
     left (MOS-owned region) — the payload must not assume it is empty.
     Zero page &70–&8F belongs to the payload (portable profile); MOS
     workspace/vectors/display RAM are independent owners. [M forced] /
@@ -103,6 +105,15 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
   OSWRCH CR+LF shows CR LF. On B-Em teletext captures the newline control
   bytes do not render as characters — the osnewl call count is the evidence
   there. [M observation]
+- Runtime load boundary checks (§6:151): **M1 has no runtime launcher** —
+  incompatible memory CONFIGURATIONS are refused at BUILD time (linker
+  region/extent checks: `tests/m1/run-neg.sh` sections A/B/C, lld reports
+  quoted) and the load preconditions are published (SPEC.md §6). Declared
+  gap: no runtime refusal of an incompatible LOAD until the M2 launcher
+  exists (design recorded: OSBYTE &83/&84/&85 boundary checks, refusal rule,
+  launcher footprint + bootstrap caveats — M1 implementer draft,
+  `artifacts/m1/neg-contract-drafts.txt` PART 3). [M build-time] / [P
+  runtime, M2]
 - Failed-initialisation and MOS BRK paths, vector/workspace restoration:
   M2. [P]
 

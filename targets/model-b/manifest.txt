@@ -35,7 +35,7 @@ load.base         = 0x1900
 exec.base         = 0x1900
 entry             = OS *RUN command JSRs to exec.base; return address on the hardware stack
 return            = payload RTSes to the caller; exit status in A (caller ignores it)
-decimal           = 0 at entry      # startup forces CLD (.init.050); caller state not assumed (unmeasured)
+decimal           = 0 at entry      # startup forces CLD (.init.050); caller state not assumed; MEASURED: MOS 1.20 leaves D=0 at entry, route (a) (artifacts/m1/decimal-*, 2026-12-16)
 zero_page         = 0x70-0x8F       # __rc0..__rc31 portable profile; no spare scratch; ASSERT __rc31 == 0x8F
 stack.ram         = 0x800           # 2 KiB software stack, .noinit (stack.S); provisional budget — manifest fixes it for MODE 7
 stack.hw          = 0x0100-0x01FF   # hardware stack: MOS/interrupt-owned; payload budgets JSR/RTS depth against it (PLAN §6)
