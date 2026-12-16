@@ -12,14 +12,15 @@
 ;   .call_main jsr main
 ;   .after_main __exit_return          (_fini; RTS to the caller)
 ;
-; Decimal-flag decision (M1 dispatch, §5.2): the state MOS 1.20 leaves in D
-; at entry is NOT assumed (unmeasured on target; no local reference documents
-; a guaranteed-clear state). The 6502 ABI requires D=0 for any arithmetic —
-; clang-generated code assumes it (no BCD emitted) — so startup forces CLD
-; here, making the contract independent of caller state. Cost: 1 byte, no
-; side effects. M0 fixtures (control.asm, zp-mos.c) ran without CLD only
-; because they performed no D-sensitive arithmetic; that is consistent with
-; but not proof of the MOS entry state. See the report/contract draft.
+; Decimal-flag decision (M1 dispatch, §5.2; MEASURED 2026-12-16): MOS 1.20
+; leaves D=0 at program entry on the tested route — measured with an
+; .init.040 PHP/PLA probe before this CLD (ordering proof: _start == probe
+; < __bbc_crt0_init; evidence artifacts/m1/decimal-*). The 6502 ABI requires
+; D=0 for any arithmetic — clang-generated code assumes it (no BCD emitted)
+; — so startup forces CLD here unconditionally, making the contract
+; independent of caller state. Cost: 1 byte, no side effects. M0 fixtures
+; (control.asm, zp-mos.c) ran without CLD only because they performed no
+; D-sensitive arithmetic; that is consistent with the measurement.
 ;
 ; Inclusion is deterministic: clang.cfg carries -Wl,-u,__bbc_crt0_init, so
 ; lld always pulls this member from libc.a — the section does not depend on

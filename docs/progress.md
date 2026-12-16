@@ -779,3 +779,25 @@ QA independent verification (source rev d734e17, clean tree):
   flight — items 3–8 minus B-Em halves); deferred fixes unblocked by the
   EMU landing (crt0.S comment update + bootstrap re-run; m0run.sh
   meta-echo quoting) — executed next.
+
+---
+
+## 2026-12-16 — Deferred fixes executed (EMU landed; toolchain + tools free)
+
+- **crt0.S decimal comment**: "NOT assumed (unmeasured)" → MEASURED D=0
+  with evidence pointer (artifacts/m1/decimal-*). Platform hash changed →
+  `bootstrap.sh` re-run: exit 0 (toolchain prefix, SDK clone, mos-bbc
+  driver intact); check-manifest PASS after the change. Full runner
+  re-verification (run-m1.sh + run-neg.sh) DEFERRED until QA#2 lands —
+  comment-only change (codegen identical by construction), and the
+  evidence dirs must stay undisturbed for QA's own re-runs.
+- **m0run.sh meta-echo quoting** (implementer Q6): command args + cwd now
+  recorded shell-quoted ('arg', internal ' → '\''). Round-trip verified:
+  smoke2 `'echo' 'a  b' 'c'\''d'` and smoke3 `'sh' '-c' 'printf "x\n" | cat'`
+  — eval of the recorded lines reproduces stdout identically. First
+  attempt was incomplete (internal-quote escaping without the enclosing
+  wrap) — caught by my own smoke test and fixed before commit.
+- Honesty note: smoke-test attempt 1 exited 2 with empty stdout — caused
+  by MY test-invocation quoting (argument concatenation mangled), not a
+  tool regression; the execution path (line 42) was untouched by the
+  edits. Clean re-tests (smoke2/3, variable-built args) pass.

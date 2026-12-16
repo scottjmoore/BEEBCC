@@ -27,12 +27,26 @@ fi
 
 mkdir -p "$RUNDIR"
 
+# Shell-single-quote helper: every ' in the argument becomes '\' so the
+# recorded command round-trips through a shell (implementer Q6 fix —
+# `echo "# command: $*"` dropped the quoting structure of piped commands).
+# Arguments are recorded WRAPPED in single quotes: 'arg' with internal
+# ' rendered as '\''.
+shquote() {
+    printf "%s" "$1" | sed "s/'/'\\\\''/g"
+}
+
+CMD=""
+for a in "$@"; do
+    CMD="$CMD '$(shquote "$a")'"
+done
+
 {
     echo "# run: $(basename "$RUNDIR")"
     echo "# date_start_utc: $(date -u +%FT%TZ)"
-    echo "# cwd: $CWD"
+    echo "# cwd: '$(shquote "$CWD")'"
     echo "# timeout_s: $TIMEOUT"
-    echo "# command: $*"
+    echo "# command:$CMD"
     echo "# env:"
     env | grep -E '^(SDL_VIDEODRIVER|SDL_AUDIODRIVER|DISPLAY|TERM|LANG)=' | sed 's/^/#   /'
     echo "# host: $(uname -srm)"
