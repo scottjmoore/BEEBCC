@@ -189,7 +189,7 @@ b-em.cfg / commit 92d2856 rename records):
 | ROM | Size | Identity evidence | SHA-256 (first 12) |
 |---|---|---|---|
 | os/os01.rom | 16384 | Banner "BBC Computer … (c) 1981 ACORN … MOS"; b-em.cfg models 0/1 "BBC A/B w/OS 0.1" | `b864f6e0ee39` |
-| os/os12.rom | 16384 | **No version string extracted** (binary content); b-em.cfg models 2/3 (BBC A, BBC B w/8271) use `os=os12`, `romsetup=std`, BASIC 2 + vDFS — i.e. the standard Model B MOS | `2d9fea690178` |
+| os/os12.rom | 16384 | ~~No version string extracted~~ **CORRECTED 2026-12-16 (RSR#3, `rom-versions.md`)**: "OS 1.20" at 0x2825 + 0x30c2 = **MOS 1.20** (original survey's grep-filter miss); b-em.cfg models 2/3 (BBC A, BBC B w/8271) use `os=os12`, `romsetup=std`, BASIC 2 + vDFS — i.e. the standard Model B MOS | `2d9fea690178` |
 | os/os51.rom | 16384 | Banner "Acorn MOS / MOS 5.10"; b-em.cfg model_13 "BBC Master Compact" uses `os=os51` — version identity **unresolved vs documentation** (§9.2) | `d47982c7760f` |
 | os/mos320.rom, mos323.rom, mos350.rom, mos353.rom | 16384 | Master MOS family; banners confirm "OS 3.20"/"OS 3.23"/"MOS 3.50"/"MOS 3.53" | see artifact |
 | os/mos320p.rom, mos350p.rom | 16384 | 'p' variants — commit e8e2ad1: "add Y2K patched versions of the Master MOS ROMs" [D]; mos320p banner "OS 3.20 / B3.0" | see artifact |

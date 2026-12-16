@@ -1111,3 +1111,39 @@ clone (§12 determinism)**.
   basic2 versions from local bytes; blocks definitive §7 file-error
   expectations; RSR#2 recommended it; complements IMPL#4's in-flight
   OSBYTE-0 functional probe).
+
+---
+
+## 2026-12-16 — RSR#3 processed: D13 statically RESOLVED (MOS 1.20 / DFS 0.90 / BASIC 1982); vdfs open item dispatched
+
+- RSR#3 deliverable: docs/hardware/rom-versions.md (309 lines).
+  Director independently verified BOTH decisive byte claims: "OS
+  1.20\0" @ 0x2825 in os12.rom; "DFS 0.90\r" @ 0x19d0 in DFS-0.9.rom
+  (first check attempt used the wrong filename — dfs09.rom vs
+  DFS-0.9.rom — redone). Hash verification: both emulator sets match
+  QA#5's records, zero mismatches; os12/dfs09/basic/dfs226
+  byte-identical across sets.
+- **D13 resolved (statically)**: os12.rom = MOS 1.20 (HIGH:
+  self-identifying string ×2 + 17-entry command table + 1981
+  acknowledgment); dfs09.rom = DFS 0.90 (HIGH: "DFS 0.90" @ 0x19d0 +
+  "Acorn DFS" + 8271-era 8 KiB); basic2.rom = BASIC (C)1982 Acorn =
+  BBC BASIC II by inference (HIGH for the string; [H] for the "II"
+  label — keywords not the discriminator). acorn_dnfs.rom is NOT
+  DFS 0.9 (self-identifies NFS 3.60/DFS 1.20); E00DFS090 is a 0.90
+  variant — neither used by the harness. m0-inventory §9.1 corrected
+  IN PLACE (pointer added — "no extractable version string" was a
+  grep-filter miss); §9.3 resolved (dfs09.rom is the model-b
+  baseline in both emulators).
+- §7 implications recorded: DFS 0.90 semantics apply to all M1/M2
+  runs (record hash ea8230cf… per run); the DFS 0.90 OSWORD quirk
+  (unknown > &80 → OSBYTE &7F) applies; D6/D7 mechanisms remain
+  on-target-only (identification narrows but does not decide).
+  OSBYTE-0 runtime probe (IMPL#4): expected X=1 per NAUG §24.4.1;
+  deviation = finding, not contradiction.
+- **New open item (RSR#3 → emulator/director)**: vdfs.rom (B-Em's
+  GPL3 "Virtual DFS", rom14) loads ALONGSIDE dfs09 (rom13) in
+  model_03 — which ROM claims disc operations is undocumented and
+  matters for §7 disc tests. **EMU#2 dispatched**: B-Em source +
+  runtime investigation → artifacts/vdfs/.
+- File-bindings dispatch (OSFILE/OSGBPB) unblocked by D13 — still
+  sequenced behind IMPL#4 (tree conflict: bbc.S/tests/m2).
