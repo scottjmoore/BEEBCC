@@ -1505,3 +1505,47 @@ clone (§12 determinism)**.
 - Dispatched: **5c2 re-dispatch (Basalt)** — runner fixes + run-2 +
   verdicts (narrow brief carrying 5c's state). QA#7 remains QUEUED
   (EMU#3b holds the Strata slot + two-agent ceiling).
+
+---
+
+## 2026-12-16 — EMU#3b processed: keyboard-injection verdict FINAL (synthetic X events dead on rootless Xwayland); owner-restart check; 5c2 + QA#7 dispatched
+
+- **Owner restart check**: the machine was NOT actually restarted
+  (uptime 2 days, boot 2026-12-14) — /tmp (tmpfs) fully intact; the
+  pre-restart preservation (artifacts/preserved-tmp/, 191K) stands as
+  harmless insurance for a future real restart. Push completed
+  (32bdc55).
+- **EMU#3b processed** (step-budget honest-partial; kb-diag run-3
+  completed by the director; X session alive post-check):
+  - **VERDICT FINAL: synthetic-X-event keyboard injection does NOT work
+    in this harness — keys, mouse, AND F10, via BOTH routes (XSendEvent
+    + XTEST), zero events delivered.** Root cause: DISPLAY :1 =
+    rootless Xwayland over the user's Wayland session; `getwindowfocus`
+    returns invalid window 1 (68 warnings in run 1). Runs: kb-inject-1
+    (XSendEvent keys — FAILED exit 124, honest), kb-inject-2 (XTEST
+    keys — FAILED exit 124), kb-inject-3 (kb-diag: mouse + F10 both
+    routes — clean exit 0, ZERO keyboard/mouse lines in the session
+    b-emlog). Keyboard injection requires a real X session with focus
+    or hardware; the harness machinery itself is proven (parameterised
+    for a positive control on a real-input display, MODE=xtest).
+  - Source chain (EMU#3, director-verified) stands as the real-input
+    feasibility evidence: KEY_CHAR → keylookup → bbcmatrix → 100 Hz
+    VIA scan; KP_Multiply → vkey 0x5b = `*` mapping source-verified
+    (runtime echo UNVERIFIED — no keys arrived).
+  - V3 divergence candidate (source-level): NMI FDC-only + keyboard
+    scan = sysVIA IRQ → I=1 blocks the scan on the emulated machine
+    (unlike real hardware). UNVERIFIED-RUNTIME.
+  - §7 implications: escape/input fixtures cannot be tested headless
+    via synthetic events here — real X session/interactive/hardware
+    needed; RS423-path results (IMPL#4) unaffected; beebjit unaffected.
+  - artifacts/bem-keyboard/VERDICT.md written (director, from EMU#3b's
+    report + kb-diag results).
+- **Restart-interruption reconciliation**: m2-plan/progress had said
+  "5c2 dispatched/in flight" when the stop landed — 5c2 was NEVER
+  dispatched (interrupted before dispatch); the commit message
+  (32bdc55) recorded the fact. Now actually dispatched.
+- **Dispatched (GPU-compliant 1+1)**: 5c2 (Basalt — runner fixes:
+  syn1rep token specs + CRA presence-aware; run-2 verification; D4
+  end-field confirmation) + QA#7 (Strata — 5b evidence audit at
+  committed 2f60ab6, incl. the 5c-found brk_osfind_syntax clobber
+  mechanism verification).
