@@ -73,11 +73,13 @@ direction/alignment. Table below kept as the probe→row record:
 |---|---|
 | ABI §4 runtime launcher | **PROMOTED [P runtime, M2] → [M runtime]** (LAUNCH/LAUNCH2): contract MEASURED on target — check order OSHWM(>=, equality holds at &1900) → mode verify (&84==&85(mode 7), shadow &8000 refused) → HIMEM bound → excl intervals + own extent → op-5 presence/length cross-check; refusal = diagnostic + load NOTHING (proven, 3 cases, both emulators) + nonzero C return; JSR-via-trampoline transfer with observable round trip; crt0 exit only. Design: `artifacts/m1/neg-contract-drafts.txt` PART 3 → refined `docs/launcher-design.md` → implemented `tools/launcher/`. Evidence: `artifacts/launcher/launcher-summary-3.txt` (PASS exit 0) + run dirs. ≥1 refusal case: REQUIRED + DELIVERED (BIG/MID/MIS). |
 
-## E. QUEUED — exit/BRK dispatch
+## E. INTEGRATED (was: QUEUED — exit/BRK dispatch) — measured 2026-12-16 (run-4 authoritative)
 
 | Row | Notes |
 |---|---|
-| ABI §4 failed-initialisation + MOS BRK paths, vector/workspace restoration | PLAN §7: test missing files, disk-full, Escape, repeated execution |
+| ABI §4 failed-initialisation + MOS BRK paths, vector/workspace restoration | **MEASURED (EXIT/BRK run-4; SPEC §7.1 = published contract; verbatim: artifacts/m2/m2-exitbrk-summary-4.txt §C)**: exit convention 0/1/2; absolute-I restore obligation (the armed handler's SEI is a claim — run-1 FINI-BAD caught the conditional-gate defect); unrestored-handler consequence demonstrated (SURVIVES vs death); MOS BRK never returns; double-open handler-dependent (attribution = handler-state via the S4 unarmed control; mechanism unresolved); D7 disc-full FATAL+message-based, op-0 A not a success indicator. Reentrancy: injection probe UNAVAILABLE (beebjit 0.9.8) — contract from measured non-reentrancy facts; stack budgets measured (SWSP 3 B/frame, 2018 B headroom at depth 8). [M with recorded limitations] |
+| **ABI-freeze open question (HIGHEST PRIORITY from this dispatch)** | **HWSP=&F1 vs manifest stack.hw &0100-&01FF**: the hardware SP at the payload probe (TSX) reads page 0 — 15 bytes BELOW the claimed floor; consistent with the *RUN entry chain's JSR nesting descending into page 0. Freeze gate must resolve: MOS-interrupt assumption the RUN path does not honour vs measurement-context artifact. May force a manifest re-read. |
+| Disc-full BRK-chain armed rescue | OPEN (unmeasured): "Disk full"+"Bad program" consistent with BRK signalling — an armed handler MIGHT rescue; not tested (single-stack measurement — version risk per mos-bindings §D7 context) |
 
 ## F. QUEUED — runtime core / optional-facility dispatch
 

@@ -188,7 +188,15 @@ text.
   half re-confirmed (lld region report). Escape/interactive path =
   documented gap (EMU#3b). [M build-time] / [M runtime]
 - Failed-initialisation and MOS BRK paths, vector/workspace restoration:
-  M2. [P]
+  **MEASURED (EXIT/BRK dispatch, run-4)** — exit convention (0/1/2
+  classes), absolute-I restore obligation (the armed handler's SEI is
+  a claim), unrestored-handler consequence demonstrated, MOS BRK
+  never returns, double-open handler-dependent (assume neither).
+  Reentrancy contract scoped: injection probe UNAVAILABLE (beebjit
+  0.9.8) — stated from measured non-reentrancy facts; HWSP=&F1 vs
+  stack.hw &0100 floor = ABI-freeze open question (highest
+  priority). SPEC §7.1 = published contract. [M with recorded
+  limitations]
 
 ## 5. Data layout
 

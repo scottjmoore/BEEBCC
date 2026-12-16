@@ -1985,3 +1985,68 @@ clone (§12 determinism)**.
 - Dispatched: **exit/BRK (Strata — 2070 slot free; brief updated with
   the OSWORD2 escape findings — the &7D keyboard-free route)**.
   Basalt idle: runtime-core sequenced behind (tree overlap).
+
+---
+
+## 2026-12-16 — EXIT/BRK processed: contract published (SPEC §7.1); flip attribution SETTLED; D7 answered; runtime-core dispatched
+
+- EXIT/BRK (Strata, 4 suite runs — run-4 authoritative): **PARTIAL
+  verdict, 0 FAILs** — P5-(a) injection probe UNAVAILABLE (beebjit
+  0.9.8 has no IRQ/BRK injection control — §9-honest, not a pass).
+  Director spot-verified: verdict line + FAIL count; S4 death tokens
+  ("File open" + "Bad program"); D7 counts (24× C=01 saves, a=0D at
+  exactly F0B/F11, "Disk full"); S9 HWSP=F1/SWSP=26C5; contract text
+  banked in summary-4 §C; 11 new files tests/m2/-only (platform
+  sha256-proven untouched).
+- **P1 exit contract [S1/S2/S3]**: normal exit (EXN-RET=00 +
+  positional round trip — "Mistake"/"Bad program" only AFTER EXN-DONE,
+  no BRK storm); failed init (plain op-5 path → diagnostic +
+  EFC-CLASS=02 + clean exit — convention 0/1/2 demonstrated); cleanup
+  convention — **absolute I-restore** (run-1's FINI-BAD caught the
+  conditional-gate defect: the armed handler's own SEI is a claim).
+- **P2 [S4/S5/S6]**: MOS BRK unarmed → "Bad program", never returns
+  (post-BRK token absence = evidence; &B402 attribution skipped per
+  decision 3); **THE FLIP ATTRIBUTION SETTLED — the S4 unarmed
+  clean-name control REPRODUCES FATAL on the current binary → the
+  CLOSE flip IS handler-state** (armed plain vs unarmed fatal;
+  mechanism unresolved; bindings assume neither); restore obligation
+  demonstrated not ceremonial (same bare-BRK input: UNRESTORED
+  pass-through SURVIVES vs RESTORED → death).
+- **P3 D7 disc-full [S7]**: 24 catalogue-confirmed saves (94208 B +
+  4096 B control) → **"Disk full" → MOS error path → death; op-0 does
+  NOT return** — the full condition is FATAL + MESSAGE-BASED for an
+  unarmed caller (answers mos-bindings D7's TBD; NAUG documents no
+  return convention). **op-0 A is NOT a success indicator** (sporadic
+  a=0D on catalogue-CONFIRMED saves) — catalogue = ground truth;
+  bindings must not branch on the save return. Sector arithmetic
+  CORRECTED: 397/400 used, 3 free < 16 needed — **no capacity
+  anomaly** (run-3's false "anomaly" claim disclosed + preserved +
+  template fixed — the agent's own miscount, honest correction).
+  BRK-chain armed-rescue viability UNMEASURED (open question).
+- **P4 [S8/S1-run2]**: &7D keyboard-free escape reproduced (FFSET=80,
+  &00 honoured C=1, buffer untouched, no input consumed — OSWORD2
+  A6 cross-referenced); &7C anomaly → OSWORD2 reading (b) supported
+  (flag clears; X is not a was-set indicator); repeated execution
+  byte-identical (162 B, all four suite runs).
+- **P5 scoped subset [S9]**: **HWSP=&F1 — page 0, 15 bytes BELOW the
+  &0100 floor stack.hw claims** (*RUN entry chain JSR nesting
+  descends into page 0) — **ABI-freeze TOP open question** (worksheet
+  group E); SWSP 3 B/frame, 2018 B headroom at depth 8 (≈672 frames);
+  injection probe UNAVAILABLE → contract stated from measured
+  non-reentrancy facts.
+- **Integration (this commit)**: **SPEC §7.1 contract published**
+  (exit + reentrancy, verbatim source summary-4 §C; limitations
+  recorded); ABI §4 row → measured; worksheet group E → INTEGRATED +
+  freeze-gate note (HWSP tension) + disc-full BRK-chain open row;
+  acceptance-map row 7 → DONE-with-recorded-limitations;
+  mos-bindings D-table STATUS UPDATE (D1-D6/D8/D10 RESOLVED with
+  refs — the log was stale; D7 PARTIAL: OSFILE-save half resolved,
+  OSGBPB-write half open; D9 open); exit-brk-design → IMPLEMENTED.
+- Run records: 4 suite runs preserved (run-1 original, run-2
+  fixture fixes, run-3 assertion fix, run-4 verdict-template fix =
+  authoritative); all 10 run-4 dirs exit 0, 0 bails; environment
+  complete (beebjit 0921eda v0.9.8, ROM ea8230cf…, clang a40207a3,
+  source_rev 64bb038).
+- Dispatched: **runtime-core (Strata — 2070 slot free; design
+  decisions ALL RESOLVED + brief pre-drafted)**. Basalt idle —
+  nothing else dispatchable (ABI freeze follows runtime-core).

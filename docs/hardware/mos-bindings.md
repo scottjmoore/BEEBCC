@@ -377,7 +377,11 @@ the DFS updates, then load it back with A=255.
   size, FDC command) `[NAUG:11688–11689; Appendix B, 20024–20026]` — useful
   for disc-state probes in disk-full tests.
 - **Disc full**: NAUG does not document the return convention for a full disc
-  (OSFILE A=0 save, OSGBPB writes) → `[TBD-T, D7]`. §7's disk-full test must
+  (OSFILE A=0 save, OSGBPB writes) → `[TBD-T, D7]`. **RESOLVED (OSFILE-save
+  half — EXIT/BRK S7, run-4): FATAL + MESSAGE-BASED ("Disk full" → MOS error
+  path → death; op-0 does NOT return; op-0 A NOT a success indicator —
+  catalogue = ground truth). OSGBPB-write half: open. See the §10 D-table.**
+  §7's disk-full test must
   measure: error message? BRK? A value? partial transfer? Design the fixture
   to survive whichever occurs (BRK handler + timeout).
 - DFS version risk: model-b's DFS ROM is unresolved between dfs09.rom (DFS
@@ -540,16 +544,16 @@ and repeated execution")**:
 
 | # | Item | Status |
 |---|---|---|
-| D1 | **OSRDCH no-character semantics**: NAUG defines C=1 only as "error", examples imply blocking, MRM says "error type in al"; empty-queue behaviour undetermined | **OPEN — top priority (V2)** |
-| D2 | OSRDCH Escape behaviour: NAUG silent (contrast OSWORD &00 C=1, OSBYTE &81 Y=&1B/C=1) | OPEN (V5) |
-| D3 | Input-stream default: NAUG:4223 "Default: X=1" (RS423-only, keyboard disabled) contradicts expected Model B behaviour | OPEN — verify + set explicitly (V6) |
-| D4 | OSFILE control-block field boundaries: NAUG's offset list irregular; 4-byte-field layout derived from workspace size + MRM Tube convention; "if XY+6 contains 0" load rule (NAUG:11056) ambiguous | OPEN — measure per-operation field usage |
-| D5 | DFS lock bit: NAUG table note ("bit 3") vs §16.3.3 prose ("'you cannot write' or 'you cannot delete' bit") | OPEN — attribute-write + catalogue test |
-| D6 | DFS 'File not found' mechanism for OSFILE (never returns 0/2, NAUG:11680): BRK vs message vs other | OPEN — missing-file fixture with BRK handler |
-| D7 | Disk-full return convention (OSFILE save / OSGBPB write): undocumented | OPEN — full-disc fixture |
-| D8 | OSFILE A=7 create: "new to the Master series" (NAUG:11062) — model-b/MOS 1.2 + DFS support unknown | OPEN |
-| D9 | OSCLI non-return cases ("may not occur in all cases", NAUG:4552): which commands, on model-b | OPEN — timeout-tested inventory |
-| D10 | OSGBPB C=1: EOF-vs-error distinction (MRM 80186 says EOF → C=1); host DFS behaviour | OPEN |
+| D1 | **OSRDCH no-character semantics**: NAUG defines C=1 only as "error", examples imply blocking, MRM says "error type in al"; empty-queue behaviour undetermined | **RESOLVED — IMPL#4 (V2 decisive): OSRDCH is BLOCKING on an empty queue (RS423, interrupts enabled; C=1 ≠ empty-queue signal); -O0/-Os identical** |
+| D2 | OSRDCH Escape behaviour: NAUG silent (contrast OSWORD &00 C=1, OSBYTE &81 Y=&1B/C=1) | **RESOLVED — IMPL#4: ESC pass-through on RS423 (silent). OSWORD2/EXIT-BRK: &00 stores RS423-received ESC as DATA (no termination — keyboard-only escape path, EMU#3b gap); &7D simulation honoured (&00 exits C=1 — NAUG §10.2 confirmed)** |
+| D3 | Input-stream default: NAUG:4223 "Default: X=1" (RS423-only, keyboard disabled) contradicts expected Model B behaviour | **RESOLVED — IMPL#4: default input = RS423 (NAUG-consistent); OSWORD S-phase: INFLAG0=01 at boot, &02 X=1 selects+enables (V6 precedent)** |
+| D4 | OSFILE control-block field boundaries: NAUG's offset list irregular; 4-byte-field layout derived from workspace size + MRM Tube convention; "if XY+6 contains 0" load rule (NAUG:11056) ambiguous | **RESOLVED — IMPL#5c: op 0 saves [start, end): start +10..+13, END +14..+15 (4-byte host-style, &FF &FF tops tolerated); DFS writes length+attr into the block; op 255 load round-trips via the load-address field (exec-lo=0 rule)** |
+| D5 | DFS lock bit: NAUG table note ("bit 3") vs §16.3.3 prose ("'you cannot write' or 'you cannot delete' bit") | **RESOLVED — IMPL#5c/5c2 + CLOSE: BOTH prose readings hold — write enforced (re-save of bit-3 file: "File locked" + death) AND delete fatal (CLOSE osfile6); attr echo +14=$0A (bit 3 written + bit 1 also set — recorded, NAUG says bit 3 only)** |
+| D6 | DFS 'File not found' mechanism for OSFILE (never returns 0/2, NAUG:11680): BRK vs message vs other | **RESOLVED — IMPL#5b/5c: A=5 missing → PLAIN A=00 return (NAUG:11680's blanket does NOT hold on the pinned ROMs — ADR 0003, both sides recorded; runner FAIL M by design); vector attribution: MOS generic answered A=5, DFS participates via the filing-system protocol (A=255/LOAD-class: "File not found\r\r" @DFS 0x142A + "Bad program" + termination)** |
+| D7 | Disk-full return convention (OSFILE save / OSGBPB write): undocumented | **PARTIAL — EXIT/BRK S7 (OSFILE-save half RESOLVED): full condition FATAL + MESSAGE-BASED ("Disk full" → MOS error path → death; op-0 does NOT return); op-0 A NOT a success indicator (sporadic a=0D on catalogue-CONFIRMED saves F0B/F11 of 24) — catalogue (op 5) = ground truth; 397/400 sectors used at full — matches ACTUAL free space, no capacity anomaly; BRK-chain armed-rescue viability UNMEASURED. OSGBPB-write half: OPEN** |
+| D8 | OSFILE A=7 create: "new to the Master series" (NAUG:11062) — model-b/MOS 1.2 + DFS support unknown | **RESOLVED — IMPL#5c + CLOSE: op 7 RETURNS plainly on model-b (a=0x21 measured — NAUG: A undefined) and creates NO catalogue entry (op 5 a=00) — model-b DFS 0.9 accepts the call but does not implement size-defined create (host-style size encoding 00 02 FF FF may be the rejection cause — open)** |
+| D9 | OSCLI non-return cases ("may not occur in all cases", NAUG:4552): which commands, on model-b | OPEN — timeout-tested inventory (IMPL#4 measured *FX2,1 + known-returning commands only; the inventory remains open) |
+| D10 | OSGBPB C=1: EOF-vs-error distinction (MRM 80186 says EOF → C=1); host DFS behaviour | **RESOLVED — IMPL#5c/5c2: EOF = clean C=1 + block update (op-4 at-EOF; op-3 at-EOF NOT fatal — disambiguator); file length = written bytes (8, not the 16K create-default); far-past-EOF op-3 = FATAL ("File read only"); closed-handle read = FATAL ("Channel"); complete-transfer update: pointer advance + count zeroed; C=1 update rewrites +1..+4 to input_addr − not_transferred (quirk recorded)** |
 | D11 | MRM:3590 typo "OSGPBP/GPBPV" (should be OSGBPB/GBPBV) | Resolved — cosmetic; NAUG + ROM agree |
 | D12 | Buffer-number encoding: vector calls use ids 0–8 (NAUG:5700) while OSBYTE &80 tabs X=&FF/&FE/… (NAUG:6126–6140) and &98 defers to &80 | OPEN — prefer CNPV in fixtures; verify &98 if used |
 | D13 | ROM identity: os12.rom version unresolved (m0-inventory §9.2); DFS ROM version unresolved (§9.1/9.3); DFS 0.90 OSWORD quirk applies if 0.90 is in use | OPEN — OSBYTE 0 probe + record DFS hash per run |

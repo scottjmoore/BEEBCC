@@ -1,8 +1,14 @@
-# Exit/BRK design — normal exit, failure paths, interrupt contract (FINALIZED)
+# Exit/BRK design — normal exit, failure paths, interrupt contract (IMPLEMENTED)
 
-Status: **FINALIZED (director, 2026-12-16)** — dispatch QUEUED behind
-OSWORD (tree overlap: both need tests/m2/ + targets/platform/bbc/;
-GPU policy: one Strata agent at a time). Inputs: CLOSE's clean armed
+Status: **IMPLEMENTED + MEASURED (EXIT/BRK dispatch, run-4 authoritative
+2026-12-16)** — PARTIAL verdict (0 FAILs; P5-(a) injection UNAVAILABLE —
+§9-honest). Contract published at SPEC §7.1; limitations recorded
+(B-Em not run disclosed; &B402 skipped; discfill single-stack;
+HWSP=&F1 tension → ABI-freeze top open question). All 7 decisions
+held; the S4 unarmed control settled the CLOSE flip attribution
+(handler-state). Evidence: artifacts/m2/bjj-{exn,efc,efi,bctl,bmos,
+bcsq,dfl,esc,rent}-O0* + m2-exitbrk-summary{,-2,-3,-4}.txt.
+Inputs: CLOSE's clean armed
 re-measurement (landed 450f3c1), LAUNCH2's exit-shape handoff note,
 IMPL#4/5b/5c BRK evidence (QA#7-audited), manifest claims.
 Contract: PLAN §7 (exit/BRK paths) + m2-plan sequenced item 4.
