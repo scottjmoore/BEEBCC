@@ -131,3 +131,53 @@ oscli:
 	tax
 	ldy __rc3
 	jmp $FFF7
+
+; M2 (IMPL#5b): OSFIND bindings — open/close a disc file by name (the
+; handle source for OSGBPB). Entry &FFCE (NAUG §16.1.6, 11245-11281;
+; mos-bindings.md §2.1/§2.2/§6.3: FINDV vector &21C, stub JMP ($021C)
+; — measured from os12.rom; the direct-entry convention matches
+; oswrch/osbyte/oscli: the vector is NOT honoured, recorded limitation).
+; Operations (A): 0 = close (Y=0 all files, Y=handle specific file);
+; 64 = open for input; 128 = open for output (creates if absent);
+; 192 = open for random access. Open: X,Y = CR-terminated filename
+; address (X = LSB); the CALLER supplies the CR (oscli precedent — the
+; wrapper does not scan or append).
+; Return: A = file handle; A = 0 if the file could not be opened
+; (NAUG:11267-11272). X,Y are PRESERVED — i.e. they still hold the
+; ENTRY values (the filename bytes for an open), so X carries NO
+; result information: the uint16 A(lo)/X(hi) return convention must NOT
+; be applied here; both C forms return uint8_t (A = handle / close
+; status). Flags: undocumented (NAUG) — never inspect after the call.
+; BRK caveat (NAUG:11278-11281): a syntactically incorrect filename or
+; a non-existent directory MAY execute a BRK with "Not found error"
+; instead of returning — whether such a BRK is trapable/resumable on
+; the target DFS/MOS pair is measured by tests/m2/brkprobe*.c and the
+; osfind.c syntax phase (IMPL#5b); do not assume a return from that
+; path. Hardware stack untouched (tail jump); A/X/Y + caller-saved zp
+; clobbered per the ABI.
+.section .text.osfind, "ax", @progbits
+.global osfind
+
+; uint8_t osfind(uint8_t op, const char *name):
+;   arg1 (uint8) -> A (op already in A at entry — measured slot rule);
+;   arg2 (16-bit pointer) -> __rc2 (lo) / __rc3 (hi) — the measured
+;   pointer rule (IMPL#4 oscli precedent; verified against the
+;   -fno-lto -S call-site listing, IMPL#5b runner section O).
+;   Wrapper moves __rc2 -> X (LSB per NAUG), __rc3 -> Y, tail-jumps.
+osfind:
+	ldx __rc2
+	ldy __rc3
+	jmp $FFCE
+
+; uint8_t osfind_close(uint8_t y): close operation (A=0) with the close
+;   parameter in Y — y=0 closes ALL open files, y=handle closes that
+;   file (NAUG via mos-bindings.md §6.3; effect verification needs
+;   OSGBPB — IMPL#5c). arg1 (uint8) -> A = y; wrapper TAY (y -> Y),
+;   LDA #0 (op = close), tail-jumps. X is don't-care for op 0.
+.section .text.osfind_close, "ax", @progbits
+.global osfind_close
+
+osfind_close:
+	tay
+	lda #0
+	jmp $FFCE

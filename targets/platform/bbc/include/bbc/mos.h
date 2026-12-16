@@ -122,4 +122,47 @@ uint16_t osrdch_ex(void);
  * stack untouched (tail jump). */
 void oscli(const char *cmd);
 
+/* MOS OSFIND (&FFCE): open or close a disc file by name — the handle
+ * source for OSGBPB (NAUG §16.1.6, 11245-11281; mos-bindings.md
+ * §2.1/§2.2/§6.3; entry measured from os12.rom: stub JMP ($021C),
+ * FINDV &21C — the vector is NOT honoured, same recorded limitation as
+ * the other wrappers). Operations (op):
+ *   0   close — see osfind_close (use THAT, not this form)
+ *   64  open for input
+ *   128 open for output (creates the file if absent; existing file ->
+ *       pointer at start; DFS default length 16K per mos-bindings §6.3)
+ *   192 open for random access
+ * Open operations: name MUST be CR-terminated — the CALLER supplies
+ * the CR (oscli design precedent: the wrapper does not scan or
+ * append). DFS name rules: <=7 characters, uppercase convention.
+ * The 16-bit pointer argument arrives in __rc2 (lo) / __rc3 (hi) —
+ * the measured pointer rule (IMPL#4 oscli precedent); the wrapper sets
+ * X = lo, Y = hi (NAUG: X = LSB) and tail-jumps to &FFCE.
+ * Return: uint8_t = A = the file handle on success, 0 if the file
+ * could not be opened (NAUG:11267-11272). The uint16 A(lo)/X(hi)
+ * return convention does NOT apply here: OSFIND PRESERVES X,Y from
+ * entry (the filename bytes for an open), so X carries no result
+ * information. Flags: undocumented (NAUG) — never inspect them after
+ * the call.
+ * BRK caveat (NAUG:11278-11281): a syntactically incorrect filename or
+ * a non-existent directory MAY execute a BRK with "Not found error"
+ * INSTEAD of returning. Whether such a BRK is trapable/resumable on
+ * the target DFS/MOS pair — and what a DFS file error does to a
+ * running program generally — is measured by tests/m2/brkprobe.c,
+ * brkprobe2.c and the osfind.c syntax phase (IMPL#5b); do not assume
+ * a return from the bad-syntax path.
+ * Clobbers A/X/Y + caller-saved zp per the ABI; hardware stack
+ * untouched (tail jump). */
+uint8_t osfind(uint8_t op, const char *name);
+
+/* OSFIND close (op 0): y = the handle to close, or 0 to close ALL
+ * open files (NAUG via mos-bindings.md §6.3). Wrapper: TAY (y -> Y),
+ * LDA #0 (op = close), tail-jump to &FFCE; X is don't-care for op 0.
+ * Return value: NOT documented as meaningful for close (the handle/0
+ * contract is the open path) — the uint8_t return exists for ABI
+ * uniformity; fixtures must not interpret it. Same BRK caveat and
+ * caller-saved register notes as osfind. Effect verification (a
+ * closed handle really released) needs OSGBPB reads — IMPL#5c. */
+uint8_t osfind_close(uint8_t y);
+
 #endif /* BBC_MOS_H */

@@ -1401,3 +1401,56 @@ clone (§12 determinism)**.
   new GPU policy (IMPL#5b on Basalt; 2070 single agent).
 - Launcher design escape-decision updated (EMU#3 source verdict;
   recipe pending EMU#3b).
+
+---
+
+## 2026-12-16 — IMPL#5b processed: BRK error-path RESOLVED (trapable + rescuable); OSFIND landed; P1 adjudicated (measurement beats NAUG blanket)
+
+- IMPL#5b (Basalt re-dispatch, file-brief pattern) — step budget hit,
+  but deliverables 1+3 COMPLETE and 2 complete with one honest
+  instability (SYN1). **BRK findings (the 5c design input)**:
+  - OSFILE A=5 (catalogue), missing name → **plain return A=00** (no
+    message, no BRK, no reset). **P1 ADJUDICATION (director)**: the
+    measurement on the pinned ROMs (DFS 0.9.0 / MOS 1.2 / beebjit)
+    outranks NAUG:11680's blanket "never returns 0 or 2" for this
+    input; the runner's FAIL M flag is honest by design. Attribution
+    (DFS vs MOS generic — FILEV &212 hook state unmeasured) → 5c
+    measures it.
+  - OSFILE A=255 (LOAD), missing name → **TERMINATED**: DFS-internal
+    "File not found\r\r" (@0x142A — the \r\r suffix matches the DFS
+    string, NOT MOS's @0x3676) + "Bad program" (basic.rom @0x3EA2) +
+    stream end; post-call tokens absent = termination evidence.
+  - OSFIND double-open → FATAL ("File open" = DFS-composed message:
+    fragments "File "@0x2E + "open"@0xF06, no contiguous string in
+    any ROM).
+  - **The fatal path IS a trapable BRK, and the candidate handler
+    RESCUES it** (DP-BRK + SYN2-BRK digit-name rescued; program
+    resumed to OSFND-DONE; entry I=0; default BRKV=&B402 measured,
+    attribution unresolved — static pass queued). **Longjmp
+    feasibility PROVEN** — the OSFILE binding can offer an optional
+    handler/resume contract (save SP + resume addr; handler
+    SEI/count/TXS/JMP-indirect).
+  - SYN1 (empty name) UNSTABLE (run 2 BRK+rescue vs run 4 plain
+    return h=11) — honestly recorded; stability rerun queued for 5c.
+- **OSFIND binding landed**: osfind/osfind_close (entry &FFCE/FINDV
+  &21C — director independently verified: stub bytes `6c 1c 02` at
+  os12.rom file offset 0x3FCE + wrapper source). Measured: create
+  h=12, input-open h=11 on created file, random works in clean
+  state, **MISS h=00 non-fatal** (NAUG:11267-11272 ✓), close-all
+  releases handles (flow proof), close-specific gap (needs OSGBPB —
+  5c). V30: open ✓✓✓, missing ✓, bad-syntax BRK PARTIAL (digit-name
+  + double-open rescuable; empty-name unstable).
+- Runner + guard: run-m2-files.sh (evidence-safe: fresh_rid ALL
+  paths, DFS ROM hash ea8230cf… recorded per run + header,
+  scratch-disc convention, FILTERED assertions — beebjit host-log
+  interleaving root-caused at interp.c:225, raw kept); run-m2.sh
+  deprecation header + blocking guard (tested rc=1; escape hatch
+  NEVER exercised — verified).
+- Run history §9-honest: run 1 died at double-open (evidence KEPT —
+  drove fixture redesign); run 2 m1check FAIL (host-log interleaving
+  → filter approach); run 3 runner crash (SOA bug — kept + fixed);
+  run 4 all green except the by-design FAIL M.
+- Dispatched: **IMPL#5c** (OSFILE + OSGBPB bindings/fixtures +
+  rescue contract + D4/D5/D7/D8/D10 + SYN1 rerun + FILEV
+  attribution — **Basalt**, second agent) + **QA#7** (5b evidence
+  audit — **Strata**; GPU policy compliant: 2070 single agent).

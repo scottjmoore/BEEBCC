@@ -88,10 +88,27 @@ results, carry, control blocks, Escape, file errors, cleanup.
   default input source RS423 (NAUG-consistent, "Default: X=1").
   Evidence: `artifacts/m2/bjj-osrdch-*/bjj-oscli-*` runs 3-4; runner
   `run-m2-bindings.sh` (evidence-safe pattern). [M]
-- OSWORD, OSFILE, OSGBPB: queued (OSFILE/OSGBPB coupled file-bindings
-  dispatch — DFS 'File not found' bypasses the A=0 convention, BRK
-  handler design needed first; OSGBPB handle lives in the control block
-  XY+0, not a register). [P]
+- **OSFIND — LANDED (IMPL#5b, 2026-12-16)**: `osfind(op, ptr)` +
+  `osfind_close(handle)` (entry &FFCE/FINDV &21C; stub bytes
+  `6c 1c 02` verified). Measured: create/input-open/random variants
+  work; missing name = non-fatal A=0 (NAUG-consistent); bad syntax
+  (digit-initial name, double-open) = DFS-composed message +
+  **trapable BRK — candidate handler RESCUES** (program resumes;
+  default handler fatal). V30: open ✓ / missing ✓ / bad-syntax
+  partial (empty-name candidate unstable — rerun queued);
+  close-specific effect needs OSGBPB (queued). Evidence:
+  `artifacts/m2/bjj-brkprob*/bjj-osfind*`. [M]
+- **BRK error-path findings (IMPL#5b — binding design inputs)**:
+  OSFILE A=5 missing → plain A=0 return (NAUG:11680's blanket "never
+  returns 0 or 2" does NOT hold for this input — measurement on the
+  pinned ROMs outranks it; runner FAIL M by design; DFS-vs-MOS
+  attribution unmeasured); LOAD-class missing → DFS-internal "File
+  not found\r\r" + "Bad program" + TERMINATION; the fatal path is
+  trapable + rescuable (longjmp proven). Bindings must NOT assume
+  return; optional handler/resume contract offered.
+- OSWORD, OSFILE, OSGBPB: OSFILE/OSGBPB **in flight** (IMPL#5c —
+  rescue contract per the findings above; D4-D10 measurements ride
+  with them); OSWORD queued. [P]
 
 M1 observation for the OSNEWL binding doc: MOS 1.20 OSNEWL emits LF CR
 (`0a 0d`) on the beebjit RS423 tap (explicit OSWRCH CR+LF shows CR LF); on

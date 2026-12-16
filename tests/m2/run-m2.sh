@@ -1,4 +1,9 @@
 #!/bin/sh
+# DEPRECATED (IMPL#5b, 2026-12-16) — DO NOT EXECUTE without reading the
+# guard below: fixed RUNIDs + m2-summary.txt truncation would overwrite
+# recorded M2 evidence (QA#5 audit baseline). Successors: tests/m2/
+# run-m2-bindings.sh (OSRDCH/OSCLI/VERPROB) and tests/m2/run-m2-files.sh
+# (BRK probes/OSFIND) — fresh-name evidence policy on ALL paths.
 # BeebCC M2 runner — PLAN.md §7 (M2 priorities 1-3): OSBYTE binding +
 # on-target measurement, layout probes (ABI [P]->[M] feed), C<->asm interop
 # + link-time refusal.
@@ -29,6 +34,21 @@
 #
 # Verdict: PASS only when every build/scan/negative/run assertion holds.
 # UNAVAILABLE is reported honestly and never counted as a pass (§9).
+#
+# GUARD (IMPL#5b, 2026-12-16): this runner writes FIXED RUNID dirs
+# (bjj-osbyte-*, bjj-layout-*, ...) and TRUNCATES artifacts/m2/
+# m2-summary.txt on every invocation — re-running it overwrites recorded
+# M2 evidence (the IMPL#4 run-2 lesson: fresh naming must cover EVERY
+# path, primary and retry). Execution is therefore BLOCKED by default;
+# the escape hatch BEEBCC_M2_LEGACY_RUN=1 is for intentional legacy
+# reproduction ONLY, and such a re-run must be recorded
+# (docs/progress.md). New M2 work: run-m2-bindings.sh / run-m2-files.sh.
+if [ "${BEEBCC_M2_LEGACY_RUN:-0}" != "1" ]; then
+    echo "run-m2.sh: DEPRECATED — fixed RUNIDs + m2-summary.txt truncation would overwrite recorded M2 evidence." >&2
+    echo "Use tests/m2/run-m2-bindings.sh or tests/m2/run-m2-files.sh (fresh-name evidence policy)." >&2
+    echo "Intended legacy re-run (record it in docs/progress.md): BEEBCC_M2_LEGACY_RUN=1 sh tests/m2/run-m2.sh" >&2
+    exit 1
+fi
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd) || exit 1
 TC="$ROOT/build/toolchain/llvm-mos"
