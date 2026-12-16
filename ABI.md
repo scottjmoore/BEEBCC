@@ -20,12 +20,8 @@ IMPL#3 + director re-fetch).
 **Argument slots (A1 CORRECTED — IMPL#4 measurement,
 `artifacts/m2/m2-diag-abi-a1-correction.txt` + .td rules):**
 
-- i8 values: A, X, `__rc2`..`__rc15` in order [MEASURED].
-- i16 non-pointer values: A(lo)/X(hi) [MEASURED — caller16 probe
-  `lda #42; ldx #0; jmp take16`, 2026-12-16: the .td's literal rule
-  list suggested stack, but measurement wins — the backend lowers i16
-  into the A/X pair. The promotion draft's "uint16 → A(lo)/X(hi)" was
-  RIGHT for values].
+- i8 values: A, X, `__rc2`..`__rc15` in order [MEASURED — stable
+  atomic slot; IMPL#4 osbyte].
 - **Pointers (16-bit): RS pairs starting at RS1 — the first pointer
   argument goes to `__rc2`(lo)/`__rc3`(hi), up to 7 pointers (RS1–RS7
   = `__rc2`..`__rc15`), overflow → stack** [MEASURED: oscli/putstr/
@@ -34,11 +30,17 @@ IMPL#3 + director re-fetch).
   indirect addressing modes work without additional copying"]. The
   draft missed the pointer behaviour entirely (run-1 "Bad string"
   root cause: the wrapper read A/X for a pointer argument).
-- i32/i64 non-pointer values: **UNMEASURED** [P] — the IMPL#3 draft
-  claimed A/X/`__rc2`/`__rc3` for uint32; probe queued.
+- i16/i32/i64 NON-POINTER value arguments: **compiler-internal and
+  context-dependent — NO fixed table** [MEASURED-NEGATIVE, 2026-12-16
+  probe series: i16 alone → A(lo)/X(hi); i16 after an i8 → X(lo)/
+  `__rc2`(hi) — the pool advances across arguments; i32 alone
+  (constant/tail-jmp form) → A/`__rc2`/`__rc3`/X; i32 frame/param
+  forms → different again; i64 alone → A/X/`__rc2`..`__rc7`. The .td's
+  literal rule list doesn't even cover i16.] **Consumer rule: never
+  hand-write wide-value argument passing — check the per-TU listing
+  (M0 compile-inspection rule); shape MOS bindings as i8 / pointer /
+  return-value (the stable classes).**
 - 8-bit direct-page pointers (addrspace 1): 8-bit pool (.td).
-- Mixed-sequence slot interactions (e.g. an i16 after i8 args consumed
-  A/X): unmeasured [P].
 
 **Return slots [MEASURED — IMPL#4 confirms]**: uint16 → A(lo)/X(hi);
 uint32 → A/X/`__rc2`/`__rc3`; uint64 spans A/X/`__rc2`..`__rc7`
@@ -56,7 +58,7 @@ text.
 |---|---|---|
 | First argument | A | [M] (platform probe observation, -O0; CC_MOS slot 1) |
 | Second argument | X | [M] (same) |
-| Further arguments | i8: `__rc2`..`__rc15` (slots 3–13 after A/X); i16 non-pointer: A(lo)/X(hi); **pointers: RS pairs from `__rc2`** (header — NOT A/X); stack = overflow only (C-1) | [M] (call-site listings -O0/-O2/-Os; caller16/callerptr probes 2026-12-16; .td; IMPL#4 + director correction) |
+| Further arguments | i8: `__rc2`..`__rc15` (slots 3–13 after A/X); **pointers: RS pairs from `__rc2`** (header — NOT A/X); i16/i32/i64 non-pointer: **context-dependent — no fixed table** (header rule: per-TU listings; shape bindings as i8/pointer/return); stack = overflow only (C-1) | [M] (probe series 2026-12-16: caller16/32/64/ptr + mix1/mix2 + var-forms; call-site listings -O0/-O2/-Os; .td; IMPL#4 + director) |
 | Return value | A (uint8); same pool for wider returns (uint16 = A lo/X hi … uint64 = A/X/`__rc2`..`__rc7`) | [M] (§A2) |
 | Y register | **NOT an argument slot** — caller-saved scratch; the compiler uses it as a materialization temporary at call sites; asm writers must never assume Y holds a C argument (C-3) | [M] (§A5) |
 | Software stack pointer | `__rc0/__rc1` (`&70/&71`), loaded from `__stack` by crt0; RS0 = **callee-saved** | [M] |

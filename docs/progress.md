@@ -1297,3 +1297,19 @@ clone (§12 determinism)**.
   (46-FAIL accounting nuance — re-derived exactly as the FAIL line
   count; no stdout timestamps — D1 deduction-based); UNTESTED: i32+
   arg placement.
+- **Probe-series completion (director, same turn): the i32+ residual
+  resolved as a MEASURED-NEGATIVE.** caller32/caller64 probes: i64
+  alone → A/X/`__rc2`..`__rc7` (draft A1's uint64 claim confirmed);
+  i32 alone (constant/tail-jmp) → A/`__rc2`/`__rc3`/X (non-uniform
+  X placement). Form-dependence re-probe (volatile-local + param/
+  double-call forms) showed DIFFERENT placement (frame-load via
+  RC2/RC3/RC4-ish); mix1/mix2 probes showed the i8 pool advances
+  across arguments (i16 after i8 → X(lo)/`__rc2`(hi)). **Conclusion:
+  wide non-pointer argument placement is compiler-internal and
+  context-dependent — no fixed table.** ABI §1 records the rule
+  instead: never hand-write wide-value argument passing; check
+  per-TU listings (M0 compile-inspection rule); shape MOS bindings
+  as i8/pointer/return (the stable, measured classes). The .td
+  literal rule list doesn't even cover i16 — evidence over claims,
+  again. Worksheet residual list updated (i32/i64 + mixed-sequence
+  entries removed — resolved).
