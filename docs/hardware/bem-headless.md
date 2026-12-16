@@ -86,6 +86,26 @@ matrix is unblocked.
      (bem-m1-hello-O0-try4: mid-run bclear → invocation 2 ran but never
      stopped → timeout).
 
+## VDFS (vdfsenable) — claim-order facts (EMU#2 + director runtime runs, 2026-12-16)
+
+The model_03 config loads TWO filing-system ROMs: rom13=dfs09 AND
+rom14=vdfs ("Virtual DFS", GPL3, B-Em-specific). Which claims disc
+operations depends on ONE config line:
+
+- **`vdfsenable=false` (harness default)**: VDFS declines at boot
+  (serv_boot, src/vdfs.c:5054-5056) — **DFS 0.90 mediates everything**.
+  All M1 B-Em evidence is pure DFS 0.90 (record: artifacts/vdfs/).
+- **`vdfsenable=true`**: slots 14>13 => VDFS claims at boot; catalogs
+  show HOST files (vdfs_root=. = cwd — the clone root!); *RUN of disc
+  files fails via the VDFS BRK path ("\xd6 Not found"); no disk-full
+  concept; DFS-only commands (*ACCESS/*FORM/...) recognized-but-no-op.
+  Runtime-confirmed 2026-12-16 (contrast-vdfs-enabled run).
+
+**Discipline**: record `vdfsenable=false` (+ ROM hashes) in every B-Em
+run's metadata; before trusting DFS error semantics in a B-Em run,
+responder-check (boot banner "Acorn DFS" vs host catalog). Full record:
+artifacts/vdfs/VERDICT.md.
+
 ## Verified proof runs (2026-12-16, ctlA.ssd rebuilt post-D1-fix)
 
 | Run | Route | Result |

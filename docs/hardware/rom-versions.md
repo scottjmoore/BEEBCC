@@ -304,6 +304,22 @@ ADVAL, AUTO, BGET, BPUT, COLOUR, CALL, CHAIN, CHR$, CLEAR, CLOSE, COUNT, DATA, D
 
 **Confidence**: HIGH for all three ROM identifications (byte evidence + documentation corroboration + harness config confirmation).
 
+## Post-report resolution: VDFS claim order (EMU#2 + director runtime confirmation, 2026-12-16)
+
+The §5.6 open item (vdfs.rom loaded alongside dfs09 — which claims disc
+operations?) is **RESOLVED**: **DFS 0.90 (rom13) mediates under the
+harness config; VDFS (rom14) is INERT at `vdfsenable=false`** (config
+gate config.c:215 + serv_boot decline vdfs.c:5054-5056 + command gating
+:5014-5027; slot priority 14>13 would favour VDFS only IF enabled).
+Runtime confirmation (BOTH directions, director, 2026-12-16): baseline
+run (false) shows "Acorn DFS" banner + disc catalog ("BEEBCC M1 (01"
+@ 7D40) + SSD-sourced HELLO; contrast run (true, cfg flipped +
+restored) shows the HOST-filesystem catalog (WR/r NFS attributes) +
+VDFS BRK error path at &0100. **M1 B-Em evidence: pure DFS 0.90 —
+valid, stands.** §7 hazard + responder-check guard + run-metadata
+discipline recorded in docs/hardware/bem-headless.md; full record:
+artifacts/vdfs/VERDICT.md.
+
 ---
 
 *Report by researcher RSR#3, 2026-12-16. Facts above are measured on this machine or in local ROM files unless labelled [D]/[H]. Nothing outside `docs/hardware/` was modified; no ROMs or disc images were moved, renamed or altered.*

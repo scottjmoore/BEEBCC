@@ -1147,3 +1147,44 @@ clone (§12 determinism)**.
   runtime investigation → artifacts/vdfs/.
 - File-bindings dispatch (OSFILE/OSGBPB) unblocked by D13 — still
   sequenced behind IMPL#4 (tree conflict: bbc.S/tests/m2).
+
+---
+
+## 2026-12-16 — EMU#2 processed: VDFS verdict confirmed by runtime runs — M1 B-Em evidence VALID (pure DFS 0.90); §7 guard recorded
+
+- EMU#2 hit step budget with the verdict delivered from source
+  inspection + existing M1 bytes: **DFS 0.90 (rom13) mediates; VDFS
+  (rom14) INERT at `vdfsenable=false`** (config gate config.c:215;
+  serv_boot decline vdfs.c:5054-5056; command gating :5014-5027; slot
+  priority 14>13 would favour VDFS IF enabled). Director spot-verified
+  all four legs (both cfgs, M1 banner bytes @ 7C70, serv_boot source,
+  empty runs dir).
+- **Director completed the two designed runtime confirmation runs**
+  (M0/QA#4/IMPL#3 precedent — mechanical remainder, ~25 s total):
+  - baseline-dfs09 (false): exit 0, 12.6 s; "Acorn DFS" banner ×1; DFS
+    disc catalog "BEEBCC M1 (01" @ 7D40 + Drive/Opti lines; HELLO
+    executed from SSD ("Hello from BeebC" @ 7E00); FC5E never fired;
+    192D ×1.
+  - contrast-vdfs-enabled (true — cfg flipped, run, RESTORED +
+    verified false; flipped cfg preserved): exit 0, 11.0 s;
+    **host-filesystem catalog** (mkcross/, mkvd, scsi, test, hd5/hdf,
+    makebem/ + WR/r DWR/ NFS attributes) replaces the disc catalog;
+    *RUN HELLO took the VDFS BRK error path at &0100 (not found on
+    host fs). **Config gate proven empirically in BOTH directions.**
+  - Honest caveats recorded: FC5E detector inconclusive (never fired
+    in either config — catalog/BRK behavior is the evidence); VDFS boot
+    banner scrolled off-screen (catalog long); binary-vs-source lag
+    (2025-05-22 build vs fb059ce source — verdict rests on observed
+    behavior, not logs).
+- artifacts/vdfs/VERDICT.md written (full record + source citations +
+  evidence paths).
+- **M1 B-Em evidence: VALID, stands** (all runs vdfsenable=false =>
+  pure DFS 0.90; banner + disc catalog + SSD load all DFS behavior; no
+  re-qualification). Run-metadata discipline: record vdfsenable + ROM
+  hashes in every B-Em run meta going forward (not retro-fitted on M1
+  metas).
+- §7 guard recorded: responder-check (banner "Acorn DFS" vs host
+  catalog) before trusting DFS error semantics in B-Em runs; HAZARD
+  documented for vdfsenable=true flips.
+- Docs integrated: rom-versions.md resolution section; bem-headless.md
+  VDFS section + metadata discipline; m2-plan dispatch table.
