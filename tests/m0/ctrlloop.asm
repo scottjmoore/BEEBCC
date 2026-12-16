@@ -6,7 +6,9 @@
 \ dump the MODE 7 teletext banks (B-Em has no screenshot-to-text capture;
 \ the debugger 'm' command is the capture route, video.c mode7_render).
 \
-\ Stream — SINGLE LINE, no control bytes (see control.asm for the finding):
+\ Stream — SINGLE LINE, no control bytes (see control.asm for the finding;
+\ QA D1 fix 2026-12-16: part-1 loop CPX #13 -> #14 so the 14-byte marker
+\ emits in full — 43-byte stream total):
 \
 \     <<<BC-START>>>BEEBCC M0 CONTROL<<<BC-END>>>
 \
@@ -23,13 +25,13 @@
         LDX #7
         JSR wrch
 
-        \ Line part 1: <<<BC-START>>>  (13 bytes)
+        \ Line part 1: <<<BC-START>>>  (14 bytes)
         LDX #0
 .w1
         LDA line1,X
         JSR wrch
         INX
-        CPX #13
+        CPX #14
         BNE w1
 
         \ Line part 2: BEEBCC M0 CONTROL  (17 bytes)

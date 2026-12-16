@@ -215,6 +215,11 @@ def read_image(path):
         start = (img[ebase + 7]) | ((msb & 0x03) << 8)
         length |= ((msb >> 4) & 0x03) << 16
         load |= ((msb >> 2) & 0x03) << 16
+        # DFS directory format stores only bits 16-17 of the exec address,
+        # so the beebasm-convention !Boot marker 0xFFFFFF round-trips as
+        # 0x03FFFF (bits 18-23 are not storable; exec is ignored for boot
+        # files under *OPT 4,3). info.pl prints the convention marker —
+        # display difference only, no functional impact (QA D5, 2026-12-16).
         exec_addr |= ((msb >> 6) & 0x03) << 16
 
         flags = []

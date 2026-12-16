@@ -6,7 +6,7 @@
 \ returns cleanly via RTS to the OS command loop (the documented M1
 \ entry/return path).
 \
-\ Stream — SINGLE LINE, no control bytes between markers (42 bytes):
+\ Stream — SINGLE LINE, no control bytes between markers (43 bytes):
 \
 \     <<<BC-START>>>BEEBCC M0 CONTROL<<<BC-END>>>
 \
@@ -15,6 +15,12 @@
 \ tap they produced artifacts at line ends (duplicated '>'/'L' bytes —
 \ evidence: artifacts/m0/emulator/bjj-cal-20m). Printable-only streams
 \ give exact byte assertions (PLAN §5 step 5 capture discipline).
+\
+\ Fix (QA D1, 2026-12-16): the part-1 loop was CPX #13, truncating the
+\ 14-byte marker — the fixture's true emission was "<<<BC-START>>" (two
+\ '>'), not the documented literal. Corrected to CPX #14; emission now
+\ equals the documented 43-byte stream exactly. Run captures bjj-cal-*/
+\ bjj-second-1 predate this fix and show the truncated marker.
 \
 \ Workspace: A/X/Y only plus the hardware stack (&0100-&01FF). The fixture
 \ does not touch &70-&8F (that is the zp experiment's subject).
@@ -30,13 +36,13 @@
         LDX #7
         JSR wrch
 
-        \ Line part 1: <<<BC-START>>>  (13 bytes)
+        \ Line part 1: <<<BC-START>>>  (14 bytes)
         LDX #0
 .w1
         LDA line1,X
         JSR wrch
         INX
-        CPX #13
+        CPX #14
         BNE w1
 
         \ Line part 2: BEEBCC M0 CONTROL  (17 bytes)

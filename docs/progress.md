@@ -548,3 +548,55 @@ evidence exists here.
     hashes, probe scans, fixture byte-exactness, disc read-backs, one
     beebjit reproducibility run (P4-A), docs↔artifacts consistency.
     Read-only; reports failures, never fixes.
+
+---
+
+## 2026-12-16 — QA report processed: M0 claims HOLD; D1 fixture fix applied
+
+QA independent verification (source rev d734e17, clean tree):
+
+- **Verdict: M0 claims hold.** Items 1 (pins), 2 (probes 12/12 re-run,
+  overflow rejected), 4 (discs: both readers agree, titles/opt-bytes/
+  contents byte-identical), 5 (P4-A reproducibility), 6 (docs↔artifacts,
+  9 claims spot-checked) PASS. **INTACT verdict reproduced byte-identical
+  across 3 runs** (exit 0, ~12 s wall, 238 B stdout) with §9-grade
+  negative controls: missing disc → exit 1 honest bail; zpB + -autoboot
+  (opt 0) → zero ZP-MOS lines (proves the !Boot chain drives the result);
+  forced 2 s timeout → exit 124 with verdict_note in meta.txt.
+- **D1 (MEDIUM, fixture off-by-one) — FIXED (director):** `<<<BC-START>>>`
+  is 14 bytes, so the documented stream is **43** bytes, but the part-1
+  loop was `CPX #13` — the fixtures' true emission was `<<<BC-START>>`
+  (two '>'). **Re-attribution (D2):** the two-'>' marker in bjj-cal-*/
+  bjj-second-1 captures is the program's TRUE output, not an RS423 tap
+  drop (the tap artifact is real but separate: cal-20m character
+  duplications). Fix: `CPX #14` in tests/m0/{control,ctrlloop}.asm +
+  comment/count corrections (D3); rebuilt + verified: e0 0e/e0 11/e0 0c
+  exactly once each, full 43-byte literal contiguous, sizes unchanged
+  (97/99 B). **Discs still carry pre-fix binaries** — ctl/ctlA/ctlB
+  rebuild + streamcheck re-run DEFERRED until the emulator agent releases
+  ctlA.ssd; M0-RESULTS.txt corrections (inside its artifacts/ tree)
+  deferred to the same pass.
+- **D4 (INFO):** QA brief's `build/toolchain/pins.txt` does not exist —
+  pins live in `toolchain/pins.md` (+ artifacts/m0/toolchain.txt); all
+  values consistent. Brief error, not a repo defect.
+- **D5 (INFO, cosmetic):** mkssd.py reader prints !Boot exec 0x03FFFF vs
+  info.pl FFFFFF — DFS directory stores only exec bits 16–17, so the
+  0xFFFFFF convention marker round-trips truncated by design; documented
+  in code (tools/mkssd.py comment), no behaviour change.
+- **UNAVAILABLE (not a defect):** headless escape/injection test — beebjit
+  has no input-injection surface; B-Em injection = emulator agent in
+  flight (M1 backlog item).
+- QA scratch preserved: /tmp/opencode/beebcc-qa/ (p4a-recheck×2,
+  zpb-autoboot-neg, timeout-discipline, step3 snapshot, rerun log).
+- Slot freed → **implementer dispatched for M1 core** (manifest + launch/
+  return contract draft + crt0 + <bbc/mos.h> + osnewl + hello fixture +
+  disc packaging + beebjit verification; PLAN §5 steps 1–4). Negative
+  fixtures (§5 acceptance: zp overflow, incompatible-config refusal) and
+  launcher boundary checks (§6:151, OSBYTE &83/&84/&85) queued as
+  implementer #2 — parallel-eligible with the emulator's M1 matrix work.
+- M1 research inputs recorded (director, references/): MODE 7 = SAA5050
+  teletext, 1K display RAM, ASCII chars (MRM:765); !Boot must set
+  language+mode explicitly, "may NOT be in Mode 7 or in BASIC at disk
+  Boot-up" (MRM:7931); OSBYTE &83/&84/&85 = documented boundary-check
+  calls (NAUG:6695–6725). Draft: /tmp/opencode/beebcc-check/
+  m1-dispatch-draft.md.
