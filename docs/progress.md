@@ -600,3 +600,54 @@ QA independent verification (source rev d734e17, clean tree):
   Boot-up" (MRM:7931); OSBYTE &83/&84/&85 = documented boundary-check
   calls (NAUG:6695–6725). Draft: /tmp/opencode/beebcc-check/
   m1-dispatch-draft.md.
+
+---
+
+## 2026-12-16 — Emulator report processed: B-Em gap RESOLVED; D1 verification complete
+
+- Emulator agent hit step budget with an honest partial report: root cause
+  established (trimnl debugger.c:814-819 strips trailing CR from fgets-read
+  command lines; `|-` escape → CR 0x0D via debugger.c:712-745; paste queue
+  consumed by OSRDCH hooks 6502.c:276-355), recipe skeleton built, proof
+  run blocked by a "runtime OS-image anomaly". Director spot-verified the
+  citations, resolved the anomaly, and completed every proof run.
+- **Anomaly root cause — wrong machine, not wrong ROM**: `-mx=3` is not
+  the model flag (real flag `-m3`, main.c:274-275 — sscanf silently fails
+  on "x=3" and the config value stands); config resolution prefers
+  ~/.config/b-em/b-em.cfg (config.c:124 find_cfg_file) whose global
+  `model=12` = BBC Master Turbo + mos320. EVERY pre-fix B-Em run booted
+  Master Turbo (evidence: b-emlog "model #12" lines; runtime &C000 ==
+  mos320.rom@0x0; debugger entry &E364 = mos320 reset ≠ os12's &D9CD).
+  All M0-era B-Em observations (FFE0 hit, E364 stepping, "-autoboot does
+  not fire !Boot") are INVALID as Model-B evidence — recorded; no M0
+  impact (beebjit was primary and correctly configured).
+- **Resolution + verification** (isolated HOME /tmp/opencode/bem-home,
+  cfg model=3; DISPLAY=:1 required — Allegro links X11, SDL_VIDEODRIVER
+  ignored; dummy driver starves video ticks):
+  - Boot chain: -m3 -autoboot -disc ctlA → debugger entry D9CD (os12),
+    !Boot DOES fire, bp &1931 hit, MODE 7 text at &7DBA — 43-byte stream
+    PASS (bem-m3-boot-2: exit 0, 2.4 s; bem-m3-boot-1 documented the
+    1743-hit timeout side-effect → clean exit flow = dumps → bclear 0 → q).
+  - Injection: CLI -paste '*BASIC|-*RUN CTRLOOP|-' (|- escape; argv path
+    avoids trimnl) → exit 0, 2.1 s, 1 hit, stream PASS (bem-m3-paste-3).
+  - paste-1/-2 recorded honestly as shell-quoting failures (exit 2).
+- Recipe: **docs/hardware/bem-headless.md** (new). M0-RESULTS.txt
+  corrected (B-Em section rewritten; backlog item 2 closed; new disc
+  sha256s recorded).
+- **D1 verification complete** (fixtures + discs rebuilt; !Boot 20 B
+  byte-verified; embedded CTRLOOP == fixed binary): beebjit bjj-d1fix-1 =
+  197 B stdout with the full 43-byte stream byte-exact — the old "missing
+  third '>'" was the fixture's true output (CPX #13), NOT tap loss;
+  bjj-d1fix-2 = second command + repeat ×2 full streams, zero truncated
+  occurrences. Tap artifact real but separate (cal-20m + PATTERNNNPASSSS
+  duplications, QA-verified).
+- tools/streamcheck.py fixes: bem-mode capture-file argument (was routed
+  to expected-lines) + parse_bem_dump regex requires " :" (breakpoint
+  disassembly lines were polluting the reassembly base/offsets). Raw-mode
+  regression: PASS.
+- User-state note: pre-isolation B-Em runs appended to the user's
+  ~/.config/b-em/b-emlog.txt (~495 MB) and saved cmos.bin; the cfg's
+  model=12 is unchanged (broken -mx never parsed). Post-isolation runs
+  do not touch user config.
+- M1: B-Em half of the acceptance matrix unblocked (m1-acceptance-map
+  items 1/2). Implementer (M1 core) still in flight.

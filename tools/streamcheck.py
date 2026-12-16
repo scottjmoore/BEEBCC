@@ -33,7 +33,7 @@ import sys
 def parse_bem_dump(text):
     """Reassemble bytes from B-Em debugger dump lines, in address order."""
     chunks = []
-    pattern = re.compile(r"^([0-9A-Fa-f]{4,6})\s*:\s*((?:[0-9A-Fa-f]{2}\s*)+)")
+    pattern = re.compile(r"^([0-9A-Fa-f]{4,6}) :\s*((?:[0-9A-Fa-f]{2}\s*)+)")
     for line in text.splitlines():
         m = pattern.match(line)
         if not m:
@@ -70,7 +70,7 @@ def main():
         if a == "--mask":
             mask = int(args[i + 1], 0)
             i += 2
-        elif fmt == "raw" and not files:
+        elif not files:
             files.append(a)
             i += 1
         else:
