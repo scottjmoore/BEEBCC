@@ -1668,3 +1668,56 @@ clone (§12 determinism)**.
   re-measurement (P1); D3 runner conventions (P2); D5-delete +
   D8-depth close-out (P3). Brief:
   /tmp/opencode/beebcc-check/closeout-brief.md.
+
+---
+
+## 2026-12-16 — LAUNCH processed: launcher landed SMOKE-level (P1/P2/P4a); evidence not banked + runner defect found; LAUNCH2 dispatched
+
+- LAUNCH (Basalt, step-budget substantial-partial) — **P1/P2/P4a
+  functionally demonstrated at smoke level on beebjit** (manual
+  commands, all exit 0): passing stream (LAUNCH v1 → MEAS
+  OSHWM=1900/HIMEM=7C00/MODE=7C00 → LOAD OK → LOADED → PAYLOAD-RUN
+  S=37 → PAYLOAD-DONE → BEEBCC DONE) + three refusal cases (BIG
+  "exceeds HIMEM" check-3; MID "launcher extent" check-4; MIS "file
+  missing" op-5 plain A=00) — payload never written in any refusal
+  (no load tokens/payload markers). NMOS/zp/__rc31/extent asserts
+  clean; trampoline 4c 00 19 NMOS-legal.
+- **Director spot-verification**: files exist (tools/launcher/ +
+  tests/launcher/); gen pipeline produced launcher_baked.h/.img/.map
+  (build/launcher/smoke/); **runner defect CONFIRMED** (section-E
+  call sites use the old RUN_EXPECTED env-prefix form vs the
+  positional-EXPECTED signature at line 663 — first token lands in
+  EXPECTED); **smoke evidence NOT banked** (artifacts/launcher/ =
+  scratch discs only; the REFUSED grep hits are disc-embedded
+  launcher-image strings, not run captures) → smoke claims are
+  REPORT-LEVEL until the formal run re-demonstrates (LAUNCH2 P1 is
+  the evidence path; formal run SUPERSEDES smoke claims, recorded
+  honestly per §9).
+- **Decisions settled (director-endorsed)**: base &6400/extent
+  0x1800 (measured -O0 footprint 5606 B overflows the &7000/3072
+  extent — measurement-driven, 538 B margin, max legitimate payload
+  0x4B00); cross-check = **op-5 catalogue probe BEFORE the load**
+  (measured C5E/C5M path from committed 5c evidence — in-block data,
+  not stream; *INFO observability probe skipped as unnecessary;
+  op-255-missing UNMEASURED and never relied on — the brief's
+  probe-or-gap decision resolved by a BETTER measured route);
+  transfer = JSR-via-trampoline (portable C — no inline-asm exit
+  machinery; observable round trip; launcher-RAM-survival
+  precondition enforced by the extent check); runtime oversized case
+  = synthetic padded file (real payload_big.c correctly FAILS at
+  link — M1 build-time refusal re-confirmed; the runtime half is
+  tested independently of the build-time half). Toolchain: launcher
+  links via direct ld.lld (mos-bbc-clang always appends its platform
+  -Tlink.ld; lld rejects duplicate MEMORY regions).
+- Outstanding (LAUNCH2): call-site fix + cfg-verify guard + chmod;
+  FORMAL end-to-end run (banked evidence); B-Em half (OK+BIG —
+  recipe fully researched: isolated HOME, cfg verify, responder
+  check, break-at-marker/dump/bclear/q, streamcheck --mask 0x7F);
+  report (SPEC §6 gap-closure + ABI §4 promotion proposal — report
+  text, director integrates).
+- SPEC §6 gap-closure NOT yet written — waits for LAUNCH2's formal
+  evidence (correct sequencing: closure claims require banked
+  evidence).
+- Dispatched: **LAUNCH2 (Basalt — CLOSE holds Strata; GPU 1+1,
+  trees disjoint: launcher trees vs tests/m2/)**. Brief:
+  /tmp/opencode/beebcc-check/launch2-brief.md.
