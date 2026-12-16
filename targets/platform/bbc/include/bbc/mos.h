@@ -279,4 +279,53 @@ uint8_t osgpbp(uint8_t op, const void *block);
  * transfers are real results, not errors — D10). */
 uint16_t osgpbp_ex(uint8_t op, const void *block);
 
+/* MOS OSWORD (&FFF1): the general parameterised MOS call (NAUG §6.3.2,
+ * 4493-4521; mos-bindings.md §7). Entry: A = call number (op), X,Y =
+ * parameter-block address (X = LSB); the 16-bit pointer argument
+ * arrives in __rc2 (lo) / __rc3 (hi) — the measured pointer rule
+ * (IMPL#4 oscli / IMPL#5b precedent); the wrapper sets X = lo, Y = hi
+ * and tail-jumps. The WORDV vector &20C (stub JMP ($020C)) is NOT
+ * honoured — recorded limitation as the other wrappers.
+ * Return: parameters come back IN MEMORY at the same block address;
+ * register/flag preservation is NOT documented (NAUG:4508-4509) —
+ * measured on target by tests/m2/osword.c + osword-probes.S (IMPL#
+ * OSWORD dispatch; the A/X/Y/carry table feeds ABI.md §1). The uint8_t
+ * return is ABI-uniform and is NOT a result (post-call A undocumented
+ * for the measured calls) — do not interpret it. The MRM "preserved
+ * registers all" claim is the 80186 second-processor OSWORD, NOT this
+ * call — do not transfer it.
+ * Unknown calls: &E0-&FF -> USERV (&200); other unknown -> paged-ROM
+ * service call with A=&08 (entry A/X/Y stored at &EF/&F0/&F1). DFS
+ * 0.90 (model B only) intercepts unknown OSWORDs > &80 as OSBYTE &7F.
+ * The carry is caller-saved and NOT part of the C contract: the plain
+ * form DISCARDS it — use osword_ex whenever C matters. */
+uint8_t osword(uint8_t op, const void *block);
+
+/* OSWORD &00 (read line) — the documented input call with explicit
+ * Escape semantics (NAUG §6.2.8, 4276-4311). Block (5 bytes used):
+ * +0/+1 buffer address (LSB first), +2 max line length, +3 min
+ * acceptable character, +4 max acceptable character — only characters
+ * >= +3 and <= +4 are accepted. DELETE (&7F) deletes the previous
+ * character; CTRL-U (&15) deletes the entire line; characters after
+ * the max line length are ignored and a BEL is output. Exit: C=0 =
+ * terminated by RETURN, C=1 = terminated by an ESCAPE condition,
+ * Y = line length INCLUDING the CR if used. The escape condition is
+ * the machinery of mos-bindings.md §8: OSBYTE &7C clears it, &7D sets
+ * it (simulated press; no event — the keyboard-free measurement
+ * route), &FF bit 7 is the escape flag. NOTE: Y (the line length) is
+ * NOT returned by either binding form — capture it with a fixture-
+ * local probe or inline asm (tests/m2/osword-probes.S wrd_osword_cy
+ * shows the pattern: call osword_ex, then read Y). */
+
+/* OSWORD with status (carry-visibility design — osgpbp_ex/osrdch_ex
+ * precedent): same MOS call, but C is converted into the HIGH byte of
+ * the uint16_t return — lo = post-call A (undocumented — NOT a
+ * result), hi = 1 when C=1, 0 when C=0. For &00: hi = 1 ->
+ * ESCAPE-terminated, hi = 0 -> RETURN-terminated (NAUG §6.2.8). The
+ * wrapper converts C by branch (bcs), never by register arithmetic;
+ * pha/pla balanced; jsr/rts balanced (hardware stack shared with MOS —
+ * net zero). The line length (Y) is NOT part of the return — see the
+ * &00 note above. Use this form whenever the C=1 verdict matters. */
+uint16_t osword_ex(uint8_t op, const void *block);
+
 #endif /* BBC_MOS_H */

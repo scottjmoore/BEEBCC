@@ -293,3 +293,75 @@ osgpbp_ex:
 	pla
 	ldx #1
 	rts
+
+; M2 (IMPL#OSWORD — the sixth and final §7 binding): OSWORD bindings —
+; general parameterised MOS calls (mos-bindings.md §7; NAUG §6.3.2,
+; 4493-4521). Entry &FFF1, indirected through WORDV &20C; ROM stub
+; JMP ($020C) = 6C 0C 02 [NAUG:4493-4495; ROM]. The vector is NOT
+; honoured — direct-stub convention, recorded limitation as the other
+; wrappers. Entry registers: A = call number; X,Y = parameter-block
+; address (X = LSB) [NAUG:4497-4506]. Return: parameters returned IN
+; MEMORY at the same block address; register/flag preservation NOT
+; documented [NAUG:4508-4509] — MEASURED by tests/m2/osword.c +
+; osword-probes.S (this dispatch; the results feed ABI.md §1). Do NOT
+; transfer MRM:5674-5681 "Flags undefined, preserved registers all" —
+; that is the 80186 second-processor OSWORD, NOT this call.
+; Unknown calls: &E0-&FF -> USERV (&200); other unknown -> paged-ROM
+; service call with A=&08, entry A/X/Y stored at &EF/&F0/&F1
+; [NAUG:4511-4515]. DFS 0.90 (model B only) intercepts unknown OSWORDs
+; > &80 as OSBYTE &7F [NAUG:4517-4521].
+; OSWORD &00 (read line) — the documented input call with explicit
+; Escape semantics (NAUG §6.2.8, 4276-4311; mos-bindings.md §7):
+; block = +0/+1 buffer address, +2 max line length, +3 min acceptable
+; char, +4 max acceptable char (only characters >= +3 and <= +4 are
+; accepted); DELETE (&7F) deletes the previous character, CTRL-U (&15)
+; deletes the entire line; characters presented after the max line
+; length are ignored and a BEL is output. Exit: C=0 = RETURN-terminated,
+; C=1 = ESCAPE-condition-terminated, Y = line length INCLUDING the CR
+; if used. Escape machinery (mos-bindings.md §8): OSBYTE &7C clears the
+; escape condition, &7D SETS it (simulated press; no event — the
+; keyboard-free measurement route), &FF bit 7 = the escape flag.
+; C argument: 16-bit pointer -> __rc2 (lo) / __rc3 (hi) — the measured
+; pointer rule (IMPL#4 oscli / IMPL#5b osfind/osfile/osgpbp precedent);
+; the wrapper moves __rc2 -> X (LSB per NAUG), __rc3 -> Y, matching the
+; entry convention.
+.section .text.osword, "ax", @progbits
+.global osword
+
+; uint8_t osword(uint8_t op, const void *block): tail jump. The uint8_t
+; return is ABI-uniform: post-call A is NOT documented as a result for
+; &00 (parameters come back in the block; A/X/Y preservation is the
+; open measurement above) — fixtures must not interpret it. Carry
+; DISCARDED (caller-saved, not part of the C contract) — use osword_ex
+; whenever C matters (&00: C IS the termination verdict).
+osword:
+	ldx __rc2
+	ldy __rc3
+	jmp $FFF1
+
+.section .text.osword_ex, "ax", @progbits
+.global osword_ex
+
+; uint16_t osword_ex(uint8_t op, const void *block): carry visibility
+; (osgpbp_ex/osrdch_ex pattern, copied exactly): C converted into the
+; HIGH byte of the uint16_t return — lo = post-call A (undocumented —
+; NOT a result), hi = 1 when C=1, 0 when C=0. For &00: hi = 1 ->
+; ESCAPE-terminated, hi = 0 -> RETURN-terminated (NAUG §6.2.8); the
+; line LENGTH comes back in Y — the wrapper does NOT return Y (the
+; fixture captures it with a probe; see tests/m2/osword-probes.S
+; wrd_osword_cy). jsr/rts balanced; pha/pla balanced (the hardware
+; stack is shared with MOS — net zero); C converted by branch (bcs),
+; never by register arithmetic.
+osword_ex:
+	ldx __rc2
+	ldy __rc3
+	jsr $FFF1
+	pha
+	bcs .osword_ex_err
+	pla
+	ldx #0
+	rts
+.osword_ex_err:
+	pla
+	ldx #1
+	rts

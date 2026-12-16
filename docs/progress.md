@@ -1863,3 +1863,56 @@ clone (§12 determinism)**.
   platform; tree-overlap rule)**. Brief:
   /tmp/opencode/beebcc-check/osword-brief.md (updated: CLOSE
   evidence protection list).
+
+---
+
+## 2026-12-16 — OSWORD processed: bindings LANDED + &00 round-trip WORKING (run 3); verdict pipeline broken + P-phase crash → OSWORD2 dispatched
+
+- OSWORD (Strata, step-budget substantial-partial): **bindings LANDED**
+  (osword tail-jmp + osword_ex carry pattern — pha/bcs/pla/ldx #0|1/rts;
+  bootstrap rc=0; verified in libc.a + linked images -O0 4168 B / -Os
+  2168 B; NMOS/zp clean); fixtures (osword-probes.S 5 probes + osword.c
+  S/A1-A6/P1-P3) + runner landed. Runs: 1 exit 2 (agent's own parse
+  typo — fixed, FAILs preserved); 2 exit 1 FAIL — **root-caused via
+  314 MB beebjit -debug trace**: fixture passed the buffer-pointer
+  FIELD (blk[0]/blk[1]) instead of the block ADDRESS (trace: X=48/Y=29
+  = &2948 buffer vs &2941 block — MOS read its "block" from the
+  &EE-filled buffer → max/min/max all &EE → Y=0, C=0). **Positive
+  finding: the RS423/stdin input path WORKS** (&00 blocks until the
+  paced line arrives, echoes, consumes). Side observation banked: boot
+  itself calls OSWORD &00 early (JSR $FFF1 from &BC1D, X=37/Y=00 — a
+  ZP block) — recorded for launcher/exit-BRK.
+- **Director completion (mechanical remainder + trace work)**:
+  one-line fix applied (readline passes the block address — NAUG
+  §6.2.8); trace excerpt saved (artifacts/m2/m2-diag-osword-trace-
+  excerpt.txt) WITH A CORRECTION to the agent's attribution: in
+  run-2's trace **P1 NEVER reached MOS** (no FFF1 X=41 entry after
+  the last buggy A-phase call at line 911489; the X=41/Y=29 hits are
+  early MOS-internal lines 78242-78246) — the run-2 crash was at/
+  around A6; the post-crash 3.5M lines = MOS idle spin (program
+  returned to the prompt via the error path; "BBC thread exited").
+- **Run 3 (director ran; exit 1 — honest FAIL)**: **the fix WORKS** —
+  A1 round-trip measured on BOTH builds (HELLO → 48454C4C4F0D, y=05,
+  c=00). But: (1) **verdict pipeline systematically broken** — every
+  verdict prints empty B=/y= despite stream values present (parser
+  expects a different format/order; literal specs 'A1 y=' vs actual
+  "A1 c=.. y=.." — 5c2-class mismatch; P-table/RECORDED slots empty);
+  (2) A3 "divergence" is likely a PARSER ARTIFACT (buffer 58590D =
+  "XY\r" — expected prefix present); (3) A2 DELETE divergence REAL
+  (&0F stored as character not edit; unexpected "7" in buffer —
+  verify input line); (4) A4 token absent (overlong phase — suspected
+  pacing contamination: ignored overflow stays queued); (5) **P1-P3
+  "Bad program" ×3 BOTH builds** — P calls DO reach MOS in run 3
+  (unlike run 2 — a DIFFERENT failure mode; cause unresolved);
+  (6) honest findings stand: A5 RS423 ESC stored as character
+  (consistent with OSRDCH D2), A6 &7D simulation does NOT set the
+  escape flag ("premise broken on this stack"), **P3 conversion-
+  consistency PASS** (osword_ex carry == raw carry — the _ex hi-byte
+  contract HOLDS), phase S PASS (INFLAG0=01 RS423 default — matches
+  IMPL#4 D3; QA=00 pacing valid).
+- Dispatched: **OSWORD2 (Strata — 2070 slot free)**: verdict-pipeline
+  repair (dry-parse proof on run-3 streams), A-phase re-judgment,
+  P-phase diagnosis (fresh -debug trace + NEW excerpt file), A4
+  pacing, run-4 full verdicts, report. Brief:
+  /tmp/opencode/beebcc-check/osword2-brief.md. Basalt idle:
+  exit/BRK sequenced behind (tree overlap — both need tests/m2/).
