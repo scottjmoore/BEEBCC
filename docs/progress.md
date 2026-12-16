@@ -1313,3 +1313,37 @@ clone (§12 determinism)**.
   literal rule list doesn't even cover i16 — evidence over claims,
   again. Worksheet residual list updated (i32/i64 + mixed-sequence
   entries removed — resolved).
+
+---
+
+## 2026-12-16 — IMPL#5 step-budget: investigation-only completion (zero deliverables); narrowed re-dispatch IMPL#5b
+
+- IMPL#5 (file-bindings) hit max steps with **zero implementation**: the
+  entire budget went to the investigation phase (input reads, NAUG
+  extraction, static ROM analysis, disassembler tooling). Per AGENTS.md
+  protocol: re-dispatch with narrower scope; never assume completion.
+- Investigation findings REAL and cross-checked (director spot-verified):
+  - DFS "File not found\r\r" @ 0x142a ✓ (matches RSR#2); MOS
+    "File not found\0" @ 0x3676 ✓ (matches RSR#3/rom-versions.md).
+  - Zero absolute-pointer references to $942A in the DFS ROM (message
+    reached via fall-through/computed addressing).
+  - DFS error helpers ($805B/$8065/$802B) do NOT return cleanly —
+    matches NAUG §8.13 ("should not return… TXS + JMP reset") →
+    **error paths likely do not resume the program** (key design fact
+    for the OSFILE binding).
+  - MOS BRK-related code at $DEA9/$DEBB; beebjit facts: DFS in slot
+    0xD; write_track callback + is_writeable (guest writes to the
+    in-memory image OK); NMOS KIL = logged state (7 cycles);
+    stop_cycles exit 0xFFFFFFFE.
+  - Disassembler tool: artifacts/m2/diag-brk-static/dis6502.py
+    (6587 B, gitignored — handed to IMPL#5b).
+- **Budget lesson (recorded, third occurrence)**: broad briefs exhaust
+  Strata step budgets during investigation. IMPL#5b brief: investigation
+  PRE-DIGESTED (this entry + mos-bindings.md), implementation-first
+  instruction (≤~10 reads before the first build/run), scope split:
+  - **IMPL#5b (dispatched)**: BRK error-path probe (minimal OSFILE
+    error measurement — resume-vs-terminate question) + OSFIND
+    binding/fixture (V30) + evidence-safe runner (run-m2-files.sh) +
+    run-m2.sh deprecation guard.
+  - **IMPL#5c (queued, depends on 5b's BRK findings)**: OSFILE +
+    OSGBPB bindings/fixtures (D4-D10 measurements ride with them).
