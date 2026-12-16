@@ -99,6 +99,17 @@ dependencies (PLAN §3/§12):
   script header + `artifacts/m0/beebjit-build.txt` (gitignored).
   `--check` verifies an existing build. Licence NOASSERTION: local test
   prerequisite only — never bundled/distributed.
+  **Host-reliability note (QA#4, 2026-12-16)**: intermittent
+  ASLR-dependent startup bail — `BAILING: mmap in wrong location
+  (expected 0x6000000, …)` + exit 1 + EMPTY stdout (guest never ran;
+  the JIT reservation at asm/asm_platform.h:32 uses a non-MAP_FIXED
+  mmap hint). Rate: 1/3 attempts observed on this host; 0/9 recorded
+  M1 runs (recorded evidence unaffected — all historical stderrs
+  empty). Convention: record a bailed run honestly per §9 (keep the
+  dir — e.g. /tmp/opencode/qa-bjj-rerun-startup), retry into a FRESH
+  RUNDIR; never patch the pinned source. Upstream status +
+  host-side workarounds: researcher dispatch, `docs/hardware/
+  beebjit-aslr.md` (pending).
 - **B-Em (secondary)** — LOCAL prerequisite: `github.com/stardot/b-em`
   rev `fb059ceb5f054e863d3e2f554572e3a8e6bc7f5f` — a LOCAL unpushed
   commit (caveat in 0001): cannot be pinned to a public fetch. Headless

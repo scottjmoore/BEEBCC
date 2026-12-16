@@ -895,3 +895,43 @@ clone (§12 determinism)**.
   Runtime core / remaining bindings / exit-BRK paths / launcher impl =
   later M2 dispatches. Skeleton: /tmp/opencode/beebcc-check/
   m2-plan-draft.md.
+
+---
+
+## 2026-12-16 — QA#4 processed: beebjit side PASS — M1 evidence byte-reproduced on BOTH emulators; new host-reliability finding
+
+- QA#4 hit step budget with a text report; verdict **PASS (item 3
+  pending byte-diff)**. The remaining tasks (~1 min mechanical) were
+  completed by the DIRECTOR (M0/B-Em precedent):
+  - **Item 3 closed: re-runs byte-identical to recorded captures**
+    (hello-O2 sha256 5847e4c5…; startup typed 2cf60501…) — the M1
+    evidence now byte-reproduces on BOTH emulators (beebjit ×2 + B-Em
+    ×3 per QA#3's f91e134c…).
+  - Post-rerun disc/img hashing: **12/12 OK** — QA's re-runs proven
+    read-only. (First check attempt failed on MY cwd — sha256sum -c
+    run from /tmp against repo-relative paths; redone from repo root.)
+  - Preserved bail evidence verified (exit 1 + BAILING stderr line).
+- QA#4 findings: 170/170 verdict re-derivations, 113 meta checks (0
+  faithfulness failures), 102/102 image facts — PASS. Decisive
+  round-trip forensics: recorded typed commands fail `sh -n`/`bash -n`
+  (the Q6 legacy form) yet all 7 runs have 0-byte stderr → the real
+  executions demonstrably used the quoted pipeline form.
+- **New MEDIUM finding (QA#4 D1)**: beebjit 0.9.8 intermittent
+  ASLR-dependent startup bail — `BAILING: mmap in wrong location
+  (expected 0x6000000…)`, exit 1, empty stdout (guest never ran);
+  JIT reservation at asm/asm_platform.h:32 uses a non-MAP_FIXED
+  mmap hint. Rate 1/3 attempts on this host; **0/9 recorded M1 runs
+  affected (evidence valid)**. Disposition: (a) pins.md host-
+  reliability note; (b) retry-into-fresh-RUNDIR convention (bailed
+  runs kept + reported honestly, never deleted, never patch the
+  pinned source); (c) **IMPL#3 follow-up sent** (convention adopted
+  mid-dispatch — M2 beebjit runs are at risk on this host);
+  (d) **researcher dispatched** (RSR#1: upstream status since v0.9.8 +
+  host-side workarounds → docs/hardware/beebjit-aslr.md).
+- QA#4 D2/D3 (legacy meta command form; missing source_rev/expected
+  fields on the 7 historical metas): known + disclosed; fixed in
+  current m0run.sh (c8d9e86+); historical metas keep their form (they
+  are records). Compensating evidence for the pre-6ec24af runs:
+  05:23 rebuild + hash-verified binaries/discs + byte-level re-runs.
+- QA#4 D4 (observation): the 05:23 disc/img rebuild was size-identical
+  (crt0 delta comment-only); QA's re-runs validated the current discs.

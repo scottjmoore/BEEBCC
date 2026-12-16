@@ -9,7 +9,8 @@ docs/m1-acceptance-map.md).
 | Dispatch | Scope | Tree(s) | Status |
 |---|---|---|---|
 | IMPL#3 | OSBYTE binding + on-target &83/&84/&85 measurement (launcher dependency); layout probes (ABI [P]→[M] feed: widths, size_t/ptrdiff_t, char signedness, struct/union/bitfield, function pointers, static locals, multi-TU, conversions/shifts/division/indexing/pointer-differences); C↔asm mixed-opt interop + link-time refusal negative | targets/platform/bbc/, tests/m2/, tools/ (new), build/m2/, artifacts/m2/ | **in flight** |
-| QA#4 | beebjit-half byte audit of M1 (7 runs): verdict re-derivation, meta fidelity, 2 independent re-runs, image facts | read-only + /tmp/opencode/qa-bjj-* | **in flight** |
+| QA#4 | beebjit-half byte audit of M1 (7 runs): verdict re-derivation, meta fidelity, 2 independent re-runs, image facts | read-only + /tmp/opencode/qa-bjj-* | **LANDED — PASS**: 170/170 verdict re-derivations + 113 meta checks + 102/102 image facts; item 3 closed by director (re-runs byte-identical ×2: 5847e4c5…/2cf60501…); post-rerun disc/img hashes 12/12 OK (read-only proven); **new MEDIUM finding: beebjit ASLR-dependent startup bail** (1/3 attempts this host; 0/9 recorded runs) → pins.md note + retry-into-fresh-RUNDIR convention + IMPL#3 follow-up sent + researcher upstream investigation dispatched |
+| RSR#1 | beebjit ASLR upstream research (fixes/issues since v0.9.8; host-side workarounds) | docs/hardware/ (researcher tree) | **in flight** |
 
 ## Sequenced remaining M2 work
 
