@@ -107,9 +107,18 @@ dependencies (PLAN §3/§12):
   M1 runs (recorded evidence unaffected — all historical stderrs
   empty). Convention: record a bailed run honestly per §9 (keep the
   dir — e.g. /tmp/opencode/qa-bjj-rerun-startup), retry into a FRESH
-  RUNDIR; never patch the pinned source. Upstream status +
-  host-side workarounds: researcher dispatch, `docs/hardware/
-  beebjit-aslr.md` (pending).
+  RUNDIR; never patch the pinned source.
+  **Upstream status (RSR#1, 2026-12-16; director re-verified the pivotal
+  claims via the GitHub API)**: NO Linux fix exists — v0.9.8 is the
+  newest tag ever (2022-06-17; zero releases) and master (tip 80ed51d4,
+  2026-12-12) still carries K_JIT_ADDR 0x06000000; PR #58 (Linux band
+  fix, ~1% of startups on master) is open/dirty/unmerged — a pin bump
+  would be pointless AND break byte-reproduced baselines.
+  `setarch $(uname -m) -R` per invocation is VERIFIED viable with zero
+  timing impact (6/6 clean on this host; identical guest output) —
+  **adopt as the standard beebjit invocation for the M6 benchmark
+  harness** (M2: the retry convention suffices). Full evidence:
+  `docs/hardware/beebjit-aslr.md`.
 - **B-Em (secondary)** — LOCAL prerequisite: `github.com/stardot/b-em`
   rev `fb059ceb5f054e863d3e2f554572e3a8e6bc7f5f` — a LOCAL unpushed
   commit (caveat in 0001): cannot be pinned to a public fetch. Headless

@@ -935,3 +935,35 @@ clone (§12 determinism)**.
   05:23 rebuild + hash-verified binaries/discs + byte-level re-runs.
 - QA#4 D4 (observation): the 05:23 disc/img rebuild was size-identical
   (crt0 delta comment-only); QA's re-runs validated the current discs.
+
+---
+
+## 2026-12-16 — RSR#1 processed: beebjit ASLR research landed — retry confirmed for M2; -R adopted for M6
+
+- RSR#1 report verified: deliverable `docs/hardware/beebjit-aslr.md`
+  (159 lines) + 39 evidence files (`artifacts/rsr-aslr/`, gitignored).
+  Director independently re-verified the pivotal upstream claim via the
+  GitHub API: PR #58 — state open, mergeable_state dirty, merged false,
+  base 416aa90…, body confirms the ~1% startup rate (10/1000), the
+  band-shift fix (0x70000000-range), and 1000/1000 clean re-runs.
+- Key facts: **no Linux fix upstream** — v0.9.8 is the newest tag ever
+  (2022-06-17; zero releases); master tip 80ed51d4 (2026-12-12) still
+  carries K_JIT_ADDR 0x06000000; PR #58 open/dirty/0 comments — may
+  never merge. A pin bump would be pointless AND break byte-reproduced
+  baselines. Mechanism confirmed on-host: non-PIE binary @ 0x400000;
+  brk heap spans 39 MB–1.04 GB across 16 probes, straddling the 8 MiB
+  JIT window; QA's heap 0x063717e0 lies inside it; jit_init runs
+  pre-guest.
+- Workarounds: **`setarch -R` VIABLE + verified** (6/6 clean on QA's
+  exact command; deterministic heap; identical guest output 203 B and
+  wall time — zero timing impact, M6-relevant); env/CLI knobs N/A
+  (zero getenv hits in the pinned tree); system-wide settings REJECTED;
+  local patch rejected by pins policy.
+- **Decisions (director)**: M2 — the retry convention SUFFICES
+  (observed rate 1/21 on this host; upstream ~1%); IMPL#3's in-flight
+  runs unchanged. M6 — adopt `setarch $(uname -m) -R` as the standard
+  beebjit invocation for the benchmark harness (run env fields; retry
+  stays fallback; a bail under -R would falsify the mechanism model →
+  report as a new discrepancy). No pin bump before M6; watch PR #58.
+- pins.md note updated (pending → confirmed facts + M6 decision);
+  m2-plan backlog + dispatch table updated.
