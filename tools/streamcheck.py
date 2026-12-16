@@ -21,9 +21,10 @@ Usage:
   streamcheck.py raw  CAPTURE FILE [--mask 0x7F] LINE [LINE ...]
   streamcheck.py bem  CAPTURE FILE [--mask 0x7F] LINE [LINE ...]
 
-Verdict: PASS if every LINE occurs (first occurrence offsets strictly
-increasing); FAIL otherwise. Lines containing \\r / \\n are matched against
-the raw byte stream only in raw mode. Exit code 0 = PASS, 1 = FAIL.
+Verdict: PASS if every LINE occurs (first-occurrence offsets increasing).
+In raw mode a LINE containing \r / \n escapes passes if EITHER the literal
+backslash form or the escaped byte form is found (OR semantics). Exit code
+0 = PASS, 1 = FAIL.
 """
 
 import re
@@ -99,29 +100,35 @@ def main():
         data = bytes(b & mask for b in data)
         print(f"mask applied: &{mask:02X}")
 
-    # Also try escaped forms for lines containing control characters.
-    targets = []
+    # Lines may carry \r/\n escapes. In raw mode each line is tried in both
+    # forms with OR semantics (implementer Q2, 2026-12-16): a line PASSES if
+    # ANY variant is found — previously both variants were required, so any
+    # line containing an escape could never pass.
+    all_ok = True
+    offsets = []
     for line in lines:
         enc = line.encode("ascii")
-        targets.append((line, enc))
+        variants = [(line, enc)]
         if fmt == "raw":
             esc = line.replace("\\r", "\r").replace("\\n", "\n").encode("ascii")
             if esc != enc:
-                targets.append((line + " (escaped)", esc))
-
-    all_ok = True
-    offsets = []
-    for label, target in targets:
-        if not target:
-            continue
-        pos = data.find(target)
-        if pos < 0:
-            print(f"FAIL: line not found: {label!r} -> {target!r}")
+                variants.append((line + " (escaped)", esc))
+        found_at = None
+        found_label = None
+        for label, target in variants:
+            if not target:
+                continue
+            pos = data.find(target)
+            if pos >= 0:
+                found_at, found_label = pos, label
+                break
+        if found_at is None:
+            print(f"FAIL: line not found: {line!r}")
             all_ok = False
             offsets.append(-1)
         else:
-            print(f"OK  : {label!r} at offset {pos} (0x{pos:X}) in dumped region")
-            offsets.append(pos)
+            print(f"OK  : {line!r} [{found_label}] at offset {found_at} (0x{found_at:X}) in dumped region")
+            offsets.append(found_at)
     found = [o for o in offsets if o >= 0]
     if found != sorted(found) and all(found):
         print("WARN: first-occurrence order is not increasing (screen wrap?)")
