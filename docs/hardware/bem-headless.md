@@ -59,6 +59,24 @@ matrix is unblocked.
    6502.c:783-794) — paste-before-continue is safe; the queue survives to
    the prompt reader. Ordering evidence: a queued line is consumed only
    after the previous invocation returned to the prompt.
+
+   **Keyboard (non-paste) injection — DEAD in this harness (EMU#3b
+   verdict FINAL, 2026-12-16)**: synthetic X events deliver NOTHING to
+   B-Em/Allegro on DISPLAY :1 — keys, mouse, AND F10 (debug-break), via
+   BOTH routes (XSendEvent `--window` AND XTEST windowactivate); zero
+   keyboard/mouse lines in the session b-emlog across all probes. Root
+   cause: :1 is rootless Xwayland over the user's Wayland session;
+   `xdotool getwindowfocus` → invalid window 1 (focus-based routes
+   unreliable). Full evidence (runs 1-3, two FAILED exit 124 honest +
+   kb-diag clean), source chain (KEY_CHAR → keylookup → bbcmatrix →
+   100 Hz sysVIA scan; KP_Multiply → vkey 0x5b source-verified, runtime
+   echo UNVERIFIED), V3 divergence candidate (NMI FDC-only; scan rides
+   sysVIA IRQ → I=1 blocks it on the emulated machine), and the
+   parameterised harness recipe: **artifacts/bem-keyboard/VERDICT.md**.
+   Consequence: §7 escape/input fixtures need a real X session with
+   focus or hardware — the `-paste` route above remains the ONLY
+   verified input path in this harness; beebjit stdin (serial path) is
+   unaffected.
 8. **`-autoboot` (=150 Shift-hold; cmos.c:165 fakes the CMOS boot option)
    DOES fire the DFS !Boot chain** on the correct machine (model 3 + opt-3
    disc). The M0-era negative was the model-12 artifact.

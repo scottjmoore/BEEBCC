@@ -22,7 +22,6 @@ docs/m1-acceptance-map.md).
 | LAUNCH | Launcher implementation (tools/launcher/ — load trigger: OSFILE op-255 CONFIRMED by 5c2; length: manifest-baked + directory cross-check; mode: verify+refuse) per docs/launcher-design.md | tools/launcher/, tests/, build/, artifacts/ | **in flight** (**Basalt** — QA#7 holds Strata; GPU 1+1) |
 | QA#7 | IMPL#5b evidence audit (committed 2f60ab6): BRK findings re-derivation, wrapper/stub verification, OSFIND values, runner evidence-safety + guard, run-history honesty, NMOS/zp, §9 metas, 5c-found brk_osfind_syntax clobber mechanism | read-only + /tmp/opencode/qa-m2-brk-* | **in flight** (**Strata** — 2070 slot free, single agent) |
 | EMU#3 | B-Em keyboard-injection feasibility | artifacts/bem-keyboard/ + read-only | **LANDED — source COMPLETE**: no headless keyboard interface (GUI/Allegro/X11 path only; paste strictly RS423 — director-verified citations); FEASIBLE via xdotool synthetic X11 events (DISPLAY :1); V3 source finding: NMI FDC-only + keyboard scan = sysVIA IRQ (I=1 blocks it — divergence candidate vs real hardware). Experiment designed, NOT executed (budget) |
-| EMU#3b | kb-inject-1 experiment execution + risk resolution (XSendEvent acceptance, F10 KEY_CHAR) + VERDICT.md/recipe + optional D2-keyboard/V3 probes | artifacts/bem-keyboard/ + read-only | **in flight** (Strata — compliant: IMPL#5b on Basalt; 2070 single agent) |
 | QA#5 | M2 evidence audit (IMPL#3): layout verdicts re-derivation, packed-layout independent check, OSBYTE re-measurement, wrapper disassembly, pass-1 preservation, NMOS, §9 metas | read-only + /tmp/opencode/qa-m2-* | **LANDED — PASS** (all 9 items re-derived from committed 99894b9 fixtures; zero high/medium defects): osbyte-O2 re-run byte-identical (1ac7c318…); packed layout ×3 independent methods; pass-1 forensics decisive (same measured values pass 1 vs final — oracles were wrong, not the target); lld refusal + gc-sections caveat reproduced; NMOS 14/14 clean. Three low defects dispositioned (TYX comment fixed m0+m1; m0run.sh tree-state field added + smoke-verified; diag cwd historical) |
 | RSR#3 | ROM version identification (D13: os12/dfs09/basic2 from local bytes; §7 error-expectation unblock) | docs/hardware/ | **LANDED — verified**: rom-versions.md (309 lines); both decisive byte claims director-verified ("OS 1.20"@0x2825; "DFS 0.90"@0x19d0 — filename DFS-0.9.rom); hashes match QA#5 records, zero mismatches, both sets byte-identical. D13 RESOLVED statically: MOS 1.20 / DFS 0.90 / BASIC 1982 (=II by inference). m0-inventory §9.1 corrected in place. §7: DFS 0.90 semantics apply; D6/D7 remain on-target-only. **New open item: vdfs (B-Em rom14) vs dfs09 claim order** |
 | EMU#2 | vdfs-vs-dfs09 investigation: B-Em model_03 rom13/rom14 claim order, VDFS identity/semantics, M1-evidence impact, §7 disc-test implications | artifacts/vdfs/ + read-only | **LANDED — confirmed**: DFS 0.90 mediates; VDFS INERT at vdfsenable=false (source chain: config.c:215 + vdfs.c:5054-5056/5014-5027 + slot priority; director spot-verified). Director completed the two designed runtime runs: baseline (false) = "Acorn DFS" + disc catalog + SSD HELLO; contrast (true, flipped+restored) = HOST catalog + VDFS BRK error path — **gate proven both directions**. M1 B-Em evidence VALID/stands; §7 guard + metadata discipline recorded (bem-headless.md; artifacts/vdfs/VERDICT.md). Caveats: FC5E detector inconclusive; banner scrolled |
@@ -32,21 +31,24 @@ docs/m1-acceptance-map.md).
 1. **Runtime core** (§7): reuse tested memory/string routines; small
    console I/O, integer formatting, minimal file example; optional
    features removable + linked cost measured.
-2. **Remaining MOS bindings** (§7): OSRDCH **first** — QA#3's return-
-   detection scope note proved the M1 paste-ordering argument only holds
-   because the contract fixture has no OSRDCH; input-reading programs
-   need the binding before B-Em/beebjit input tests generalize. Then
-   OSCLI, OSFILE, OSGBPB — register results, carry, control blocks,
-   Escape, file errors, cleanup each.
-3. **Launcher implementation** (§6:151 runtime half): design REFINED +
-   permanent at **docs/launcher-design.md** (director 2026-12-16 —
-   measured boundaries: OSHWM=&1900 with the `>=` rule holding at
-   equality, HIMEM/HIMEM7=&7C00; BYTEV limitation; oscli caveats; open
-   decisions: load trigger after IMPL#5c, length source, mode
-   establishment, escape pending EMU#3; refusal-case test scope).
-   Source draft: artifacts/m1/neg-contract-drafts.txt PART 3.
-   Sequenced after IMPL#5c. Tests must include ≥1 refusal case
-   (oversized payload refused at load time, payload never written).
+2. **Remaining MOS bindings** (§7): OSRDCH **LANDED** (IMPL#4 — D1
+   blocking, D2/D3 RS423), OSCLI **LANDED** (IMPL#4 — caveats recorded),
+   OSFIND **LANDED** (IMPL#5b — BRK error path resolved), OSFILE/OSGBPB
+   **LANDED** (IMPL#5c/5c2 — D4/D10/CLS1 resolved; close-out queue:
+   D5-delete, D8-depth). Remaining: **OSWORD** — register results,
+   carry, control blocks, Escape, file errors, cleanup each (OSFILE/
+   OSGBPB carried the file-error/cleanup evidence).
+3. **Launcher implementation** (§6:151 runtime half): design permanent at
+   **docs/launcher-design.md**; **IN FLIGHT** (LAUNCH dispatched —
+   Basalt; decisions resolved from 5c2/EMU#3b evidence: load trigger =
+   OSFILE op-255 CONFIRMED; tree = tools/launcher/; length =
+   manifest-baked + best-effort directory cross-check (*INFO
+   observability probe decides ship-vs-gap); mode = verify+refuse via
+   &84/&85; escape = DOCUMENTED GAP per EMU#3b verdict — synthetic X
+   events dead, real X session/hardware needed). Source draft:
+   artifacts/m1/neg-contract-drafts.txt PART 3. Tests include ≥1
+   refusal case (oversized payload refused at load time, payload never
+   written) + passing case, both emulators.
 4. **Exit/BRK paths** (§7): normal exit, failed init, MOS BRK; restore
    claimed vectors/workspace; test missing files, disk-full, Escape,
    repeated execution. Interrupt-sensitive code: assembly wrappers
