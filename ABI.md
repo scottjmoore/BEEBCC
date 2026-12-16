@@ -48,7 +48,10 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
 - Inline-assembly clobber documentation: M2. [P]
 - Hand-written assembly fixtures use the beebasm workflow (PLAN §3);
   instruction-set legality per target manifest (NMOS allowlist for
-  model-b). [P]
+  model-b). [M — M0 beebasm fixtures + allowlist scan
+  (`tests/m0/run-probes.sh`); every M1 runner image NMOS-scanned
+  (`run-m1.sh`/`run-neg.sh`); promoted 2026-12-16,
+  `docs/m2-abi-promotion.md`]
 
 ## 4. Startup and exit
 
@@ -76,8 +79,8 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
     the caller state either way. Hardware stack pointer is whatever the caller
     left (MOS-owned region) — the payload must not assume it is empty.
     Zero page &70–&8F belongs to the payload (portable profile); MOS
-    workspace/vectors/display RAM are independent owners. [M forced] /
-    [P measured]
+    workspace/vectors/display RAM are independent owners. [M forced +
+    measured — D=0 at entry measured 2026-12-16, `artifacts/m1/decimal-*`]
   - **Startup chain** (link order after `_start`): `.init.050` CLD →
     `.init.100` software-stack init (`__rc0/__rc1 = __stack`; hardware SP
     saved by the common init) → `.init.200` copy-data / zero-BSS (pulled on

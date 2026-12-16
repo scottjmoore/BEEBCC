@@ -967,3 +967,15 @@ clone (§12 determinism)**.
   report as a new discrepancy). No pin bump before M6; watch PR #58.
 - pins.md note updated (pending → confirmed facts + M6 decision);
   m2-plan backlog + dispatch table updated.
+- **Director parallel pass — ABI promotion worksheet + 3 promotions**
+  (while IMPL#3 + RSR#2 run): `docs/m2-abi-promotion.md` created — the
+  ledger of every [P] row in ABI.md + SPEC.md toward the freeze gate
+  (groups: A promoted / B IMPL#3 in flight / C bindings / D launcher /
+  E exit-BRK / F runtime-core / G M6+ / freeze checklist). Three
+  evidence-backed promotions executed: ABI §4 payload D-state →
+  [M forced + measured] (artifacts/m1/decimal-*); ABI §3 hand-written
+  asm workflow + NMOS legality → [M] (M0 run-probes.sh + M1 runners);
+  SPEC §3 software stack → [M] (manifest-fixed + disassembly-verified +
+  on-target operation; high-water instrumentation tracked separately,
+  group G). Remaining [P] rows promote only via director integration
+  when named evidence exists.

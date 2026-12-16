@@ -1,0 +1,80 @@
+# M2 ABI promotion worksheet — every [P] row toward the freeze gate
+
+Director-owned integration document (created 2026-12-16, M2 in flight).
+Tracks every `[P]` row in `ABI.md` + `SPEC.md` against the freeze rule
+(PLAN §7: "Generate layout probes and run them on target before freezing
+SPEC.md or publishing binary compatibility"; ABI.md/SPEC.md §freeze: no
+binary-compatibility claim until every [P] row converts to [M] by
+target-verified probes, recorded in `docs/decisions/`).
+
+Status values: **PROMOTED** (director, evidence in hand) · **IN FLIGHT**
+(IMPL#3, report pending) · **QUEUED** (named future dispatch) · **LATER**
+(M6+). The [P]→[M] edits land in ABI.md/SPEC.md ONLY via director
+integration when the named evidence exists — sub-agents report, the
+director promotes.
+
+## A. Promoted by the director (2026-12-16 — evidence already landed)
+
+| Row | From → To | Evidence |
+|---|---|---|
+| ABI §4 payload D-state at entry | `[M forced] / [P measured]` → `[M forced + measured]` | MOS 1.20 D=0 at entry measured (`.init.040` PHP/PLA probe + ordering proof; `artifacts/m1/decimal-*`; 2026-12-16) |
+| ABI §3 hand-written asm workflow + NMOS legality | `[P]` → `[M]` | M0: beebasm fixtures + NMOS allowlist scan (`tests/m0/run-probes.sh`); M1: every runner image NMOS-scanned (`run-m1.sh`/`run-neg.sh`) |
+| SPEC §3 software stack | `[P] (M1 manifests)` → `[M]` | Manifest-fixed `stack.ram = 0x800`; crt0 loads `__rc0/__rc1` from `__stack` (disassembly-verified in all 6 M1 images); on-target operation at all 3 opt levels (`artifacts/m1/`). Indirect proof (working programs); high-water instrumentation tracked separately (group G) |
+
+## B. IN FLIGHT — IMPL#3 (M2 dispatch 3; report = the promotion input)
+
+| Row | Probe/fixture | Notes |
+|---|---|---|
+| ABI §1 further arguments (stack) | layout probe: multi-arg calls | per-TU `-fno-lto -S` inspection at all 3 levels |
+| ABI §1 zp imaginary registers at -O2/-Os | per-opt-level zp-usage probe | M1 wrapper evidence covers -O0; M0 covers compile-time |
+| ABI §1 structures / callbacks (partial) | struct/union/bitfield + function-pointer probes | **scope check**: variadic calls + callbacks — if IMPL#3 does not cover, queue to group C/F |
+| ABI §3 C↔asm mixed-opt interop | separately-compiled fixtures | deliverable 3 |
+| ABI §5 struct/union/bitfield layout probes | same as above | |
+| SPEC §2 `ptrdiff_t` | width/signedness/range probe | size_t already [M] |
+| SPEC §2 endianness | integer-width probe covers | confirm explicitly in the table |
+| SPEC §2 enum layout | `-fshort-enums` layout probe | config already [M] |
+| SPEC §5 (line 123) cross-language call tests | IMPL#3 deliverable 3 | |
+
+## C. QUEUED — bindings dispatch (OSRDCH-first; RSR#2 reference feeds it)
+
+| Row | Notes |
+|---|---|
+| ABI §1 flag assumptions / clobbers across MOS calls | per-binding documentation; RSR#2's `docs/hardware/mos-bindings.md` = the reference |
+| SPEC §5 bindings all [P] | OSBYTE lands with IMPL#3; OSRDCH/OSWORD/OSCLI/OSFILE/OSGBPB here — register results, carry, control blocks, Escape, file errors, cleanup (PLAN §7 checklist item) |
+| ABI §3 inline-assembly clobber documentation | rides with bindings or runtime-core dispatch |
+
+## D. QUEUED — launcher dispatch (dependency: IMPL#3's OSBYTE measurements)
+
+| Row | Notes |
+|---|---|
+| ABI §4 runtime launcher | `[P runtime, M2]`; design recorded (`artifacts/m1/neg-contract-drafts.txt` PART 3: OSBYTE &83/&84/&85 checks, 4-condition refusal rule, refuse-and-load-nothing); tests must include ≥1 refusal case |
+
+## E. QUEUED — exit/BRK dispatch
+
+| Row | Notes |
+|---|---|
+| ABI §4 failed-initialisation + MOS BRK paths, vector/workspace restoration | PLAN §7: test missing files, disk-full, Escape, repeated execution |
+
+## F. QUEUED — runtime core / optional-facility dispatch
+
+| Row | Notes |
+|---|---|
+| SPEC §2 standard profile (C99 core + tested C11) | feature table: frontend acceptance vs runtime helpers vs tested support; no full conformance claim |
+| SPEC §2 floating point | actual support + link cost when probed |
+| SPEC §2 VLAs / atomics / wider arithmetic | same; PLAN §7 wider-arithmetic test vector discipline (§ oracle rules) |
+
+## G. LATER — M6+ (instrumented measurement)
+
+| Row | Notes |
+|---|---|
+| SPEC §3 page-one stack budget | JSR/RTS depth + nested MOS calls + interrupt headroom, instrumented (carry-over backlog: hw-stack high-water instrumentation, M2/M6 boundary) |
+
+## Freeze gate checklist (before any binary-compatibility claim)
+
+1. Every [P] row in ABI.md + SPEC.md is [M] or explicitly deferred with a
+   recorded reason (this worksheet is the ledger).
+2. Probe evidence paths cited per row (target runs, not host-only).
+3. Decision record in `docs/decisions/` (numbered) recording the freeze +
+   the compiler/SDK pair of record (pins.md).
+4. PLAN §7 deliverables checklist complete (interop, bindings, runtime,
+   exit paths, optional-facility table).
