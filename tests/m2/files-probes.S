@@ -32,8 +32,13 @@
 ;    so the rts at brk_of5_resume returns correctly to main.
 ;
 ; 3. brk_osfind_syntax(uint8_t op) -> uint8 — same rescue protocol
-;    around a raw OSFIND call (jsr osfind — the platform wrapper
-;    tail-jumps to &FFCE; OSFIND's RTS returns here). The CR-terminated
+;    around a RAW OSFIND call (jsr $FFCE — OSFIND's RTS returns here).
+;    CLOSE-OUT D1 FIX: formerly `jsr osfind` — the osfind WRAPPER
+;    (bbc.S) loads X/Y from __rc2/__rc3 and tail-jumps, CLOBBERING this
+;    probe's brk_syn_name X/Y setup before the MOS call (IMPL#5c
+;    finding, QA#7-audited defect D1: OSFIND saw stale __rc2/__rc3
+;    residue, never the fixture's name). Fixed in place to the raw-entry
+;    pattern (identical to brk_osfind_name, item 8). The CR-terminated
 ;    filename pointer is passed via the brk_syn_name global (a plain
 ;    .data word — deliberately NOT via __rc2/__rc3, to avoid cross-TU
 ;    zeropage-symbol questions in fixture TUs). Used for the documented
@@ -127,7 +132,10 @@ brk_osfind_syntax:
 	sta brk_resume_addr+1
 	ldx brk_syn_name
 	ldy brk_syn_name+1
-	jsr osfind
+	jsr $FFCE		; RAW entry — CLOSE-OUT D1 fix (was `jsr osfind`:
+				; the wrapper clobbers X/Y from stale
+				; __rc2/__rc3 before the MOS call; the probe's
+				; name setup was dead — IMPL#5c finding, QA#7)
 brk_syn_resume:
 	rts
 
@@ -203,7 +211,10 @@ brk_fname:
 ;    explanation for the SYN1 run-to-run instability, BRK+rescue h=01
 ;    vs plain h=11 — artifacts/m2/bjj-osfind-O0-2 vs -O0-3). 5b's
 ;    committed probe is left as-is for the director/QA; the raw-entry
-;    form below is the corrected pattern.
+;    form below is the corrected pattern. CLOSE-OUT UPDATE: brk_
+;    osfind_syntax (item 3) has now been FIXED IN PLACE to this raw-
+;    entry form (jsr $FFCE) per the M2 close-out brief (defect D1) —
+;    the wrapper-clobber defect no longer exists in this TU.
 ;
 ; 7. brk_gpb_blk (data word) + brk_osgpbp_op(uint8_t op) -> uint8 —
 ;    same pattern around a RAW OSGBPB call (jsr $FFD1); the 13-byte

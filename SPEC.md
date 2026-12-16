@@ -105,11 +105,24 @@ results, carry, control blocks, Escape, file errors, cleanup.
   "stale"); 5b's "SYN1 instability" interpretation and the
   "double-open BRK was RESCUED" attribution DO NOT STAND; the
   rescue MECHANISM stands (proven clean by 5c); 'Not found error'
-  (NAUG:11278) never appeared in ANY capture. Clean re-measurement
-  of double-open / digit-initial WITH handler armed = queued
-  (closeout dispatch). V30: open ✓ / missing ✓ / bad-syntax rerun
-  DONE (5c); close-specific effect LANDED (5c2 CLS1 released).
-  Evidence: `artifacts/m2/bjj-brkprob*/bjj-osfind*/bjj-syn1rep*`. [M]
+  (NAUG:11278) never appeared in ANY capture. **Clean armed
+  re-measurement LANDED (IMPL#CLOSE, probe fixed raw-entry)**:
+  double-open ARMED clean name = **PLAIN RETURN** — no BRK (hit
+  counter unchanged), no "File open" message, stream completes
+  (DP-RET; deterministic, runs byte-identical) — a THIRD outcome
+  (neither trapable-BRK-armed nor FATAL-armed): with the handler
+  installed the input is not an error at all; the unarmed FATAL
+  (5b run 1) stands as its own verdict; **armed-vs-default flip:
+  measured, mechanism UNRESOLVED** (DFS should not branch on BRKV;
+  candidates: 5b run-1's never-committed pre-fix binary/workspace
+  differences — unarmed clean-name control recommended at the
+  exit/BRK dispatch). SYN2 digit-initial ARMED = **2/3 BRK+rescue,
+  1/3 plain** (D01 h=13 plain pristine-run — NON-ZERO handle
+  anomaly vs documented A=0, recorded not interpreted; D02/D03
+  BRK) — identical rate in all three runs. V30: open ✓ / missing ✓
+  / bad-syntax DONE (5c+CLOSE); close-specific effect LANDED (5c2
+  CLS1 released). Evidence: `artifacts/m2/bjj-brkprob*/bjj-osfind*/
+  bjj-syn1rep*/bjj-syn2dp*`. [M]
 - **BRK error-path findings (IMPL#5b; QA#7-audited — attribution
   corrected)**: OSFILE A=5 missing → plain A=0 return (NAUG:11680's
   blanket "never returns 0 or 2" does NOT hold for this input —
@@ -121,11 +134,15 @@ results, carry, control blocks, Escape, file errors, cleanup.
   @&BEA2) + TERMINATION (holds — clean). Rescue mechanism (BRK
   traps at I=0; SEI/count/TXS/JMP-indirect handler; longjmp resume)
   PROVEN — clean trigger: empty name, 4/5 (5c syn1rep). 5b's DP/SYN2
-  trigger attributions were wrapper-clobber contaminated (QA#7 D1);
-  which conditions are BRK-trapable vs fatal beyond empty-name =
-  partially unmeasured (clean armed re-measurement queued). Bindings
-  must NOT assume return; optional handler/resume contract offered
-  (mos.h ERROR-PATH CONTRACT).
+  trigger attributions were wrapper-clobber contaminated (QA#7 D1).
+  **Clean armed re-measurement LANDED (IMPL#CLOSE)**: double-open
+  ARMED = PLAIN RETURN (no BRK, no message — third outcome; armed-
+  vs-default flip measured, mechanism UNRESOLVED); SYN2 digit-
+  initial ARMED = 2/3 BRK+rescue. Which conditions are BRK-trapable
+  vs fatal: empty-name 4/5 BRK; digit-initial 2/3 BRK; double-open
+  handler-dependent (flip); file-locked write/delete FATAL.
+  Bindings must NOT assume return; optional handler/resume contract
+  offered (mos.h ERROR-PATH CONTRACT).
 - OSWORD: queued. **OSFILE + OSGBPB — LANDED (IMPL#5c/5c2, runs 1-4;
   run-4 clean PASS)**: `osfile(op, block)` + `osgpbp(op, block)` +
   `osgpbp_ex` (carry-visibility: C → high byte). Measured (DFS 0.90,
@@ -141,10 +158,17 @@ results, carry, control blocks, Escape, file errors, cleanup.
   released** (close-specific osfind_close(h) = OSFIND op 0/Y=handle;
   reopen + functional proof RW/RR S=00). **D5**: write ENFORCED
   (re-save of bit-3 file dies "File locked" — MOS error path, never
-  BRK); delete UNMEASURED (needs a second locked file — queued);
-  attr echo +14 = $0A (bit 3 + extra bit 1 — NAUG says bit 3 only;
-  observation recorded). **D8**: op 7 create-defined-size RETURNS on
-  model-b (non-fatal; support level unmeasured — queued). **P1
+  BRK); **delete MEASURED (IMPL#CLOSE): FATAL** — "File locked" +
+  "Bad program" + termination (unarmed, default BRKV; DL1 present,
+  DL2 absent; osfile6) — **D5 CLOSED: write AND delete both fatal
+  on bit-3-locked files (DFS 0.9)**; attr echo +14 = $0A (bit 3 +
+  extra bit 1 — NAUG says bit 3 only; observation recorded).
+  **D8**: op 7 create-defined-size RETURNS on model-b — **depth
+  MEASURED (IMPL#CLOSE): plain a=0x21** (NAUG: A undefined — this
+  is the measured value; post-call block unchanged) and **op-5
+  catalogue a=00 — NO catalogue entry created** (reproducible
+  runs; host-style size encoding 00 02 FF FF may be the rejection
+  cause — encoding experiment out of scope, open question). **P1
   attribution** (vector level): MOS generic answered A=5; DFS via
   filing-system protocol. **Recorded discrepancies (measurement beats
   NAUG on the pinned ROMs)**: C5M plain a=00 (NAUG:11680 stands

@@ -180,6 +180,13 @@ uint8_t osfind_close(uint8_t y);
  * name, OSFIND on a missing name) DO return plainly (measured:
  * A=5 -> a=00, no BRK; OSFIND -> h=0).
  *
+ * HANDLER-DEPENDENCE (IMPL#CLOSE, measured): the double-open input
+ * with the BRK handler INSTALLED returned PLAINLY (no BRK, no
+ * message) while the SAME input shape UNARMED is FATAL ("File
+ * open") — an armed-vs-default flip whose mechanism is UNRESOLVED
+ * (DFS should not branch on BRKV). Bindings must assume NEITHER
+ * outcome: the handler's presence can itself change the result.
+ *
  * The proven rescue mechanism (tests/m2/files-probes.S brk_handler;
  * clean trigger proof: IMPL#5c brk_osfind_name/syn1rep — empty-name
  * BRK 4/5 + rescue via the raw-entry probe; 5b P2 proves A=5 fires

@@ -1789,3 +1789,77 @@ clone (§12 determinism)**.
 - **Uncommitted at run time**: run-3 metas record tree-dirty
   (LAUNCH2 fixes) — this commit lands them; evidence tied via
   recorded hashes + LAUNCH2-RUN-HISTORY.txt.
+
+---
+
+## 2026-12-16 — CLOSE processed: file-bindings FULLY CLOSED at the measurement level; OSWORD dispatched
+
+- CLOSE (Strata) — **COMPLETE (P1/P2/P3)**. Director spot-verified
+  every load-bearing claim (run-3 PASS verdict; DP-RET stream;
+  SYN2 D01/D02/D03 tokens = 2/3 BRK; CR7 a=21 + C8 a=00; DL1 +
+  "File locked" with DL2 absent; D1 fix executable-level raw
+  `jsr $FFCE` — the old-form mention is the fix's own comment, as
+  reported; meta fields version/hash/seed present):
+  - **P1 — D1 fix + clean armed re-measurement**: probe fixed IN
+    PLACE (primary option): `brk_osfind_syntax` `jsr osfind` →
+    `jsr $FFCE` raw entry; verified 3 ways (machine code at object
+    level — gc-sections note: ELF-level wrk vacuous for images not
+    calling the probe, nm evidence recorded; source listing with
+    comments; continuity rebuild — delta = exactly one instruction).
+    **Double-open ARMED clean name = PLAIN RETURN** (DP1 h=12 /
+    DP2 h=11 / DP h=12 / DP-RET — no BRK, hit counter unchanged, no
+    "File open" message, stream completes; deterministic runs 2+3
+    byte-identical) — **a THIRD outcome** the brief didn't enumerate:
+    with the handler installed the input is not an error at all.
+    5b's "DP-BRK RESCUED" attribution correctly overturned; 5b run
+    1's UNARMED FATAL stands as its own verdict. **Armed-vs-default
+    flip: measured, mechanism UNRESOLVED** (DFS should not branch on
+    BRKV; host diagnostics identical; candidates: 5b run-1's
+    never-committed pre-fix binary/workspace differences — UNARMED
+    CLEAN-NAME CONTROL recommended, folded into the exit/BRK
+    dispatch's test scope — director decision). **SYN2 digit-initial
+    ARMED = 2/3 BRK+rescue** (D01 h=13 plain pristine-run — non-zero
+    handle anomaly vs documented A=0, recorded not interpreted;
+    D02/D03 BRK) — identical rate all three runs. Empty-name: cited
+    from 5c syn1rep (4/5), not re-proved per brief.
+  - **P2 — D3 conventions LANDED**: beebjit version (0921eda v0.9.8)
+    in header + every run line + per-run meta; rom_sha256 in meta;
+    seed N/A note.
+  - **P3 — D5-delete + D8-depth**: **D5 CLOSED — delete FATAL**
+    ("File locked" + "Bad program" + termination, unarmed default
+    BRKV; DL1 present DL2 absent; C5A echo +14=0x0A bit 3 + bit 1
+    recorded) — both write (5c) and delete fatal on bit-3-locked
+    files. **D8 depth — op 7 plain a=0x21** (NAUG: A undefined —
+    measured value; block unchanged post-call) and **op-5 catalogue
+    a=00 — NO catalogue entry created** (creates nothing on model-b
+    DFS 0.9; host-style size encoding 00 02 FF FF may be the
+    rejection cause — encoding experiment out of scope, open
+    question). Reproducible (runs 2+3 identical).
+  - **Run records (§9-honest)**: runner invocations 1-3 exit 1
+    (two proof-check bugs: gc-sections-vacuous wrk + listing grep
+    matching its own comment; set -u crash on $72/$73 — my own edit;
+    operand-extraction bug) — ALL preserved with partial summaries;
+    run 4 exit 0 PASS. Evidence: bjj-syn2dp-O0/-2/-3 + bjj-osf6-O0/
+    -2/-3 (all exit 0, no bails); summaries 1-4; 15 existing 5b/5c
+    dirs intact; launcher trees untouched. Images zp-clean/
+    __rc31=8f/NMOS-clean; hashes recorded.
+  - **Image-hash continuity**: bbc.S identical to QA#7's snapshot;
+    mos.h diff COMMENT-ONLY (both hunks verified) → no emitted-code
+    change; continuity rebuild of osfind.c delta fully accounted
+    (5c .data +4 B, one-instruction probe change, layout shifts).
+- **Docs integrated**: SPEC §5 (OSFIND armed results + flip +
+  open question; BRK-findings updated map; D5 CLOSED + D8 depth);
+  mos.h ERROR-PATH CONTRACT (HANDLER-DEPENDENCE paragraph — the
+  handler's presence can itself change the outcome; bindings must
+  assume NEITHER); acceptance-map row 5 (file-bindings FULLY
+  CLOSED; remaining row-5: OSWORD; D7 + armed-control ride
+  exit/BRK); m2-plan (CLOSE LANDED + sequenced item 2).
+- **Open questions carried**: (1) armed-vs-default flip mechanism —
+  unarmed clean-name control at exit/BRK; (2) SYN2 iteration-1
+  non-zero handle anomaly; (3) op-7 size-encoding rejection cause;
+  (4) C5A bit-1 echo. All recorded, none block row-5 closure.
+- **OSWORD dispatched (Strata — CLOSE done, 2070 slot free; Basalt
+  idle: exit/BRK sequenced behind OSWORD — both need tests/m2/ +
+  platform; tree-overlap rule)**. Brief:
+  /tmp/opencode/beebcc-check/osword-brief.md (updated: CLOSE
+  evidence protection list).
