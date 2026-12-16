@@ -87,9 +87,10 @@ return nonzero. EVERY check runs before any payload write.
    behaviour untested, IMPL#4 note). Preference: verify + refuse on
    mismatch; OSCLI-establish as documented fallback.
 4. **Escape handling**: §7 requires Escape coverage for interactive
-   paths; keyboard-path feasibility pending EMU#3 (beebjit stdin rides
-   RS423 only; B-Em keyboard injection under study). Launcher escape
-   test design waits for EMU#3.
+   paths; EMU#3 source verdict: B-Em keyboard injection is FEASIBLE
+   via xdotool synthetic X11 events (no headless interface exists;
+   experiment execution = EMU#3b, in flight). Launcher escape-test
+   design waits for EMU#3b's proven recipe.
 
 ## Test scope (M2, both emulators)
 

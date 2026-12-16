@@ -1370,3 +1370,34 @@ clone (§12 determinism)**.
   tool argument limit (long prompt degeneration) — switched to the
   FILE-BRIEF pattern (brief written to /tmp, dispatch via a compact
   pointer). Use for future long briefs.
+
+---
+
+## 2026-12-16 — EMU#3 processed: keyboard source investigation complete + decisive; experiment handed to EMU#3b
+
+- EMU#3 hit step budget with the SOURCE investigation complete (no
+  evidence written — budget spent on investigation): **B-Em has NO
+  headless keyboard-injection interface** — host keys reach the
+  emulated keyboard matrix only via the Allegro/X11 GUI event path
+  (keyboard.c key_down → bbcmatrix; director verified all four
+  load-bearing citations: matrix write, sysvia timer1→IRQ intnum=1,
+  paste → os_paste_start only, FDC-only NMI). CLI/debugger/GUI paste
+  is strictly the RS423 path — the EMU#2/IMPL#4 D2 finding is now
+  fully source-mapped.
+- **Feasibility: xdotool synthetic X11 key events to the B-Em window
+  (DISPLAY :1)** — designed experiment (kb-inject-1) ready, NOT
+  executed (budget). Two unverified risks: Allegro XSendEvent
+  acceptance (fallback windowactivate+XTEST, brief focus steal);
+  F10 KEY_CHAR emission (fallback break DC1C = 100 Hz IRQ handler).
+- **V3 source finding**: B-Em NMI is FDC-only; the 100 Hz keyboard
+  scan rides sysVIA timer1 → IRQ — with I=1 the scan does NOT run on
+  the emulated machine (unlike real hardware's unmaskable NMI).
+  Emulator-vs-hardware divergence candidate — flagged from source,
+  NOT runtime-verified.
+- **EMU#3b dispatched** (file-brief pattern:
+  /tmp/opencode/beebcc-check/emu-3b-brief.md): experiment execution +
+  risk resolution + VERDICT.md/recipe + optional D2-keyboard/V3
+  probes + honest fallback verdict. **Strata** — compliant with the
+  new GPU policy (IMPL#5b on Basalt; 2070 single agent).
+- Launcher design escape-decision updated (EMU#3 source verdict;
+  recipe pending EMU#3b).
