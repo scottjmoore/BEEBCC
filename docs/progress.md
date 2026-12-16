@@ -1245,3 +1245,55 @@ clone (§12 determinism)**.
 - HEAD moved mid-series (source_rev per run recorded; the tree-state
   field from 16e56ea in active use). No beebjit ASLR bails (12 runs,
   retries unused). Changes committed for integration (7 paths).
+
+---
+
+## 2026-12-16 — QA#6 processed: bindings audit PASS; five checks completed — check 5 REVISED the ABI argument rule (i16 → A/X); .td retained
+
+- QA#6 verdict: **PASS** — the bindings evidence (committed 9209d64)
+  substantiates every headline claim. Strongest results: fresh
+  rebuilds from committed fixtures **byte-identical** to the run-4
+  build products (full PASS-state reproducibility; fixture hashes
+  match the committed files exactly); D1=BLOCKING deduction sound
+  (feed schedule t=12s + QA=00 + paced-character returns — explicit
+  caveat: no capture timestamps, so it is deduction, not direct
+  timing); run-1 violation forensically corroborated (dir mtime
+  09:27 vs file mtimes 11:07-11:08 = run-2 rewrite; the KIL trace
+  shows both MOS's own JSR/RTS proof landing and the pre-fix
+  fixture's +1 landing on the $72 operand); fix verified (fresh-name
+  chaining runs 3/4; runner wiring covers all paths); §9 metas
+  honest (source_rev moved mid-series, recorded per run; tree-state
+  field in active use); no ASLR bails; runner evidence-safe pattern
+  confirmed; run-m2.sh hazard confirmed REAL (fixed RUNID + summary
+  truncation — would overwrite QA#5 evidence).
+- **Five unfinished checks completed by the director** (single
+  commands, QA artifacts ready in /tmp/opencode/qa-m2-bindings/):
+  1. Wrapper objdump: osrdch `jmp $ffe0` ✓; osrdch_ex
+     jsr/pha/bcs/pla/ldx/rts + error branch ✓; oscli `lda $72/tax/
+     ldy $73/jmp $fff7` ✓.
+  2. A1 listing grep ✓ — listings use TABs (QA's space pattern
+     missed); `stx __rc2`/`stx __rc3` materialization present at
+     every putstr call site.
+  3. 65C02-mnemonic scan: 0 hits across all five fresh ELFs ✓.
+  4. −1 relocation: R_MOS_ADDR16_HI/LO addends resolve .text+7
+     (lbl−1) vs .text+8 (lbl) ✓ — mechanically confirmed (plus
+     empirically by the KIL-free runs 3/4).
+  5. **caller16/callerptr probe — REVISED the ABI argument rule**:
+     i16 non-pointer argument → A(lo)/X(hi) (`lda #42; ldx #0; jmp
+     take16`) — NOT stack as the literal .td reading suggested;
+     pointer → __rc2/__rc3 ✓. ABI §1 now states the full three-way
+     rule: i8 → A/X/RC2+; i16 non-pointer → A/X; pointers → RS pairs
+     from __rc2; i32+ UNMEASURED [P] (probe queued — named residual).
+     The draft's uint16 row was RIGHT for values; it missed pointers
+     entirely (the oscli bug class). Lesson recorded: .td reading
+     narrows hypotheses, measurement decides.
+- **.td retention (QA#6 gap closed)**: MOSCallingConv.td retained
+  verbatim at toolchain/refs/ (+ README with the reading rule +
+  probe evidence) — open source (Apache-2.0 WITH LLVM-exception),
+  committed so a fresh clone can verify ABI claims offline.
+- QA#6 defects: 2 LOW (per-run ROM hash not recorded — §7
+  discipline flagged for IMPL#5; run-1/2/3 raw bytes lost — inherent
+  to the violation, disclosed, run-4 fully reproducible); INFO
+  (46-FAIL accounting nuance — re-derived exactly as the FAIL line
+  count; no stdout timestamps — D1 deduction-based); UNTESTED: i32+
+  arg placement.

@@ -26,17 +26,22 @@ director promotes.
 Integration pass landed: ABI §1 (CC_MOS slots + corrections C-1/C-2/C-3
 + save classes), ABI §3 (interop), ABI §5 + SPEC §2 (packed layout,
 ptrdiff_t, endianness, struct row), SPEC §5 (OSBYTE + corrected
-addresses). **Post-integration correction (IMPL#4, 2026-12-16)**: the
-draft's A1 argument decomposition ("uint16 → A(lo)/X(hi)") was an
-untested inference — MEASURED correction: **pointers → RS1-RS7 pairs
-(first pointer arg = `__rc2`/`__rc3`); i8 → A/X/`__rc2`..; i16+
-non-pointer → stack** (.td rules + oscli/putstr call sites;
+addresses). **Post-integration correction sequence (2026-12-16)**:
+(1) IMPL#4 measured 16-bit POINTER args → `__rc2`/`__rc3` (RS pairs per
+.td `CCIfPtr`; NOT A/X — run-1 "Bad string" root cause;
 `artifacts/m2/m2-diag-abi-a1-correction.txt`; director re-fetched the
-pinned .td and confirmed). ABI §1 corrected this pass; QA#6 verifies
-independently. Residual [P] from IMPL#3/#4 scope: asm-side aggregate
-interop; enum layout; inline-asm per-binding clobber tables; stack
-direction/alignment; i16-non-pointer-arg-on-stack (.td-derived, not
-yet measured). Table below kept as the probe→row record:
+pinned .td and confirmed). (2) QA#6 check-5 completion probe refined
+the picture: **i16 NON-pointer args → A(lo)/X(hi)** (caller16 probe:
+`lda #42; ldx #0` — the .td's literal rule list suggested stack, but
+measurement wins; the draft's uint16 row was right for VALUES, missed
+pointers entirely). ABI §1 now states the full three-way rule; i32+
+non-pointer UNMEASURED [P]. The .td is retained verbatim at
+`toolchain/refs/MOSCallingConv.td` (QA#6 retention gap closed; reading
+rule documented there). QA#6 overall: PASS. Residual [P] from IMPL#3/#4
+scope: asm-side aggregate interop; enum layout; inline-asm per-binding
+clobber tables; stack direction/alignment; i32/i64 arg placement;
+mixed-sequence slot interactions. Table below kept as the probe→row
+record:
 
 | Row | Probe/fixture | Notes |
 |---|---|---|

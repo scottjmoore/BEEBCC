@@ -21,17 +21,24 @@ IMPL#3 + director re-fetch).
 `artifacts/m2/m2-diag-abi-a1-correction.txt` + .td rules):**
 
 - i8 values: A, X, `__rc2`..`__rc15` in order [MEASURED].
+- i16 non-pointer values: A(lo)/X(hi) [MEASURED — caller16 probe
+  `lda #42; ldx #0; jmp take16`, 2026-12-16: the .td's literal rule
+  list suggested stack, but measurement wins — the backend lowers i16
+  into the A/X pair. The promotion draft's "uint16 → A(lo)/X(hi)" was
+  RIGHT for values].
 - **Pointers (16-bit): RS pairs starting at RS1 — the first pointer
   argument goes to `__rc2`(lo)/`__rc3`(hi), up to 7 pointers (RS1–RS7
-  = `__rc2`..`__rc15`), overflow → stack** [MEASURED: oscli/putstr call
-  sites; .td `CCIfPtr<CCAssignToReg<[RS1..RS7]>>` — pointers are
-  "preferentially assigned to imaginary registers so indirect
-  addressing modes work without additional copying"]. **NOT A/X** —
-  the promotion draft's "uint16 → A(lo)/X(hi)" inference was wrong
-  for arguments (run-1 "Bad string" root cause).
-- i16/i32/i64 non-pointer values: **stack** (.td fallback — only i8
-  and pointers get registers; not yet measured on-target).
+  = `__rc2`..`__rc15`), overflow → stack** [MEASURED: oscli/putstr/
+  callerptr call sites; .td `CCIfPtr<CCAssignToReg<[RS1..RS7]>>` —
+  pointers are "preferentially assigned to imaginary registers so
+  indirect addressing modes work without additional copying"]. The
+  draft missed the pointer behaviour entirely (run-1 "Bad string"
+  root cause: the wrapper read A/X for a pointer argument).
+- i32/i64 non-pointer values: **UNMEASURED** [P] — the IMPL#3 draft
+  claimed A/X/`__rc2`/`__rc3` for uint32; probe queued.
 - 8-bit direct-page pointers (addrspace 1): 8-bit pool (.td).
+- Mixed-sequence slot interactions (e.g. an i16 after i8 args consumed
+  A/X): unmeasured [P].
 
 **Return slots [MEASURED — IMPL#4 confirms]**: uint16 → A(lo)/X(hi);
 uint32 → A/X/`__rc2`/`__rc3`; uint64 spans A/X/`__rc2`..`__rc7`
@@ -49,7 +56,7 @@ text.
 |---|---|---|
 | First argument | A | [M] (platform probe observation, -O0; CC_MOS slot 1) |
 | Second argument | X | [M] (same) |
-| Further arguments | i8 values: `__rc2`..`__rc15` (slots 3–13 after A/X); **pointer arguments take RS pairs from `__rc2`** (header — NOT A/X); stack = overflow only (C-1) | [M] (call-site listings -O0/-O2/-Os; .td; IMPL#4 correction) |
+| Further arguments | i8: `__rc2`..`__rc15` (slots 3–13 after A/X); i16 non-pointer: A(lo)/X(hi); **pointers: RS pairs from `__rc2`** (header — NOT A/X); stack = overflow only (C-1) | [M] (call-site listings -O0/-O2/-Os; caller16/callerptr probes 2026-12-16; .td; IMPL#4 + director correction) |
 | Return value | A (uint8); same pool for wider returns (uint16 = A lo/X hi … uint64 = A/X/`__rc2`..`__rc7`) | [M] (§A2) |
 | Y register | **NOT an argument slot** — caller-saved scratch; the compiler uses it as a materialization temporary at call sites; asm writers must never assume Y holds a C argument (C-3) | [M] (§A5) |
 | Software stack pointer | `__rc0/__rc1` (`&70/&71`), loaded from `__stack` by crt0; RS0 = **callee-saved** | [M] |
