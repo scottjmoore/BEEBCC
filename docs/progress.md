@@ -429,6 +429,48 @@ evidence exists here.
 
 ---
 
+## 2026-12-16 — M0 COMPLETE: step 4 INTACT; decision = CONTINUE WITH LLVM-MOS
+
+- Two emulator sub-agent sessions hit the step budget during investigation/
+  fixture phases (zero runs each; honest §9 reporting). Per the owner's
+  never-stop directive and Basalt's programmer role, the DIRECTOR executed
+  the remaining run plan using the agents' versioned tooling (mkssd.py,
+  m0run.sh, streamcheck.py) and fixtures (tests/m0/).
+- Executed (beebjit 0.9.8 primary): calibration (4–20M cycles — stream
+  completes well under 8M; identical outputs prove the artifact is
+  tap-side, not truncation), second command + repeat (typed *CONTROL
+  re-runs the program), P4 scenario A (!Boot chain → ZPMOS: **INTACT**),
+  P4 scenario B (BASIC-active typed *ZPMOS: **INTACT**; *ZPPATN: **PASS**;
+  post-exit MOS/DFS health confirmed by later commands), P3 runtime
+  (*HELP DFS → **"DFS 0.90"**; runtime MOS string **"OS 1.20"** matches
+  PLAN §2 and the static &E825 finding).
+- **M0 step 4 verdict: the &70–&8F portable workspace coexists with MOS on
+  the tested paths — the plan's top-risk question is answered affirmatively.**
+- Fixture/tooling changes this session: control/ctrlloop reworked to
+  single-line streams (investigation found VDU CR/LF semantics + RS423
+  tap character-duplication artifacts; program-side exactness proven via
+  data bytes + E0 0D/11/0C loop constants); streamcheck.py display-bug +
+  min-args fixes; verprobe OSBYTE raw-byte emission deferred (hex variant =
+  M1 backlog).
+- B-Em: offscreen driver enables headless free-run (dummy STARVES video
+  ticks — corrects the earlier note); debugger exec-file flow works; bare
+  boot reaches the OSRDCH prompt loop; -autoboot does not fire our DFS
+  !Boot on model-B; input injection (paste/CR) unresolved → M1 backlog.
+  No M0 impact (beebjit covered everything).
+- TUBE log attributed: beebjit machine initialisation (reproduces on bare
+  boot; bbc.c:1118 unhandled &FEE0–&FEFF write, capped, non-fatal) — not
+  BeebCC-caused.
+- 0001 decision filled: **CONTINUE WITH LLVM-MOS** (unconditional; all four
+  decision-rule criteria met with evidence). SPEC.md §3 + ABI.md §2/§3 zp
+  rows promoted [P]→[M].
+- Full record: artifacts/m0/emulator/M0-RESULTS.txt (local; run matrices,
+  hashes, verdicts, backlog).
+- M0 backlog → M1: VERPROB hex variant; B-Em input injection; cycle-exact
+  -test-map fixtures (M6); probe output wrappers (optional); lld overflow
+  report translation (driver).
+
+---
+
 ## 2026-12-15 (~23:45) — Strata recovery + emulator dispatch
 
 - Strata engine RECOVERED: model `loaded` on :8280; new engine processes
@@ -483,3 +525,26 @@ evidence exists here.
   → P4 zp experiment (scenarios A/B, post-exit health) → optional probe
   verification. Evidence → `artifacts/m0/emulator/`.
 - Committed: `tools/mkssd.py` + agent permission fix + this log.
+
+---
+
+## 2026-12-16 — Parallel sub-agent policy + M0 close-out dispatch
+
+- Owner directive: run the emulator and qa sub-agents in parallel.
+  AGENTS.md hard rule 1 + Director utilisation updated: up to TWO
+  sub-agents concurrent, only with disjoint editable trees (emulator:
+  `artifacts/m0/emulator/**` evidence; qa: read-only). All other hard
+  rules unchanged (Strata-only models, no sub-sub-agents, contract-first,
+  evidence-not-claims).
+- M0 close-out committed: versioned fixtures (`tests/m0/{control,ctrlloop,
+  zp-pattern,verprobe}.asm`, `zp-wrap.S`, `zp-mos.c`), run tooling
+  (`tools/m0run.sh`, `tools/streamcheck.py`), decision 0001 = CONTINUE
+  WITH LLVM-MOS, SPEC.md §3 + ABI.md §2–3 zp rows [P]→[M], run records.
+- Dispatched in parallel (first use of the new policy):
+  - **emulator**: B-Em headless input injection (M1 backlog) — root-cause
+    the paste/CR failure in b-em source, produce a verified headless run +
+    capture recipe for ctlA.ssd; evidence under `artifacts/m0/emulator/`.
+  - **qa**: independent M0 verification against PLAN.md §4/§5/§9 — pin
+    hashes, probe scans, fixture byte-exactness, disc read-backs, one
+    beebjit reproducibility run (P4-A), docs↔artifacts consistency.
+    Read-only; reports failures, never fixes.

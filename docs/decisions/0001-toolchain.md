@@ -147,6 +147,30 @@ Director research 2026-12-15, `references/` transcriptions (read-only):
 
 ## Decision
 
-*Pending — to be filled when steps 3–4 complete:* CONTINUE WITH LLVM-MOS /
-CONDITIONAL (placement or profile change) / REPLACE (with the cost
-comparison required by the PLAN §4 decision rule).
+**CONTINUE WITH LLVM-MOS** — unconditional, per the PLAN §4 decision rule.
+All four criteria are met with evidence (2026-12-16):
+
+1. **Legal NMOS code**: 12/12 probe images scan clean against the documented
+   NMOS allowlist + nop-encoding check (`tests/m0/run-probes.sh`;
+   `artifacts/m0/probes/step3/`).
+2. **Links within the selected profile**: all probes and fixtures link for the
+   provisional model-b profile; the RAM-overflow fixture is rejected by lld
+   with region reports (`artifacts/m0/platform-build.txt` §2).
+3. **Executes correctly**: the beebjit run matrix — disc boot chain, program
+   streams (program-side-proven exact emission), second command + repeat,
+   post-exit MOS/DFS health (`artifacts/m0/emulator/M0-RESULTS.txt`).
+4. **Explains its workspace use**: `__rc0..__rc31` = `&70–&8F` verified at
+   link time (ASSERT, empty zp region, size-0 `.zp.*` sections) and at
+   runtime — the sentinel experiment verdict is **INTACT** in both NAUG §2.10
+   scenarios; the assembly-level control PASSES.
+
+The portable budget (&70–&8F only, `-mlto-zp=0`) holds for the tested
+workloads: no runtime placement failures, no standalone profile needed, no
+upstream patches required. BASIC compatibility: not affected on the tested
+paths (BASIC II resident; programs ran via *RUN and typed commands).
+
+Recorded caveats (not decision-blocking): RS423 tap artifacts (capture-tool
+issue, program-side proof recorded); B-Em headless input-injection gap (M1
+backlog; beebjit covered M0); OSBYTE 0 raw bytes deferred (version question
+resolved independently); licence packaging gap (§12); vbcc/cc65 comparison
+deferred (tools unavailable — assembly control serves as the size reference).

@@ -29,14 +29,17 @@ Adopts the pinned LLVM-MOS ABI unless M0 demonstrates a specific blocker
 
 - Portable profile owns only `&70–&8F`; `-mlto-zp=0` (no spare zp
   allocation); link-time `ASSERT(__rc31 == 0x8F)`. [M]
-- MOS coexistence with `&70–&8F` (MOS-only vs BASIC-present scenarios):
-  hardware verification pending — M0 step 4. [P]
+- MOS coexistence with `&70–&8F`: **verified INTACT** in both NAUG §2.10
+  scenarios on beebjit 0.9.8 (MOS 1.20, DFS 0.90, BASIC II) — 2026-12-16,
+  `artifacts/m0/emulator/M0-RESULTS.txt`. [M]
 
 ## 3. C ↔ assembly interoperability
 
 - Bare tail-jump MOS wrappers (e.g. `jmp $FFEE` for OSWRCH) are
   compile-time-correct under the caller-saved zp convention — observed at
-  -O0; re-verify at -O2/-Os and on target. [M@-O0] / [P]
+  -O0; the -Os-built zp-mos image ran correctly on beebjit (INTACT, wrapped
+  OSNEWL call included); -O2 on-target re-verification pending. [M@-O0, -Os
+  on target] / [P]
 - C-calls-assembly and assembly-calls-C across separately compiled files at
   mixed optimisation levels: M2 deliverable. [P]
 - Inline-assembly clobber documentation: M2. [P]

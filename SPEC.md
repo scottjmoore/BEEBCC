@@ -44,7 +44,7 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 |---|---|---|
 | Portable profile workspace | `__rc0`..`__rc31` = `&70`–`&8F` (32 bytes) | [M] (SDK mechanism verified; bbc platform is first user of 0x70) |
 | Mechanism | SDK `imag-regs.ld` + `ASSERT(__rc31 == 0x8F)` | [M] |
-| MOS coexistence | Whether MOS clobbers `&70–&8F` during OS calls (MOS-only vs BASIC-present scenarios) | [P] — M0 step 4, hardware verification |
+| MOS coexistence | Verified: sentinel experiment verdict **INTACT** in both scenarios (MOS 1.20 + DFS 0.90 + BASIC II, beebjit 0.9.8); programs end-to-end correct; MOS/DFS healthy after exit | [M] (2026-12-16, `artifacts/m0/emulator/M0-RESULTS.txt`) |
 | Documented user reservation | NAUG §2.10: BASIC reserves `&70–&8F` for user machine code; `&0–&6F` is BASIC's workspace | [M] (documentation) |
 | Software stack | RAM-based `__stack`, loaded via crt0 into `__rc0/__rc1`; location per target manifest | [P] (M1 manifests) |
 | Page-one stack budget | Return addresses + nested MOS calls + interrupt headroom — measured separately (PLAN §6) | [P] |
