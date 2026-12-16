@@ -2050,3 +2050,70 @@ clone (§12 determinism)**.
 - Dispatched: **runtime-core (Strata — 2070 slot free; design
   decisions ALL RESOLVED + brief pre-drafted)**. Basalt idle —
   nothing else dispatchable (ABI freeze follows runtime-core).
+
+---
+
+## 2026-12-16 — runtime-core processed: P1 audit COMPLETE + P2-P7 artifacts written; dev-run unobserved; corruption fixed; RUNTIME2 dispatched
+
+- runtime-core (Strata, step-budget substantial-partial):
+  - **P1 availability audit COMPLETE** (runner section I, one full
+    run rc=0): 87 routines × {-O0,-O1,-O2,-Os} × {-fno-lto,-flto};
+    ADDR/CALL-DEFAULT/CALL-NOBUILTIN forms; provider detection;
+    NMOS/zp/rc31 scans (69 images all clean); optional-facility
+    probes; stdio minimal-vs-full differential. **Key facts**:
+    6 ADDR GAPs — **stdio INPUT side broken** (getchar/fgets/fgetc
+    wrap undefined __getchar in stdio-minimal.c.obj; fopen/fflush
+    __sysremove; fclose __osmaperrno); **atomics backend crash**
+    "unable to legalize G_ATOMICRMW_ADD" (UNAVAILABLE, not a pass);
+    **design-doc recon CORRECTED: strcpy/strlen ARE weak-defined in
+    string.c.obj** (the earlier "UNDEFINED" claim was wrong — design
+    doc updated); baselines reproduced (bare 107/120 B, printf
+    ~4.9 KB).
+  - **P2-P7 artifacts written + compile-checked** (all opt/lto
+    variants, host oracles where applicable): rt-mem.c (exhaustive
+    256-value memset; seeded-PRNG memcpy/memmove overlap classes;
+    memcmp unsigned-char; memchr head/middle/tail/absent —
+    hand-written oracles; pre-target bugs found+fixed: uint8_t<256
+    infinite loop, work[128] overflow→[160], strncat expected);
+    rt-str.c (12 routines + 64 seeded vectors vs oracle loops);
+    rt-printf.c (decision-3 matrix; 16-bit boundaries via UB-safe
+    expressions; D1 literal host-caught c09a→c0de; D2 newline
+    recorded-not-asserted per M0 discipline); **lib/ first content**
+    (lib/include/bbc/lib.h + lib/src/bbc-lib.c — 32-bit utoa/itoa,
+    no printf/heap/libc deps, INT32_MIN unsigned-domain; host-
+    verified; **measured cost attribution**: libcost combined
+    3903 B, div-infra __udivsi3/__umodsi3 ~1028 B, utoa ~2399 B,
+    itoa ~2775 B, printf family ~4830 B — the agent's initial
+    "few hundred bytes" claim corrected to measured reality);
+    rt-fmt.c (23 host-verified cases); examples/filedemo.c (OSFILE
+    op-0→op-5→op-255 round trip; 48-B filler guards for B-Em's lost
+    first dump line; filedemo_end break symbol T@0x1917 verified);
+    rt-wide.c (boundary vectors via construction + 24 seeded tokens
+    + independent host oracle — 0 fails; pre-target bugs fixed:
+    puthex16 nibbles, INT64_MAX literal, win38 window, udiv
+    selector); **runner sections II-VII appended (~450 lines, sh -n
+    clean — NOT runtime-verified)**; **P7 investigation COMPLETE**
+    (portable profile &70-&8F; zp LENGTH=0 by design; SDK pattern
+    section(".zp.*")+allocator; live probes: attrs overflow exact
+    bytes — absence link-enforced; -mlto-zp=8 places nothing).
+  - **Dev-run unobserved**: the agent's background dev-run was
+    still in flight at the step limit. Director state-check: the
+    runner had a **7-line corruption** (lines 175-181: `aud"#`
+    missing-space — comment text executed as commands; sh -n passed
+    because the concatenated word is syntactically valid) — the
+    dev-run's stdout carried the noise; its partial summary showed
+    the section-I GAP inventory (the 6 stdio GAPs with reasons).
+    Director: **killed the orphan** (sh reads scripts incrementally
+    — editing under a live run risks corrupting it; note: my pkill
+    -f pattern self-matched once — harmless, orphan confirmed dead)
+    and **fixed the corruption** (7× `aud"#`→`aud "#`, sh -n
+    verified, region reads coherently).
+- Design-doc recon correction landed (string routines section —
+  the audit's finding replaces the initial claim; the stdio-input
+  GAP + atomics UNAVAILABLE recorded).
+- Dispatched: **RUNTIME2 (Strata — 2070 slot free)**: sections
+  II-VII runtime verification (fresh dev-run on the fixed runner) →
+  fix runtime failures (preserve failing cases; fix causes not
+  expectations) → final evidence run into artifacts/m2 (defaults
+  CYC=40M/TMO=90; fresh names only) → 8-part report. Brief:
+  /tmp/opencode/beebcc-check/runtime2-brief.md. Basalt idle.

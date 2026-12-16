@@ -27,13 +27,17 @@ acceptance, available runtime helpers and tested support").
   (&FFEE via bbc.S). printf-family output should already work on
   target — UNTESTED on target so far (all fixtures use the direct
   oswrch/putstr path).
-- **String routines — the ambiguity**: libc.a has strcpy/strlen as
-  UNDEFINED references (no implementations); memcpy/memmove/__memset
-  are weak in mem.c.obj. Initial probe (/tmp, -O0): `__builtin_strlen`
-  / `__builtin_strcpy` appear to expand INLINE at -O0 (no external
-  calls in the object) — **VERIFY at dispatch** (definitive availability
-  audit: what links, what's builtin vs libc, NMOS-cleanliness of the
-  generated/builtin code, correctness).
+- **String routines — corrected by the P1 audit (2026-12-16)**: the
+  initial recon claim "strcpy/strlen UNDEFINED in libc.a" was WRONG —
+  **string.c.obj defines them WEAK** (the undefined references seen
+  earlier were cross-references within libc, not gaps). memcpy/
+  memmove/__memset weak in mem.c.obj; clang INLINE-EXPANDS builtins
+  in default mode (the audit's CALL-NOBUILTIN form measures the
+  shared-routine cost shape). **The real GAP is the stdio INPUT side**:
+  getchar/fgetc/fgets wrap undefined `__getchar` (stdio-minimal.c.obj);
+  fopen/fflush/fclose unlinkable (syscall deps: __sysremove/
+  __osmaperrno) — 6 ADDR GAPs measured. Atomics: backend crash
+  "unable to legalize G_ATOMICRMW_ADD" — UNAVAILABLE, not a pass.
 - **mos-common.cfg** (SDK base): --target=mos, -flto, SDK common
   include/lib paths. Platform clang.cfg: -mlto-zp=0 (zp profile claim)
   + -Wl,-u,__bbc_crt0_init (crt0 determinism).

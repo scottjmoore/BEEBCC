@@ -1,0 +1,61 @@
+/* BeebCC — public library header (lib/ tree; PLAN §7:188 runtime core,
+ * M2 runtime dispatch; design decision 1: lib/ = gap-fill reusable
+ * routines + public header, SDK mos-platform layout precedent).
+ *
+ * GAP-FILL RATIONALE (measured — artifacts/m2 runtime audit + runner §IV):
+ *   - The pinned libc provides integer PARSING (atoi/strtol family) but
+ *     NO fixed-width integer FORMATTING helper. The only formatter is the
+ *     printf family, measured at ≈ 4.8 KB linked (≈ 19% of the &6300
+ *     25,344-byte MODE 7 payload budget). lib/ provides itoa/utoa WITHOUT
+ *     the printf/stdio machinery: measured combined delta 3,903 B vs the
+ *     printf family's ≈ 4,830 B (O0-fno-lto, same bare baseline). The
+ *     32-bit division infrastructure (__udivsi3/__umodsi3, ≈ 1,028 B delta)
+ *     is SHARED — any program using 32-bit / or % pulls it regardless.
+ *   - Everything else in the §7:188 surface (memory routines, string
+ *     routines, console I/O via __putchar→OSWRCH) is provided by the
+ *     pinned libc / platform and is reused as-is (tested by tests/m2/).
+ *
+ * CONVENTIONS:
+ *   - C99 freestanding; no heap, no stdio dependency, no libc dependency
+ *     beyond <stdint.h> types.
+ *   - 32-bit width per the data model (uint32_t/int32_t; PLAN §7 row
+ *     "32-bit long"). 64-bit formatting is NOT provided (the 64-bit
+ *     division helpers __divdi3/__udivdi3 are a measured cost driver —
+ *     wider-arithmetic row, feature table).
+ *   - No bounds checking: the CALLER guarantees capacity (documented per
+ *     function). This matches the freestanding style of the platform
+ *     bindings (targets/platform/bbc/include/bbc/mos.h).
+ */
+#ifndef BBC_LIB_H
+#define BBC_LIB_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+/* utoa — write `value` in base 2..36 as lowercase ASCII digits
+ * ('0'-'9', 'a'-'z'; the printf %x convention), NUL-terminate, and
+ * return the number of digits written (excluding the NUL).
+ *
+ * value == 0 writes "0" (one digit). Invalid base (< 2 or > 36) writes
+ * NOTHING (not even the NUL) and returns 0 — caller-visible failure.
+ *
+ * Capacity required: 33 bytes worst case (base 2: 32 digits + NUL).
+ * No bounds checking — the caller must provide the capacity above.
+ */
+size_t utoa(uint32_t value, char *out, unsigned base);
+
+/* itoa — write `value` as signed decimal (base 10), '-' prefix for
+ * negative values, NUL-terminate, return the number of characters
+ * written (excluding the NUL), including the sign when present.
+ *
+ * INT32_MIN is handled: the magnitude is computed in the unsigned
+ * domain (0u - (uint32_t)value), so no signed-overflow UB (PLAN §9
+ * "avoid undefined signed overflow"). INT32_MIN writes "-2147483648"
+ * (11 characters).
+ *
+ * Capacity required: 12 bytes worst case (11 chars + NUL: "-2147483648").
+ * No bounds checking.
+ */
+size_t itoa(int32_t value, char *out);
+
+#endif /* BBC_LIB_H */
