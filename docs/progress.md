@@ -738,3 +738,44 @@ QA independent verification (source rev d734e17, clean tree):
   B-Em matrix halves = UNAVAILABLE-pending), record-keeping (§5.6),
   docs↔evidence consistency, clean-checkout reproducibility attempt
   (staged: clone + check-manifest first; bootstrap timeboxed).
+
+---
+
+## 2026-12-16 — EMU matrix report: B-Em half DONE — SIX-COMBINATION MATRIX COMPLETE
+
+- EMU agent hit step budget with a COMPLETE report (3/3 canonical runs PASS
+  + 1 probe run; six failed attempts preserved with NOTE.txt causes per §9).
+- **Director byte-verification PASSED** (independent of the agent's
+  parsers): metas (exit 0, ~2.0–2.2 s wall, stdout 9681 B, stderr 0 ×3);
+  osnewl hits ×2 @ &192D (both hits "4C E7 FF JMP FFE7"); message starts
+  at line-aligned boundaries &7D40 ×2 (seg1+seg2) and &7D90 ×1 (seg2),
+  tail "43 21" @ &7D50; second echo "3E 2A 52 55 4E 20 48 45" @ &7D68;
+  adjacency negative absent; streamcheck bem re-runs PASS ×3; probe run
+  (break 1914 = _start exit jump after main returns) hit ×1, exit 0;
+  disc spot-check O0 (title/opt 3/len 208/VERDICT OK). Methodology note:
+  my first naive text count returned msg=0 — WRONG method (the ASCII
+  column splits the message across 16-byte dump lines); corrected to
+  line-aligned hex patterns.
+- **bem-stream-verdicts.txt written by director** (the agent's honest gap —
+  step budget): per-run verdicts, matrix status (6/6 COMPLETE), preserved
+  failures with causes, tool caveats, reproduction pointers.
+- **bem-headless.md corrected** (agent's empirically-earned findings):
+  (a) debugger `paste` COMMAND unreliable (no invocation, try3) → CLI
+  -paste-only route + dual-queue pattern for multiple invocations;
+  (b) new pitfall 10: the `*BASIC` language transition on fresh CMOS
+  DROPS THE FIRST CHAR of the next queued line (try1/try2: ">ODE 7",
+  ">RUN HELLO" → BRK trap) — prefer MOS-direct; never mix the prefix with
+  following lines in one queue; (c) bclear timing: keep the breakpoint
+  armed until after the last hit, `bclear 0` only before `q` (try4);
+  (d) streamcheck bem glued-line caveat (base &7C10, 1011/1024 B) —
+  regex-free strict parser authoritative for offsets; injection recipe
+  updated to the verified dual-queue pattern.
+- **Return detection on B-Em**: dual evidence — paste ordering (queued
+  line 2 consumed only after invocation 1 returned) + independent probe
+  run (break 1914) + on-screen proof (second echo &7D68, second message
+  &7D90). Newline evidence = osnewl hit count (0a 0d control bytes do not
+  render as teletext characters — stated, not force-asserted).
+- M1 acceptance items 1/2 → DONE (map updated). Remaining: QA#2 (in
+  flight — items 3–8 minus B-Em halves); deferred fixes unblocked by the
+  EMU landing (crt0.S comment update + bootstrap re-run; m0run.sh
+  meta-echo quoting) — executed next.

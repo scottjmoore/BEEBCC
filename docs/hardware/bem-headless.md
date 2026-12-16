@@ -44,16 +44,21 @@ matrix is unblocked.
    (`q` sets quit and falls through to continue; an active self-loop
    breakpoint cycles hits until timeout — 1743 hits observed without
    bclear, exit 124).
-7. **Input injection**: `trimnl()` (debugger.c:814-819) strips ALL trailing
-   CR/LF from command lines read via fgets (console + exec files) — a
-   debugger `paste *RUN X^M` loses the CR. Two working routes:
-   - **`|-` escape** (debugger.c:712-745): `|-` → 0x2D & 0x1F = **0x0D (CR)**;
-     quoting-safe in shell (no raw CR needed).
-   - **CLI `-paste ARG`** → `debug_paste` on the argv path (no trimnl).
-   Paste bytes queue via `os_paste_start` and are consumed by the first
-   OSRDCH hook (6502.c:276-355; hooks armed by MOS writes to &022C-&022F,
+7. **Input injection — CLI `-paste` only (verified route)**:
+   `trimnl()` (debugger.c:814-819) strips ALL trailing CR/LF from command
+   lines read via fgets (console + exec files); the `|-` escape
+   (debugger.c:712-745) yields CR (0x2D & 0x1F = 0x0D) and is
+   quoting-safe. CLI `-paste ARG` goes through `debug_paste` on the argv
+   path (no trimnl). **The debugger `paste` COMMAND is unreliable** — in
+   the M1 matrix flow it produced no invocation at all
+   (bem-m1-hello-O0-try3); do not rely on it. Multiple invocations: queue
+   them all in ONE CLI argument (dual queue, e.g.
+   `-paste "*RUN HELLO|-*RUN HELLO|-"`). Paste bytes queue via
+   `os_paste_start` and are consumed by the first OSRDCH hook
+   (6502.c:276-355; hooks armed by MOS writes to &022C-&022F,
    6502.c:783-794) — paste-before-continue is safe; the queue survives to
-   the prompt reader.
+   the prompt reader. Ordering evidence: a queued line is consumed only
+   after the previous invocation returned to the prompt.
 8. **`-autoboot` (=150 Shift-hold; cmos.c:165 fakes the CMOS boot option)
    DOES fire the DFS !Boot chain** on the correct machine (model 3 + opt-3
    disc). The M0-era negative was the model-12 artifact.
@@ -62,6 +67,24 @@ matrix is unblocked.
    `m ADDR` dumps 256 B (16×16). Extract + verify with
    `tools/streamcheck.py bem CAPTURE "LINE"...` (multi-region reassembly;
    the `" :"` regex excludes breakpoint disassembly lines).
+   Caveat (M1 matrix): a dump line GLUED to the break-disassembly line (the
+   first dump after a hit) is skipped whole by the regex — base shifts and
+   the first 16 bytes are lost (message offsets unaffected in practice).
+   For exact-offset work use a regex-free parser (all 64 dump lines; see
+   artifacts/m1/bem-stream-verdicts.txt).
+10. **Two-invocation flow pitfalls (M1 matrix findings)**:
+   - The `*BASIC` language transition on a fresh isolated CMOS **drops the
+     first char of the next queued line** (observed: "MODE 7" → ">ODE 7";
+     "*RUN HELLO" → ">RUN HELLO" → BRK trap → timeout;
+     bem-m1-hello-O0-try1/-try2). MOS-direct pastes (queue the command
+     lines directly, no `*BASIC` prefix) deliver intact — prefer MOS-direct
+     unless the language switch is genuinely required, and never mix the
+     `*BASIC` prefix with following lines in one queue.
+   - **`bclear 0` disarms subsequent hit detection**: in any flow expecting
+     a second breakpoint hit, keep the breakpoint armed until AFTER the
+     last hit — `bclear 0` only immediately before `q`
+     (bem-m1-hello-O0-try4: mid-run bclear → invocation 2 ran but never
+     stopped → timeout).
 
 ## Verified proof runs (2026-12-16, ctlA.ssd rebuilt post-D1-fix)
 
@@ -71,6 +94,11 @@ matrix is unblocked.
 | artifacts/m0/emulator/bem-m3-boot-2 | boot chain, clean flow | **exit 0, 2.4 s, 1 hit, stream PASS (43 B)** |
 | artifacts/m0/emulator/bem-m3-paste-1/-2 | injection, quoting failures | exit 2 (shell quoting) — recorded honestly |
 | artifacts/m0/emulator/bem-m3-paste-3 | CLI -paste injection | **exit 0, 2.1 s, 1 hit, stream PASS (43 B)** |
+
+M1 matrix runs (hello × {O0,O2,Os} + return-path probe, dual-queue
+MOS-direct route): artifacts/m1/bem-m1-hello-*/ + verdicts in
+artifacts/m1/bem-stream-verdicts.txt. Six failed attempts preserved with
+NOTE.txt causes (§9 discipline) under the same trees.
 
 ## Recipes
 
@@ -99,11 +127,16 @@ exec-file content (LF-only lines):
 (&1931 = CTRLOOP self-loop; adjust per fixture. Dump regions per fixture's
 MODE 7 text location.)
 
-Injection capture (typed-command scenario):
+Injection capture (typed-command scenario — verified M1 dual-queue pattern):
 
-    ... ./b-em -m3 -disc <abs.ssd> -debug -sp9 -paste '*BASIC|-*RUN CTRLOOP|-'
+    ... ./b-em -m3 -disc <abs.ssd> -debug -sp9 -paste '*RUN HELLO|-*RUN HELLO|-'
 
-(`|-` = CR; the leading `*BASIC` makes the route robust whether bare boot
-lands at the MOS prompt or in BASIC. Verify with streamcheck.py bem.)
+(`|-` = CR. Prefer MOS-direct: queue the command lines directly. The
+`*BASIC` prefix is only for when bare boot lands at the MOS prompt — and
+the language transition can drop the first char of the next queued line
+(pitfall 10), so never mix both in one queue. Multiple invocations: all in
+ONE argument. Two-hit flows: keep the breakpoint armed until after the last
+hit (`bclear 0` only before `q`). Verify with streamcheck.py bem; exact
+offsets per pitfall 9's caveat.)
 
 Timing: boot + program + dumps + clean exit ≈ 2.1–2.4 s wall (-sp9).

@@ -7,8 +7,8 @@ DIR = director. Evidence roots: artifacts/m1/ (runs), tests/m1/ (fixtures).
 
 | # | Acceptance item (PLAN §5) | Verification method | Owner | Status |
 |---|---|---|---|---|
-| 1 | All six emulator × optimisation combinations complete at -O0/-O2/-Os | 6 recorded runs {beebjit, B-Em} × {-O0,-O2,-Os} | IMPL#1 → EMU | beebjit half DONE (7 runs PASS, artifacts/m1/, 6ec24af); B-Em half in flight (EMU matrix dispatch) |
-| 2 | Exact message + MOS newline observed once per invocation; next command completes | streamcheck byte-assert on "Hello from BeebCC!"; newline per tap caveat; return detection = next typed command completes | IMPL#1 (beebjit), EMU (B-Em) | beebjit DONE (message+newline byte-exact ×3 opt levels + ×2 invocations, return detection asserted); B-Em in flight |
+| 1 | All six emulator × optimisation combinations complete at -O0/-O2/-Os | 6 recorded runs {beebjit, B-Em} × {-O0,-O2,-Os} | IMPL#1 → EMU | **DONE — 6/6**: beebjit ×3 (7 runs PASS, artifacts/m1/bjj-m1-*) + B-Em ×3 (bem-m1-hello-O0/O2/Os: exit 0, ~2 s, osnewl hits ×2, msg &7D40/&7D90, adjacency negative, director byte-verified; artifacts/m1/bem-stream-verdicts.txt) |
+| 2 | Exact message + MOS newline observed once per invocation; next command completes | streamcheck byte-assert on "Hello from BeebCC!"; newline per tap caveat; return detection = next typed command completes | IMPL#1 (beebjit), EMU (B-Em) | **DONE** — beebjit: message+newline byte-exact ×3 opt + ×2 invocations; B-Em: message bytes both segments, newline = osnewl hit count (control bytes don't render), return + second command evidenced (2nd echo &7D68, probe run break 1914) |
 | 3 | Startup fixtures verify initial values, BSS clearing, clean second invocation | tests/m1/ fixtures: multiple initialised objects; zero-filled arrays; second-invocation run recorded | IMPL#1 | DONE (beebjit): STARTUP OK ×2 with sentinel-BSS proof, negatives 0 (artifacts/m1/bjj-m1-startup*) |
 | 4 | Executed instructions + decoded executable sections obey NMOS allowlist; embedded data excluded | run-probes.sh pattern extended to M1 images; listings retained | IMPL#1 | DONE: NMOS clean ×6 + cld present + wrapper jmp checks (artifacts/m1/build-summary.txt) |
 | 5 | Application zero-page writes stay within declared range; normal MOS writes attributed separately | manifest declares zp range (&70–&8F portable profile); sentinel pattern from tests/m0/zp-pattern.asm; MOS coexistence evidence: M0 INTACT verdict (QA-reproduced ×3) | IMPL#1/#2 + M0 evidence | DONE: M0 INTACT + M1 listings show zp refs exclusively __rc0..31 (6 images) + heap policy formalised (run-neg.sh D: no allocator symbols in any product) |
@@ -23,10 +23,9 @@ capability. IMPL/EMU own; QA audits.
 
 Dispatch dependencies:
 - IMPL#1: LANDED + verified (6ec24af; director spot-checks passed).
-- EMU: B-Em injection recipe DELIVERED (docs/hardware/bem-headless.md);
-  **matrix dispatch in flight** (B-Em half of items 1/2; paste-route
-  recipe pre-digested in the brief: osnewl-VMA breakpoint, `|-` injection,
-  two-invocation return+repeat evidence, fresh-CMOS isolation per run).
+- EMU: matrix **DONE + director byte-verified** (report processed at step
+  budget with complete results; verdict file written by director; recipe
+  corrections integrated into docs/hardware/bem-headless.md).
 - IMPL#2: LANDED + verified (`3dcf1ec`; director re-ran run-neg.sh: PASS;
   Q3 answered D=0).
 - QA#2: **dispatched, in flight** — items 3–8 audit minus B-Em matrix
