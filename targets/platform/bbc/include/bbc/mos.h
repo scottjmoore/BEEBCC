@@ -180,8 +180,12 @@ uint8_t osfind_close(uint8_t y);
  * name, OSFIND on a missing name) DO return plainly (measured:
  * A=5 -> a=00, no BRK; OSFIND -> h=0).
  *
- * The proven rescue mechanism (tests/m2/files-probes.S brk_handler,
- * IMPL#5b probes P2/DP — a fired BRK was counted and control resumed):
+ * The proven rescue mechanism (tests/m2/files-probes.S brk_handler;
+ * clean trigger proof: IMPL#5c brk_osfind_name/syn1rep — empty-name
+ * BRK 4/5 + rescue via the raw-entry probe; 5b P2 proves A=5 fires
+ * no BRK even armed; QA#7 D1: 5b's DP/SYN2 trigger attributions
+ * were wrapper-clobber contaminated — mechanism stands, clean
+ * re-measurement of the remaining conditions queued):
  *   1. Before a risky call: save SP (TSX/STX) and set a resume
  *      address = the post-call point;
  *   2. Install the handler at BRKV (&0202, RAM): SEI; count the hit;
@@ -194,7 +198,9 @@ uint8_t osfind_close(uint8_t y);
  * returns; register values are garbage — never inspect them).
  * Restore BRKV and the I state afterwards; expect DFS state to be
  * dirty after a rescue (the fixtures bank all safe disc evidence
- * BEFORE any armed phase).
+ * BEFORE any armed phase). Do NOT expect the documented 'Not found
+ * error' message (NAUG:11278) — QA#7: absent from EVERY capture on
+ * these paths.
  *
  * DESIGN DECISION (error exposure): the platform does NOT install or
  * own a handler — the binding tail-jumps and never assumes return.

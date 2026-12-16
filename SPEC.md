@@ -88,24 +88,44 @@ results, carry, control blocks, Escape, file errors, cleanup.
   default input source RS423 (NAUG-consistent, "Default: X=1").
   Evidence: `artifacts/m2/bjj-osrdch-*/bjj-oscli-*` runs 3-4; runner
   `run-m2-bindings.sh` (evidence-safe pattern). [M]
-- **OSFIND — LANDED (IMPL#5b, 2026-12-16)**: `osfind(op, ptr)` +
-  `osfind_close(handle)` (entry &FFCE/FINDV &21C; stub bytes
-  `6c 1c 02` verified). Measured: create/input-open/random variants
-  work; missing name = non-fatal A=0 (NAUG-consistent); bad syntax
-  (digit-initial name, double-open) = DFS-composed message +
-  **trapable BRK — candidate handler RESCUES** (program resumes;
-  default handler fatal). V30: open ✓ / missing ✓ / bad-syntax
-  partial (empty-name candidate unstable — rerun queued);
-  close-specific effect needs OSGBPB (queued). Evidence:
-  `artifacts/m2/bjj-brkprob*/bjj-osfind*`. [M]
-- **BRK error-path findings (IMPL#5b — binding design inputs)**:
-  OSFILE A=5 missing → plain A=0 return (NAUG:11680's blanket "never
-  returns 0 or 2" does NOT hold for this input — measurement on the
-  pinned ROMs outranks it; runner FAIL M by design; DFS-vs-MOS
-  attribution unmeasured); LOAD-class missing → DFS-internal "File
-  not found\r\r" + "Bad program" + TERMINATION; the fatal path is
-  trapable + rescuable (longjmp proven). Bindings must NOT assume
-  return; optional handler/resume contract offered.
+- **OSFIND — LANDED (IMPL#5b, 2026-12-16; QA#7 audited)**:
+  `osfind(op, ptr)` + `osfind_close(handle)` (entry &FFCE/FINDV
+  &21C; stub bytes `6c 1c 02` verified; wrapper disassembly + all
+  four run-4 image hashes BYTE-REPRODUCED from committed sources
+  by QA#7). Measured: create/input-open/random variants work;
+  missing name = non-fatal A=0 (NAUG:11267-11272 verified
+  verbatim). Double open = FATAL "File open" (DFS-composed:
+  'File '@DFS 0x2E + 'open'@0xF06 — NOT contiguous in any ROM) +
+  "Bad program" + termination (run 1, clean direct calls, default
+  BRKV). Empty-name path = **4/5 BRK + rescue, deterministic**
+  (IMPL#5c syn1rep — clean raw-entry probe; streams byte-identical
+  runs 1-4). **QA#7 D1 correction (HIGH)**: 5b's SYN/DP probe
+  names NEVER reached OSFIND — the wrapper clobbered X/Y from
+  __rc2/__rc3, which held putstr's scratch residue (worse than
+  "stale"); 5b's "SYN1 instability" interpretation and the
+  "double-open BRK was RESCUED" attribution DO NOT STAND; the
+  rescue MECHANISM stands (proven clean by 5c); 'Not found error'
+  (NAUG:11278) never appeared in ANY capture. Clean re-measurement
+  of double-open / digit-initial WITH handler armed = queued
+  (closeout dispatch). V30: open ✓ / missing ✓ / bad-syntax rerun
+  DONE (5c); close-specific effect LANDED (5c2 CLS1 released).
+  Evidence: `artifacts/m2/bjj-brkprob*/bjj-osfind*/bjj-syn1rep*`. [M]
+- **BRK error-path findings (IMPL#5b; QA#7-audited — attribution
+  corrected)**: OSFILE A=5 missing → plain A=0 return (NAUG:11680's
+  blanket "never returns 0 or 2" does NOT hold for this input —
+  measurement on the pinned ROMs outranks it; runner FAIL M by
+  design; vector-level attribution: MOS generic answered A=5, DFS
+  participates via the filing-system protocol — IMPL#5c). LOAD-class
+  missing → DFS-internal "File not found\r\r" (@0x142A; \r\r suffix
+  = DFS attribution, dd-verified) + "Bad program" (basic.rom
+  @&BEA2) + TERMINATION (holds — clean). Rescue mechanism (BRK
+  traps at I=0; SEI/count/TXS/JMP-indirect handler; longjmp resume)
+  PROVEN — clean trigger: empty name, 4/5 (5c syn1rep). 5b's DP/SYN2
+  trigger attributions were wrapper-clobber contaminated (QA#7 D1);
+  which conditions are BRK-trapable vs fatal beyond empty-name =
+  partially unmeasured (clean armed re-measurement queued). Bindings
+  must NOT assume return; optional handler/resume contract offered
+  (mos.h ERROR-PATH CONTRACT).
 - OSWORD: queued. **OSFILE + OSGBPB — LANDED (IMPL#5c/5c2, runs 1-4;
   run-4 clean PASS)**: `osfile(op, block)` + `osgpbp(op, block)` +
   `osgpbp_ex` (carry-visibility: C → high byte). Measured (DFS 0.90,

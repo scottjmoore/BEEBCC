@@ -1597,3 +1597,74 @@ clone (§12 determinism)**.
   artifacts (runs 2-4 created -2/-3/-4 suffixes) — harmless
   misattribution; QA#7's report will confirm its own in-tree
   discipline.
+
+---
+
+## 2026-12-16 — QA#7 processed: 5b evidence-honest + byte-reproducible; SYN/DP attribution contaminated (D1) — corrections integrated; CLOSE dispatched
+
+- QA#7 (Strata, step-budget cutoff — findings complete) — verdict:
+  **the 5b committed state is evidence-honest and technically
+  reproducible at the build/wrapper/ROM/citation level**; the SYN/DP
+  error-path measurements are contaminated. Items 1-7 PASS:
+  - All four run-4 image hashes **byte-reproduced from committed
+    sources** (fresh compiles; probe/handler addresses identical);
+    osfind/osfind_close disassembly exact; os12.rom @0x3FCE =
+    `6c 1c 02` independent dd ✓; DFS hash = recorded ✓.
+  - A=5 plain return (223-byte streams ×4 identical); A=255
+    TERMINATION ("File not found" @DFS 0x142A with \r\r suffix +
+    "Bad program" @basic 0x3EA2, dd-verified — DFS attribution by
+    \r\r holds); double-open FATAL (run 1, clean direct calls,
+    default BRKV; "File open" NOT contiguous in any ROM — director
+    re-verified: fragments 'File '@0x2E + 'open'@0xF06 ✓); IFLAG/
+    BRKV headers + entry I=0 ✓; guard rc=1 independently re-tested
+    (edge values ""/true/0 all blocked); run-history honest through
+    every failure (run-1 death, run-2 FAIL + filter approach with
+    interp.c:225/log.c:94-95 mechanism INDEPENDENTLY substantiated
+    against beebjit v0.9.8 source, run-3 crash kept, run-4 by-design
+    FAIL M); NMOS/zp/__rc31 clean (own fresh-compile scans); §9
+    metas honest (dirty-tree state recorded; no bails).
+  - **Item 8 — clobber mechanism CONFIRMED + EXTENDED** (director
+    spot-verified the mechanism earlier at 5c-processing; QA#7 adds:
+    __rc2/__rc3 held **putstr's exit residue** — putstr's body uses
+    $72/$73 as local scratch, so the probe saw garbage dependent on
+    the last-emitted token + DFS state, "worse than stale"; codegen
+    verified at all three call sites — nothing reloads __rc2/__rc3
+    before jsr brk_osfind_syntax; **confounder found**: runs 2/3 used
+    DIFFERENT binaries (brkprobe2 7e376b2c→e23fdfd7, osfind
+    59d5b01b→b9688d7f) — the SYN1 "run 2 BRK vs run 3 plain"
+    comparison was cross-version, not pure noise).
+- **Consequences integrated (docs corrected this commit)**:
+  - STANDS: rescue mechanism (trapable BRK at I=0 + handler +
+    longjmp resume — clean proof: 5c syn1rep empty-name 4/5); A=5
+    plain A=0; A=255 + double-open FATAL outcomes; all build/wrapper/
+    ROM/citation facts.
+  - DOES NOT STAND: 5b's "SYN1 instability" interpretation; the
+    "double-open BRK was RESCUED" / "SYN1(empty) CONFIRMED+RESCUED"
+    verdict-line attributions (runner lines overstate; raw data
+    intact). 'Not found error' (NAUG:11278) absent from EVERY
+    capture — recorded in mos.h contract.
+  - SPEC §5 (OSFIND + BRK-findings items), mos.h ERROR-PATH CONTRACT
+    (citation corrected: clean proof = 5c raw-entry probes; D1 note),
+    acceptance-map row 5 — all updated.
+- Defect disposition: **D1 HIGH** → fix = 5c raw-entry pattern +
+  clean armed re-measurement (double-open + digit-initial WITH
+  handler) — **CLOSE dispatched (Strata — QA#7 done, 2070 slot
+  free; LAUNCH on Basalt; GPU 1+1; trees disjoint: tests/m2/ vs
+  tools+tests/launcher/)**. **D2 MED** → recorded; mitigation stands
+  (hash-equality + byte-exact reproduction tie evidence to the
+  commit); future runs already record rev+tree-state (convention
+  unchanged). **D3 LOW** → convention fix rides CLOSE (beebjit
+  version per-run; ROM hash in per-run meta; seed N/A note).
+  **D4/D5/D6 LOW/INFO** → historical, recorded, no action (crash
+  evidence preserved; wording; 2-byte binary diffs unrecoverable —
+  versions never committed).
+- QA#7 recommendation 1 (formal python byte re-derivation of token
+  streams — the agent's script hit a bytes/str bug): verdicts rest
+  on byte checks (xxd/cat -v) + summary cross-checks which QA#7
+  deems sufficient; director completes the script cheaply or
+  records the item as closed-by-byte-checks (low value; D1 fix
+  re-measurement supersedes).
+- Dispatched: **CLOSE** (Strata) — D1 probe fix + clean armed
+  re-measurement (P1); D3 runner conventions (P2); D5-delete +
+  D8-depth close-out (P3). Brief:
+  /tmp/opencode/beebcc-check/closeout-brief.md.
