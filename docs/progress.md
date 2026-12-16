@@ -651,3 +651,54 @@ QA independent verification (source rev d734e17, clean tree):
   do not touch user config.
 - M1: B-Em half of the acceptance matrix unblocked (m1-acceptance-map
   items 1/2). Implementer (M1 core) still in flight.
+
+---
+
+## 2026-12-16 — M1 core implementer report: verified + integrated; matrix/negatives dispatched
+
+- Implementer report (M1 core: PLAN §5 steps 1–4 + beebjit half) processed.
+  **Director spot-verification PASSED**: file inventory matches the report;
+  `check-manifest.sh` PASS on re-run; `run-m1.sh` exit 0 with fresh
+  build-summary + discs (the runner redirects internally to
+  artifacts/m1/build-summary.txt — silent stdout is by design);
+  bjj-m1-hello-O0 byte-check (exit 0, 182 B, message+LF-CR ×1, VDU 22,7 ×1,
+  prompt return); stream-verdicts count-based with negative controls.
+- **Committed `6ec24af`** (M1 core): targets/model-b/manifest.txt +
+  tests/m1/check-manifest.sh; crt0.S (.init.050 cld) + clang.cfg -Wl,-u +
+  CMakeLists; include/bbc/mos.h + bbc.S osnewl; tests/m1/{hello.c,startup.c,
+  run-m1.sh}; tools/m1check.py. 6 images (hello 208/154/110 B; startup
+  1133/394/251 B — smaller than M0's putchar-variant hello), NMOS clean ×6,
+  6 discs dual-verified (mkssd read + info.pl), 7 beebjit runs PASS incl.
+  second-command + repeat, return detection, and the sentinel-BSS
+  second-invocation proof (`STARTUP OK` ×2, `STARTUP FAIL` ×0).
+- **Q2 fixed + committed `38b441d`**: streamcheck.py raw-mode OR-semantics
+  for \r\n-escaped lines (previously any line containing an escape could
+  never PASS — both variants were required); verified: escaped PASS on
+  bjj-m1-hello-O0, plain/multi-line regressions PASS, absent line FAIL.
+- **ADR 0002** (docs/decisions/0002-manifest-and-headers.md): manifest =
+  BeebCC-specific KEY=VALUE contract layer above the SDK machinery (the
+  pinned SDK has no manifest mechanism — verified); `<bbc/mos.h>`
+  platform-owned until the driver milestone (Q1 decision; revisit trigger
+  recorded).
+- **ABI.md integrated**: §1 decimal row → startup forces D=0 via CLD
+  (required by `clc; adc` stack arithmetic) [M forced]/[P measured]; §3
+  wrapper row → all three opt levels on-target [M]; §4 full launch/return
+  contract (launch via *RUN JSR + !Boot preconditions, entry state, startup
+  chain order, preservation rules, return detection, budgets, OSNEWL
+  byte-order observation Q4: LF CR on tap vs explicit CR LF).
+- **SPEC.md integrated**: §5 OSNEWL byte-order note; §6 model-b profile
+  [P]→[M] (manifest-fixed: &1900, MODE 7 ceiling &7C00, os12+dfs09+basic2
+  runtime-confirmed, 2 KiB stack, heap disabled).
+- **Dispatched (two-agent ceiling met)**: EMU — B-Em half of the
+  six-combination matrix (hello × 3 opt levels; pre-digested paste-route
+  recipe: osnewl-VMA breakpoint from the ELF symbols, `|-` paste injection,
+  two-invocation return+repeat evidence; fresh-CMOS isolation per run).
+  IMPL#2 — zp-overflow negative fixture, incompatible-config refusal +
+  §6:151 preconditions contract text + launcher boundary-check design
+  proposal, decimal-entry measurement fixture (Q3), heap formalisation.
+  Trees disjoint (EMU: artifacts/m1/bem-* + /tmp disc copies; IMPL#2:
+  targets/, tests/m1/ new files, tools/ new files, artifacts/m1/ neg-* +
+  decimal-*).
+- Q5 recorded (M0 run metas lack the stdin pipeline — FYI for QA
+  cross-checks); Q6 backlog (m0run.sh meta echo drops shell quoting —
+  cosmetic §9 gap).

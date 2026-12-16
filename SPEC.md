@@ -65,13 +65,26 @@ OSWRCH (`&FFEE`), OSNEWL (`&FFE7`) first (M1); then OSRDCH, OSBYTE, OSWORD,
 OSCLI, OSFILE, OSGBPB — each documented with register results, carry, control
 blocks, Escape, file errors, cleanup. All [P].
 
+M1 observation for the OSNEWL binding doc: MOS 1.20 OSNEWL emits LF CR
+(`0a 0d`) on the beebjit RS423 tap (explicit OSWRCH CR+LF shows CR LF); on
+B-Em teletext captures the control bytes do not render as characters.
+[M observation, `artifacts/m1/`]
+
 ## 6. Targets
 
 Target manifests (machine, CPU, MOS, filing system, ROM ids, display, load/exec
 addresses, zero-page ownership, stack budgets, exclusions) land with M1.
-Provisional model-b profile: load base `&1900`, MODE 7 ceiling `&7C00`,
-`dfs09.rom` + `os12.rom` hypothesis (M0 emulator dispatch confirms; see
-`docs/hardware/dfs-geometry.md`, `docs/hardware/m0-inventory.md`). [P]
+Model-b profile — **manifest-fixed** (M1, 2026-12-16):
+`targets/model-b/manifest.txt` (KEY=VALUE target-contract layer above the SDK
+platform machinery; rationale: `docs/decisions/0002-manifest-and-headers.md`):
+load base `&1900`, MODE 7 ceiling `&7C00`, `os12.rom` + `dfs09.rom` +
+`basic2.rom` (runtime-confirmed: "OS 1.20"/"DFS 0.90" strings, M0), 2 KiB
+software stack (manifest `stack.ram = 0x800`), heap disabled, zp `&70–&8F`.
+Consistency gate: `tests/m1/check-manifest.sh` (manifest ↔ link.ld/stack.S/
+clang.cfg; PASS). First runnable fixtures: PLAN §5 hello + startup ×
+{-O0,-O2,-Os} on beebjit (7 runs PASS, `artifacts/m1/`); B-Em matrix in
+flight. See `docs/hardware/dfs-geometry.md`, `docs/hardware/m0-inventory.md`,
+`docs/hardware/bem-headless.md`. [M]
 
 ## 7. Assembly interoperability
 
