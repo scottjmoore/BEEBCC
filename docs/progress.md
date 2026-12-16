@@ -1549,3 +1549,51 @@ clone (§12 determinism)**.
   end-field confirmation) + QA#7 (Strata — 5b evidence audit at
   committed 2f60ab6, incl. the 5c-found brk_osfind_syntax clobber
   mechanism verification).
+
+---
+
+## 2026-12-16 — IMPL#5c2 processed: file-bindings COMPLETE (runs 1-4, run-4 clean PASS); D4/D10/CLS1 resolved; launcher dispatched
+
+- IMPL#5c2 (Basalt) — step budget hit at the finish line; **file-bindings
+  dispatch COMPLETE**: fixes (a) syn1rep tokens + (b) CRA presence-aware
+  verified (dry + live) + iteration-discovered decode fixes disclosed
+  honestly (W1/RW/RR two-digit compare bug — one mislabeled FAIL Q-R
+  line each in runs 2/3 summaries; recorded evidence NOT rewritten;
+  fix live from run-4). Runs 2/3/4 all exit 0; **run-4 clean PASS**
+  (director verified: verdict line, zero real FAIL lines — the two
+  "FAIL" grep matches are the runner doc header + NOTE-Q cross-ref).
+- **D-item finals (director spot-verified tokens)**: **D4 CONFIRMED**
+  (op 0 saves [start, end): END at +14..+15 4-byte host-style; SV0
+  a=01 with the end-field fix — run-1's silent death gone); **D10
+  fully resolved** (E2 op-4 at-EOF S=01 + block update; E3 op-3 at-EOF
+  S=01 NOT fatal — disambiguator; file length = 8 written bytes;
+  far-past-EOF op-3 FATAL "File read only" re-confirmed run-4;
+  closed-handle read FATAL "Channel" banked run-3); **CLS1 released**
+  (close-specific works: reopen + RW/RR S=00 functional proof);
+  **D5-write enforced** ("File locked" — MOS error path, never BRK;
+  attr echo $0A = bit 3 + extra bit 1, observation recorded); **D8
+  returns** (op 7 non-fatal on model-b; depth — A value + catalogue —
+  queued); C5M plain a=00 re-confirmed (NAUG:11680 discrepancy stands).
+- **SYN1 rate: 4/5 BRK + 1/5 plain-first-iteration, streams
+  byte-identical across runs 1-4** (deterministic on this stack);
+  5b's contaminated baseline stands explained.
+- **Director decisions (5c2 open questions)**: D8-depth + D5-delete
+  (second locked file) → queued close-out dispatch (small fixture
+  work); PB A=00 + attr $0A + next-addr quirk → recorded as measured
+  discrepancies (measurement beats NAUG on pinned ROMs — SPEC §5
+  updated); P1 attribution: vector-level answer banked, researcher-
+  grade ROM-identity confirmation SKIPPED (design-independent,
+  diminishing returns); syn1rep.c header comment cosmetic → FIXED
+  (director, this commit).
+- **SPEC §5 + acceptance map updated**: OSFILE/OSGBPB LANDED (row 5:
+  5/6 + OSFIND; OSWORD queued; close-out queue recorded).
+- **LAUNCHER DISPATCHED (Basalt — QA#7 holds Strata; GPU 1+1)**:
+  decision points resolved from 5c2's evidence — load trigger =
+  OSFILE op-255 path (load round-trip CONFIRMED), tree = tools/
+  launcher/, length = manifest-baked + directory cross-check, mode =
+  verify+refuse. Brief: /tmp/opencode/beebcc-check/launcher-brief.md.
+- 5c2's observation of concurrent -O0-3 dirs/summary-3 files it did
+  not create: consistent with pre-existing 5b/IMPL#4 fresh_rid
+  artifacts (runs 2-4 created -2/-3/-4 suffixes) — harmless
+  misattribution; QA#7's report will confirm its own in-tree
+  discipline.

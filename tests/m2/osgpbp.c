@@ -40,7 +40,9 @@
  *      specific did NOT release. UNARMED on purpose: the raw
  *      behaviour resolves the gap either way.
  *   5. RW/RR — I/O on the NEW handle proves the release functionally.
- *   6. CRH/CR2 — op 4 read on the CLOSED handle (unarmed, last):
+ *   6. CRH/CR2 — op 4 read on the CLOSED handle (unarmed; run-3
+ *      MEASURED FATAL: 'Channel' + 'Bad program' + death — CRH
+ *      present, CR2 absent; ordering: EFA now precedes CRH):
  *      returned (S recorded — error vs EOF semantics) vs did not
  *      return (fatal — token pair WR-style absence is the verdict).
  *
@@ -49,16 +51,19 @@
  *   W0 h=XX W1 S=X B=<26hex> CL1 R0 h=XX R3 S=X R2=X CL2 E0 h=XX
  *   E1 S=X B=<26hex> E2 S=X B=<26hex> E3 S=X B=<26hex>
  *   C0 h=XX CS h=XX RO h=XX RW S=X RR S=X PB a=XX
- *   CRH[ CR2 S=X B=<26hex>] EFA[ EFB S=X] CL4 OGP-DONE
+ *   EFA[ EFB S=X] CRH[ CR2 S=X B=<26hex>] CL4 OGP-DONE
  *
- * Phase ordering rationale (run 1 lesson): the required close-specific
- * (C0/CS/RO) and functional-proof (RW/RR/PB) phases come BEFORE the
- * risky probes; E3 (op 3 AT EOF) disambiguates D10 (run 1 died on op
- * 3 FAR past EOF — 'File read only' + death); CRH (closed handle)
- * next; EFA (op 3 at ptr=0x4000, far past EOF — run 1's fatal input)
- * is LAST: its absence is the re-confirmation verdict. CL3 (close-all
- * between E and C phases) was DROPPED so the E0 handle stays live for
- * EFA — CL4 does the end-of-run hygiene.
+ * Phase ordering rationale (run 1 lesson + IMPL#5c2 iterations): the
+ * required close-specific (C0/CS/RO) and functional-proof (RW/RR/PB)
+ * phases come BEFORE the risky probes; E3 (op 3 AT EOF) disambiguates
+ * D10 (run 1 died on op 3 FAR past EOF — 'File read only' + death);
+ * EFA (op 3 at ptr=0x4000, far past EOF — run 1's fatal input) comes
+ * BEFORE CRH (closed handle — run-3 measured FATAL: 'Channel' +
+ * death): BOTH probes are deliberately unarmed, so only ONE fatal
+ * probe can complete per run; run-3 banked the CRH verdict, run-4
+ * re-confirms EFA. CL3 (close-all between E and C phases) was DROPPED
+ * so the E0 handle stays live for EFA — CL4 does the end-of-run
+ * hygiene.
  */
 #include <stdint.h>
 #include <bbc/mos.h>
@@ -249,10 +254,23 @@ int main(void)
     osfind_close(hcs);                  /* close-SPECIFIC (Y = handle) */
     putstr(" CS h=");
     puthex2(hcs);
-    h = osfind(64, name_2);             /* reopen: OK = released;
+    h = osfind(192, name_2);            /* reopen: OK = released;
                                          * death (RO absent) = the
                                          * double-open mechanism (not
-                                         * released) — run-1/5b */
+                                         * released) — run-1/5b.
+                                         * IMPL#5c2: 192 (random
+                                         * access, NAUG:11267-11272
+                                         * via mos-bindings.md), NOT
+                                         * 64 — run-2 (bjj-osgbp-O0-2)
+                                         * measured: a 64 (input)
+                                         * reopen leaves the handle
+                                         * read-only, so the RW op-1
+                                         * write died 'File read
+                                         * only'. The release proof
+                                         * is unchanged: an
+                                         * unreleased handle still
+                                         * hits the double-open
+                                         * 'File open' path. */
     putstr(" RO h=");
     puthex2(h);
 
@@ -284,8 +302,39 @@ int main(void)
     putstr(" PB a=");
     puthex2((uint8_t)st);
 
-    /* --- 6. CRH: op 4 read on the CLOSED handle — UNARMED (raw
-     * behaviour is the measurement). --- */
+    /* --- 6. EFA: op 3 at ptr=0x4000 — FAR past EOF. Run 1 measured
+     * DFS 'File read only' + 'Bad program' + death (unarmed) on this
+     * input. IMPL#5c2: MOVED AHEAD of CRH — run-3 (bjj-osgbp-O0-3)
+     * measured the CRH closed-handle read as FATAL ('Channel' +
+     * 'Bad program' + death), which cut this re-confirmation off;
+     * BOTH probes are deliberately unarmed (raw behaviour IS the
+     * verdict) so only ONE fatal probe can complete per run — the
+     * CRH verdict is banked by run-3, this run re-confirms EFA. The
+     * OSGBP1 handle (h1, open since E0) is still live — CL3 was
+     * deliberately dropped so EFA tests far-past-EOF, not a second
+     * closed-handle case. EFA present + EFB absent = the verdict
+     * re-confirms in this run's state sequence; EFA absent = the
+     * stream died earlier (PB or before). --- */
+    putstr(" EFA");
+    gblk_handle(h1);
+    gblk_addr((uint16_t)rbuf);
+    gblk_cnt(8);
+    gblk_ptr(0x4000);
+    st = osgpbp_ex(3, gblk);
+    putstr(" EFB S=");
+    puthex2(carry_of(st));
+
+    /* --- 7. CRH: op 4 read on the CLOSED handle — UNARMED (raw
+     * behaviour is the measurement). IMPL#5c2: close the REOPENED
+     * handle first — run-2 (bjj-osgbp-O0-2) measured handle REUSE
+     * (C0 h=12, CS, RO h=12): without this close, hcs's old value
+     * aliases the LIVE reopened handle and CRH would read a live
+     * handle, not a closed one. Guarded h != 0 (the RO-plain-0
+     * ambiguity case must not turn this into a close-all).
+     * RUN-3 MEASUREMENT (bjj-osgbp-O0-3): FATAL — 'Channel' +
+     * 'Bad program' + death (CRH present, CR2 absent). --- */
+    if (h != 0)
+        osfind_close(h);
     putstr(" CRH");
     gblk_handle(hcs);
     gblk_addr((uint16_t)rbuf);
@@ -296,23 +345,6 @@ int main(void)
     puthex2(carry_of(st));
     putstr(" B=");
     dumpgblk();
-
-    /* --- 7. EFA: op 3 at ptr=0x4000 — FAR past EOF. Run 1 measured
-     * DFS 'File read only' + 'Bad program' + death (unarmed) on this
-     * input. LAST probe of the run: EFA present + EFB absent = the
-     * verdict re-confirms in this run's state sequence; EFA absent =
-     * the stream died earlier (CRH or before). The OSGBP1 handle (h1,
-     * open since E0) is still live here — CL3 was deliberately
-     * dropped so EFA tests far-past-EOF, not a second closed-handle
-     * case. --- */
-    putstr(" EFA");
-    gblk_handle(h1);
-    gblk_addr((uint16_t)rbuf);
-    gblk_cnt(8);
-    gblk_ptr(0x4000);
-    st = osgpbp_ex(3, gblk);
-    putstr(" EFB S=");
-    puthex2(carry_of(st));
 
     /* --- hygiene + done (reached only if the stream survived) --- */
     osfind_close(0);

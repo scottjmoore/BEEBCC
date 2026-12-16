@@ -27,7 +27,7 @@
  * on BRK iterations.
  *
  * Stream (single line, ASCII-only via oswrch, no osnewl):
- *   S1R-BEGIN IFLAG=XX T1 h=XX[ BRK] T2 h=XX[ BRK] ... T5 h=XX[ BRK]
+ *   S1R-BEGIN IFLAG=XX T01 h=XX[ BRK] T02 h=XX[ BRK] ... T05 h=XX[ BRK]
  *   S1R-DONE
  */
 #include <stdint.h>

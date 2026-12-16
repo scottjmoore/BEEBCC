@@ -378,7 +378,7 @@ if [ ! -s "$disc" ]; then
     note "FAIL G3: scratch/OSFILE5C.ssd missing — run skipped (not a pass)"; fail=1
 else
     run_case "bjj-osfile-O0" "$disc" \
-        "OSF-BEGIN..DONE stream; D4 block dumps; round-trip R=; D5 lock phases (WR1/WR2, DL1/DL2 may legitimately die — absence is the verdict); CRA armed op-7 probe; exit 0 expected" \
+        "OSF-BEGIN..DONE stream; D4 block dumps; round-trip R=; CRA armed op-7 probe banked BEFORE the D5 lock phases (IMPL#5c2: run-2's WR1 locked-write death — 'File locked' — is the D5-write verdict and cut the armed phase off); WR1/WR2, DL1/DL2 may legitimately die — absence is the verdict; exit 0 expected" \
         60 20000000 "-writeable"
     if [ "$RUN_RC" -eq 0 ]; then
         {
@@ -397,12 +397,19 @@ else
         for t in 'OSF-BEGIN' 'SV0 a=' 'CL1' 'LD0 a=' 'R=' 'CL2' 'C5E a=' 'C5M a=' 'EL6 a=' 'AT0 h=' 'AT4' 'C5A a=' 'WR1' 'WR2' 'DL1' 'DL2'; do
             if grep -aq -- "$t" "$SOA"; then set -- "$@" "$t:1"; else set -- "$@" "$t:0"; fi
         done
-        if grep -aq 'CRA-BRK' "$SOA"; then set -- "$@" "CRA:2"; else set -- "$@" "CRA:1"; fi
+        # IMPL#5c2 fix (b): presence-aware — CRA:0 when the stream died
+        # before the armed op-7 phase (run-1 died at SV0; the old
+        # unconditional CRA:1 mis-read the absence as a FAIL).
+        if grep -aq 'CRA-BRK' "$SOA"; then set -- "$@" "CRA:2";
+        elif grep -aq 'CRA' "$SOA"; then set -- "$@" "CRA:1";
+        else set -- "$@" "CRA:0"; fi
         if [ -n "$osf_done" ]; then set -- "$@" 'OSF-DONE:1'; else set -- "$@" 'OSF-DONE:0'; fi
         check_run "$RUN_FINAL" "osfile-O0" "$@"
-        # death-point naming (first ordered token absent)
+        # death-point naming (first ordered token absent) — IMPL#5c2:
+        # CRA moved ahead of WR1/DL in the fixture (run-2's locked-write
+        # death cut the armed phase off); the ordered list follows.
         osf_dead=""
-        for t in 'OSF-BEGIN' 'SV0 a=' 'CL1' 'LD0 a=' 'R=' 'CL2' 'C5E a=' 'C5M a=' 'EL6 a=' 'AT0 h=' 'AT4' 'C5A a=' 'WR1' 'WR2' 'DL1' 'DL2' 'CRA' 'OSF-DONE'; do
+        for t in 'OSF-BEGIN' 'SV0 a=' 'CL1' 'LD0 a=' 'R=' 'CL2' 'C5E a=' 'C5M a=' 'EL6 a=' 'AT0 h=' 'AT4' 'C5A a=' 'CRA' 'WR1' 'WR2' 'DL1' 'DL2' 'OSF-DONE'; do
             if ! grep -aq -- "$t" "$SOA"; then osf_dead="$t"; break; fi
         done
         # value verdicts
@@ -462,7 +469,7 @@ if [ ! -s "$disc" ]; then
     note "FAIL G3: scratch/OSGBP5C.ssd missing — run skipped (not a pass)"; fail=1
 else
     run_case "bjj-osgbp-O0" "$disc" \
-        "OGP-BEGIN..DONE stream; W1/R3 round-trips; E1-E3 D10 block dumps; CS/RO close-specific release (RO may legitimately die — the double-open mechanism IS the verdict); CRH closed-handle read (may die — absence is the verdict); exit 0 expected" \
+        "OGP-BEGIN..DONE stream; W1/R3 round-trips; E1-E3 D10 block dumps; CS/RO close-specific release (RO may legitimately die — the double-open mechanism IS the verdict); RW/RR/PB functional proof on the new handle (IMPL#5c2: RO reopens 192 random-access — run-2's 64-input reopen made RW die 'File read only'); EFA far-past-EOF re-confirmation BEFORE CRH (both unarmed; EFB absence = re-confirmation verdict); CRH closed-handle read (run-3 measured fatal — may die — absence is the verdict); exit 0 expected" \
         60 20000000 "-writeable"
     if [ "$RUN_RC" -eq 0 ]; then
         {
@@ -483,14 +490,22 @@ else
         if grep -aq 'OGP-DONE' "$SOA"; then set -- "$@" 'OGP-DONE:1'; else set -- "$@" 'OGP-DONE:0'; fi
         check_run "$RUN_FINAL" "osgpbp-O0" "$@"
         ogp_dead=""
-        for t in 'OGP-BEGIN' 'W0 h=' 'W1 S=' 'CL1' 'R0 h=' 'R3 S=' 'R2=' 'CL2' 'E0 h=' 'E1 S=' 'E2 S=' 'E3 S=' 'C0 h=' 'CS h=' 'RO h=' 'RW S=' 'RR S=' 'PB a=' 'CRH' 'CR2' 'EFA' 'EFB' 'CL4' 'OGP-DONE'; do
+        # IMPL#5c2: EFA moved ahead of CRH in the fixture (run-3's CRH
+        # fatality — 'Channel' + death — cut the EFA re-confirmation
+        # off); the ordered list follows.
+        for t in 'OGP-BEGIN' 'W0 h=' 'W1 S=' 'CL1' 'R0 h=' 'R3 S=' 'R2=' 'CL2' 'E0 h=' 'E1 S=' 'E2 S=' 'E3 S=' 'C0 h=' 'CS h=' 'RO h=' 'RW S=' 'RR S=' 'PB a=' 'EFA' 'EFB' 'CRH' 'CR2' 'CL4' 'OGP-DONE'; do
             if ! grep -aq -- "$t" "$SOA"; then ogp_dead="$t"; break; fi
         done
         hv() { grep -aoE "$1" "$SOA" | head -1 | cut -d= -f2; }
         w1s=$(hv 'W1 S=[0-9A-F]+')
+        # IMPL#5c2 verdict-quality fix: puthex2 emits TWO hex digits
+        # ("00"/"01") — the old "0)"/"1)" patterns never matched, so a
+        # COMPLETE write (S=00) fell into the ABSENT branch and printed
+        # a wrong FAIL line (run-1/2/3 verdicts). Values compared, not
+        # weakened: 00 = C=0 complete = PASS; 01 = C=1 incomplete.
         case "$w1s" in
-            0) note "PASS Q-R: W1 S=0 — op 1 write of 8 bytes completed (C=0); block dump recorded (complete-transfer update semantics measured)" ;;
-            1) note "FAIL Q-R: W1 S=1 — the initial write reported INCOMPLETE (C=1); analysis needed (block dump recorded)" ;;
+            00) note "PASS Q-R: W1 S=00 — op 1 write of 8 bytes completed (C=0); block dump recorded (complete-transfer update semantics measured)" ;;
+            01) note "FAIL Q-R: W1 S=01 — the initial write reported INCOMPLETE (C=1); analysis needed (block dump recorded)" ;;
             *) note "FAIL Q-R: W1 S token ABSENT — write verdict unmeasured (death point: ${ogp_dead:-?})" ;;
         esac
         r2=$(hv 'R2=[0-9A-F]+')
@@ -515,7 +530,10 @@ else
         fi
         if grep -aq 'RW S=' "$SOA" && grep -aq 'RR S=' "$SOA"; then
             rws=$(hv 'RW S=[0-9A-F]+'); rrs=$(hv 'RR S=[0-9A-F]+')
-            if [ "$rws" = "0" ] && [ "$rrs" = "0" ]; then
+            # IMPL#5c2 verdict-quality fix: two-digit puthex2 values
+            # ("00"), not single digits — run-3 measured RW/RR S=00 and
+            # fell into the NOTE branch. Values compared, not weakened.
+            if [ "$rws" = "00" ] && [ "$rrs" = "00" ]; then
                 note "PASS Q-CLS1: functional proof — write (RW S=0) + read (RR S=0) on the NEW handle succeed after the close-specific release"
             else
                 note "NOTE Q-CLS1: RW S=$rws / RR S=$rrs on the new handle — partial success; analysis recorded"
@@ -565,20 +583,23 @@ else
         {
             echo "-- syn1rep measured values:"
             grep -aoE 'IFLAG=[0-9A-F]+' "$SOA" | sed 's/^/   /'
-            grep -aoE 'T[0-9] h=[0-9A-F]+( BRK)?' "$SOA" | sed 's/^/   /'
+            grep -aoE 'T0[0-9] h=[0-9A-F]+( BRK)?' "$SOA" | sed 's/^/   /'
             grep -aoE 'S1R-DONE' "$SOA" | sed 's/^/   /'
         } >> "$SUM"
         msg_grep "$RUN_FINAL"
         set --
-        for t in 'S1R-BEGIN' 'T1 h=' 'T2 h=' 'T3 h=' 'T4 h=' 'T5 h='; do
+        # IMPL#5c2 fix (a): the fixture emits puthex2 tokens 'T01 h='..'T05 h='
+        # (putstr(" T") + puthex2(i)); run-1's 'T1 h='/'T[0-9] h=' specs never
+        # matched (rate verdict wrongly read 0/5 against T01 h=12 + T02-T05 BRK).
+        for t in 'S1R-BEGIN' 'T01 h=' 'T02 h=' 'T03 h=' 'T04 h=' 'T05 h='; do
             if grep -aq -- "$t" "$SOA"; then set -- "$@" "$t:1"; else set -- "$@" "$t:0"; fi
         done
         if grep -aq 'S1R-DONE' "$SOA"; then set -- "$@" 'S1R-DONE:1'; else set -- "$@" 'S1R-DONE:0'; fi
         check_run "$RUN_FINAL" "syn1rep-O0" "$@"
-        s1r_brk=$(grep -aoE 'T[0-9] h=[0-9A-F]+ BRK' "$SOA" | wc -l)
+        s1r_brk=$(grep -aoE 'T0[0-9] h=[0-9A-F]+ BRK' "$SOA" | wc -l)
         s1r_done=$(grep -aoE 'S1R-DONE' "$SOA" | head -1)
         s1r_last=""
-        for t in 'T1 h=' 'T2 h=' 'T3 h=' 'T4 h=' 'T5 h='; do
+        for t in 'T01 h=' 'T02 h=' 'T03 h=' 'T04 h=' 'T05 h='; do
             if grep -aq -- "$t" "$SOA"; then s1r_last="$t"; else break; fi
         done
         note "VERDICT T (SYN1 rate, corrected probe): $s1r_brk/5 iterations fired BRK+rescue; plain-return iterations = $((5 - s1r_brk)) (post-rescue h values are UNRELIABLE by documented rescue semantics — only the BRK flag counts); 5b's contaminated baseline: bjj-osfind-O0-2 BRK h=01, bjj-osfind-O0-3 plain h=11"

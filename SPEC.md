@@ -106,19 +106,37 @@ results, carry, control blocks, Escape, file errors, cleanup.
   not found\r\r" + "Bad program" + TERMINATION; the fatal path is
   trapable + rescuable (longjmp proven). Bindings must NOT assume
   return; optional handler/resume contract offered.
-- OSWORD: queued. **OSFILE + OSGBPB: PARTIAL LANDED (IMPL#5c, run-1
-  measured; run-2 verification pending)**: `osfile(op, block)` +
-  `osgpbp(op, block)` + `osgpbp_ex` (carry-visibility). OSGBPB core
-  measured: round-trip PASS; handle at XY+0; complete-write pointer
-  advance; **D10 EOF side resolved** — at-EOF op-4 read = C=1 +
-  block update (non-fatal); far-past-EOF op-3 read = fatal
-  DFS-composed "File read only". OSFILE: ERROR-PATH CONTRACT in
-  mos.h (binding must not assume return; optional handler/resume —
-  mechanism proven); run-1 SV0 block-layout death diagnosed + fix
-  applied (end-field hypothesis — run-2 confirms). P1 attribution
-  resolved at vector level (MOS generic answered A=5; DFS via
-  filing-system protocol). D5/D8 pending run-2; D7 deferred to the
-  exit/BRK dispatch. [M partial]
+- OSWORD: queued. **OSFILE + OSGBPB — LANDED (IMPL#5c/5c2, runs 1-4;
+  run-4 clean PASS)**: `osfile(op, block)` + `osgpbp(op, block)` +
+  `osgpbp_ex` (carry-visibility: C → high byte). Measured (DFS 0.90,
+  MOS 1.2): **D4 confirmed** — op 0 saves [start, end): start
+  +10..+13, END +14..+15 (4-byte host-style, &FF &FF tops tolerated);
+  DFS output writes length + attr into the block; op 255 load
+  round-trips via the load-address field. **D10 fully resolved** —
+  EOF = clean C=1 + block update (op-4 at-EOF; op-3 at-EOF NOT
+  fatal — disambiguator); file length = written bytes (8, not the
+  16K create-default); far-past-EOF op-3 = FATAL ("File read only" +
+  "Bad program"); closed-handle read = FATAL ("Channel");
+  complete-write update: pointer advance + count zeroed. **CLS1
+  released** (close-specific osfind_close(h) = OSFIND op 0/Y=handle;
+  reopen + functional proof RW/RR S=00). **D5**: write ENFORCED
+  (re-save of bit-3 file dies "File locked" — MOS error path, never
+  BRK); delete UNMEASURED (needs a second locked file — queued);
+  attr echo +14 = $0A (bit 3 + extra bit 1 — NAUG says bit 3 only;
+  observation recorded). **D8**: op 7 create-defined-size RETURNS on
+  model-b (non-fatal; support level unmeasured — queued). **P1
+  attribution** (vector level): MOS generic answered A=5; DFS via
+  filing-system protocol. **Recorded discrepancies (measurement beats
+  NAUG on the pinned ROMs)**: C5M plain a=00 (NAUG:11680 stands
+  recorded); PB returns A=00 (NAUG:11227 "preserved A = action
+  number" does not hold on DFS 0.9); C=1 block update rewrites +1..+4
+  to input_addr − not_transferred (semantics unclear — observation).
+  ERROR-PATH CONTRACT in mos.h (bindings must not assume return;
+  optional handler/resume — proven). D7 disc-full deferred to the
+  exit/BRK dispatch. Evidence: `artifacts/m2/bjj-osfile-O0-*`,
+  `bjj-osgbp-O0-*` (runs 1-4; run-4 PASS clean; runs 2/3 carry one
+  disclosed mislabeled FAIL Q-R line each — decode bug fixed from
+  run-4, recorded evidence not rewritten). [M]
 
 M1 observation for the OSNEWL binding doc: MOS 1.20 OSNEWL emits LF CR
 (`0a 0d`) on the beebjit RS423 tap (explicit OSWRCH CR+LF shows CR LF); on

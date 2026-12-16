@@ -6,9 +6,15 @@
  * +14..+17 end/attrs (attr byte at +14); 4-byte fields LSB first,
  * host addresses lo/hi + &FF &FF top bytes.
  *
- * WHAT IS MEASURED (ordering: ALL safe disc operations BEFORE any
- * armed phase — 5b's discipline: a rescue may leave DFS state dirty;
- * death points are identified by the last token present):
+ * WHAT IS MEASURED (ordering: ALL safe disc operations FIRST; then the
+ * ARMED op-7 probe (CRA) — IMPL#5c2 moved it AHEAD of the WR/DL phases:
+ * run-2 (bjj-osfile-O0-2) measured WR1 (locked re-save) as FATAL
+ * ('File locked' + death — the D5-write verdict), which cut off the
+ * armed D8 phase; banking CRA before the deliberately-fatal phases
+ * measures D8 while preserving every run-2 verdict. Caveat: if the
+ * op-7 BRK is rescued, DFS state may be dirty for WR/DL — their death
+ * messages are recorded in the capture for attribution. Death points
+ * are identified by the last token present):
  *   0. Vector state: FILEV &212 / FINDV &21C / GBPBV &21A / BYTEV
  *      &20A + BRKV &202 + IFLAG — the P1 attribution open question
  *      (who answers A=5: DFS vs MOS generic layer). Band comparison
@@ -32,26 +38,31 @@
  *      close-all), op 4 attribute write with bit 3 set (0x08 — the
  *      NAUG table note "DFS only uses bit 3: file locked"), then
  *      op 5 catalogue read: does the attribute echo at +14?
- *   7. WR/WRX + DL5/DL5X — D5 semantics test: re-save (op 0) and
- *      delete (op 6) the attribute-written file. Outcomes: both
- *      tokens (bit 3 did NOT block — or the write didn't take),
- *      WR1 without WR2 (write to the locked file did not return),
- *      DL1 without DL2 (same for delete). UNARMED on purpose: the
- *      raw DFS behaviour IS the measurement (armed rescue would
- *      convert a death into a silent continue).
- *   8. CRA — D8: op 7 (create empty file of defined size, "new to
+ *   7. CRA — D8: op 7 (create empty file of defined size, "new to
  *      the Master series" NAUG:11062) on OSFTST7, size 512 in the
  *      +10..+13 field, via brk_osfile_op(7) ARMED (raw $FFDD +
  *      rescue protocol — the binding itself must not assume a
- *      return). Verdicts: "CRA" = returned; "CRA CRA-BRK" = BRK fired
+ *      return). IMPL#5c2: runs BEFORE the WR/DL phases (run-2
+ *      measured WR1 fatal — it would cut this phase off).
+ *      Verdicts: "CRA" = returned; "CRA CRA-BRK" = BRK fired
  *      + handler rescued; token ABSENT = the stream died at op 7
  *      (unsupported/death — the absence is the evidence).
+ *   8. WR1/WR2 + DL1/DL2 — D5 semantics test: re-save (op 0) and
+ *      delete (op 6) the attribute-written file. Outcomes: both
+ *      tokens (bit 3 did NOT block — or the write didn't take),
+ *      WR1 without WR2 (write to the locked file did not return —
+ *      MEASURED run-2: 'File locked' + death), DL1 without DL2
+ *      (same for delete; UNMEASURED — run-2 died at WR1 before
+ *      DL1). UNARMED on purpose: the raw DFS behaviour IS the
+ *      measurement (armed rescue would convert a death into a
+ *      silent continue). LAST phases: the locked-write death is
+ *      expected — everything after WR2 may be cut off by design.
  *
  * Stream (single line, ASCII-only via oswrch, no osnewl):
  *   OSF-BEGIN IFLAG=XX BRKV=XXXX FILEV=XXXX FINDV=XXXX GBPBV=XXXX BYTEV=XXXX
  *   SV0 a=XX B=<36hex> CL1 LD0 a=XX B=<36hex> R=XX CL2
  *   C5E a=XX B=<36hex> C5M a=XX EL6 a=XX AT0 h=XX AT4 C5A a=XX B=<36hex>
- *   WR1 WR2 DL1 DL2 CRA[ CRA-BRK] OSF-DONE
+ *   CRA[ CRA-BRK] WR1 WR2 DL1 DL2 OSF-DONE
  */
 #include <stdint.h>
 #include <bbc/mos.h>
@@ -262,25 +273,13 @@ int main(void)
     putstr(" B=");
     dumpblk();
 
-    /* --- 7. D5 semantics: re-save + delete the attribute-written file.
-     * UNARMED on purpose — raw DFS behaviour is the measurement. --- */
-    putstr(" WR1");
-    blk_ptr((uint16_t)name_tst5);
-    blk_addr(2, (uint16_t)rbuf);
-    blk_addr(6, 0);
-    blk_addr(10, (uint16_t)sbuf);
-    blk_addr(14, (uint16_t)((uint16_t)sbuf + 64));   /* end = start+64 */
-    osfile(0, blk);
-    putstr(" WR2");
-
-    putstr(" DL1");
-    blk_ptr((uint16_t)name_tst5);
-    blk_zero();
-    osfile(6, blk);
-    putstr(" DL2");
-
-    /* --- 8. C7: D8 — op 7 create-defined-size, ARMED (rescue
-     * protocol; the binding must not assume a return). --- */
+    /* --- 7. CRA: D8 — op 7 create-defined-size, ARMED (rescue
+     * protocol; the binding must not assume a return). IMPL#5c2:
+     * MOVED AHEAD of the WR/DL phases — run-2 (bjj-osfile-O0-2)
+     * measured WR1 (locked re-save) as FATAL ('File locked' +
+     * death — the D5-write verdict), which cut this phase off.
+     * OSFTST7 is a separate file: no interaction with the locked
+     * OSFTST5. --- */
     haddr = (uint16_t)brk_handler;
     brkv[0] = (uint8_t)(haddr & 0xFF);
     brkv[1] = (uint8_t)(haddr >> 8);
@@ -301,12 +300,35 @@ int main(void)
     if (hit_post != hit_pre)
         putstr(" CRA-BRK");
 
-    /* Restore BRKV + I state. No disc operations after the armed
-     * phase (a rescue may have left DFS state dirty). */
+    /* Restore BRKV + I state. IMPL#5c2 caveat: WR/DL now FOLLOW the
+     * armed phase — if the op-7 BRK was rescued, DFS state may be
+     * dirty; WR/DL death messages are recorded in the capture for
+     * attribution (the D5-write verdict was already banked by
+     * run-2's clean 'File locked' death). */
     brkv[0] = (uint8_t)(brkv0 & 0xFF);
     brkv[1] = (uint8_t)(brkv0 >> 8);
     if ((iflag0 & 0x04) != 0)
         brk_sei();
+
+    /* --- 8. D5 semantics: re-save + delete the attribute-written
+     * file. UNARMED on purpose — raw DFS behaviour is the
+     * measurement. LAST phases: the locked-write death is expected
+     * (run-2 measured it) — DL1/DL2/OSF-DONE after WR2 may be cut
+     * off; the absence is the verdict. --- */
+    putstr(" WR1");
+    blk_ptr((uint16_t)name_tst5);
+    blk_addr(2, (uint16_t)rbuf);
+    blk_addr(6, 0);
+    blk_addr(10, (uint16_t)sbuf);
+    blk_addr(14, (uint16_t)((uint16_t)sbuf + 64));   /* end = start+64 */
+    osfile(0, blk);
+    putstr(" WR2");
+
+    putstr(" DL1");
+    blk_ptr((uint16_t)name_tst5);
+    blk_zero();
+    osfile(6, blk);
+    putstr(" DL2");
 
     putstr(" OSF-DONE");
     return 0;
