@@ -1,8 +1,9 @@
-# Runtime core design — SDK runtime, console I/O, feature table (DRAFT)
+# Runtime core design — SDK runtime, console I/O, feature table
 
-Status: **DRAFT — director reconnaissance + skeleton 2026-12-16**
-(dispatch queued behind exit/BRK — tree overlap: tests/m2/ + lib/;
-brief to be written when the design settles). Contract: PLAN §7:188
+Status: **DECISIONS RESOLVED (director, 2026-12-16)** — dispatch
+queued behind exit/BRK (tree overlap: tests/m2/); brief
+pre-drafted: /tmp/opencode/beebcc-check/runtime-core-brief.md.
+Contract: PLAN §7:188
 ("Reuse tested memory and string routines. Add small console I/O,
 integer formatting and a minimal file example. Keep optional features
 removable and measure their linked cost.") + the §7 feature-table
@@ -110,32 +111,41 @@ acceptance, available runtime helpers and tested support").
    note; M5 preview: explicit handles for banked data) — investigate
    the SDK's zp attribute mechanism; document the tested pattern.
 
-## Open design decisions (settle at dispatch; director input)
+## Open design decisions — ALL RESOLVED (director, 2026-12-16; brief pre-drafted)
 
-1. **lib/ tree shape**: gap-fill routines + a public header (what
-   belongs in lib/ vs examples/ vs tests/: correctness fixtures are
-   tests/, demonstration programs are examples/, reusable routines +
-   headers are lib/). Precedent: the SDK's own mos-platform layout.
-2. **Testing depth**: §9's exhaustive rule ("all 256 input values for
-   unary byte operations; all 65,536 operand pairs for selected binary
-   operations") applies to INTEGER ops — decide the string/memory
-   routine scope: exhaustive for small domains (byte-level), seeded
-   vectors + edge cases for large (strlen/memcpy domains).
-3. **printf scope**: which format specifiers get on-target testing
-   (%d %u %x %c %s minimum; %ld/%llx wide rows ride decision 6);
-   stdio-minimal vs full cost measured for the feature table.
-4. **File example scope**: minimal = save + load round-trip +
-   catalogue read (the OSFILE/OSFIND surface); no writes-under-error
-   paths (the exit/BRK dispatch owns those).
-5. **Feature-table format**: docs/feature-table.md (director-owned
-   integration; dispatch proposes rows + evidence). Three columns per
-   §7: frontend acceptance / runtime helper / tested support.
-6. **Wider arithmetic depth**: 64-bit add/sub/mul/div testing depth
-   (boundary vectors + seeded randoms per §9 "Wider arithmetic" row;
-   the W64/P-div partial results are the starting point).
-7. **Heap**: stays disabled (manifest); feature-table row documents
-   "accepted by frontend, helper present (malloc.cc), NOT linked,
-   untested by design".
+1. **lib/ tree shape — RESOLVED**: lib/ = gap-fill reusable routines +
+   a public header (SDK mos-platform layout precedent: include/ + lib/);
+   examples/ = demonstration programs (M4's MODE 7 file utility builds
+   on them); tests/ = correctness fixtures (M3 consolidation reads
+   tests/). Separation of concerns: M3 reads tests/, M4 packages
+   examples/ + lib/.
+2. **Testing depth — RESOLVED**: §9's exhaustive rule for byte-level
+   domains (all 256 input values); SEEDED VECTORS + EDGE CASES for
+   string/memory domains (empty, NUL boundary, overlap for
+   memcpy/memmove, large domains via vectors) — the §9 "Wider
+   arithmetic" row pattern (boundary vectors + seeded randoms +
+   independently computed answers).
+3. **printf scope — RESOLVED**: minimum matrix %d %u %x %c %s on
+   target via the __putchar→oswrch route; wide rows (%ld/%llx) ride
+   decision 6's wider-arithmetic tests; stdio-minimal vs stdio-full
+   link-cost differential MEASURED for the feature table (both
+   objects present in libc.a).
+4. **File example scope — RESOLVED**: save + load round-trip +
+   catalogue read (the OSFILE/OSFIND surface); NO error-path writes
+   (the exit/BRK dispatch owns those); runnable on both emulators.
+5. **Feature-table format — RESOLVED**: docs/feature-table.md —
+   columns per §7 (frontend acceptance / available runtime helper /
+   tested support) + a link-cost column (bytes, measured); rows:
+   floating point, VLAs, atomics, wider arithmetic, stdio
+   minimal/full, heap (disabled), string/memory routines. Dispatch
+   proposes; director integrates.
+6. **Wider arithmetic depth — RESOLVED**: 64-bit add/sub/mul/div —
+   boundary vectors + seeded randoms + independently computed
+   fixed-width answers (§9 "Wider arithmetic" row); the W64/P-div
+   partial layout-probe results are the starting point.
+7. **Heap — RESOLVED**: stays disabled (manifest); feature-table row
+   documents "frontend accepts, helper present (malloc.cc), NOT
+   linked, untested by design" (M1 neg section D precedent).
 
 ## Constraints + conventions (standing)
 
