@@ -1069,3 +1069,45 @@ clone (§12 determinism)**.
   flag docs (bindings dispatch); launcher runtime; exit/BRK paths;
   optional facilities (fp/VLA/atomics — link costs); page-one stack
   budget (M6).
+
+---
+
+## 2026-12-16 — QA#5 processed: M2 core evidence PASSES audit; three low defects dispositioned; RSR#3 dispatched
+
+- QA#5 verdict: **M2 CORE EVIDENCE PASSES AUDIT** — all 9 items
+  independently re-derived from the committed 99894b9 fixtures
+  (extracted via `git show` into /tmp — immune to IMPL#4 churn); zero
+  high/medium defects. Highlights: osbyte-O2 re-run **BYTE-IDENTICAL**
+  to the recorded capture (sha256 1ac7c318…, wall 10031 vs 10026 ms);
+  packed layout re-verified three ways (static asserts ×3 levels,
+  fresh DataLayout verbatim, record-layout dump + negative control
+  failing as required); pass-1 forensics **DECISIVE** — pass-1 captures
+  preserved the SAME measured values as final (the target measured
+  PACKED in pass 1 too; only the oracles were wrong) — fixes justified,
+  not goalpost-moving; lld refusal reproduced byte-identically;
+  gc-sections caveat reproduced (silent drop, rc=0); NMOS 14/14 images
+  clean (fresh + recorded ELFs).
+- Three low defects dispositioned:
+  - D1 (TYX comment): **FIXED** — tests/m0/run-probes.sh comment
+    corrected (TYX $9B IS an official NMOS 6502 mnemonic; conservative
+    exclusion documented; strict-subset note 55/56); tests/m1 comment
+    made consistent. tests/m2's comment verified to NOT repeat the
+    claim — no IMPL#4-tree edit needed. Comment-only; the allowlist
+    list itself untouched (no verdict depends either way — whitelist
+    growth can only reduce flags, and no image emits TYX).
+  - D2 (run-then-commit meta gap): **FIXED** — tools/m0run.sh now
+    records `tree: clean|dirty (N uncommitted paths)` alongside
+    source_rev (smoke-verified: dirty path shows 6 paths — includes
+    IMPL#4's concurrent in-flight edits, exactly what the field is
+    for). Historical metas keep their form.
+  - D3 (diag cwd relative vs absolute): historical record — noted,
+    not fixed (same discipline as prior metas).
+- QA#5's two unfinished checks closed by the director: bootstrap
+  completion banners verified present in bootstrap-rerun.txt (no
+  explicit `rc=` line exists — banners + IMPL#3's reported rc=0 are
+  the durable record); layout-disc re-runs remain out of scope (item
+  3's osbyte-O2 byte-identical re-run sufficed).
+- **RSR#3 dispatched**: ROM version identification (D13 — os12/dfs09/
+  basic2 versions from local bytes; blocks definitive §7 file-error
+  expectations; RSR#2 recommended it; complements IMPL#4's in-flight
+  OSBYTE-0 functional probe).

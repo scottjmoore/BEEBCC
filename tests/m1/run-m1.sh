@@ -35,7 +35,8 @@ mkdir -p "$OUT" "$EV"
 
 # Documented NMOS 6502 mnemonic allowlist (PLAN §2/§5) — same set as
 # tests/m0/run-probes.sh. Excluded: 65C02-only mnemonics, JAM/KIL/STOP,
-# undocumented opcodes generally.
+# undocumented opcodes generally; TYX ($9B, NMOS-legal) conservatively
+# excluded — see the tests/m0 comment (QA#5 note, 2026-12-16).
 NMOS_WHL=" adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv cmp cpx cpy dec dex dey eor inc inx iny jmp jsr lda ldx ldy lsr nop ora pha php pla plp rol ror rti rts sbc sec sei sta stx sty tax tay tsx txa txs tya "
 
 {

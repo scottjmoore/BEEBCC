@@ -27,9 +27,13 @@ SUM="$OUT/summary-tables.txt"
 mkdir -p "$OUT"
 : > "$SUM"
 
-# Documented NMOS 6502 mnemonic allowlist (PLAN §2/§5). Excluded: TYX and
-# other 65C02-only mnemonics (STZ TRB TSB BRA BBR* RMB* SMB*), JAM/KIL/STOP,
-# undocumented opcodes generally.
+# Documented NMOS 6502 mnemonic allowlist (PLAN §2/§5). Excluded:
+# 65C02-only mnemonics (STZ TRB TSB BRA BBR* RMB* SMB*), JAM/KIL/STOP,
+# undocumented opcodes generally. Note (QA#5, 2026-12-16): TYX ($9B) IS
+# an official NMOS 6502 mnemonic — it is conservatively EXCLUDED here
+# (the allowlist can only over-flag, never miss non-NMOS); no recorded
+# image emits TYX, so no verdict depends on the exclusion. The list is
+# a strict subset of NMOS (55 of 56 official mnemonics).
 NMOS_WHL=" adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv cmp cpx cpy dec dex dey eor inc inx iny jmp jsr lda ldx ldy lsr nop ora pha php pla plp rol ror rti rts sbc sec sei sta stx sty tax tay tsx txa txs tya "
 
 {

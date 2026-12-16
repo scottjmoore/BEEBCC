@@ -52,6 +52,12 @@ done
     echo "# timeout_s: $TIMEOUT"
     REV=$(git -C "$(dirname "$0")/.." rev-parse HEAD 2>/dev/null || echo unknown)
     echo "# source_rev: $REV"
+    NP=$(git -C "$(dirname "$0")/.." status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    if [ "$NP" = "0" ]; then
+        echo "# tree: clean"
+    else
+        echo "# tree: dirty ($NP uncommitted paths at run time)"
+    fi
     if [ -n "${M0RUN_EXPECTED-}" ]; then
         echo "# expected: $(shquote "$M0RUN_EXPECTED")"
     fi
