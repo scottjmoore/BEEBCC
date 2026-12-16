@@ -853,3 +853,45 @@ clone (§12 determinism)**.
   report/determinism done + D2 remediated; awaiting QA#3 for the B-Em
   audit, then M1 closes and M2 dispatches (skeleton:
   /tmp/opencode/beebcc-check/m2-plan-draft.md).
+
+---
+
+## 2026-12-16 — QA#3 processed: B-Em matrix audited PASS — **M1 CLOSED**; M2 dispatched
+
+- QA#3 verdict: **PASS on the B-Em side of PLAN §5 items 1–2** — no
+  high/medium defects. Strongest evidence: two independent re-runs of O2
+  byte-identical to the recorded capture (stdout sha256 f91e134c… ×3);
+  an independent non-anchored parser (64×16 coverage-checked) confirmed
+  EVERY verdict-file claim; return-detection logic reviewed sound (the
+  contract fixture has no OSRDCH — queued line 2 can only be consumed
+  after invocation 1 returned; triangulated by probe1 @ &1914 =
+  __exit_return + try3 + screen geometry; honest scope note: would NOT
+  generalize to input-reading programs — no M1 gap).
+- Five low defects dispositioned (verdict file corrected; nothing
+  affecting run validity):
+  - D1: streamcheck aux numbers re-anchored per capture type (canonical
+    full captures: base &7C10, 2022 B, offset 630; quoted 307/1011 B
+    reproduce only on single-dump-set captures).
+  - D2: probe1 reproduce.sh written (faithful quoted form from meta;
+    fresh /tmp RUNDIR).
+  - D3: reproduce.sh RUNDIR hazard documented (verdict file +
+    bem-headless.md: always reproduce into a fresh RUNDIR).
+  - D4: §9 observations noted — versioned ROM hashes exist
+    (m0-inventory.md + pins.md); source_rev auto-recorded since c8d9e86;
+    fresh-CMOS procedural (no post-hoc snapshot — cosmetic); wall-time
+    variance = host load (stdout byte-identical regardless).
+  - D5: try1 header names pre-rename id — historical, left as-is.
+- **M1 CLOSED**: all eight acceptance items evidenced (map updated):
+  1 six-combination matrix ✓ (beebjit 7 runs + B-Em 3+probe, QA-audited,
+  byte-reproduced); 2 message/newline/next-command ✓ both emulators;
+  3 startup fixtures ✓ (D1-disclosed folding note); 4 NMOS ✓ ×6;
+  5 zp + heap ✓; 6 negatives ✓ (fresh re-runs); 7 preconditions +
+  build-time refusal ✓ (runtime launcher = M2, design recorded);
+  8 clean checkout ✓ (byte-identical images; D2 remediated — versioned
+  beebjit acquisition, fresh-build sha-identical).
+- **M2 dispatched** (implementer #3): OSBYTE bindings first (launcher
+  dependency: &83/&84/&85 measured on target), layout probes (ABI
+  [P]→[M] feed), C↔asm mixed-opt interop + link-time refusal negative.
+  Runtime core / remaining bindings / exit-BRK paths / launcher impl =
+  later M2 dispatches. Skeleton: /tmp/opencode/beebcc-check/
+  m2-plan-draft.md.

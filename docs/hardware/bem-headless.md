@@ -139,4 +139,10 @@ ONE argument. Two-hit flows: keep the breakpoint armed until after the last
 hit (`bclear 0` only before `q`). Verify with streamcheck.py bem; exact
 offsets per pitfall 9's caveat.)
 
-Timing: boot + program + dumps + clean exit ≈ 2.1–2.4 s wall (-sp9).
+Timing: boot + program + dumps + clean exit ≈ 2.1–2.4 s wall (-sp9); wall
+times vary with host load (byte-identical stdout regardless).
+
+Reproducing a RECORDED run: the run dirs' reproduce.sh files target the run's
+own artifacts dir — re-executing one OVERWRITES the recorded evidence.
+Always reproduce into a fresh RUNDIR under /tmp (QA#3 D3 hazard; the
+director's probe1 reproduce.sh follows the pattern).
