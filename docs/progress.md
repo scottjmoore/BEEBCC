@@ -3956,3 +3956,15 @@ clone (§12 determinism)**.
   mul==probe window coincidence (no comparison claimed), mandel
   cyc/iter high vs hand expectation (-O2 int32 lowering observation
   for M6-4). Map row 2 -> CLOSED. M6-3a (data movement) dispatched.
+- M6-3a COMPLETE (report /tmp/opencode/beebcc-check/m6-3-report.txt,
+  193 lines; committed): 7/7 measurement dirs PASS — copy 49.32 cyc/B
+  (x3 alignments), fill 31.25/B, ptrwalk 203.13/node, sort 3687.5/elem
+  (LCG seed 0x1234 oracle-exact; cmp/swp fields); -O2 REPEATS=3 spread
+  0; CK 7/7×3; all FITS. Alignment sensitivity MEASURED ZERO with
+  mechanism recorded (32-page phase invariance; -O2 folds offset) —
+  refinement queued M6-4. Corrected cyc/unit high vs hand 6502
+  expectation (16-bit index arithmetic in -O2 lowering; cf. mandel) ->
+  M6-4 linked-asm review. B-Em SKIPPED by knob (UNAVAILABLE recorded,
+  not a pass). Honest gaps: gate rc=139 carryover, EST=0 deferred,
+  marker bias uniform, multiset checksums position-blind (recorded).
+  Map row 3 -> CLOSED. M6-3b (graphics) dispatched.
