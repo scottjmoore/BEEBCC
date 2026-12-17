@@ -3784,3 +3784,30 @@ clone (§12 determinism)**.
 - M5 state: implementation + QA#11 COMPLETE; close gated ONLY on the D10
   owner real-Master-128 hardware test (artifacts/m5/owner-hw-test/ +
   HARDWARE-TEST.md §3).
+
+---
+
+## 2026-12-17 — D10 owner hardware test REPORTED (photo, in-conversation) — provisional; confirmation pending, NOT yet closed
+
+- Owner message: "Hardware test of all image" + photo of a real setup:
+  Acorn RGB colour monitor + external floppy emulator (Gotek/LDR-class,
+  green+red LEDs) — real Master 128 hardware, NOT an emulator.
+- Director best-effort transcription of the (rotated, low-res) screen —
+  UNCERTAIN on details, owner confirmation required:
+  "Hardware test of all image / on BeebCC 2026-12-17 16:18 UTC /
+  Master 128 sideways RAM test via DFS: RAM OK (32768 bytes at
+  &8000, &C000, &10000, &14000) / shadow screen test: OK / ADFS test: OK /
+  demo.adl: OK / ... test: OK / Master 128 BeebCC test: OK /
+  [demo_sum?] 14 01 01 01 DE 00 00 ED".
+- VERIFIABLE NOW: the trailing hex line matches the recorded demo_sum
+  "14 01 01 01 DE 00 00 ED" exactly (progress:3693, run-m5-5.sh:390) —
+  IF the transcription is right. Screen content (sideways-RAM/shadow/
+  ADFS summary lines) does NOT match demo.c's known stream tokens
+  (20×CK V=O / CK=14 / KB/SH/DK/ALL=O) — possibly a separate/extended
+  test image or the owner's own harness ("all image" = multiple images?).
+- D10 CLOSE NOT GRANTED yet (§9 evidence bar). Pending owner answers:
+  (1) image = compiler-produced demo.adl from owner-hw-test/? (2) !Boot
+  auto-exec or manual *RUN? (3) full stream completed (20/20 V=O,
+  ALL=O)? (4) photo to be archived at artifacts/m5/owner-hw-test/ with
+  sha256 (in-conversation image has no repo path).
+- On confirmation: flip map row 9 -> CLOSED, write M5 close record.
