@@ -11,9 +11,16 @@ high-water and cycles stay runner/M6 territory).
 Schema v1 (versioned for additive M6 extension):
   provenance  source revision + dirty state, toolchain clang/llvm-mos
               revisions (toolchain/pins.md), target manifest path + sha256,
-              mode, flags, inputs, output
+              target profile, mode, flags, inputs, output
+              M5-1 additive: provenance.target (all targets);
+              provenance.shadow_api (only with driver -mshadow)
   capacity    mode exclusive ceiling (PLAN §6 table), capacity_bytes,
-              load base — manifest-governed (§6:141 &1900 convention)
+              load base — manifest-governed (§6:141 &1900 convention).
+              M5-1/D3: master128 mode ceilings are IDENTICAL to model-b
+              (same VDU family) — no master128-specific capacity numbers
+  declared_memory  M5-1/D3 (master128 only): HAZEL/ANDY private exclusion
+              + LYNNE/sideways declared budgets — DECLARED ONLY, never
+              fabricated (owners M5-2/M5-3 measure)
   sizes       file_size_bytes per output SEPARATE from runtime_footprint
               (§6:153); per-section table (name/start/end/size/
               address-space/class); zero-page ownership (§6:157-163);
@@ -97,7 +104,11 @@ def parse_manifest(path):
         for line in fh:
             mo = re.match(r"^([A-Za-z0-9_.]+)\s*=\s*([^ #]+)", line)
             if mo:
-                m[mo.group(1)] = mo.group(2)
+                # M5-1 fix (latent, found by master128 profile compare):
+                # [^ #]+ also matches the line's trailing newline — values
+                # WITHOUT a '#' comment carried '\n' (int() consumers masked
+                # it; string comparisons would not). Strip.
+                m[mo.group(1)] = mo.group(2).strip()
     return m
 
 
@@ -185,6 +196,7 @@ def build_report(args):
     revision, dirty = git_provenance()
     tc = args.toolchain
     prefix_rel = os.path.relpath(tc, ROOT)
+    profile = man.get("profile", "")
 
     report = {
         "schema": 1,
@@ -197,6 +209,7 @@ def build_report(args):
             "target_manifest": {"path": args.manifest,
                                 "sha256": sha256_file(
                                     os.path.join(ROOT, args.manifest))},
+            "target": profile or None,
             "mode": args.mode,
             "flags": json.loads(args.flags_json) if args.flags_json else [],
             "inputs": json.loads(args.inputs_json) if args.inputs_json else [],
@@ -210,6 +223,44 @@ def build_report(args):
                             f"{args.manifest} (load.base)"],
         },
     }
+    if args.shadow:
+        # M5-1 D2 additive field: -mshadow selection recorded (the LYNNE
+        # API itself is M5-3; this is the CLI-selection breadcrumb).
+        report["provenance"]["shadow_api"] = True
+    if profile == "master128":
+        # M5-1 D3: master128 declared budgets — DECLARED ONLY, never
+        # fabricated (sideways/LYNNE accounting is measured by M5-2/M5-3;
+        # this section records the manifest declarations + arithmetic).
+        # Mode ceilings are IDENTICAL to model-b (same VDU family) — the
+        # capacity section above needs no master128-specific numbers.
+        def interval_bytes(v):
+            lo, hi = v.split("-")
+            return int(hi, 0) - int(lo, 0) + 1
+        hazel = man.get("memory.excl.hazel")
+        andy = man.get("memory.excl.andy")
+        lynne = man.get("memory.decl.lynne")
+        sideways = man.get("memory.decl.sideways")
+        report["declared_memory"] = {
+            "note": ("declared budgets only (D3): HAZEL/ANDY excluded from "
+                     "the application allocator (PLAN §8:208); LYNNE + "
+                     "sideways are declared budgets with named owners — "
+                     "never fabricated measurements"),
+            "private_excluded": {
+                "hazel": hazel,
+                "andy": andy,
+                "total_bytes": (interval_bytes(hazel) + interval_bytes(andy)
+                                if hazel and andy else None),
+                "arm_addresses": ("HAZEL overlays the MOS VDU drivers at "
+                                  "&C000-&DFFF (ACCCON bit Y); ANDY is the "
+                                  "&8000-&8FFF ROMSEL.RAM segment (Watford "
+                                  "ARM memory map)"),
+            },
+            "lynne_shadow": lynne,
+            "sideways": sideways,
+            "owners": {"lynne": "M5-3 (shadow screen)",
+                       "sideways": "M5-2 (OSBYTE &44/&45 discovery; never "
+                                   "assume disposable)"},
+        }
 
     # ---- overflow from the linker (no ELF produced) ------------------------
     if args.lld_error:
@@ -403,6 +454,13 @@ def human_summary(report):
     print(f"  load base {acorn(int(c['load_base'], 0))}  "
           f"ceiling {acorn(int(c['mode_ceiling'], 0))}  "
           f"capacity {c['capacity_bytes']:,} B")
+    dm = report.get("declared_memory")
+    if dm:
+        pe = dm["private_excluded"]
+        print(f"  declared (master128): private excluded HAZEL "
+              f"{pe['hazel']} + ANDY {pe['andy']} = {pe['total_bytes']:,} B; "
+              f"LYNNE {dm['lynne_shadow']} (M5-3); sideways {dm['sideways']} "
+              f"(M5-2) — declared budgets only")
     if report["checks"]["status"] == "FITS":
         s = report["sizes"]
         fi = s.get("runtime_footprint_interval")
@@ -454,6 +512,10 @@ def main():
     ap.add_argument("--inputs-json")
     ap.add_argument("--output-name")
     ap.add_argument("--lld-error")
+    ap.add_argument("--shadow", action="store_true",
+                    help="driver -mshadow passthrough (M5-1 D2: Master 128 "
+                         "shadow-screen API selection; recorded in "
+                         "provenance, additive schema v1)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 

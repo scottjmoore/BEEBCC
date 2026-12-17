@@ -6,14 +6,19 @@ A small Python 3 driver (§3:54): compile, link, disk packaging and memory
 reporting stay separate steps so each can be diagnosed in isolation.
 
 D2 MUST surface:
-  - Canonical spellings (§3:59-63): -mtarget=model-b (the ONLY supported
-    target at M4; master128 -> M5, tube-6502 -> M7), -mmode=0..7 (§6
+  - Canonical spellings (§3:59-63): -mtarget=model-b|master128 (M5-1:
+    master128 SUPPORTED — the M4-1 leg-C rejection flipped per
+    docs/m5-plan.md D2; tube-6502 -> M7), -mmode=0..7 (§6
     ceiling table; default 7 = the manifest's first configuration),
+    -mshadow (Master 128 shadow-screen API selection — D2; requires
+    -mtarget=master128; the LYNNE API itself is M5-3),
     -O0/-O2/-Os (and any other -O*) passthrough with NO implicit default
     optimisation (no -O flag -> nothing passed; the default choice is the
     M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.bin.
-  - CPU derived from the target (§2:39); incompatible CPU overrides are
-    REJECTED with an explanation — no CPU escape hatch at M4.
+  - CPU derived from the target (§2:39): model-b -> nmos-6502,
+    master128 -> 65c12 NMOS subset (explicit list in the manifest);
+    incompatible CPU overrides are REJECTED with an explanation — no
+    CPU escape hatch.
   - Artifact rules (§3:65): disk builds place ELF + listing + raw image +
     disk metadata + memory report alongside the .ssd; .bin builds place
     ELF + listing + raw image + memory report (no disk metadata —
@@ -44,6 +49,7 @@ files, other targets.
 
 Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
+        beebcc -mtarget=master128 -mmode=2 -mshadow -O2 demo.c -o demo.ssd
 """
 
 import json
@@ -64,9 +70,16 @@ ROOT = os.path.dirname(HERE)
 # -mmode validation is 0..7 (§6 ceiling table lives in tools/memory-report.py,
 # the single consumer of the ceilings — one table, one owner).
 DEFAULT_MODE = 7          # manifest display.mode = 7 (first configuration)
-TARGET = "model-b"        # the only supported target at M4
+TARGET = "model-b"        # documented default (the manifest first configuration)
+# M5-1 (docs/m5-plan.md D2): master128 SUPPORTED — the M4-1 leg-C rejection
+# ("planned for M5") is flipped. CPU is derived from the target (§2:39):
+# model-b -> nmos-6502, master128 -> 65c12 NMOS subset (manifest cpu.list).
+SUPPORTED_TARGETS = ("model-b", "master128")
+TARGET_CPU = {
+    "model-b": "nmos-6502",
+    "master128": "65c12 NMOS subset (explicit list in the manifest)",
+}
 UNSUPPORTED_TARGET_MILESTONE = {
-    "master128": "M5 (Master 128: shadow screen + sideways data, PLAN §8)",
     "tube-6502": "M7 (native Tube client, PLAN §8)",
 }
 
@@ -109,6 +122,7 @@ def parse_args(argv):
     target = None
     mode = None
     out = None
+    shadow = False          # -mshadow (M5-1 D2: shadow-screen API selection)
     compile_only = False    # -S / -c present
     i = 0
     n = len(argv)
@@ -116,8 +130,10 @@ def parse_args(argv):
         a = argv[i]
         if a == "--help":
             print(__doc__.strip().split("\n")[0])
-            print("usage: beebcc -mtarget=model-b [-mmode=N] [-O...] inputs... -o FILE.ssd|FILE.bin")
-            print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2).")
+            print("usage: beebcc -mtarget=model-b|master128 [-mmode=N] [-mshadow] "
+                  "[-O...] inputs... -o FILE.ssd|FILE.bin")
+            print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
+                  "docs/m5-plan.md D2).")
             sys.exit(0)
         elif a.startswith("-mtarget="):
             if target is not None:
@@ -131,6 +147,10 @@ def parse_args(argv):
                 die(f"-mmode={v!r} invalid: MODE must be 0..7 (PLAN §6 ceiling "
                     f"table); got {v!r}")
             mode = int(v)
+        elif a == "-mshadow":
+            if shadow:
+                die("duplicate -mshadow (one canonical spelling per option, §2:39)")
+            shadow = True
         elif a == "-o":
             i += 1
             if i >= n:
@@ -141,8 +161,9 @@ def parse_args(argv):
         elif a.startswith("-mcpu") or a.startswith("-march") \
                 or a.startswith("-target") or a.startswith("--target"):
             die(f"{a}: CPU selection is derived from the target (model-b -> "
-                f"nmos-6502 per the target manifest); incompatible overrides "
-                f"are rejected (§2:39) — no CPU escape hatch at M4")
+                f"nmos-6502, master128 -> 65c12 NMOS subset, per the target "
+                f"manifests); incompatible overrides are rejected (§2:39) — "
+                f"no CPU escape hatch")
         elif a in ("-S", "-c"):
             compile_only = True
             opts.append(a)
@@ -169,11 +190,15 @@ def parse_args(argv):
 
     if target is None:
         target = TARGET        # documented default (manifest first configuration)
-    if target != TARGET:
+    if target not in SUPPORTED_TARGETS:
         where = UNSUPPORTED_TARGET_MILESTONE.get(target)
         why = f" is planned for {where}" if where else " is not a supported target"
-        die(f"-mtarget={target}{why}; the only supported target at M4 is "
-            f"'model-b' (§3:59-63; master128 -> M5, tube-6502 -> M7)")
+        die(f"-mtarget={target}{why}; the supported targets are "
+            f"'model-b' (M4) and 'master128' (M5) (§3:59-63; tube-6502 -> M7)")
+    if shadow and target != "master128":
+        die("-mshadow requires -mtarget=master128: the shadow screen is a "
+            "Master 128 feature (LYNNE 20 KiB overlay, ACCCON D/E/X — "
+            "docs/m5-plan.md D5); model-b has no shadow hardware")
     if mode is None:
         mode = DEFAULT_MODE
 
@@ -192,7 +217,7 @@ def parse_args(argv):
         # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
         # assembly/object inspection.
         opts.append("-fno-lto")
-    return opts, inputs, target, mode, out, compile_only, ext
+    return opts, inputs, target, mode, out, shadow, compile_only, ext
 
 
 def remove_previous(paths):
@@ -249,12 +274,13 @@ def main():
     if not argv:
         print(__doc__.strip())
         sys.exit(2)
-    opts, inputs, target, mode, out, compile_only, ext = parse_args(argv)
+    opts, inputs, target, mode, out, shadow, compile_only, ext = parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
     cc = os.path.join(tc, "bin", "mos-bbc-clang")
-    manifest_rel = os.path.join("targets", "model-b", "manifest.txt")
+    # Per-target manifest (§2:28): targets/<target>/manifest.txt.
+    manifest_rel = os.path.join("targets", target, "manifest.txt")
     manifest = os.path.join(ROOT, manifest_rel)
     lib_include = os.path.join(ROOT, "lib", "include")
     report_tool = os.path.join(ROOT, "tools", "memory-report.py")
@@ -347,8 +373,9 @@ def main():
             # failing interval + excess + contributors via the report tool).
             with open(stage_lld, "w", encoding="utf-8") as fh:
                 fh.write(err)
-            run([sys.executable, report_tool,
-                 "--toolchain", tc,
+            run([sys.executable, report_tool]
+                + (["--shadow"] if shadow else []) +
+                ["--toolchain", tc,
                  "--manifest", manifest_rel,
                  "--mode", str(mode),
                  "--lld-error", stage_lld,
@@ -417,6 +444,8 @@ def main():
                "--out", stage_report]
     if ext == ".ssd":
         rep_cmd += ["--ssd", stage_ssd]
+    if shadow:
+        rep_cmd += ["--shadow"]
     rrc, _, _ = run(rep_cmd, capture=False)
     if rrc == REPORT_RC_OVERFLOW:
         # Link succeeded but the MODE ceiling is exceeded (driver-side

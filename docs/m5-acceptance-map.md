@@ -10,9 +10,9 @@ that enable it).
 
 | # | Deliverable | Evidence (fill per dispatch) | Status |
 |---|---|---|---|
-| 1 | master128 manifest + explicit NMOS-subset instruction list; backend emission checked (§2 prose); HAZEL/ANDY excluded from allocator; MOS 3.20 ROM ids + hashes recorded | M5-1 records | OPEN |
-| 2 | CLI: -mtarget=master128 supported (M4 rejection flipped), -mshadow, mode validation, CPU-derived (no escape hatch), ADFS-default packaging (D2) | M5-1/M5-4 records | OPEN |
-| 3 | Flat Model-B-compatible code builds + runs on BOTH emulators (beebjit -master + B-Em model_10 / -m10); 65C12 qualification: short-branch range + NMOS fallback individually tested (D8) | M5-1 records | OPEN |
+| 1 | master128 manifest + explicit NMOS-subset instruction list; backend emission checked (§2 prose); HAZEL/ANDY excluded from allocator; MOS 3.20 ROM ids + hashes recorded | M5-1: manifest.txt (109 L, cpu.list NMOS allowlist, ROM sha prefixes, HAZEL/ANDY excluded, LYNNE/sideways declared); check-manifest PASS; backend emission MEASURED (NMOS 6502 default); MOS 3.20 ZP+&1900 validated (E1 "42 x1") | CLOSED |
+| 2 | CLI: -mtarget=master128 supported (M4 rejection flipped), -mshadow, mode validation, CPU-derived (no escape hatch), ADFS-default packaging (D2) | M5-1: driver flips M4-1 leg-C rejection; CLI acceptance verified (master128 .ssd set, -mshadow, rejections explained, model-b regression); M4-1 stale case inverted to flip-guard (RC=0 PASS). ADFS-default packaging = M5-4b (D10) — OPEN | PARTIAL |
+| 3 | Flat Model-B-compatible code builds + runs on BOTH emulators (beebjit -master + B-Em model_10 / -m10); 65C12 qualification: short-branch range + NMOS fallback individually tested (D8) | M5-1: E1 beebjit -master Hello x1/QUAL OK x1/FAIL x0/42 x1; E2 B-Em -m10 Hello x1/QUAL OK x1/FAIL x0; short-branch d0 80/d0 7f + NMOS-fallback fixtures; runner PASS (24/0); 42-check asymmetry recorded (beebjit-only) | CLOSED |
 | 4 | Sideways discovery: OSBYTE &44/&45; missing/occupied/non-contiguous banks tested; owner allocation respected (notes 3) | M5-2 records | OPEN |
 | 5 | Sideways API boundary tests: zero length, final byte, 16 KiB crossing, rejected overflow, restoration after errors (notes 5) | M5-2 records | OPEN |
 | 6 | *SRDATA vs *SRROM distinction + OSWORD &42 mapping established EXPERIMENTALLY before API exposure (notes 4) | M5-2 records | OPEN |

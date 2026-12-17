@@ -120,7 +120,18 @@ ccheck() { # <label> <expect-substring> <args...>
         sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
     fi
 }
-ccheck "target=master128" "M5" -mtarget=master128 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
+# M5-1 D2 FLIP (post-M4-evidence edit, recorded in docs/progress.md):
+# target=master128 was a REJECTION case in M4 ("planned for M5"); M5-1
+# flips it to SUPPORTED (docs/m5-plan.md D2). The M4 recorded evidence
+# preserves the old expectation as history. This forward-looking guard
+# asserts the flip holds (master128 builds cleanly) rather than deleting
+# coverage; full master128 acceptance is run-m5-1.sh (M5-1).
+if bc -mtarget=master128 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"; then
+    pass "C master128 SUPPORTED (M5-1 D2 flip; was M4 rejection)"
+else
+    badl "C master128 should be supported post-M5-1"
+    sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
+fi
 ccheck "target=tube-6502" "M7" -mtarget=tube-6502 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
 ccheck "mode=8" "0..7" -mtarget=model-b -mmode=8 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
 ccheck "extension .elf" "not supported" -mtarget=model-b "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.elf"

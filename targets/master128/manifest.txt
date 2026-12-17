@@ -1,0 +1,110 @@
+# ============================================================================
+# BeebCC target manifest — master128
+# PLAN.md §2 (target contracts: "The Master 65C12 needs an explicit supported
+# instruction list. Check what the selected backend CPU actually emits."),
+# §6 (memory rules), §8:199 (M5), M5 implementation notes 1.
+# Design authority: docs/m5-plan.md D1 (RESOLVED) + D8 (NMOS subset first).
+#
+# Format: "KEY = VALUE" lines; '#' comments (whole-line or after a value).
+# Machine-parseable for the driver (PLAN §3); consistency-checked against the
+# SDK platform files by tests/m5/check-manifest-master128.sh.
+#
+# Scope: this manifest FIXES the first master128 configuration — NMOS-subset
+# flat Model-B-compatible code, MOS 3.20, load/exec &1900, MODE 7 first.
+# CMOS 65C12 output is qualified SEPARATELY (§2 table; D8); MOS 3.50 is a
+# separate test row, NOT in this configuration. Shadow screen (M5-3),
+# sideways RAM API (M5-2) and ADFS packaging (M5-4) are declared here as
+# budgets/exclusions, never as allocator space.
+# ============================================================================
+
+profile           = master128
+machine           = BBC Master 128, 128 KiB total: 32 KiB main (&0000-&7FFF) + 64 KiB sideways (4 x 16 KiB, &8000-&BFFF) + 20 KiB LYNNE shadow (&3000-&7FFF overlay) + 12 KiB private (HAZEL 8 KiB &C000-&DFFF + ANDY 4 KiB &8000-&8FFF)
+cpu               = 65c12-nmos-subset
+# Explicit supported-instruction list (§2:37 — "The Master 65C12 needs an
+# explicit supported instruction list"). NMOS SUBSET FIRST (D1/D8): the
+# documented NMOS 6502 instruction set, same allowlist discipline as
+# tests/m1/run-m1.sh / tests/launcher/run-launcher.sh (NMOS_WWH). TYX
+# ($9B, NMOS-legal) conservatively EXCLUDED per the tests/m0 QA#5 note.
+# EXCLUDED from this list:
+#   - undocumented NMOS opcodes (JAM/KIL/SLO/RLA/SRE/DCP/ISB/ANC/ALR/AXS/
+#     SBX/SHY/SHX/TAS/XAA and friends) — PLAN §2:37;
+#   - CMOS/65C02-only additions (stz, stx/sty zero-page, bra, trb, tsb,
+#     bbr0-7/bsr0-7, WAI/Stp, JMP ($ffff), 16-bit 65C816 forms) — CMOS
+#     output is qualified SEPARATELY (§2 table);
+#   - instructions other 65C02 implementations add (e.g. WDC RMB/SMB) —
+#     PLAN §2:37.
+# Backend emission check (§2:37 "Check what the selected backend CPU
+# actually emits") — MEASURED 2026-12-17 (M5-1 recon, /tmp/opencode/
+# m51-recon/): the pinned llvm-mos 'mos-bbc' platform default CPU emits
+# NMOS 6502 only — probe emission byte-identical to -mcpu=6502 at -O0
+# and -O2; no CMOS-only mnemonics observed. Accepted -mcpu values on this
+# target: 6502, 65c02, 6502x, huc6280, 65ce02, mos4510 (65c02s/w65c02s
+# rejected by clang). The driver REJECTS -mcpu/-march overrides — CPU is
+# derived from the target (§2:39; no escape hatch), so the manifest list
+# below is the enforceable contract for every master128 build.
+cpu.rules         = documented NMOS 6502 subset only; no CMOS instructions, no undocumented opcodes (scan: tests/m5/run-m5-1.sh, allowlist pattern from tests/m1/run-m1.sh)
+cpu.list          = adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv cmp cpx cpy dec dex dey eor inc inx iny jmp jsr lda ldx ldy lsr nop ora pha php pla plp rol ror rti rts sbc sec sei sta stx sty tax tay tsx txa txs tya
+mos               = 3.20
+# ROM ids + hashes MEASURED 2026-12-17 (M5-1 recon):
+#   beebjit roms/mos3.20/ set (config_apply_master_128_mos320, config.c):
+#     OS  = mos.rom      sha256 3ddd234beca13cef755cb7be9dbefe66511b2aec1a30f906ac8b82fdb864bb17
+#     ROM9= dfs.rom      sha256 dea28edbd297244384c694879b5c36f830da122b141028236c03544361e1d5e7
+#     ROM13= adfs.rom    sha256 da7a9afbda51d3b6d3dc04f7717d14ad0ec711ec2df6b71eac21d167158e293d
+#     ROM12= basic4.rom  sha256 a5f86f4c0b7c1dc7037dcfdc35379d2bd8c71e9e5d5a99e319e30520f7a0e2c3
+#   B-Em roms/os/mos320.rom sha256 8336c2e3cb5c8495cd30c1889dd5161da02d28b92dbab9dd518a6d07db159fcb
+#     (matches researcher run-4 record; model_10 "BBC Master 128", os=mos320)
+rom.os            = mos.rom            # beebjit roms/mos3.20/mos.rom; B-Em roms/os/mos320.rom (model_10)
+rom.dfs           = dfs.rom            # "Acorn 1770 DFS / DFS 2.24" (strings-identified) — WD1770-compatible DFS for the Master
+rom.adfs          = adfs.rom           # "Advanced DFS 1.50" (strings-identified) — D10 parity target
+rom.basic         = basic4.rom         # BASIC 4 (language for the *BASIC boot chain)
+filing_system     = adfs               # D10 default; DFS selectable (DFS 2.24 = the Master's WD1770 DFS). ADFS packaging = M5-4 (tools/mkadfs.py); M5-1 qualifies the DFS *RUN route.
+tube              = disabled
+display.mode      = 7                  # same VDU family as model-b (§2 table); first configuration
+display.ceiling   = 0x7C00             # exclusive ceiling, PLAN §6 table (MODE 7 row) — identical to model-b (D3: same VDU)
+load.base         = 0x1900
+exec.base         = 0x1900
+# Flat Model-B-compatible profile (D1/notes 1): &1900 base VALIDATED against
+# MOS 3.20 in M5-1 (runtime: DFS *RUN loads+executes at &1900; MOS healthy
+# after). MOS 3.x differences flagged where stated (NAUG precedent): see
+# zero_page validation note below.
+entry             = MOS boot: DFS route "*BASIC / MODE n / *RUN <name>" (M5-1 qualification); ADFS !Boot root-directory route = M5-4 (D10b)
+return            = payload RTSes to the caller; exit status in A (caller ignores it)
+decimal           = 0 at entry         # startup forces CLD (.init.050); caller state not assumed. MOS 3.20 entry decimal state: M5-1 runtime fixture records the observed value (model-b precedent: MOS 1.20 measured D=0, artifacts/m1/decimal-*)
+zero_page         = 0x70-0x8F          # __rc0..__rc31 portable profile; no spare scratch; ASSERT __rc31 == 0x8F. VALIDATED on MOS 3.20 in M5-1 (runtime: flat code uses &70-&8F; MOS + filing system healthy after exit; next command completes). MOS 3.x differences (NAUG precedent): MOS 3 workspace uses more of page one than MOS 1.20 — the &70-&8F interval is the declared contract; any MOS 3.20 overlap would surface as post-exit MOS corruption in the M5-1 fixture.
+stack.ram         = 0x800              # 2 KiB software stack, .noinit (stack.S); same budget as model-b (flat profile reuses targets/platform/bbc/)
+stack.hw          = 0x0100-0x01FF      # hardware stack: MOS/interrupt-owned; page 1 ONLY (HWSP adjudication: docs/hwsp-adjudication.md)
+heap              = disabled           # PLAN §6: begin with the heap disabled
+memory.excl.low   = 0x0000-0x18FF      # below load base: MOS 3.20 workspace, BASIC 4, vectors, hardware stack (independent owners)
+memory.excl.high  = 0x7C00-0x7FFF      # MODE 7 display RAM (independent owner)
+# Private 12 KiB — EXCLUDED from the application allocator (D1; PLAN §8:208
+# "The last two areas together form the 12 KiB private allocation. Exclude
+# both from the application allocator"). ARM (Watford Advanced Reference
+# Manual) addresses: HAZEL overlays the MOS VDU drivers at &C000-&DFFF
+# (ACCCON bit Y; no MOS VDU calls while set); ANDY is the &8000-&8FFF ROMSEL.RAM
+# segment (setter must clear RAM after access). Both live OUTSIDE the
+# &1900-&7C00 application interval; declared here so the allocator contract
+# is explicit and the 12 KiB is never counted as available.
+memory.excl.hazel = 0xC000-0xDFFF      # 8 KiB private (ACCCON.Y overlay; MOS VDU drivers own &C000-&DFFF when clear)
+memory.excl.andy  = 0x8000-0x8FFF      # 4 KiB private (ROMSEL.RAM segment; transient — clear RAM bit after access)
+# Declared budgets (NOT allocator space; owners named — D3 "declared budgets
+# only, never fabricated"):
+memory.decl.lynne     = 0x3000-0x7FFF  # 20 KiB LYNNE shadow overlay (ACCCON D/E/X) — M5-3 owner; display-shadow, never app data in this profile
+memory.decl.sideways  = 0x8000-0xBFFF  # 64 KiB sideways RAM, 4 x 16 KiB banks — M5-2 owner; banks discovered at runtime via OSBYTE &44/&45, NEVER assumed disposable (notes 3)
+capacity          = 0x6300             # &7C00 - &1900 = 25,344 bytes (PLAN §6 table, MODE 7 row; identical to model-b — same VDU, D3)
+
+# Launch/return contract (model-b precedent, flat profile):
+#   Caller:  MOS boot chain (DFS: *BASIC/MODE n/*RUN <name> typed or !Boot;
+#            ADFS: !Boot — M5-4). The OS *RUN command loads the file at
+#            load.base and JSRs to exec.base; the caller's return address is
+#            pushed by JSR onto the hardware stack (&0100-&01FF).
+#   Payload: entered at exec.base = _start. Startup (link order):
+#            .init.050 CLD -> .init.100 stack init (__rc0/__rc1 = __stack,
+#            hardware SP save) -> .init.200 copy-data/zero-bss (on demand)
+#            -> .call_main JSR main -> .after_main __exit_return (_fini)
+#            -> RTS.
+#   Preserve: hardware stack balance (every JSR matched by RTS; SP restored
+#            to the entry value); zero page &70-&8F is the program's own
+#            (caller-saved across calls); MOS workspace/vectors untouched.
+#   Return:  RTS pops the caller's address; A holds the exit status.
+#   Verify:  the next command completes after the program returns (M5-1
+#            dual-emulator fixture).

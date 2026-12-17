@@ -3280,3 +3280,31 @@ clone (§12 determinism)**.
   tests/m5/adfs/ + run-m5-4.sh + HARDWARE-TEST.md, beebjit -master
   read-back, report. All format constants evidence-backed; remaining
   work is pure implementation. Files-first. Corrected D10 in repo.
+
+---
+
+## 2026-12-17 — M5-1 processed: target+CLI+report rows GREEN; M4-1 flip fixed; M5-2 dispatching
+
+- M5-1 (Basalt) second session hit max steps with deliverables GREEN but
+  report file + M4-1 readout outstanding. Director completed both.
+  Verified on disk (m51-dev-20261217T170939Z): run-m5-1.sh RUNNER
+  VERDICT PASS (24 PASS / 0 FAIL); manifest-check PASS; E1 beebjit
+  -master Hello x1/QUAL OK x1/FAIL x0/42 x1 (MOS 3.20 + &70-&8F + &1900
+  validated); E2 B-Em -m10 Hello x1/QUAL OK x1/FAIL x0 (42-check
+  asymmetry recorded, beebjit-only). Deliverables: manifest.txt (109 L,
+  NMOS allowlist, ROM sha prefixes, HAZEL/ANDY excluded), driver
+  (master128 SUPPORTED, -mshadow, CPU-derived), memory-report (schema v1
+  additive declared_memory + parse_manifest trailing-\n bug FIXED), D8
+  fixtures, check-manifest, run-m5-1.sh. Report completed:
+  /tmp/opencode/beebcc-check/m5-1-report.txt.
+- M4-1 STALE CASE (director fixed, tests/m4 director-owned):
+  run-m4-1.sh:123 expected target=master128 -> nonzero + "M5" (correct in
+  M4); D2 flips it to SUPPORTED -> case stale. Inverted to a positive
+  flip-guard (coverage preserved, not deleted); post-M4-evidence edit
+  per backlog-(c) convention. Verified RC=0 PASS ("master128 SUPPORTED
+  (M5-1 D2 flip)").
+- Acceptance map: row 1 CLOSED, row 2 PARTIAL (CLI done; ADFS-default
+  packaging = M5-4b), row 3 CLOSED. Rows 4-11 OPEN.
+- M5-2 (sideways API) DISPATCHING — Basalt slot freed; brief staged
+  (recon-first: OSWORD &42 + *SR* are a documentation gap, recon doc §3).
+  M5-3 queued behind (Basalt ceiling 2; M5-4a still running).
