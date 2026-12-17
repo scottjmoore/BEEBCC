@@ -1,7 +1,7 @@
 ---
 description: Writes BeebCC source code — driver, target manifests, startup, headers, libraries, tools, tests, examples. Runs fast checks before reporting.
 mode: subagent
-model: strata/qwen4-35b-a3b-gsq-rco-iq3_xxs
+model: basalt/qwen4-35b-a3b
 steps: 60
 permissions:
   - action: subagent

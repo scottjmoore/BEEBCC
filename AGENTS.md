@@ -9,43 +9,56 @@ implementation work.
 
 | Role | Model | Responsibility |
 |---|---|---|
-| Main agent — director/producer/programmer | Basalt `basalt/qwen4-35b-a3b` | Plans, integrates, fixes, owns `docs/progress.md` and milestone decisions. Delegates to sub-agents as needed. |
-| `researcher` | Strata | Evidence gathering: inventory, upstream LLVM-MOS/SDK research, toolchain comparison, `docs/decisions/`, `docs/hardware/`. |
-| `implementer` | Strata | Source code: `driver/`, `targets/`, `crt/`, `include/`, `lib/`, `tools/`, `tests/`, `examples/`, `bench/`. |
-| `emulator` | Strata | Execution automation: B-Em/beebjit cold boot, output capture, traces, screenshots, hardware evidence. |
-| `qa` | Strata | Independent verification against the published contract; reproduces and reports failures; never edits. |
-| `performance` | Strata | `bench/` workloads, cycle/byte/stack measurement, regression policy (PLAN.md §10). |
+| Main agent — director/producer/programmer | **Basalt** `basalt/qwen4-35b-a3b` (5060 Ti) | Plans, integrates, fixes, owns `docs/progress.md` and milestone decisions. Delegates to sub-agents as needed. |
+| `implementer` | **Basalt** `basalt/qwen4-35b-a3b` | Source code: `driver/`, `targets/`, `crt/`, `include/`, `lib/`, `tools/`, `tests/`, `examples/`, `bench/`. (HEAVY: code generation, multi-file edits.) |
+| `qa` | **Basalt** `basalt/qwen4-35b-a3b` | Independent verification against the published contract; reproduces and reports failures; never edits. (HEAVY: contract/architecture review.) |
+| `researcher` | Strata `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` | Evidence gathering: inventory, upstream LLVM-MOS/SDK research, toolchain comparison, `docs/decisions/`, `docs/hardware/`. (LIGHT: search/recording.) |
+| `emulator` | Strata `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` | Execution automation: B-Em/beebjit cold boot, output capture, traces, screenshots, hardware evidence. (LIGHT/mechanical.) |
+| `performance` | Strata `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` | `bench/` workloads, cycle/byte/stack measurement, regression policy (PLAN.md §10). (LIGHT/mechanical.) |
 
-Sub-agent definitions live in `.opencode/agents/`. The project `opencode.json`
-restricts the main agent to launching exactly these five sub-agents; every sub-agent
-runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
+Sub-agent definitions live in `.opencode/agents/` — **the .md `model` field is
+the routing authority**. The project `opencode.json` restricts the main agent to
+launching exactly these five sub-agents. Basalt = RTX 5060 Ti (16 GB,
+`--max-running 2`, 512K context, vision; proxy socket 127.0.0.1:8080 → direct
+engine 8095 — always use 8080, the proxy allows switching models/engines).
+Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
 
 ## Hard rules
 
-1. **At most two sub-agents, disjoint trees only.** The director may run up
-   to two sub-agents concurrently (owner policy change, 2026-12-16), and
-   only when their editable trees are disjoint (e.g. `emulator` writing
-   `artifacts/…` evidence alongside read-only `qa`). While they run, the
-   director keeps working (see "Director utilisation") — never idle between
+1. **Concurrency: Basalt ≤2, Strata 1, disjoint trees only.** Never spawn more
+   than two concurrent Basalt-backed sub-agents (`implementer`, `qa`) — this
+   protects the 5060 Ti's `--max-running 2` slots (owner policy, 2026-12-17).
+   Strata-backed sub-agents (`researcher`, `emulator`, `performance`) run
+   SINGLE concurrent — RTX 2070 (8 GB) capacity, never two Strata at once.
+   Max total concurrent workers = 3 (2 Basalt + 1 Strata), and only when their
+   editable trees are disjoint (e.g. `emulator` writing `artifacts/…` evidence
+   alongside read-only `qa`). If a batch needs more parallel workers: route
+   overflow lightweight tasks to Strata or run them in waves. While they run,
+   the director keeps working (see "Director utilisation") — never idle between
    dispatches. Process each report before launching further work. Sub-agents
    cannot spawn sub-agents (enforced by permissions).
-2. **Model policy.** All sub-agent work runs on the Strata model above. Never
-   override a sub-agent's model, and never launch a built-in agent (`general`,
-   `explore`) that would inherit the main session's model. Never invoke Ollama
-   agents or models (`ollama-coder`, `ollama-qwen35`, any `ollama/*` model):
-   they share the same GPU as Strata and cannot run concurrently with it.
-   **Owner policy change (2026-12-16, second change today — GPU topology):
-   Strata runs on the RTX 2070 (8 GB) — NEVER two Strata sub-agents at the
-   same time.** When two agents are needed, the second runs on **Basalt**
-   (RTX 5060Ti, 16 GB): pass `model: basalt/qwen4-35b-a3b` (verified via
-   the models tool 2026-12-16; standard tier) to the sub-agent tool. This
-   explicit owner instruction is the ONLY exception to "never override a
-   sub-agent's model", and applies only when a second concurrent agent is
-   needed; single dispatches stay on Strata. The Strata endpoint check
-   (127.0.0.1:8280) applies to Strata dispatches. [Compliance note: when
-   this rule landed, two Strata agents were in flight; the newer (IMPL#5b,
-   minutes old) was interrupted and re-dispatched on Basalt — the 2070
-   returned to a single agent.]
+2. **Model routing policy (owner policy, 2026-12-17 — supersedes the
+   2026-12-16 all-Strata policy).** The `.opencode/agents/*.md` `model` field
+   is the routing authority:
+   - **Basalt `basalt/qwen4-35b-a3b`** (RTX 5060 Ti, 16 GB, `--max-running 2`,
+     512K context, vision): heavy reasoning, primary orchestration, multi-file
+     edits, code generation, architecture/contract review, vision/screenshot QA
+     → `implementer`, `qa`.
+   - **Strata `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs`** (RTX 2070, 8 GB, 256K
+     context): lightweight, high-frequency, text-only/mechanical subagent tasks
+     (quick file/codebase searches, log parsing, commit summaries, formatting
+     checks, boilerplate drafting, simple triage, capture/measurement
+     verification) → `researcher`, `emulator`, `performance`.
+   Never override an agent's model assignment at dispatch; never launch a
+   built-in agent (`general`, `explore`) for this project's work. Never invoke
+   Ollama agents or models (`ollama/*`): they share the 2070 with Strata and
+   cannot run concurrently with it. Before dispatching a Strata-backed agent,
+   confirm the Strata endpoint (127.0.0.1:8280) is reachable; if it is down,
+   record the blocker in `docs/progress.md` instead of launching. Basalt-backed
+   dispatches need no endpoint check (the main session's provider — up whenever
+   the session runs; proxy 127.0.0.1:8080 → direct engine 8095, use 8080).
+   History: the 2026-12-16 GPU incident (two Strata agents on the 2070) is why
+   Strata stays single-concurrent.
 3. **Contract first.** PLAN.md and the target manifests govern. Sub-agents never
    edit PLAN.md, AGENTS.md, or framework files; only the director does.
 4. **Evidence, not claims.** Check off PLAN.md items only when recorded evidence
@@ -60,6 +73,23 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
    version control entirely. Generated files stay out of source directories
    (`build/`, `artifacts/` are ignored).
 
+## Throughput & concurrency rules (owner policy, 2026-12-17)
+
+1. **Protect Basalt's 2 slots** (`--max-running 2`): never spawn more than two
+   concurrent Basalt-backed sub-agents. Overflow lightweight tasks → Strata
+   (serial) or run them in waves. The director shares Basalt: while two
+   Basalt sub-agents run, the director's own turns compete for slots — keep
+   director turns concise while sub-agents run.
+2. **Preserve prefix-cache hit rate**: keep system prompts, repository context,
+   and instructions stable across turns; don't inject volatile timestamps or
+   unnecessary boilerplate at the top of prompts; group shared codebase reads
+   so Basalt's prefix cache stays hot.
+3. **Minimize uncached prefill contention**: don't fire large, fresh, unrelated
+   prompts at Basalt simultaneously. Stagger big context reads; delegate quick
+   lookups to Strata-backed agents.
+4. **Keep thinking/output concise**: prefer structured diffs, targeted edits,
+   and direct answers over verbose re-reads or rewriting entire files.
+
 ## Delegation protocol
 
 - Every task brief states: goal, milestone, the relevant PLAN.md sections (the
@@ -70,14 +100,18 @@ runs on `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs` ("Qwen4-35B-A3B-256K (Strata)").
   on them, and integrate the results yourself.
 - If a sub-agent report is truncated or a task exceeds its step budget, re-dispatch
   with a narrower scope rather than assuming completion.
-- Before delegating, confirm the Strata endpoint (127.0.0.1:8280) is reachable; if
+- Before delegating to a Strata-backed agent (`researcher`/`emulator`/
+  `performance`), confirm the Strata endpoint (127.0.0.1:8280) is reachable; if
   it is down, record the blocker in `docs/progress.md` instead of launching.
+  Basalt-backed dispatches (`implementer`/`qa`) need no endpoint check (the
+  main session's provider).
 
 ## Director utilisation
 
 The main agent (Basalt) is director, producer, and programmer — and must stay
-productive while the one sub-agent runs. Report idle only when every pending
-work item is genuinely blocked on the sub-agent's output.
+productive while sub-agents run (up to three per hard rule 1: Basalt-backed ≤2
++ Strata-backed 1). Report idle only when every pending work item is genuinely
+blocked on sub-agent output.
 
 While a sub-agent is active, the director works in parallel on:
 
@@ -101,8 +135,9 @@ Hard constraints on parallel work:
   sub-agent's editable trees while it runs (e.g. never touch targets/,
   toolchain/, build/, artifacts/ while `implementer` is active). Needed
   changes there are queued for after the sub-agent completes.
-- **Two-sub-agent ceiling.** Hard rule 1 still applies: at most two
-  sub-agents concurrent, only with disjoint editable trees; the director
+- **Concurrency ceiling.** Hard rule 1 still applies: Basalt-backed sub-agents
+  ≤2 concurrent (5060 Ti `--max-running 2`), Strata-backed single (2070
+  capacity) — max three total, only with disjoint editable trees; the director
   keeps working alongside them.
 - **Prompt turnover.** When a sub-agent report lands: spot-verify, record in
   `docs/progress.md`, commit evidence, dispatch the next sub-agent — no gap

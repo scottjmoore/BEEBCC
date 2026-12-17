@@ -2520,3 +2520,42 @@ clone (§12 determinism)**.
   + exit-evidence summary (the five §8:197/§8:204 mappings) + close
   report + QA#9 handoff package. Brief:
   /tmp/opencode/beebcc-check/m3-3-brief.md (finalized). Basalt idle.
+
+---
+
+## 2026-12-17 — Owner policy change: model routing (Basalt heavy / Strata light) + throughput rules; config updated
+
+- Owner instruction (2026-12-17): maximize total TPS / minimize stalls across
+  both GPUs. Routing: heavy reasoning / primary orchestration / multi-file
+  edits / code generation / architecture review / vision-screenshot QA →
+  Basalt (5060 Ti); lightweight high-frequency text-only/mechanical tasks
+  (searches, log parsing, commit summaries, format checks, boilerplate,
+  triage) → Strata (2070).
+- **Port clarification (owner)**: 8080 = the proxy socket (canonical — "allows
+  switching models/engines"; USE 8080); 8095 = the direct engine IP. Config
+  keeps 8080 (verified: both ports serve the same Basalt model — qwen4-35b-a3b,
+  n_ctx 524288, text/image/video; 8080 is the systemd-managed front).
+- Global config (~/.config/opencode/, outside the repo — not committed):
+  opencode.json `small_model` basalt/qwen4-fast →
+  strata/qwen4-35b-a3b-gsq-rco-iq3_xxs (lightweight internal tasks — titles/
+  summaries/compaction — no longer consume Basalt slots; JUDGMENT CALL,
+  rollback = restore basalt/qwen4-fast). Provider entries UNCHANGED (basalt
+  8080, strata 8280, ollama 11434). Global AGENTS.md: new "LLM serving &
+  throughput" section (endpoints + routing + the four throughput rules).
+- Project changes (committed): .opencode/agents/implementer.md + qa.md model
+  → basalt/qwen4-35b-a3b (heavy roles); researcher/emulator/performance stay
+  strata (light/mechanical). AGENTS.md: pipeline table + hard rules 1-2
+  rewritten (concurrency: Basalt ≤2 / Strata 1, max total 3, disjoint trees;
+  routing policy supersedes the 2026-12-16 all-Strata policy; Ollama
+  prohibition kept; Strata endpoint check → Strata dispatches only); new
+  "Throughput & concurrency rules" section (protect Basalt's 2 slots;
+  prefix-cache hit rate; uncached-prefill contention; concise output);
+  director-utilisation + concurrency-ceiling updated (max 3 workers).
+- Validation: global opencode.json VALID JSON (jq); agent model fields
+  confirmed (implementer/qa = basalt; researcher/emulator/performance =
+  strata); project opencode.json unchanged + valid; both AGENTS.md sections
+  present. Permissions UNCHANGED (already role-appropriate: qa read-only,
+  researcher docs/artifacts-only, etc.).
+- The running M3-3 session is unaffected (its model was pinned at dispatch);
+  future implementer/qa dispatches route to Basalt automatically via the .md
+  model field.

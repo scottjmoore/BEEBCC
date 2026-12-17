@@ -1,7 +1,7 @@
 ---
 description: Independently verifies builds and tests against the published contract; reproduces and reports failures. Never edits files or fixes code.
 mode: subagent
-model: strata/qwen4-35b-a3b-gsq-rco-iq3_xxs
+model: basalt/qwen4-35b-a3b
 steps: 40
 permissions:
   - action: subagent
