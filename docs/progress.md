@@ -3308,3 +3308,33 @@ clone (§12 determinism)**.
 - M5-2 (sideways API) DISPATCHING — Basalt slot freed; brief staged
   (recon-first: OSWORD &42 + *SR* are a documentation gap, recon doc §3).
   M5-3 queued behind (Basalt ceiling 2; M5-4a still running).
+
+---
+
+## 2026-12-17 — Owner supplied MRM Part 1+2 (sideways gap CLOSED) + DFS/ADFS default flag
+
+- OWNER PROVIDED the Master Reference Manual Part 1 (retrosix) + Part 2
+  PDFs — the manual PLAN:310 already cites for sideways RAM addressing.
+  Converted to text (pdftotext -layout) and stored GITIGNORED:
+  references/Master_Reference_Manual_Part_1.txt (673,449 B, 400 pp) +
+  _Part_2.txt (520,685 B, 324 pp); PDFs removed (text-only per owner).
+  Local references/ previously held only the Watford ARM — the naming
+  caveat (m0-inventory §6.3/§9.11) is now resolved: MRM Part 1/2 ARE
+  present. Recon sources table + §3 updated.
+- SIDEWAYS GAP CLOSED: MRM Part 1 "Using sideways RAM from assembly
+  language" (G.7-7/G.7-8, ~:11689-11760) documents OSBYTE 68/69 (&44/&45)
+  + OSWORD 66 (&42) block transfer (= *SRREAD/*SRWRITE, 10-byte block) +
+  OSWORD 67 (&43) load/save (= *SRLOAD/*SRSAVE, 12-byte). G.7 has the
+  pseudo-address map (4/W &0-&3FEF ... 7/Z &BFD0-&FFBF; 16 B/bank header
+  reserve -> 65472 B), six *SR* syntaxes, DFS-ROM-9 dependency. M5-2
+  follow-up sent: build on the DOCUMENTED interface (runtime confirms vs
+  MOS 3.20, not blind discovery); exact offsets from the full text.
+- OWNER OBSERVATION (DFS/ADFS): an emulator test defaulted to DFS not
+  ADFS -> disc error; manual change to ADFS catalogued the disc. D10 =
+  Master 128 target default is ADFS. M5-4a follow-up sent: run-m5-4.sh
+  must set ADFS EXPLICITLY per master128 leg (never rely on a DFS
+  default); M5-4b handoff note — driver master128 packaging DEFAULTS to
+  ADFS output (DFS only on explicit request). NOTE: M5-1's DFS .ssd test
+  PASSED with no disc error (its DFS path is the intended interim —
+  ADFS packaging is M5-4), so the observation targets the ADFS path /
+  M5-4 default, confirmed with owner.
