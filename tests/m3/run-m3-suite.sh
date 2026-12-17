@@ -18,16 +18,31 @@
 #  4. Emulator coverage: runner-native only.
 #  5. Integrity checks on every run: pre/post tree-drift baseline,
 #     contamination (find -newermt), no-overwrite spot-manifest of the
-#     recorded artifacts/ evidence (the artifacts/m2 set included).
+#     recorded artifacts/ evidence (artifacts/m3 FROZEN — joined the
+#     artifacts/m2/RUNTIME2 set at M4-3; artifacts/m4 excluded as the
+#     live M4 evidence dir).
 #
 # §9 discipline: skipped != pass; unavailable != pass; timeout/crash/missing
 # output = FAILED (kept honestly). A leg's PARTIAL verdict is recorded as
 # measured — NOT a pass, NOT a fail. FAILED runs are preserved (console +
 # snapshot evidence), never masked.
 #
+# Suite v3 (M4-3, D6): milestone vocabulary extended with m4-1|m4-2|m4-3
+# (M3 backlog item (e) ABSORBED; the parser is suffix-generic — scope
+# comparison is numeric on the suffix, m3-N/m4-N share the 1..3 scale).
+# M4 legs wired (scope tags m4-N; legs.conf is a POST-M3-EVIDENCE edit per
+# the backlog (c) convention — the M3 final-run snapshot manifest preserves
+# the old legs.conf sha as history). Relative env values in legs.conf
+# (evidence-dir knobs M41_RUN/M42_RUN/M43_RUN/M43C_RUN) are expanded
+# against the snapshot root at invocation time ("suite sets them to
+# snapshot paths", M4-2b Part 3 item 2 — runners stay UNMODIFIED); replay
+# records keep the RELATIVE form and replay re-executes expanded against
+# the fresh snapshot. M4 close runs: full M4 scope (--milestone m4-3) +
+# the M3 --all regression into artifacts/m4/ (D6).
+#
 # Usage:
 #   sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
-#        [--milestone m3-1|m3-2|m3-3] [--evidence-dir DIR]
+#        [--milestone m3-1|m3-2|m3-3|m4-1|m4-2|m4-3] [--evidence-dir DIR]
 #        [--timeout-per-leg SECS] [--list] [--help]
 #
 #   sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
@@ -37,11 +52,14 @@
 #                        scope <= --milestone applies)
 #   --legs CSV           exact leg ids (scope gate BYPASSED — explicit
 #                        override, recorded)
-#   --all                every wired leg regardless of scope (M3-3 final run)
+#   --all                every wired leg regardless of scope (M3-3 final
+#                        run; M4 close regression pattern per D6)
 #   (no selector)        every leg with scope <= --milestone (default m3-1)
-#   --milestone M        milestone scope bound (default m3-1)
-#   --evidence-dir DIR   suite evidence base (default artifacts/m3; dev runs
-#                        use /tmp dirs — the FINAL evidence run is M3-3)
+#   --milestone M        milestone scope bound (default m3-1; m4-N vocab
+#                        from M4-3 — M3 backlog item (e) ABSORBED)
+#   --evidence-dir DIR   suite evidence base (default artifacts/m3; dev
+#                        runs use /tmp dirs; formal close runs are
+#                        dispatch-driven — M4 close -> artifacts/m4, D6)
 #   --timeout-per-leg S  per-leg timeout wrapper (default 5400)
 #   --list               print the leg manifest and exit
 #   --replay-leg LEGID   CHECK MODE (M3-2): consume the recorded
@@ -66,7 +84,7 @@
 # $EVID_BASE/m3-replay-<leg>-<stamp>/ (dev: /tmp dirs).
 set -u
 
-SUITE_VERSION=2
+SUITE_VERSION=3
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 1
 LEGFILE="$REPO/tests/m3/legs.conf"
 MILESTONE=m3-1
@@ -81,7 +99,7 @@ LIST_ONLY=0
 
 usage()
 {
-    sed -n '2,66p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,84p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # Defect fixed M3-2 (found by dev testing — §9 honest): a value-taking
@@ -125,8 +143,8 @@ while [ $# -gt 0 ]; do
 done
 
 case $MILESTONE in
-    m3-1|m3-2|m3-3) ;;
-    *) echo "run-m3-suite.sh: invalid --milestone '$MILESTONE' (m3-1|m3-2|m3-3)" >&2; exit 2 ;;
+    m3-1|m3-2|m3-3|m4-1|m4-2|m4-3) ;;
+    *) echo "run-m3-suite.sh: invalid --milestone '$MILESTONE' (m3-1|m3-2|m3-3|m4-1|m4-2|m4-3)" >&2; exit 2 ;;
 esac
 case $LEG_TIMEOUT in
     ''|*[!0-9]*) echo "run-m3-suite.sh: --timeout-per-leg must be a positive integer" >&2; exit 2 ;;
@@ -147,7 +165,9 @@ fi
 # ---------------------------------------------------------------- selection
 # leg fields are read into per-leg globals; selection happens inline while
 # parsing (no arrays in POSIX sh).
-MS_SFX=${MILESTONE#m3-}
+# Suite v3: suffix-generic — MILESTONE is m3-N|m4-N (validated above); the
+# numeric suffix compares scopes across milestones (m3-N/m4-N share 1..3).
+MS_SFX=${MILESTONE#*-}
 
 leg_selected=0        # 1 if the leg we just parsed belongs to this run
 n_selected=0
@@ -162,7 +182,7 @@ parse_leg()
     n_total=$((n_total + 1))
     leg_selected=0
     in_scope=0
-    ssfx=${lg_scope#m3-}
+    ssfx=${lg_scope#*-}
     case $ssfx in ''|*[!0-9]*) return ;; esac
     [ "$ssfx" -le "$MS_SFX" ] && in_scope=1
     case $SELECTOR in
@@ -467,8 +487,15 @@ if [ "$SELECTOR" = "replay" ]; then
     else
         rt0=$(date +%s%3N)
         # < /dev/null (director fix A): same stdin isolation as the suite run.
+        # Suite v3: the recorded env is RELATIVE (replay-record convention);
+        # re-expand against the FRESH snapshot (run_leg expands the same way).
         if [ -n "$rl_env" ]; then
-            ( cd "$RSNAP" && env $rl_env timeout "$rl_tmo" sh "$RSNAP/$rl_lg_runner" ) < /dev/null > "$RCONSOLE" 2>&1
+            rl_kv_k=${rl_env%%=*}; rl_kv_v=${rl_env#*=}
+            case $rl_kv_v in
+                /*) rl_envr=$rl_env ;;
+                *)  rl_envr="$rl_kv_k=$RSNAP/$rl_kv_v" ;;
+            esac
+            ( cd "$RSNAP" && env $rl_envr timeout "$rl_tmo" sh "$RSNAP/$rl_lg_runner" ) < /dev/null > "$RCONSOLE" 2>&1
         else
             ( cd "$RSNAP" && timeout "$rl_tmo" sh "$RSNAP/$rl_lg_runner" ) < /dev/null > "$RCONSOLE" 2>&1
         fi
@@ -596,12 +623,14 @@ NOWOW_PRE="$EV/integrity/nowow-pre.txt"
     done
 } > "$DRIFT_PRE"
 
-# No-overwrite spot manifest: EVERY recorded evidence file under artifacts/
-# except the suite's own dir (m3). Covers the artifacts/m2 evidence set
-# (RUNTIME2 triple + all recorded summaries/run dirs) and m0/m1/launcher.
+# No-overwrite spot manifest (suite v3, D6): EVERY recorded evidence file
+# under artifacts/ EXCEPT artifacts/m4 (the live M4 evidence dir). Covers
+# the artifacts/m2 evidence set (RUNTIME2 triple + all recorded summaries/
+# run dirs), m0/m1/launcher/host AND artifacts/m3 (FROZEN from M4-3: the
+# M3 close evidence joins RUNTIME2 as protected recorded evidence).
 nowow_list()
 {
-    find "$REPO/artifacts" -path "$REPO/artifacts/m3" -prune -o -type f -print \
+    find "$REPO/artifacts" -path "$REPO/artifacts/m4" -prune -o -type f -print \
         | LC_ALL=C sort
 }
 nowow_list > "$EV/integrity/nowow-files-pre.txt"
@@ -650,8 +679,24 @@ run_leg()
         # consumed the manifest tail, truncating selection. Consumers vary
         # (beebjit, python tools), so the fix is consumer-agnostic. Runners are
         # batch scripts; none legitimately needs stdin.
+        # Suite v3 (M4-2b Part 3 item 2): relative env values (evidence-dir
+        # knobs) are expanded against the snapshot root at invocation —
+        # "suite sets them to snapshot paths". Runners receive ABSOLUTE
+        # paths (emulator CWDs differ from the runner CWD); the replay
+        # record below keeps the RELATIVE form (replay re-expands against
+        # the fresh snapshot), so runners stay UNMODIFIED.
+        lg_envrun=""
         if [ "$lg_env" != "-" ] && [ -n "$lg_env" ]; then
-            ( cd "$SNAP" && env $lg_env timeout "$LEG_TIMEOUT" \
+            for kv in $lg_env; do
+                kv_k=${kv%%=*}; kv_v=${kv#*=}
+                case $kv_v in
+                    /*) lg_envrun="$lg_envrun $kv_k=$kv_v" ;;
+                    *)  lg_envrun="$lg_envrun $kv_k=$SNAP/$kv_v" ;;
+                esac
+            done
+        fi
+        if [ -n "$lg_envrun" ]; then
+            ( cd "$SNAP" && env $lg_envrun timeout "$LEG_TIMEOUT" \
               sh "$SNAP/$lg_runner" ) < /dev/null > "$console" 2>&1
         else
             ( cd "$SNAP" && timeout "$LEG_TIMEOUT" \
@@ -813,7 +858,7 @@ integrity_ok=1
     echo "#"
     echo "# integrity (P2):"
     echo "tree-drift: $drift_status (baseline: $DRIFT_PRE -> $DRIFT_POST; delta: drift-delta.txt)"
-    echo "no-overwrite: $nowow_status ($NOWOW_PRE_N files pre, $NOWOW_POST_N post; delta: nowow-delta.txt) — covers ALL recorded artifacts/ evidence except artifacts/m3 (the RUNTIME2 triple included)"
+    echo "no-overwrite: $nowow_status ($NOWOW_PRE_N files pre, $NOWOW_POST_N post; delta: nowow-delta.txt) — covers ALL recorded artifacts/ evidence EXCEPT artifacts/m4 (live M4 evidence dir); artifacts/m3 FROZEN (joined the artifacts/m2/RUNTIME2 set, D6)"
     echo "contamination: $contam_status ($CONTAM_N files newer than $START_TS outside declared dirs; list: contamination.txt)"
     echo "#"
     echo "legs: total $n_selected — PASS $legs_pass, FAIL $legs_fail, PARTIAL $legs_partial, MISSING $legs_missing"

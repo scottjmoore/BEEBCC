@@ -9,7 +9,7 @@ from M3-2; `--replay-leg` check mode IMPLEMENTED in M3-2 (suite v2).
 ## Run
 
     sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
-        [--milestone m3-1|m3-2|m3-3] [--evidence-dir DIR]
+        [--milestone m3-1|m3-2|m3-3|m4-1|m4-2|m4-3] [--evidence-dir DIR]
         [--timeout-per-leg SECS] [--list]
     sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
         [--evidence-dir DIR]
@@ -118,9 +118,10 @@ This is NOT weakening an expectation: the expectation is documented
    summary/verdict = MISSING (a failure).
 5. **Integrity checks on every run**: tree-drift baseline (mtime+sha256 of
    tracked files, pre/post), no-overwrite spot-manifest (sha256 of ALL
-   `artifacts/` except `artifacts/m3` — the RUNTIME2 triple included),
-   contamination (`find -newermt <suite-start>`, pruning `.git`, `build/m3`,
-   the evidence dir; must be 0).
+   `artifacts/` EXCEPT `artifacts/m4` — the live M4 evidence dir; suite v3:
+   `artifacts/m3` FROZEN, joined the RUNTIME2 triple as protected
+   recorded evidence), contamination (`find -newermt <suite-start>`,
+   pruning `.git`, `build/m3`, the evidence dir; must be 0).
 6. **Selection-truncation guard (director fix B)**: `n_manifest` counted
    before the leg loop; `n_total != n_manifest` after → suite FAIL
    "manifest parse incomplete — stdin consumption suspected". Runner chains
@@ -179,21 +180,30 @@ this suite (documented at M3 close, 2026-12-17):
      override, recorded in the snapshot manifest);
    - dev iterations: `--evidence-dir /tmp/...` (artifacts/m3 stays for
      evidence runs only; fresh stamp names per run, never overwrite).
-2. **Milestone close** — the `--all` full-suite evidence run into
-   artifacts/m3 (M3 precedent: m3-suite-20261217-094017). Every run carries
-   the integrity checks; the no-overwrite manifest covers ALL recorded
-   artifacts/ evidence except the suite's own dir, so accumulated M4+
-   evidence dirs are corruption-checked automatically.
+2. **Milestone close** — the `--all` full-suite evidence run into the
+   milestone's evidence dir (M3 precedent: m3-suite-20261217-094017 into
+   artifacts/m3; M4 close per D6: full M4 scope `--milestone m4-3` + the
+   M3 `--all` regression, both into artifacts/m4/ with fresh names).
+   Suite v3 no-overwrite manifest: ALL recorded `artifacts/` evidence
+   EXCEPT `artifacts/m4` (the live M4 evidence dir) — `artifacts/m3`
+   joined `artifacts/m2` (RUNTIME2) as FROZEN evidence at M4-3, so
+   accumulated M4+ evidence dirs are corruption-checked automatically.
 3. **Exit conventions** (honoured by any CI/wrapper): 0 = all selected legs
    PASS + integrity CLEAN; 1 = any FAIL/MISSING leg, parse-incomplete
    manifest, or integrity VIOLATED; 3 = no FAIL but PARTIAL verdicts present
    (recorded, NOT passes — §9). A PARTIAL close is a valid honest state;
    exit 1 is never masked.
 4. **New legs** — append to legs.conf (10 fields) with the new milestone's
-   scope tag (m4-N); the `--milestone` validation vocabulary
-   (m3-1|m3-2|m3-3) and the scope-suffix parser must be extended when the
-   first M4 leg lands — recorded extension point (NOT done in M3 scope;
-   the parser is suffix-generic, the validation whitelist is the bound).
+   scope tag (m4-N). DONE at M4-3 (suite v3, D6): the `--milestone`
+   validation vocabulary is m3-1|m3-2|m3-3|m4-1|m4-2|m4-3 (M3 backlog item
+   (e) ABSORBED; the parser is suffix-generic — scope comparison is numeric
+   on the suffix, m3-N/m4-N share the 1..3 scale). Suite v3 also expands
+   RELATIVE legs.conf env values (evidence-dir knobs M41_RUN/M42_RUN/
+   M43_RUN/M43C_RUN) against the snapshot root at invocation ("suite sets
+   them to snapshot paths"); replay records keep the relative form and
+   replay re-executes expanded — runners stay UNMODIFIED. Summary globs
+   for knob legs are therefore snapshot-stable (e.g.
+   `build/m41-leg/summary.txt`).
 5. **Replay** — every run records per-leg replay commands under
    `<evidence>/replay/<leg>.txt`; `--replay-leg LEGID [--replay-record
    FILE]` consumes them for the byte-identical verdict diff (exit 0/1/2).
@@ -202,3 +212,37 @@ this suite (documented at M3 close, 2026-12-17):
    AUD) stay safe through the snapshot harness (fresh EV per snapshot);
    NEVER re-run a real-tree runner against a recorded evidence dir. The
    M4+ runners follow the same snapshot pattern (suite decision 2).
+
+## Suite v3 — M4 legs wired (M4-3, D6 RESOLVED)
+
+Version recorded in run manifests (`suite v3`; M3 records remain valid as
+v2-era). legs.conf is a POST-M3-EVIDENCE edit per the backlog (c)
+convention ("edit post-evidence, note it" — the M3 final-run
+snapshot-manifest preserves 03fe5e5d... as history; noted here + the M4-3
+report; docs/ records are director-owned — flagged, not edited).
+
+M4 legs (scope tags + domains per the D6 mapping):
+
+| legid | runner | domains | scope | emulator | knob |
+|---|---|---|---|---|---|
+| m4-build | tests/m4/run-m4-1.sh | infra | m4-1 | none | M41_RUN |
+| m4-examples | tests/m4/run-m4-2.sh | runtime,negative | m4-2 | beebjit+B-Em | M42_RUN |
+| m4-install | tests/m4/run-m4-3-install.sh | infra | m4-3 | none | M43_RUN |
+| m4-clean-install | tests/m4/run-m4-3-clean.sh | infra | m4-3 | beebjit | M43C_RUN |
+
+run-m4-2.sh covers examples AND neg-oversize in one runner —
+"runtime,negative" on one leg (intersection matching, brief-sanctioned).
+
+Verdict conventions (director decision 2026-12-17, B6 pattern):
+run-m4-2.sh PASSes with its UNAVAILABLE line explicit in the captured
+summary (evidence travels with the glob); suite exit semantics unchanged
+(0/1/3). UNAVAILABLE is NEVER counted as pass anywhere — the M4 CLOSE
+record (docs/, director-owned) carries the PARTIAL (map row 6). The other
+M4 runners use the run-m4-1 convention: UNAVAILABLE => PARTIAL rc 1.
+
+Repo commands (D7, M4-3): `make smoke TARGET=model-b MODE=7 OPT=-Os`
+(driver build + example run through tools/m0run.sh/beebjit; UNAVAILABLE
+if no test machine), `make test TARGET=model-b` (delegates to this suite:
+`--milestone m4-3`, evidence build/test-evidence scratch — formal close
+runs are dispatch-driven), `make install PREFIX=...` (wrapper on
+tools/install.sh, D1 offline).
