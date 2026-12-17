@@ -35,10 +35,14 @@
 # the old legs.conf sha as history). Relative env values in legs.conf
 # (evidence-dir knobs M41_RUN/M42_RUN/M43_RUN/M43C_RUN) are expanded
 # against the snapshot root at invocation time ("suite sets them to
-# snapshot paths", M4-2b Part 3 item 2 — runners stay UNMODIFIED); replay
+# snapshot paths", M4-2b Part 3 item 2 — runners stay UNMODIFIED); ONLY
+# path-like values (containing "/") expand — non-path values (e.g.
+# BEEBCC_M2_LEGACY_RUN=1) pass verbatim (WP4 attempt-1 fix). Replay
 # records keep the RELATIVE form and replay re-executes expanded against
-# the fresh snapshot. M4 close runs: full M4 scope (--milestone m4-3) +
-# the M3 --all regression into artifacts/m4/ (D6).
+# the fresh snapshot. A relative --evidence-dir is normalized to
+# repo-relative absolute (EV_PRUNE contract; WP4 attempt-1 fix). M4 close
+# runs: full M4 scope (--milestone m4-3) + the M3 --all regression into
+# artifacts/m4/ (D6).
 #
 # Usage:
 #   sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
@@ -99,7 +103,7 @@ LIST_ONLY=0
 
 usage()
 {
-    sed -n '2,84p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,88p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 # Defect fixed M3-2 (found by dev testing — §9 honest): a value-taking
@@ -141,6 +145,16 @@ while [ $# -gt 0 ]; do
             exit 2 ;;
     esac
 done
+
+# Suite v3 fix (found by WP4 attempt-1, §9 honest): a RELATIVE
+# --evidence-dir broke EV_PRUNE (the case below compares against
+# "$REPO"/*) — the suite's own evidence files then landed in the
+# contamination list (self-reference). Relative evidence dirs are
+# repo-relative by convention; normalize to absolute before any use.
+case $EVID_BASE in
+    /*) ;;
+    *)  EVID_BASE="$REPO/$EVID_BASE" ;;
+esac
 
 case $MILESTONE in
     m3-1|m3-2|m3-3|m4-1|m4-2|m4-3) ;;
@@ -492,8 +506,9 @@ if [ "$SELECTOR" = "replay" ]; then
         if [ -n "$rl_env" ]; then
             rl_kv_k=${rl_env%%=*}; rl_kv_v=${rl_env#*=}
             case $rl_kv_v in
-                /*) rl_envr=$rl_env ;;
-                *)  rl_envr="$rl_kv_k=$RSNAP/$rl_kv_v" ;;
+                /*)  rl_envr=$rl_env ;;
+                */*) rl_envr="$rl_kv_k=$RSNAP/$rl_kv_v" ;;
+                *)   rl_envr=$rl_env ;;
             esac
             ( cd "$RSNAP" && env $rl_envr timeout "$rl_tmo" sh "$RSNAP/$rl_lg_runner" ) < /dev/null > "$RCONSOLE" 2>&1
         else
@@ -690,8 +705,9 @@ run_leg()
             for kv in $lg_env; do
                 kv_k=${kv%%=*}; kv_v=${kv#*=}
                 case $kv_v in
-                    /*) lg_envrun="$lg_envrun $kv_k=$kv_v" ;;
-                    *)  lg_envrun="$lg_envrun $kv_k=$SNAP/$kv_v" ;;
+                    /*)  lg_envrun="$lg_envrun $kv_k=$kv_v" ;;
+                    */*) lg_envrun="$lg_envrun $kv_k=$SNAP/$kv_v" ;;
+                    *)   lg_envrun="$lg_envrun $kv" ;;
                 esac
             done
         fi
