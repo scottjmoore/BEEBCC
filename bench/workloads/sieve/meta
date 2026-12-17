@@ -1,0 +1,20 @@
+# bench/workloads/sieve/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+WB_NAME=SIEVE
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # §10 "existing settings" baseline for M6-2
+                             # (optimisation matrix = M6-4; -O NOT varied here)
+WB_SRC=sieve.c
+WB_ITER=1                    # UNUSED by sieve.c (runner passes -DWB_ITER
+                             # unconditionally); the input parameter is WB_N
+WB_DEFS=-DWB_N=2048          # sieve limit: flags[2048] byte array in main RAM (bss)
+WB_CKS_EXPECT=6998           # wrapping uint16 sum of the 309 primes < 2048
+                             # (hex, no prefix); oracle: expected-gen.py
+WB_CK_PREFIX=SIEVE-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-2 (honest
+                             # EST=0; measured cycles via -cycles bisection are
+                             # the surface — README §4). Disassembly counts are
+                             # an M6-4 matrix activity.
+WB_MARK_BEGIN=SIEVE-BEGIN
+WB_MARK_DONE=SIEVE-DONE

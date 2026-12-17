@@ -1,0 +1,16 @@
+# bench/workloads/mul/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+WB_NAME=MUL16
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # §10 "existing settings" baseline for M6-2
+WB_SRC=mul.c
+WB_ITER=256                  # input: 16x16 multiplies (deterministic fixture)
+WB_DEFS=                     # no extra -D params
+WB_CKS_EXPECT=CE80           # wrapping uint16 sum of the 256 products (hex,
+                             # no prefix); oracle: expected-gen.py
+WB_CK_PREFIX=MUL16-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-2 (honest
+                             # EST=0); measured cycles are the surface (README §4)
+WB_MARK_BEGIN=MUL16-BEGIN
+WB_MARK_DONE=MUL16-DONE

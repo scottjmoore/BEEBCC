@@ -1,0 +1,18 @@
+# bench/workloads/mandel/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-2 NOTE: WB_DEFS value is QUOTED (multi-word assignments must be quoted or
+# sh treats the extra words as commands — MEASURED on the first mandel run);
+# comment continuation lines must each start with '#' (MEASURED).
+WB_NAME=MANDEL
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # §10 "existing settings" baseline for M6-2
+WB_SRC=mandel.c
+WB_ITER=1                    # UNUSED by mandel.c; inputs are WB_GRID/WB_MAXIT
+WB_DEFS="-DWB_GRID=8 -DWB_MAXIT=16"   # 8x8 grid over [-2.0,1.5]^2 step 0.5 (8.8
+WB_CKS_EXPECT=0121           # fixed point); 16-iteration cap per point
+WB_CK_PREFIX=MANDEL-CK       # uint16 sum of per-point iteration counts (289
+WB_CYCLES_EST=0              # total iterations; hex, no prefix); oracle:
+WB_MARK_BEGIN=MANDEL-BEGIN   # expected-gen.py (mirrors the guest loop exactly)
+WB_MARK_DONE=MANDEL-DONE     # ESTIMATED cost NOT derived for M6-2 (honest
+                             # EST=0); measured cycles are the surface (README §4)

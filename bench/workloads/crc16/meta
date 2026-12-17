@@ -1,0 +1,19 @@
+# bench/workloads/crc16/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+WB_NAME=CRC16
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # §10 "existing settings" baseline for M6-2
+WB_SRC=crc16.c
+WB_ITER=1                    # UNUSED by crc16.c (runner passes -DWB_ITER
+                             # unconditionally); the input parameter is WB_N
+WB_DEFS=-DWB_N=1024          # buffer: 1024 bytes in main RAM (bss), explicit
+                             # startup fill pattern (see crc16.c fill())
+WB_CKS_EXPECT=6C00           # CRC-16/CCITT-FALSE of the filled buffer (hex,
+                             # no prefix); oracle: expected-gen.py (algorithm
+                             # self-checked: "123456789" -> 0x29B1)
+WB_CK_PREFIX=CRC16-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-2 (honest
+                             # EST=0); measured cycles are the surface (README §4)
+WB_MARK_BEGIN=CRC16-BEGIN
+WB_MARK_DONE=CRC16-DONE

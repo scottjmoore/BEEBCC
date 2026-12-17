@@ -113,7 +113,14 @@ bisect_marker() {
 run_workload() {   # run_workload WDIR
     wname=$(basename "$1")
     # shellcheck source=/dev/null
+    # M6-2: workload generalisation — WB_DEFS carries extra -D params (empty-safe
+    # under set -u); WB_CK_PREFIX generalises the checksum token (probe default).
+    # UNSET before sourcing: run_workload vars are global in POSIX sh — a prior
+    # workload's WB_DEFS must never leak into the next one.
+    unset WB_DEFS WB_CK_PREFIX
     . "$1/meta" || { badl "$wname: meta unreadable"; return; }
+    WB_DEFS="${WB_DEFS:-}"
+    ckp="${WB_CK_PREFIX:-PROBE-CK}"
     note "== workload: $wname (target=$WB_TARGET mode=$WB_MODE opt=$WB_OPT iter=$WB_ITER) =="
 
     rid=$(fresh_rid "m6-$wname")
@@ -134,14 +141,21 @@ run_workload() {   # run_workload WDIR
     mkdir -p "$evd/b"
     # shellcheck source=/dev/null
     if ! python3 "$DRIVER" -mtarget="$WB_TARGET" -mmode="$WB_MODE" "$WB_OPT" \
-            -DWB_ITER="$WB_ITER" "$1/$WB_SRC" -o "$evd/b/$wname.bin" \
+            -DWB_ITER="$WB_ITER" $WB_DEFS "$1/$WB_SRC" -o "$evd/b/$wname.bin" \
             > "$evd/b/build.log" 2>&1; then
         badl "$wname: build failed"; sed 's/^/   /' "$evd/b/build.log" | head -5
         return
     fi
     pass_note="$evd/b/memory-report.json"
     boot=$(printf '*FX2,1\r*FX3,5\r*RUN %s\r' "$WB_NAME")   # RS423 bootstrap (M5-5 pattern)
-    if ! python3 "$MKSSD" build -o "$evd/b/$wname.ssd" -t "BEEBCC $wname" \
+    # M6-2 FIX (MEASURED): mkssd caps the disc title at 12 chars — "BEEBCC MANDEL"
+    # is 13 -> "title exceeds 12 characters" -> packaging FAILED. Fallback: bare
+    # workload name (all <= 7 chars, DFS catalog convention). The title is catalog
+    # metadata only — never loaded into guest RAM, ZERO cycle impact (program load
+    # reads the program sectors only), so other workloads' evidence is unaffected.
+    ttl="BEEBCC $wname"
+    [ "${#ttl}" -gt 12 ] && ttl="$wname"
+    if ! python3 "$MKSSD" build -o "$evd/b/$wname.ssd" -t "$ttl" \
             --boot "$boot" "$WB_NAME:0x1900:0x1900:$evd/b/$wname.bin" \
             > "$evd/b/mkssd.log" 2>&1; then
         badl "$wname: mkssd package failed"; sed 's/^/   /' "$evd/b/mkssd.log" | head -5
@@ -191,11 +205,11 @@ print('status=' + str(d.get('checks', {}).get('status'))
 
         # checksum verdict on the final (largest-budget) run of this round
         run_bjj "$evd/runs/cks$r" "$CYCLES_HI" ""
-        if grep -q "PROBE-CK=$WB_CKS_EXPECT" "$evd/runs/cks$r/stdout.txt" 2>/dev/null; then
+        if grep -q "$ckp=$WB_CKS_EXPECT" "$evd/runs/cks$r/stdout.txt" 2>/dev/null; then
             cks_ok=$((cks_ok + 1))
         else
-            badl "$wname: checksum mismatch round $r (want PROBE-CK=$WB_CKS_EXPECT)"
-            grep -o "PROBE-CK=[0-9A-F]*" "$evd/runs/cks$r/stdout.txt" 2>/dev/null | head -1
+            badl "$wname: checksum mismatch round $r (want $ckp=$WB_CKS_EXPECT)"
+            grep -o "$ckp=[0-9A-F]*" "$evd/runs/cks$r/stdout.txt" 2>/dev/null | head -1
         fi
 
         # -test-map completion gate (README §3.2): ONE gated run per workload
@@ -264,19 +278,47 @@ print('status=' + str(d.get('checks', {}).get('status'))
         rm -f "$BEMHOME/.config/b-em/cmos"*.bin 2>/dev/null || true
         mkdir -p "$evd/runs/bem" 2>/dev/null || true   # M6-1b FIX: redirect target dir (MEASURED: missing dir aborted the B-Em attempt before exec)
         bemcmds="$evd/b/bem-cmds.txt"
-        printf '*FX2,1\r\n*FX3,5\r\n*RUN %s\r\n' "$WB_NAME" > "$bemcmds"
+        # M6-2 FIX (M6-1b root cause, MEASURED): the old line inlined the
+        # multi-line command file into ONE 'exec <content>' arg
+        # (printf 'exec %s\n' "$(cat file)") -> b-em push_exec() tried to open
+        # "*FX2,1" as a FILE -> "unable to open exec file '*FX2,1'" -> debugger
+        # hit stdin EOF -> "Treating EOF on console as 'continue'" with nothing
+        # booted -> hang rc=124. Fix, two parts:
+        # (a) pass the FILENAME to the debugger (b-em -exec <file> CLI option,
+        #     src/main.c:299/318 -> debug_start -> push_exec; same convention as
+        #     tests/launcher/run-launcher.sh:717 "exec $bcmds");
+        # (b) the file holds DEBUGGER commands (src/debugger.c helptext), not
+        #     guest commands — the guest bootstrap (*FX2,1 *FX3,5 *RUN <name>)
+        #     is in the disc !BOOT (same disc as the beebjit path, like-for-like).
+        {
+            printf '# B-Em debugger commands (src/debugger.c syntax); guest bootstrap: disc !BOOT\n'
+            printf 'breakw FEE2\n'   # stop at the program's final &FEE2 write (AFTER the checksum emit)
+            printf 'c\n'
+            printf 'q\n'
+        } > "$bemcmds"
         T0=$(date +%s%N)
-        ( cd "$BEM_ROOT" && timeout "$TMO" sh -c \
-            "printf 'exec %s\n' \"\$(cat '$bemcmds')\" | env HOME='$BEMHOME' XDG_CONFIG_HOME='$BEMHOME/.config' DISPLAY=:1 '$BEM_ROOT/b-em' -m3 -autoboot -disc '$DISC' -debug -sp9" \
-          ) > "$evd/runs/bem/stdout.txt" 2> "$evd/runs/bem/stderr.txt"
+        ( cd "$BEM_ROOT" && timeout "$TMO" env HOME="$BEMHOME" XDG_CONFIG_HOME="$BEMHOME/.config" DISPLAY=:1 \
+            "$BEM_ROOT/b-em" -m3 -autoboot -disc "$DISC" -debug -sp9 -exec "$bemcmds" \
+          ) > "$evd/runs/bem/stdout.txt" 2> "$evd/runs/bem/stderr.txt" < /dev/null
         bemrc=$?
         T1=$(date +%s%N)
+        # M6-2 MEASURED verdict logic: b-em headless has NO serial-capture
+        # surface (sysacia_tx_hook -> sysacia_fp, opened ONLY by the GUI file
+        # dialog, src/sysacia.c + src/main.c helptext) — guest tokens can never
+        # appear in headless stdout. Execution IS verifiable: the program's
+        # final &FEE2 write fires the breakw (stdout shows "break on write to
+        # FEE2"). So: rc!=0 = did not complete (PARTIAL); rc=0 + token = PASS;
+        # rc=0 + breakpoint evidence = executed-to-endpoint, checksum/cycles
+        # surfaces UNAVAILABLE (PARTIAL — never a silent pass, never a FAIL of
+        # the workload itself; the checksum verdict comes from beebjit).
         if [ "$bemrc" != "0" ]; then
             part "$wname: B-Em run rc=$bemrc (wall $(( (T1-T0)/1000000 ))ms) — secondary adapter did not complete; recorded"
-        elif grep -q "PROBE-CK=$WB_CKS_EXPECT" "$evd/runs/bem/stdout.txt" 2>/dev/null; then
-            note "   B-Em: probe EXECUTED, checksum OK (rc=0)"
+        elif grep -q "$ckp=$WB_CKS_EXPECT" "$evd/runs/bem/stdout.txt" 2>/dev/null; then
+            note "   B-Em: EXECUTED, checksum OK (rc=0)"
+        elif grep -q "break on write to FEE2" "$evd/runs/bem/stdout.txt" 2>/dev/null; then
+            part "$wname: B-Em EXECUTED to end point (rc=0, &FEE2 write breakpoint fired) but headless checksum capture UNAVAILABLE (sysacia tx -> NULL fp; src/sysacia.c) — checksum verdict carried by beebjit; recorded, not a silent pass"
         else
-            badl "$wname: B-Em ran but checksum/DONE token missing (rc=0)"
+            badl "$wname: B-Em ran (rc=0) but no execution evidence (no &FEE2 breakpoint, no checksum token) — secondary adapter outcome UNVERIFIED; recorded"
         fi
         # cycle surface: no established headless cycle-stat surface in-repo — record honestly
         if grep -qi "cycles" "$evd/runs/bem/stdout.txt" 2>/dev/null; then

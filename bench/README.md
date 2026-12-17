@@ -25,10 +25,12 @@ Each workload directory carries a `meta` file (shell-sourced key=value):
 | `WB_NAME` | DFS file name (≤7 uppercase) | `PROBE` |
 | `WB_TARGET` | beebcc target | `model-b` |
 | `WB_MODE` | display mode (like-for-like across variants) | `7` |
-| `WB_OPT` | optimisation flag (recorded; `-O0` baseline for M6-1) | `-O0` |
+| `WB_OPT` | optimisation flag (recorded; `-O0` baseline for M6-1, `-O2` for M6-2 arithmetic group) | `-O0` |
 | `WB_SRC` | C source (relative to workload dir) | `probe.c` |
 | `WB_ITER` | workload iteration count (input parameter) | `100` |
+| `WB_DEFS` | extra `-D` compiler params (space-separated, unquoted expansion by the runner; M6-2) | — |
 | `WB_CKS_EXPECT` | expected output checksum (correctness verdict) | `0x1356` |
+| `WB_CK_PREFIX` | checksum token prefix emitted by the program (M6-2; default `PROBE-CK`) | `PROBE-CK` |
 | `WB_CYCLES_EST` | ESTIMATED instruction-cycle cost of the measured window (from the linked disassembly: instruction count × cycle weights). D3: estimated costs are REPORTED SEPARATELY from measured cycles — never mixed. | see meta |
 | `WB_MARK_BEGIN` / `WB_MARK_DONE` | timing-boundary markers emitted by the program | `PROBE-BEGIN` / `PROBE-DONE` |
 
@@ -122,13 +124,33 @@ validation carries the load. Do NOT bump beebjit (pinned) — record upstream.
 Tree: `/home/scottmoore/Workspace/github/stardot/b-em` (isolated HOME via
 `BEEBCC_BEM_HOME`, default `/tmp/opencode/bem-home`; launcher conventions
 from `tests/launcher/run-launcher.sh:698-717`: `-m3 -autoboot -disc ...
--debug -sp9`, piped `exec` commands, fresh CMOS). Binary + isolated home +
-DFS ROM must exist or the adapter records UNAVAILABLE (not a pass).
+-debug -sp9`, fresh CMOS). Binary + isolated home + DFS ROM must exist or
+the adapter records UNAVAILABLE (not a pass).
+
+**M6-2 stdin fix (MEASURED, root cause M6-1b)**: the old line inlined the
+multi-line command file into a single `exec <content>` arg → b-em
+`push_exec()` tried to open `*FX2,1` as a FILE → "unable to open exec file"
+→ stdin EOF → 'continue' with nothing booted → hang rc=124. Fix: pass the
+FILENAME to the debugger (`-exec <file>` CLI option, `src/main.c:299/318`
+→ `debug_start` → `push_exec`; same convention as run-launcher.sh:717), and
+the file holds DEBUGGER commands (`src/debugger.c` helptext), not guest
+commands — the guest bootstrap lives in the disc `!BOOT` (same disc as the
+beebjit path). Stop point: `breakw FEE2` (the program's final &FEE2 write,
+AFTER the checksum emit) then `q` → clean rc=0. VERIFIED on the probe:
+breakpoint fired at the `STX FEE2` (value A5); run exited rc=0.
+
+**Headless serial capture: UNAVAILABLE (MEASURED)** — b-em's ACIA TX hook
+writes to `sysacia_fp`, which is opened ONLY by the GUI file dialog
+(`src/sysacia.c:21-24,49`; `src/main.c` helptext has no serial-recording
+option). Guest tokens therefore can never appear in headless stdout. The
+runner records B-Em as: rc≠0 = did not complete (PARTIAL); rc=0 + &FEE2
+breakpoint evidence = EXECUTED to end point, checksum verdict carried by
+beebjit (PARTIAL row — never a silent pass, never a workload FAIL).
+
 **Cycle reporting**: no established headless cycle-stat surface is confirmed
-in-repo (docs/hardware/bem-headless.md covers breakpoint cycles only) — the
-M6-1 runner runs B-Em for probe EXECUTION + checksum and records the cycle
-surface honestly (UNAVAILABLE unless output provably contains cycle stats).
-Never a silent pass.
+in-repo (docs/hardware/bem-headless.md covers breakpoint cycles only) —
+UNAVAILABLE unless output provably contains cycle stats. Never a silent
+pass; NO B-Em cycle numbers are reported for M6-2.
 
 ## 4. Cycle measurement method (measured machine cycles)
 

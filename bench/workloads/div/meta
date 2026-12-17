@@ -1,0 +1,16 @@
+# bench/workloads/div/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+WB_NAME=DIV16
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # §10 "existing settings" baseline for M6-2
+WB_SRC=div.c
+WB_ITER=200                  # input: 200 divides, each producing (q, r)
+WB_DEFS=                     # no extra -D params
+WB_CKS_EXPECT=5807           # wrapping uint16 sum of q+r over 200 iterations
+                             # (hex, no prefix); oracle: expected-gen.py
+WB_CK_PREFIX=DIV16-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-2 (honest
+                             # EST=0); measured cycles are the surface (README §4)
+WB_MARK_BEGIN=DIV16-BEGIN
+WB_MARK_DONE=DIV16-DONE
