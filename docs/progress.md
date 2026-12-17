@@ -2614,3 +2614,65 @@ clone (§12 determinism)**.
   permissions; doubles as the performance A/B). Brief finalized with
   final-run paths: /tmp/opencode/beebcc-check/qa9-brief.md. Dispatching
   immediately after this commit.
+
+---
+
+## 2026-12-17 — M3 CLOSED (QA#9 PASS → close record) + multi-agent performance A/B final
+
+- QA#9 (M3 close audit, qa agent — FIRST Basalt-routed dispatch; routing
+  verified at session level: providerID=basalt/modelID=qwen4-35b-a3b in
+  the session DB, not assumed): report /tmp/opencode/beebcc-check/
+  qa9-report.txt (18,780 B) — 4/4 checks PASS (A final-run integrity /
+  B five §8:197/§8:204 exit-evidence mappings / C §9 discipline /
+  D acceptance-map cross-check), ZERO [P] findings, 4 INFO observations,
+  recommendation **CLOSE**.
+- Director verification of QA#9 (independent, on disk): qa9-dev evidence
+  present (3 fresh replay demo dirs — host-oracles ×2 + m1-neg, all
+  verdict-diff 0 B class PASS; nowow-recomputed.txt 228 KB = the full
+  1551-file re-hash; stdout captures); legs.conf sha 03fe5e5d...
+  re-verified; RUNTIME2 triple re-hashed at M3-3 processing (all match);
+  tree clean (0 dirty paths); git diff 47d3406..ca632a0 scope claim
+  confirmed (docs/AGENTS/.opencode/tests-README only — no runner/test/
+  tool/target changes, so the cross-HEAD byte-identical replays are
+  consistent).
+- §9-honest observation ON THE QA REPORT ITSELF: QA#9 self-reported wall
+  "~20 min"; the session DB records 259 s (4.3 min: 10:23:02 → 10:27:21)
+  and QA's own demo-dir stamps (10:24:35/10:26:03) + report mtime
+  (10:27:18) corroborate the DB. Substance unaffected (every substantive
+  claim verified above) — the duration estimate was simply wrong.
+  Recorded, not masked; §9 discipline applies to audits too.
+- M3 CLOSE RECORD: acceptance-map rows 1-9 → CLOSED (QA#9 PASS at
+  ca632a0), row 10 → DONE; m3-plan gains the CLOSED header + durable
+  M3-surfaced backlog items (a)-(e); exit state = suite VERDICT PARTIAL
+  exit 3 (15 PASS + 2 PARTIAL recorded, not passes: m2-files discrepancy
+  per ADR 0003 + exitbrk P5-(a) injection UNAVAILABLE on beebjit 0.9.8);
+  NO freeze ADR (M3 is not an ABI gate). The M2→M3 arc is complete:
+  M0 bootstrap → M1 core → M2 bindings/ABI (frozen) → M3 correctness
+  (consolidated, 17-leg suite as the per-milestone subset runner).
+- PERFORMANCE A/B FINAL (owner's multi-agent-configuration test):
+  QA#8 (Strata, 12-17 04:53) 1,651 s wall / 25,018 out / 15.2
+  out-tok-per-wall-s / 98.2% cache hit  vs  QA#9 (Basalt, 12-17 10:23)
+  259 s / 14,546 out / 56.1 / 97.2% — **6.4× wall-time ratio, 3.7×
+  tok/s ratio, same audit class**. Confounds recorded honestly: QA#9's
+  brief was more prescriptive (10-item handoff index + director-verified
+  paths) and the evidence bases differed (M2 vs M3 close). The
+  engine-level evidence points the same way: aggregate 28.2 vs 7.5
+  out-tok/wall-s (Basalt n=5 vs Strata n=39) and the matched
+  file-bindings phase-1 pair (Strata interrupted → Basalt completed).
+  GPU sampler, QA#9 window (2 s cadence): 2070 avg **0%** util (Strata
+  cold — role separation real: the heavy audit consumed ZERO 2070
+  capacity) / 5060 Ti avg **93%** (≥50% in 94% of window). Sampler era
+  closed (CSVs in artifacts/perf/ — gitignored).
+- VERDICT on the new configuration: the routing (heavy→Basalt ≤2
+  protected slots, light→Strata single, internal tasks→Strata)
+  delivers the intended effect — milestone velocity on the fast engine,
+  the 2070 preserved for mechanical work, no slot contention or stalls
+  observed in the first live window. Residual risk kept on record:
+  director + 2 Basalt workers = 3 consumers on 2 slots (mitigated by
+  concise-director turns, not eliminated).
+- Next work package: M4 · Model B preview (PLAN §8:198 — installable
+  Linux SDK, DFS packaging, memory reports; acceptance: clean install
+  builds + runs a MODE 7 file utility and a MODE 2 sprite demo; an
+  oversized build fails clearly). M4 plan skeleton next; first M4 leg
+  needs the legs.conf scope-tag + --milestone vocabulary extension
+  (m3-plan backlog item (e)).

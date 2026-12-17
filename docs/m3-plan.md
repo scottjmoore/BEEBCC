@@ -1,4 +1,14 @@
-# M3 plan — "Correctness" (director skeleton, 2026-12-17)
+# M3 plan — "Correctness" (CLOSED 2026-12-17 — QA#9 PASS, recommendation CLOSE)
+
+**M3 CLOSED 2026-12-17**: final --all run m3-suite-20261217-094017 =
+17 legs, 15 PASS + 2 PARTIAL (m2-files discrepancy recorded verbatim;
+exitbrk P5-(a) injection UNAVAILABLE — measured ceiling) → suite
+VERDICT PARTIAL "recorded, not passes" exit 3 = the honest exit state.
+QA#9 audit: 4/4 checks PASS, 0 [P] findings, 4 INFO observations
+(progress.md close record). No freeze ADR (M3 is not an ABI gate).
+Exit evidence: artifacts/m3/m3-exit-evidence-summary-20261217-101542.txt
+(five §8:197/§8:204 mappings). M3+ backlog: deferral ledger below +
+M3-surfaced items (a)-(e).
 
 Contract: PLAN.md §8:197 (M3 · Correctness — "Automated language, ABI,
 runtime and negative tests") + §8:204 ("M3 consolidates tests written
@@ -62,6 +72,25 @@ recording + integrity checks landed) and M3-2 (check mode).)
 - bem-meta rom_sha256 normalization; gap-reason label determinism
   (QA#8 F5/F9 nuances).
 - (Page-one stack budget: **M6** per the M2 triage — not M3.)
+
+### M3-surfaced items (durable record, 2026-12-17 — from M3-3 report Part 4)
+
+(a) FILEV &212 attribution (DFS vs MOS generic) — m2-files5c measured
+    it (PASS in the final run); the NAUG:11680 blanket claim remains
+    adjudicated-against-by-measurement (ADR 0003).
+(b) Injection-capable emulator need — exitbrk P5-(a) stays PARTIAL
+    until one exists; candidate route: B-Em debugger-based injection
+    (M0/M1 paste/debugger flows prove B-Em automation works; NOT
+    evaluated — candidate, not a claim). Do NOT re-dispatch M3 for it.
+(c) legs.conf wall-estimate refinement (informational; final-run
+    actuals recorded in tests/m3/README.md + the M3-3 report; any
+    refinement keeps the manifest-hash story intact — edit
+    post-evidence, note it).
+(d) Replay-record `leg:` field hardening (optional; v2 writer; the
+    header-comment fallback is proven in practice).
+(e) --milestone validation vocabulary extension for M4 scope tags
+    (the parser is suffix-generic; the whitelist is the bound;
+    recorded in tests/m3/README.md M4+ section).
 
 ## Design decisions (RESOLVED 2026-12-17, director — at M3-1 dispatch)
 
