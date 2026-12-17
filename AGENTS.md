@@ -72,6 +72,15 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    `git config core.hooksPath tools/githooks`); keep such material outside
    version control entirely. Generated files stay out of source directories
    (`build/`, `artifacts/` are ignored).
+6. **README currency before push (owner directive 2026-12-17).** The root
+   README.md is the project front door: before EVERY `git push`, the
+   director verifies it reflects current reality — status line (which
+   milestones are closed/in progress), install/setup steps (bootstrap,
+   emulator + ROM prerequisites, doctor/install), toolchain usage (driver
+   flags, make targets, suite/bench entry points, emulator invocations),
+   and the repo map. Any change to user-facing surface (driver flags,
+   tools, targets, build steps, milestone state) updates README.md in the
+   same work package; a push that leaves the README stale is a mistake.
 
 ## Throughput & concurrency rules (owner policy, 2026-12-17)
 
@@ -164,6 +173,8 @@ Hard constraints on parallel work:
 
 ## Records
 
+- `README.md` — project front door (status, install, toolchain usage);
+  kept current before every push (hard rule 6).
 - `docs/progress.md` — running milestone log (start here).
 - `docs/decisions/` — decisions and rejected alternatives (0000 = this framework).
 - `docs/hardware/` — ROM references and unresolved discrepancies.
