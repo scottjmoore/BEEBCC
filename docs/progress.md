@@ -2559,3 +2559,58 @@ clone (§12 determinism)**.
 - The running M3-3 session is unaffected (its model was pinned at dispatch);
   future implementer/qa dispatches route to Basalt automatically via the .md
   model field.
+
+---
+
+## 2026-12-17 — M3-3 processed: final evidence run DONE (exit state reached); QA#9 staged; performance measurement built
+
+- Report verified in full (23,386 B; P1/P2/P3 COMPLETE — no partial
+  boundaries). Director spot-verification (independent, all matched):
+  suite summary 17 legs = 15 PASS / 0 FAIL / 2 PARTIAL / 0 MISSING +
+  parse guard "manifest-parse: complete (17 of 17 legs)" + VERDICT
+  PARTIAL "recorded, not passes" + SUITE-DONE exit 3; both PARTIAL
+  verdict files carry the claimed note:/verbatim lines; 3 replay demos
+  verdict-diff 0 B + recorded==replayed (cmp-verified); RUNTIME2 triple
+  hashes match claims byte-exactly (75e3ed16/764adad5/ac75687a);
+  1caf8e3 = tests/m3/README.md only (+45/-1); 17 verdict files on disk.
+- FINAL RUN (artifacts/m3/m3-suite-20261217-094017, HEAD 47d3406,
+  selection all, window 09:40:17→10:08:08 UTC = 27m51s; legs sum
+  1661.3s, every leg within manifest estimate): EXACT expected state —
+  zero deviation, no root-causing needed. The 04f72ff discrepancy
+  treatment behaved as designed in a full --all run for the first time
+  (M3-2 had proven it only via focused re-run). Integrity
+  CLEAN/INTACT(1551 Δ0)/CLEAN; contamination 0.
+- Exit-evidence summary landed (artifacts/m3/m3-exit-evidence-summary-
+  20261217-101542.txt, 8,795 B): the five §8:197/§8:204 mappings all
+  trace to FINAL-run records or committed paths; dev evidence stays
+  /tmp-quoted. M4+ usage doc committed (1caf8e3).
+- Replay demos FROM the final run's records: m1-manifest/m2-stack/
+  m2-agg all byte-identical exit 0 (verdict-diff 0 B; cross-HEAD
+  determinism demo — replay HEAD e6e55ed, head-match 0 recorded not
+  gating per suite design).
+- Records: m3-plan M3-3 → DONE; acceptance-map rows 1-9 → EVIDENCED
+  (pending QA#9), row 10 = QA#9. M3 close sequence now: QA#9 → M3
+  close record (acceptance-map + progress; NO freeze ADR — M3 is not
+  an ABI gate). M3+ backlog: 11 items recorded (report Part 4).
+- Commits pushed with this record: 1caf8e3 (M3-3 README/M4+ doc) +
+  processing record.
+- PERFORMANCE MEASUREMENT (owner directive 2026-12-17 — the multi-agent
+  configuration is itself a performance test): director harness built
+  (/tmp/opencode/beebcc-check/perf-analyze.py + perf-sampler.sh;
+  outputs artifacts/perf/ — gitignored). Baseline extracted from
+  OpenCode session_v2 DB (read-only): 44 BEEBCC sub-agent sessions with
+  tokens/cache/wall. Engine aggregates: Basalt n=5 = 28.2 out-tok/wall-s
+  vs Strata n=39 = 7.5 (task-mix confound recorded; task-matched pairs:
+  file-bindings phase-1 Strata-interrupted→Basalt-completed 12-16;
+  QA#8 Strata 1651s/25,018-out vs QA#9 Basalt = the live A/B). GPU
+  sampler live (window from 10:17 UTC: 2070 avg 83% util — Strata
+  inference hot; 5060 Ti resident 15.5 GB, util spikes per director
+  turn). M3-3 final session numbers: 43.5 min wall / 19,277 out /
+  94.4% cache hit (shell-heavy suite run — token-low by design; the
+  driver script carried the wall). QA#9 = first live new-routing
+  (Basalt-backed) dispatch; sampler CSV segments by timestamp at the
+  dispatch moment.
+- Staged: QA#9 (qa agent — Basalt-routed per the e6e55ed policy; read-only
+  permissions; doubles as the performance A/B). Brief finalized with
+  final-run paths: /tmp/opencode/beebcc-check/qa9-brief.md. Dispatching
+  immediately after this commit.
