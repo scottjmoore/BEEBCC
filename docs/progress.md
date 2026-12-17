@@ -3928,3 +3928,14 @@ clone (§12 determinism)**.
   end runner run; (3) B-Em secondary verify-or-record-UNAVAILABLE;
   (4) report sections 1-7 fill. Map row 1 stays OPEN until M6-1b
   report lands (director fills from report).
+- M6-1b COMPLETE (report /tmp/opencode/beebcc-check/m6-1-report.txt,
+  177 lines, director-verified; committed 0aed7bb): WB_CYCLES_EST=24756
+  (ESTIMATED, loop region, disassembly v2; buggy v1 25257 preserved);
+  noise floor spread 0 (window 44001 = C(done) 1843999 - C(begin)
+  1799998, ±1-exact markers, 5/5 CK); runner 4-bug fixes (wall-ms
+  propagation, gate rc masking, bem dir, memory filter); B-Em PARTIAL
+  (stdin bug line 270 + cycles surface UNAVAILABLE — no numbers
+  fabricated); 5% threshold pre-calibrated (floor 0). Measured-vs-est
+  delta 19245 -> ~1.7K cyc/OSWRCH on beebjit UART model (labelled
+  inference). Map row 1 -> PARTIAL (B-Em + gate reasons recorded).
+  M6-2 (arithmetic workloads + B-Em stdin fix) dispatched.

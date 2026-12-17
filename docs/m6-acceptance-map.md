@@ -8,7 +8,7 @@ benchmark; correctness suite passes after every change.
 
 | # | Deliverable | Evidence (fill per dispatch) | Status |
 |---|---|---|---|
-| 1 | bench/ harness: repeatable measurement protocol (inputs/checksum/alignment/timing boundaries/interrupt policy/emulator settings), cycle adapters (beebjit setarch -R + trio + -test-map; B-Em secondary), noise floor measured, report format | M6-1 records | OPEN |
+| 1 | bench/ harness: repeatable measurement protocol (inputs/checksum/alignment/timing boundaries/interrupt policy/emulator settings), cycle adapters (beebjit setarch -R + trio + -test-map; B-Em secondary), noise floor measured, report format | M6-1/M6-1b (0aed7bb): protocol DONE (bench/README.md, D3 fields complete); runner DONE (4 bugs fixed; bisection ±1-exact markers); probe DONE (CK=1356 5/5); beebjit adapter DONE (setarch -R + trio + -no-log-stdout MANDATORY; window 44001 spread 0); B-Em adapter PARTIAL (stdin-arg bug line 270 fixable; cycles surface UNAVAILABLE — no headless surface, NO numbers fabricated); -test-map gate UNAVAILABLE (beebjit &FEE2 exit segfault rc=139 discrepancy D1 — markers carry); noise floor 0 -> 5% threshold pre-calibrated (D5); report 177 lines (/tmp/opencode/beebcc-check/m6-1-report.txt). | PARTIAL (B-Em secondary + gate UNAVAILABLE, reasons recorded) |
 | 2 | Arithmetic workloads: sieve, CRC16, multiply, divide, fixed-point Mandelbrot — cycles per result + code/helper bytes | M6-2 records | OPEN |
 | 3 | Data movement: copy, fill, pointer traversal, sort — cycles per byte + alignment sensitivity + stack peak | M6-2 records | OPEN |
 | 4 | Graphics: MODE 2 sprite (sprite-demo control), MODE 4 tile, line drawing, MODE 7 scroll (fileutil control) — cycles per frame + screen checksum + footprint | M6-3 records | OPEN |
