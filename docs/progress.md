@@ -3505,3 +3505,26 @@ clone (§12 determinism)**.
   tools/mkadfs.py + tests/m5/run-m5-4b.sh — disjoint from M5-2's
   lib-sideways/run-m5-2.sh/sideways/). M5-2 (sideways) still running.
   Basalt = M5-2 + M5-4b = 2 (ceiling).
+
+---
+
+## 2026-12-17 — M5-4b COMPLETE: driver ADFS-default packaging WIRED (D10); map row 2 CLOSED
+
+- M5-4b (Basalt) COMPLETE: run-m5-4b.sh PASS exit 0 (15/15). Director-
+  verified: report 9,513 B; RUNNER VERDICT PASS (master128 packaging
+  defaults to ADFS .adl L 655,360 B via tools/mkadfs.py + gw companion;
+  -mfs=adfs|dfs canonical no collision; DFS explicit-only; model-b
+  unchanged); M5-1 regression PASS exit 0 (22/22 incl emulator legs);
+  driver/beebcc.py confirms default-disc=ADFS (D10 owner directive).
+- Files: driver/beebcc.py (modified) + tests/m5/run-m5-4b.sh (new) only
+  (M5-2 in-flight lib-sideways/run-m5-2.sh/sideways/ untouched).
+- ONE-COMMAND pipeline now produces owner-testable ADFS image (D10 +
+  owner hardware-test close gate): beebcc -mtarget=master128 ... -> .adl
+  (L 655,360 B) + gw acorn.adfs.640 companion. HARDWARE-TEST.md
+  (tests/m5/adfs/) cross-referenced.
+- Acceptance map: row 2 CLOSED (CLI + ADFS-default packaging). Map now
+  5/11 CLOSED (1,2,3,7,8), 1 PARTIAL (9 — builder+B-Em+driver done;
+  owner hardware test = close gate), 5 OPEN (4,5,6,10,11).
+- Basalt slot freed but M5-5 (demo+suite) BLOCKED on M5-2 (sideways
+  still running — m5-sideways leg needs run-m5-2.sh). Director drafting
+  M5-5 brief while M5-2 runs; M5-5 fires when M5-2 lands.

@@ -12,9 +12,20 @@ D2 MUST surface:
     ceiling table; default 7 = the manifest's first configuration),
     -mshadow (Master 128 shadow-screen API selection — D2; requires
     -mtarget=master128; the LYNNE API itself is M5-3),
+    -mfs=adfs|dfs (M5-4b D2 decision: filing-system selection for disc
+    output; no collision with the M4 reserved flags or -mshadow/-mcpu
+    rejection),
     -O0/-O2/-Os (and any other -O*) passthrough with NO implicit default
     optimisation (no -O flag -> nothing passed; the default choice is the
-    M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.bin.
+    M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.adl | FILE.bin.
+  - Disc packaging defaults (D10 owner standing directive, M5-4b):
+    master128's DEFAULT disc artifact is the ADFS .adl (L format,
+    655,360 B, via tools/mkadfs.py); DFS .ssd only on explicit request
+    (-o FILE.ssd extension, or -mfs=dfs). model-b stays DFS (.ssd) —
+    its manifest filing_system=dfs; .adl there is rejected. Resolution
+    rule: -mfs=... selects explicitly and the extension must agree;
+    without -mfs the extension names the disc kind and the target
+    manifest declares the default filing system.
   - CPU derived from the target (§2:39): model-b -> nmos-6502,
     master128 -> 65c12 NMOS subset (explicit list in the manifest);
     incompatible CPU overrides are REJECTED with an explanation — no
@@ -49,7 +60,8 @@ files, other targets.
 
 Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
-        beebcc -mtarget=master128 -mmode=2 -mshadow -O2 demo.c -o demo.ssd
+        beebcc -mtarget=master128 -mmode=2 -mshadow -O2 demo.c -o demo.adl
+        beebcc -mtarget=master128 -mmode=7 -O0 demo.c -mfs=dfs -o demo.ssd
 """
 
 import json
@@ -123,6 +135,7 @@ def parse_args(argv):
     mode = None
     out = None
     shadow = False          # -mshadow (M5-1 D2: shadow-screen API selection)
+    fs = None               # -mfs=adfs|dfs (M5-4b D2: filing-system selection)
     compile_only = False    # -S / -c present
     i = 0
     n = len(argv)
@@ -131,9 +144,9 @@ def parse_args(argv):
         if a == "--help":
             print(__doc__.strip().split("\n")[0])
             print("usage: beebcc -mtarget=model-b|master128 [-mmode=N] [-mshadow] "
-                  "[-O...] inputs... -o FILE.ssd|FILE.bin")
+                  "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
-                  "docs/m5-plan.md D2).")
+                  "docs/m5-plan.md D2/D10).")
             sys.exit(0)
         elif a.startswith("-mtarget="):
             if target is not None:
@@ -151,6 +164,21 @@ def parse_args(argv):
             if shadow:
                 die("duplicate -mshadow (one canonical spelling per option, §2:39)")
             shadow = True
+        elif a == "-mfs" or a.startswith("-mfs="):
+            # M5-4b D2: filing-system selection (canonical spelling
+            # -mfs=adfs|dfs). No collision: distinct from -mtarget/-mmode/
+            # -mshadow/-o/-mcpu-rejection (checked) and the -Wl,-map
+            # reservation; consumed here, never forwarded to clang.
+            if fs is not None:
+                die("duplicate -mfs (one canonical spelling per option, §2:39)")
+            if a == "-mfs":
+                die("-mfs requires the canonical spelling -mfs=adfs|dfs "
+                    "(D10: master128 disc output defaults to ADFS)")
+            v = a.split("=", 1)[1]
+            if v not in ("adfs", "dfs"):
+                die(f"-mfs={v!r} invalid: the filing system must be 'adfs' "
+                    f"or 'dfs' (D2/D10)")
+            fs = v
         elif a == "-o":
             i += 1
             if i >= n:
@@ -207,17 +235,18 @@ def parse_args(argv):
     if out is None:
         die("-o FILE is required (beebcc never guesses an output name)")
     ext = os.path.splitext(out)[1].lower()
-    if not compile_only and ext not in (".ssd", ".bin"):
+    if not compile_only and ext not in (".ssd", ".adl", ".bin"):
         die(f"output extension {ext!r} is not supported: beebcc links to a "
-            f"DFS disc image (.ssd, via tools/mkssd.py) or a raw image "
-            f".bin (PLAN §3:60); anything else would be a guess (§3:65). "
-            f"Compile-only (-S/-c) accepts any explicit -o")
+            f"DFS disc image (.ssd, via tools/mkssd.py), an ADFS disc image "
+            f".adl (master128 default, D10, via tools/mkadfs.py) or a raw "
+            f"image .bin (PLAN §3:60); anything else would be a guess "
+            f"(§3:65). Compile-only (-S/-c) accepts any explicit -o")
     if compile_only and "-fno-lto" not in opts:
         # Platform configs enable -flto by default (toolchain/pins.md):
         # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
         # assembly/object inspection.
         opts.append("-fno-lto")
-    return opts, inputs, target, mode, out, shadow, compile_only, ext
+    return opts, inputs, target, mode, out, shadow, fs, compile_only, ext
 
 
 def remove_previous(paths):
@@ -254,9 +283,25 @@ def dfs_name(stem):
     return name
 
 
-def write_disk_meta(path, title, cycle, opt, boot, entries):
-    """Disk metadata artifact (§3:65): what the DFS now contains.
-    Deterministic (no volatile fields)."""
+def adfs_name(stem):
+    """ADFS catalogue name from the output stem: uppercase, 10 chars max
+    (mkadfs.py MAX_NAME; ADFS names are ASCII 0x21-0x7E). Mirrors
+    dfs_name (7-char DFS limit); truncation is recorded, non-ASCII -> error."""
+    name = stem.upper()[:10]
+    try:
+        name.encode("ascii")
+    except UnicodeEncodeError:
+        die(f"output stem {stem!r} cannot form an ADFS file name (ASCII only)")
+    if name != stem.upper():
+        print(f"beebcc: note: ADFS name truncated to {name!r} "
+              f"(10-char catalogue limit)")
+    return name
+
+
+def write_disk_meta(path, title, cycle, opt, boot, entries, fmt=None):
+    """Disk metadata artifact (§3:65): what the disc now contains.
+    Deterministic (no volatile fields). fmt: disc format key (ADFS 'L';
+    absent for DFS — additive, the DFS meta shape is untouched)."""
     meta = {
         "title": title,
         "cycle": cycle,
@@ -264,6 +309,8 @@ def write_disk_meta(path, title, cycle, opt, boot, entries):
         "boot_chain": boot,
         "files": entries,
     }
+    if fmt is not None:
+        meta["format"] = fmt
     with open(path, "w", encoding="ascii") as fh:
         json.dump(meta, fh, indent=2)
         fh.write("\n")
@@ -274,7 +321,8 @@ def main():
     if not argv:
         print(__doc__.strip())
         sys.exit(2)
-    opts, inputs, target, mode, out, shadow, compile_only, ext = parse_args(argv)
+    opts, inputs, target, mode, out, shadow, fs, compile_only, ext = \
+        parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -285,6 +333,7 @@ def main():
     lib_include = os.path.join(ROOT, "lib", "include")
     report_tool = os.path.join(ROOT, "tools", "memory-report.py")
     mkssd = os.path.join(ROOT, "tools", "mkssd.py")
+    mkadfs = os.path.join(ROOT, "tools", "mkadfs.py")
 
     if not os.path.isfile(cc):
         die(f"pinned clang not found at {os.path.relpath(cc, ROOT)} — run "
@@ -294,17 +343,53 @@ def main():
         die(f"target manifest missing: {manifest_rel}")
 
     # Manifest-governed geometry (§2:28): the link base comes from the
-    # target manifest, never hardcoded here.
+    # target manifest, never hardcoded here. filing_system likewise (D2:
+    # master128 = adfs per D10, model-b = dfs — the manifest declares).
     load_base = None
+    manifest_fs = None
     with open(manifest, "r", encoding="utf-8") as fh:
         for line in fh:
             mo = re.match(r"^load\.base\s*=\s*(0x[0-9a-fA-F]+)", line)
             if mo:
                 load_base = int(mo.group(1), 16)
-                break
-    if load_base is None:
-        die(f"{manifest_rel}: no load.base key — the manifest governs the "
-            f"link geometry (§2:28)")
+            mf = re.match(r"^filing_system\s*=\s*(\S+)", line)
+            if mf:
+                manifest_fs = mf.group(1)
+        if load_base is None:
+            die(f"{manifest_rel}: no load.base key — the manifest governs "
+                f"the link geometry (§2:28)")
+
+    # ---- filing-system resolution (M5-4b D2 decision; D10 owner standing
+    # directive: master128 disc output DEFAULTS to ADFS, DFS only on
+    # explicit request). Rule: -mfs=... selects explicitly and the output
+    # extension must agree; without -mfs the extension names the disc kind
+    # (.adl -> adfs, .ssd -> dfs) and the target manifest declares the
+    # default filing system. .bin is the raw link image (no disc).
+    DISC_EXT = {".ssd": "dfs", ".adl": "adfs"}
+    if ext == ".bin":
+        if fs is not None:
+            die("-mfs selects a disc filing system; .bin is the raw link "
+                "image (no disc)")
+    else:
+        if fs is not None:
+            if DISC_EXT[ext] != fs:
+                die(f"-mfs={fs} contradicts the output extension {ext!r}: "
+                    f"-mfs=adfs packages an ADFS disc (.adl, D10); -mfs=dfs "
+                    f"packages a DFS disc (.ssd) — one filing system per "
+                    f"build, no guessing (§3:65)")
+        else:
+            fs = DISC_EXT[ext]
+            if target == "master128" and ext == ".ssd":
+                print("beebcc: note: master128 disc output defaults to "
+                      "ADFS (.adl, D10); -o FILE.ssd = explicit DFS request")
+        # ADFS requires a target whose manifest declares it (manifest-
+        # governed, §2:28): model-b manifest filing_system=dfs -> rejected;
+        # master128 manifest filing_system=adfs (D10 default; DFS remains
+        # selectable per D1 — only the adfs side is capability-checked).
+        if fs == "adfs" and manifest_fs != "adfs":
+            die(f"{target} cannot package ADFS: its manifest declares "
+                f"filing_system={manifest_fs}; ADFS disc output is the "
+                f"Master 128 default (D10) — use -mtarget=master128")
 
     outdir = os.path.abspath(os.path.dirname(out)) or "."
     os.makedirs(outdir, exist_ok=True)
@@ -335,12 +420,22 @@ def main():
     stage_report = os.path.join(stage, "memory-report.json")
     stage_meta = os.path.join(stage, f"{stem}.meta.json")
     stage_ssd = os.path.join(stage, f"{stem}.ssd")
+    stage_adl = os.path.join(stage, f"{stem}.adl")
+    stage_gw = os.path.join(stage, f"{stem}-gw.img")
     stage_lld = os.path.join(stage, "lld-error.txt")
 
     elf_final = os.path.join(outdir, f"{stem}.elf")
     map_final = os.path.join(outdir, f"{stem}.map")
     finals = {
         ".ssd": [os.path.join(outdir, f"{stem}.ssd"),
+                 os.path.join(outdir, f"{stem}.img"),
+                 elf_final, map_final,
+                 os.path.join(outdir, f"{stem}.meta.json")],
+        # ADFS (.adl): the universal logical container + the byte-identical
+        # Greaseweazle acorn.adfs.640 image (<stem>-gw.img — the
+        # owner-testable artifact pair, tests/m5/adfs/HARDWARE-TEST.md).
+        ".adl": [os.path.join(outdir, f"{stem}.adl"),
+                 os.path.join(outdir, f"{stem}-gw.img"),
                  os.path.join(outdir, f"{stem}.img"),
                  elf_final, map_final,
                  os.path.join(outdir, f"{stem}.meta.json")],
@@ -390,9 +485,10 @@ def main():
         cleanup_stage()
         sys.exit(rc)
 
-    # 2. Disk packaging (.ssd only; raw .bin is the link output itself) —
+    # 2. Disk packaging (.ssd/.adl; raw .bin is the link output itself) —
     #    BEFORE the report, so the report can measure the real disc size.
     disc_entries = None
+    stage_disc = None          # staged disc image for the report's size row
     if ext == ".ssd":
         name = dfs_name(stem)
         boot = f"*BASIC\rMODE {mode}\r*RUN {name}"
@@ -424,6 +520,54 @@ def main():
             "sectors": (os.path.getsize(stage_img) + 255) // 256,
         }]
         write_disk_meta(stage_meta, title, 1, 3, boot, disc_entries)
+        stage_disc = stage_ssd
+    elif ext == ".adl":
+        # ADFS packaging (M5-4b; D10 owner standing directive — the
+        # master128 DEFAULT disc output). Builder integration point per
+        # M5-4a Part 3 handoff: tools/mkadfs.py build, L format
+        # (655,360 B), --gw-out companion (bytes identical to .adl).
+        name = adfs_name(stem)
+        # !Boot command file (ARM :7932: set language + screen mode,
+        # assume nothing about the boot state). *ADFS is issued
+        # EXPLICITLY per the owner directive (observed DFS-default ->
+        # disc error; manual *ADFS -> catalogued — M5-4a recon); the
+        # *FX pair is NOT driver-owned (RS423 capture is the test
+        # harness's route, added by the runners to their scratch discs).
+        boot = f"*ADFS\r*BASIC\rMODE {mode}\r*RUN {name}"
+        title = "BEEBCC"
+        brc, _, berr = run([sys.executable, mkadfs, "build",
+                            "-o", stage_adl, "-f", "L", "-t", title,
+                            "--boot", boot,
+                            f"{name}:0x{load_base:x}:0x{load_base:x}:"
+                            f"{stage_img}",
+                            "--gw-out", stage_gw],
+                           capture=True)
+        if brc != 0:
+            cleanup_stage()
+            die("ADFS packaging failed (tools/mkadfs.py — see the echoed "
+                "command's output above)", rc=1)
+        rrc2, _, _ = run([sys.executable, mkadfs, "read", stage_adl,
+                          "-f", "L"], capture=False)
+        if rrc2 != 0:
+            cleanup_stage()
+            die("ADFS read-back verification failed (mkadfs.py read)", rc=1)
+        # Disk metadata (§3:65): deterministic. Allocation mirrors the
+        # builder (add order from DATA_START=7: !Boot content first —
+        # mkadfs appends a CR — then the payload); the read-back above
+        # verified the built disc's own structure.
+        boot_len = len(boot) + 1            # mkadfs appends "\r"
+        payload_start = 7 + (boot_len + 255) // 256
+        disc_entries = [{
+            "name": name,
+            "load": f"0x{load_base:x}",
+            "exec": f"0x{load_base:x}",
+            "length_bytes": os.path.getsize(stage_img),
+            "start_sector": payload_start,
+            "sectors": (os.path.getsize(stage_img) + 255) // 256,
+        }]
+        write_disk_meta(stage_meta, title, 1, 3, boot, disc_entries,
+                        fmt="L")
+        stage_disc = stage_adl
 
     # 3. Memory report (schema v1, D3) — sections, footprint, zero page,
     #    stack, non-overlap + MODE-ceiling check. Exit 1 => OVERFLOW;
@@ -442,8 +586,11 @@ def main():
                "--elf", stage_elf,
                "--img", stage_img,
                "--out", stage_report]
-    if ext == ".ssd":
-        rep_cmd += ["--ssd", stage_ssd]
+    if stage_disc is not None:
+        # The report's disc_image row is format-generic (size only);
+        # the ADFS image reuses it unchanged (no report-tool edit —
+        # declared_memory already covers master128, D3).
+        rep_cmd += ["--ssd", stage_disc]
     if shadow:
         rep_cmd += ["--shadow"]
     rrc, _, _ = run(rep_cmd, capture=False)
@@ -469,6 +616,13 @@ def main():
         shutil.move(stage_elf, finals[2])
         shutil.move(stage_map, finals[3])
         shutil.move(stage_meta, finals[4])
+    elif ext == ".adl":
+        shutil.move(stage_adl, finals[0])
+        shutil.move(stage_gw, finals[1])
+        shutil.move(stage_img, finals[2])
+        shutil.move(stage_elf, finals[3])
+        shutil.move(stage_map, finals[4])
+        shutil.move(stage_meta, finals[5])
     else:
         shutil.move(stage_img, finals[0])
         shutil.move(stage_elf, finals[1])
