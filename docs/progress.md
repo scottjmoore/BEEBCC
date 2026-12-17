@@ -3377,3 +3377,43 @@ clone (§12 determinism)**.
 - Basalt slot freed (M5-4a done) -> M5-3 (shadow screen) DISPATCHING.
   M5-2 (sideways) still running. Basalt = M5-2 + M5-3 = 2 (ceiling,
   disjoint: lib-sideways vs lib-shadow).
+
+---
+
+## 2026-12-17 — Owner beebjit context + director verification of the ADFS boot path
+
+- OWNER PROVIDED beebjit usage context (flags + constraints for the
+  runners): -headless/-terminal (I/O piping); -master (Master 128 + ADFS
+  ROM by default; Master Turbo NOT emulated); ADFS FLOPPY only — load
+  DD images .adl/.adf via -0/-1, select FS via *ADFS; NO ADFS hard drives
+  (SCSI/IDE/.dat Winchester) — stick to .adl/.adf; example
+  `echo '*CAT' | ./beebjit -master -terminal -headless -0 mydisc.adl`.
+- DIRECTOR VERIFIED against local beebjit v0.9.8 (0921eda):
+  - Flags VALID: -0/-disc/-disc0 (drive 0/2), -1/-disc1 (drive 1/3),
+    -terminal, -headless, -cycles, -master, -commands all exist in
+    source (main.c:191-297); -terminal/-headless/-cycles just undocumented
+    in the short help.
+  - MECHANISM: -terminal wires stdin/stdout to the SERIAL ULA / RS423
+    (main.c:615-622 serial_ula_set_io_handles) — guest must enable RS423
+    (*FX2,1/*FX3,5) for terminal I/O (M5-1 E1 finding confirmed).
+    -commands <f> = DEBUGGER commands (bbc_set_commands ->
+    debug_set_commands; needs -debug). Keyboard injection = window-UI
+    only (keyboard_consume_key_press), not headless stdin.
+  - ADFS BOOT GAP RE-CONFIRMED for v0.9.8: ADFS .adl + -autoboot ->
+    "info:misc:BBC thread exited" (no guest output); stdin-piped
+    *FX2,1/*FX3,5/*ADFS/*CAT also silent (RS423 never enabled because
+    the !Boot chain that would set it does not execute). Model-B DFS
+    control produces output. Consistent with M5-1 E1 (DFS works) +
+    M5-4a §1.6 (ADFS !Boot silent).
+- DISCREPANCY (for owner): the owner's example works in THEIR setup;
+  local v0.9.8 does NOT execute ADFS !Boot and -terminal is RS423-only.
+  Likely a beebjit BUILD/VERSION difference (owner's build may execute
+  ADFS !Boot or inject stdin as keyboard). ASKED owner for the beebjit
+  version/build + whether their example relies on !Boot execution or
+  -commands — to reconcile and unblock beebjit ADFS locally (would
+  reduce reliance on B-Em for ADFS boot verification).
+- RUNNER GUIDANCE (recorded for M5-4b/M5-5): use owner flags (-0/-1,
+  -terminal, -headless, -master, *ADFS, .adl/.adf only, no hard drives);
+  on v0.9.8 ADFS boot verification uses B-Em (native .adl PASS, M5-4a
+  §III) + owner hardware (close gate); beebjit = DFS + container +
+  debugger. Owner flags are authoritative for the runners.
