@@ -3613,3 +3613,31 @@ clone (§12 determinism)**.
   documented). Basalt slot freed -> M5-5 (demo+suite) DISPATCHING.
   m5-sideways suite leg = honest PARTIAL (W3/X2 proven-inherent); suite
   is "4 green + m5-sideways PARTIAL" — recorded, not masked.
+
+---
+
+## 2026-12-17 — OWNER SOLUTION: beebjit ADFS access via DFS bootstrap (corrects the "gap")
+
+- OWNER supplied the working recipe; DIRECTOR-VERIFIED empirically. The
+  "beebjit v0.9.8 does NOT execute ADFS !Boot = ADFS boot gap" conclusion
+  (M5-4a §1.6 / progress / M5-5 brief) was WRONG — beebjit CAN access
+  ADFS discs via a TWO-STAGE bootstrap:
+  1. DFS bootstrap disc on drive 0 (!Boot = *FX2,1 *FX3,5 — enables RS423
+     stdio; beebjit DOES execute DFS !Boot).
+  2. ADFS .adl on drive 1 (-disc1).
+  3. Pipe *FADFS\r*MOUNT 1\r*CAT\r via stdin (RS423 now active -> reaches
+     MOS; -terminal captures output). VERIFIED: *CAT shows the ADFS disc
+     title + "Drive:1 Option 03 (Exec)" + catalogue (!Boot, MOUNTED).
+- MECHANISM: -terminal wires stdin/stdout to the RS423 serial ULA; the
+  DFS bootstrap !Boot sets *FX2,1/*FX3,5 so piped commands REACH MOS.
+  Earlier failure = piping commands WITHOUT the bootstrap (RS423 never
+  enabled). ADFS !Boot auto-execution on drive 0 may still not fire, but
+  ADFS disc VERIFICATION (mount/catalogue + via stdio read/run) works on
+  beebjit through drive 1.
+- IMPLICATION: beebjit is a valid ADFS-disc verification path (catalogue
+  + checksum/read-back via stdio), NOT B-Em-only. M5-5 notified — use the
+  recipe for m5-adfs/m5-demo beebjit legs (re-verify read-back/run for the
+  demo payload). Real ADFS !Boot auto-BOOT still = B-Em -m10 + owner
+  hardware. Does NOT change m5-sideways PARTIAL or the owner close gate.
+- Recipe + artifacts: /tmp/dfs-bootstrap.ssd + /tmp/adfs-mount.adl
+  (MNTTEST, MOUNTED file); proven catalogue output above.
