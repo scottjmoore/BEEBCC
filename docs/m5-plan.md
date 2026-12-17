@@ -94,24 +94,50 @@ empty by design (user-supplied discipline); b-em discs collection holds
   (files, catalogue, !Boot) -> physical sector representation per the
   ARM track-layout table (WD1770, MFM double-density, SIXTEEN 256-byte
   sectors per track, first sector of every track OFFSET BY 7, skew 9 on
-  the real Master 128, GAP/IDAM/DAM/CRC positions per ARM ~:6200-6240)
+  the real Master 128, GAP/IDAM/DAM/CRC positions per ARM ~:6200-6240
+  [GAP1 4E×60 post-index, IDAM FE+trk+hd+sec+size(01)+CRC, GAP2 4E×22,
+  DAM FB+data+CRC, GAP3 4E×43, GAP4 4E-to-index; "F7" cells = CRC
+  placeholders, no F7 byte — beebjit/gw confirm]). DECODED LOGICAL
+  LAYOUT (builder spec; NAUTH 16.3.4 + Yellow Pig + empirical decode of
+  MasterWelcome.adl; checksum verified against both real discs): FS map
+  sectors 0-1 (82×3-byte LE start/size; &FE = 3×block count; stale
+  remnants tolerated; total sectors @&FC-&FE; checksum = carry-sum of
+  bytes 0..254 → &FF); root directory sectors 2-6 (cycle BCD @0, "Hugo"
+  @1-4, 47×26-byte entries @5, name @&4CC, parent @&4D6 (root=2), title
+  @&4D9, cycle @&4FA, "Hugo" @&4FB, 0 @&4FF). Entry = name+attr 10 B
+  (attributes = top bits of first 5 name bytes: R/W/L/dir/E) + load 4 B
+  + exec 4 B + len 4 B + start 3 B + cycle 1 B. .adl container = logical,
+  TRACK-MAJOR SIDES ALTERNATING (track t side s at (t·2+s)·4096, logical
+  sectors 0-15), L = 655,360 B (beebjit disc_adl.c + Yellow Pig + gw
+  img.py — three sources agree).
   -> outputs: (a) **.adl PRIMARY** (L format: 655,360 B = 80 tracks x 2
   sides x 16 x 256 — the COMMON container: beebjit reads .adl natively
   (disc_adl.c 16x80x256) AND HXC/Gotek firmware reads/writes Acorn *.ADL
   natively — web-verified 2026-12-17); (b) **gw acorn.adfs.640** raw
-  sector image for Greaseweazle physical writing (format confirmed in
-  use, gw discussion #601; write syntax + full format family = M5-4
-  recon); (c) **B-Em ADFS .ssd conversion** (B-Em has NO native .adl —
-  gui-allegro grep only; its ADFS .ssd = 11-sector representation,
-  112,640 B reference — exact geometry from disc.c/sdf-geo.c = M5-4
-  recon). Sizes: AT LEAST L (640K, most popular); S (160K/40-track) + M
+  sector image for Greaseweazle physical writing — MEASURED locally
+  (gw 1.22 installed): 80×2×16×256, ibm.mfm, gap3=57, rate=250,
+  DEFAULT interleave=1 (no interleave param); ARM offset 7 / Master-128
+  skew 9 → parameterize interleave + companion diskdefs; IMG layout =
+  cylinder-major/head-minor = BYTE-IDENTICAL to .adl; write syntax
+  `gw write --format= --diskdefs=` (gw 1.22 has NO --rate — #601's
+  --rate=250 was a commenter suggestion; #601 itself = Watford DFS
+  misidentified as ADFS, correction to earlier recon); (c) **B-Em reads
+  .adl NATIVELY** (sdf-geo.c:421 → adfs_l 80×16×256) → NO conversion
+  needed; .adl is the UNIVERSAL container (beebjit + B-Em + HXC/Gotek).
+  (The earlier "11-sector/112,640 B .ssd" was a BRIEF ERROR — found
+  nowhere in B-Em source; test.ssd = 204,800 = 80×10×256 DFS.) Sizes:
+  AT LEAST L (640K, most popular); S (160K/40-track) + M
   (320K/80-track SS) = stretch. *FORMAT semantics per ARM ~:8260 (S/M/L
   = 40-track / 80-track SS / 80-track DS). CLI: master128 packaging
-  defaults to ADFS (D2). Boot: ADFS !Boot root-directory mechanism (ARM
-  boot section — "!Boot" literal grep missed; implementer greps "boot"
-  sections; D10b). ADFS ROM: beebjit roms/mos3.20/adfs.rom (1.50)
-  present; B-Em Master ADFS ROM need = M5-4 recon (user-supplied
-  discipline; 1.50 = parity target). PHYSICAL-DISC VERIFICATION — OWNER
+  defaults to ADFS (D2). Boot RESOLVED (M5-4a recon): ADFS !Boot
+  root-directory mechanism — ARM :7932 "Software should always have an
+  auto-boot file which sets the language and screen mode… (The machine
+  may NOT be in Mode 7 or in BASIC at disk Boot-up)"; empirical
+  MasterWelcome !Boot = sector 7, load 0, exec 0xFFFFFFFF, attr RL;
+  boot option 0-3 (Yellow Pig). ADFS ROM RESOLVED: beebjit
+  roms/mos3.20/adfs.rom (1.50) present; B-Em mos320.rom/mos320p.rom
+  both contain "Advanced DFS 1.50" = parity ✓ (user-supplied
+  discipline). PHYSICAL-DISC VERIFICATION — OWNER
   DIRECTIVE 2026-12-17 (SUPERSEDES the recorded boundary): **M5 MUST NOT
   CLOSE until the owner has tested a compiler-produced ADFS disc image
   on a real Master 128 machine.** Consequences: (a) builder outputs

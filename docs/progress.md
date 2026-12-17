@@ -3238,7 +3238,8 @@ clone (§12 determinism)**.
 - M5-1 RESUME LIVE: worker writing targets/master128/manifest.txt +
   report skeleton (files-first behavior active); blocker-first ordering
   per the resume brief.
-- M5-4a still running (own trees: tools/mkadfs.py, tests/m5/adfs/).
+- M5-4a in flight at the time (own trees: tools/mkadfs.py, tests/m5/adfs/)
+  — subsequently hit budget; see next section.
 - HOUSEKEEPING: /tmp/beebcc-live/pending-records-20261217.md (§1-§6 +
   checklist, M4-3-era staging) is SUPERSEDED by direct records: §1
   run-2 event + §2 GATE + §2b WP4 pre-verification -> M4 close records
@@ -3247,3 +3248,35 @@ clone (§12 determinism)**.
   §3 checklist -> completed (window closed, records committed); §6
   researcher r5 -> "Researcher track CLOSED" record; §5 -> resolved via
   r5. No further application needed; file retained in /tmp as history.
+
+---
+
+## 2026-12-17 — M5-4a budget expiry: recon complete + plan corrections; re-dispatched implementation
+
+- M5-4a (Basalt) hit max steps: RECON PHASE COMPLETE (authoritative,
+  cross-verified), builder NOT yet written. Text report preserved:
+  /tmp/opencode/beebcc-check/m5-4a-report-text-only-20261217.txt.
+- TWO DIRECTOR PLAN ERRORS CORRECTED in docs/m5-plan.md D10 (worker's
+  findings): (1) B-Em DOES read .adl NATIVELY (sdf-geo.c:421 -> adfs_l
+  80×16×256) — the "B-Em has NO native .adl / 11-sector .ssd / 112,640 B"
+  claim was a BRIEF ERROR (found nowhere in source; test.ssd = 204,800 =
+  80×10×256 DFS). .adl is the UNIVERSAL container (beebjit + B-Em +
+  HXC/Gotek) — no B-Em conversion stub needed. (2) gw recon CORRECTED:
+  gw 1.22 installed locally (measured) — acorn.adfs.640 = 80×2×16×256,
+  ibm.mfm, gap3=57, rate=250, DEFAULT interleave=1 (no interleave
+  param); gw 1.22 has NO --rate option (#601's --rate=250 was a
+  commenter suggestion; #601 itself = Watford DFS misidentified as
+  ADFS). IMG = cylinder-major/head-minor = BYTE-IDENTICAL to .adl.
+- RECON VALUE captured into D10: ARM track layout detail (GAP1 4E×60,
+  IDAM FE+trk+hd+sec+size+CRC, GAP2 4E×22, DAM FB+data+CRC, GAP3 4E×43,
+  GAP4 4E-to-index; F7 = CRC placeholder); DECODED LOGICAL LAYOUT (FS
+  map sec 0-1, root dir sec 2-6, 47×26-byte entries, entry format,
+  checksum carry-sum verified vs both real discs; MasterWelcome !Boot =
+  sec 7, load 0, exec 0xFFFFFFFF, attr RL); .adl track-major sides
+  alternating (t·2+s)·4096; boot wording ARM :7932; B-Em mos320/320p =
+  ADFS 1.50 parity.
+- M5-4a RE-DISPATCHED (same session, fresh budget): NARROW
+  implementation brief — write tools/mkadfs.py per settled design, then
+  tests/m5/adfs/ + run-m5-4.sh + HARDWARE-TEST.md, beebjit -master
+  read-back, report. All format constants evidence-backed; remaining
+  work is pure implementation. Files-first. Corrected D10 in repo.
