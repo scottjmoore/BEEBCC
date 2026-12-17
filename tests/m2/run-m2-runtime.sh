@@ -46,8 +46,26 @@ NM="$TC/bin/llvm-nm"
 OD="$TC/bin/llvm-objdump"
 RE="$TC/bin/llvm-readelf"
 BJJ="$ROOT/build/upstream/beebjit"
+# (f) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEEBJIT_FAST=1
+# adds the beebjit fast trio (host-speed CPU; the -cycles budget is unchanged):
+#   -fast                         run CPU at host speed (beebjit 0.9.8)
+#   -accurate                     keep peripherals cycle-driven: bare -fast
+#                                 drops accurate mode -> wall-clocked VIAs
+#                                 (smoke-measured: guest output diverges)
+#   -opt bbc:cycles-per-run=4000  housekeeping at the normal-mode rate
+#                                 (2MHz/500Hz); bare -fast uses 1M/pass ->
+#                                 RS423 tick starvation (smoke: banner lost)
+# Default OFF: BJJFAST empty -> invocation byte-for-byte as before.
+if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+    BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
+else
+    BJJFAST=""
+fi
 BEM="/home/scottmoore/Workspace/github/stardot/b-em"
-BEMHOME="/tmp/opencode/bem-home"
+# (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
+# suite per-slot B-Em HOME isolation; default = the documented local
+# prerequisite path, byte-for-byte as before.
+BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/general/dfs09.rom"
 OUT="${M2RUN_OUT:-$ROOT/build/m2}"
@@ -1261,7 +1279,7 @@ rt_run() {
     rtr_rid=$(fresh_rid "$rtr_base")
     RUN_FINAL="$EV/$rtr_rid"
     M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$EV/$rtr_rid" "$TMO" "$BJJ" -- \
-        ./beebjit -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC" $BJJ_EXTRA
+        ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC" $BJJ_EXTRA
     RUN_RC=$?
     rt_meta "$rtr_rid"
     note "   $rtr_rid: beebjit exit $RUN_RC (cycles $CYC; beebjit $BJJSHORT $BJJTAG; DFS ROM sha256 $DFSSH)"
@@ -1271,7 +1289,7 @@ rt_run() {
         sed 's/^/   /' "$EV/$rtr_rid/stderr.txt" >> "$SUM"
         RUN_FINAL="$EV/$rtr_retry"
         M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$EV/$rtr_retry" "$TMO" "$BJJ" -- \
-            ./beebjit -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC" $BJJ_EXTRA
+            ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC" $BJJ_EXTRA
         RUN_RC=$?
         rt_meta "$rtr_retry"
         note "   $rtr_retry: beebjit exit $RUN_RC (retry)"

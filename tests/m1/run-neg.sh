@@ -33,6 +33,21 @@ OD="$TC/bin/llvm-objdump"
 OUT="$ROOT/build/m1"
 EV="$ROOT/artifacts/m1"
 SUM="$EV/neg-summary.txt"
+# (f) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEEBJIT_FAST=1
+# adds the beebjit fast trio (host-speed CPU; the -cycles budget is unchanged):
+#   -fast                         run CPU at host speed (beebjit 0.9.8)
+#   -accurate                     keep peripherals cycle-driven: bare -fast
+#                                 drops accurate mode -> wall-clocked VIAs
+#                                 (smoke-measured: guest output diverges)
+#   -opt bbc:cycles-per-run=4000  housekeeping at the normal-mode rate
+#                                 (2MHz/500Hz); bare -fast uses 1M/pass ->
+#                                 RS423 tick starvation (smoke: banner lost)
+# Default OFF: BJJFAST empty -> invocation byte-for-byte as before.
+if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+    BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
+else
+    BJJFAST=""
+fi
 mkdir -p "$OUT" "$EV"
 : > "$SUM"
 
@@ -217,7 +232,7 @@ else
     # disc exists (a missing disc must never be run as if it were evidence).
     if [ "$disc_ok" -eq 1 ]; then
     sh "$ROOT/tools/m0run.sh" "$run" 60 "$ROOT/build/upstream/beebjit" -- \
-        ./beebjit -headless -terminal -autoboot -disc0 "$d/decimal.ssd" \
+        ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$d/decimal.ssd" \
         -cycles 20000000 >> "$SUM" 2>&1
     runrc=$?
     echo "   beebjit exit: $runrc" >> "$SUM"

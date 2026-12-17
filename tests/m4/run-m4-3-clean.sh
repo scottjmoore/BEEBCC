@@ -34,6 +34,21 @@ INSTALL="$ROOT/tools/install.sh"
 TC="$ROOT/build/toolchain/llvm-mos"
 BJJDIR="$ROOT/build/upstream/beebjit"
 BJJ="$BJJDIR/beebjit"
+# (f) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEEBJIT_FAST=1
+# adds the beebjit fast trio (host-speed CPU; the -cycles budget is unchanged):
+#   -fast                         run CPU at host speed (beebjit 0.9.8)
+#   -accurate                     keep peripherals cycle-driven: bare -fast
+#                                 drops accurate mode -> wall-clocked VIAs
+#                                 (smoke-measured: guest output diverges)
+#   -opt bbc:cycles-per-run=4000  housekeeping at the normal-mode rate
+#                                 (2MHz/500Hz); bare -fast uses 1M/pass ->
+#                                 RS423 tick starvation (smoke: banner lost)
+# Default OFF: BJJFAST empty -> invocation byte-for-byte as before.
+if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+    BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
+else
+    BJJFAST=""
+fi
 DFSROM="$BJJDIR/roms/DFS-0.9.rom"
 CYC=40000000               # M4-2a proven cycle budget
 TMO=90                     # M4-2a proven timeout (emulator runs)
@@ -81,7 +96,7 @@ run_bjj_case() {   # run_bjj_case BASE EXPECTED DISK [extra flags...]
     rid="$base-1"
     M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$RUN/$rid" \
         "$TMO" "$BJJDIR" -- \
-        ./beebjit -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@" \
+        ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@" \
         > "$RUN/$rid.wrap.log" 2>&1
     RUN_RC=$?
     RUN_FINAL="$RUN/$rid"
@@ -92,7 +107,7 @@ run_bjj_case() {   # run_bjj_case BASE EXPECTED DISK [extra flags...]
         sed 's/^/   /' "$RUN/$base-1/stderr.txt" >> "$SUM"
         M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$RUN/$rid" \
             "$TMO" "$BJJDIR" -- \
-            ./beebjit -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@" \
+            ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@" \
             > "$RUN/$rid.wrap.log" 2>&1
         RUN_RC=$?
         RUN_FINAL="$RUN/$rid"

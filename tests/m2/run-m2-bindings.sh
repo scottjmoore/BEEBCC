@@ -44,6 +44,21 @@ NM="$TC/bin/llvm-nm"
 OD="$TC/bin/llvm-objdump"
 RE="$TC/bin/llvm-readelf"
 BJJ="$ROOT/build/upstream/beebjit"
+# (f) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEEBJIT_FAST=1
+# adds the beebjit fast trio (host-speed CPU; the -cycles budget is unchanged):
+#   -fast                         run CPU at host speed (beebjit 0.9.8)
+#   -accurate                     keep peripherals cycle-driven: bare -fast
+#                                 drops accurate mode -> wall-clocked VIAs
+#                                 (smoke-measured: guest output diverges)
+#   -opt bbc:cycles-per-run=4000  housekeeping at the normal-mode rate
+#                                 (2MHz/500Hz); bare -fast uses 1M/pass ->
+#                                 RS423 tick starvation (smoke: banner lost)
+# Default OFF: BJJFAST empty -> invocation byte-for-byte as before.
+if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+    BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
+else
+    BJJFAST=""
+fi
 OUT="$ROOT/build/m2"
 EV="$ROOT/artifacts/m2"
 # Evidence-preservation policy (IMPL#4 brief; QA#5 concurrent audit): this
@@ -328,10 +343,10 @@ run_bjj() {   # run_bjj RID DISK TMO CYCLES FEED
     rid=$1; disc=$2; tmo=$3; cyc=$4; feed=$5
     if [ -n "$feed" ]; then
         M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$EV/$rid" "$tmo" "$BJJ" -- \
-            sh -c "$feed | ./beebjit -headless -terminal -autoboot -disc0 $disc -cycles $cyc"
+            sh -c "$feed | ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 $disc -cycles $cyc"
     else
         M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$EV/$rid" "$tmo" "$BJJ" -- \
-            ./beebjit -headless -terminal -autoboot -disc0 "$disc" -cycles "$cyc"
+            ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$disc" -cycles "$cyc"
     fi
     RUN_RC=$?
     note "   $rid: beebjit exit $RUN_RC"

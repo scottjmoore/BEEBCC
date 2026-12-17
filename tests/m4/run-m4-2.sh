@@ -38,10 +38,28 @@ TC="$ROOT/build/toolchain/llvm-mos"
 NM="$TC/bin/llvm-nm"
 MKSSD="$ROOT/tools/mkssd.py"
 BJJ="$ROOT/build/upstream/beebjit"
+# (f) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEEBJIT_FAST=1
+# adds the beebjit fast trio (host-speed CPU; the -cycles budget is unchanged):
+#   -fast                         run CPU at host speed (beebjit 0.9.8)
+#   -accurate                     keep peripherals cycle-driven: bare -fast
+#                                 drops accurate mode -> wall-clocked VIAs
+#                                 (smoke-measured: guest output diverges)
+#   -opt bbc:cycles-per-run=4000  housekeeping at the normal-mode rate
+#                                 (2MHz/500Hz); bare -fast uses 1M/pass ->
+#                                 RS423 tick starvation (smoke: banner lost)
+# Default OFF: BJJFAST empty -> invocation byte-for-byte as before.
+if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+    BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
+else
+    BJJFAST=""
+fi
 DFSROM="$BJJ/roms/DFS-0.9.rom"
 DFSEXP="ea8230cf"          # m0-inventory general/dfs09.rom sha256 prefix
 BEM="/home/scottmoore/Workspace/github/stardot/b-em"
-BEMHOME="/tmp/opencode/bem-home"
+# (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
+# suite per-slot B-Em HOME isolation; default = the documented local
+# prerequisite path, byte-for-byte as before.
+BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/general/dfs09.rom"
 MANIFEST="$ROOT/targets/model-b/manifest.txt"
@@ -93,7 +111,7 @@ run_bjj_case() {   # run_bjj_case BASE EXPECTED DISK [extra flags...]
     rid=$(fresh_rid "$base")
     M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$RUN/$rid" \
         "$TMO" "$BJJ" -- \
-        ./beebjit -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@"
+        ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@"
     RUN_RC=$?
     RUN_FINAL="$RUN/$rid"
     if [ "$RUN_RC" -ne 0 ] && [ -f "$RUN/$rid/stderr.txt" ] \
@@ -104,7 +122,7 @@ run_bjj_case() {   # run_bjj_case BASE EXPECTED DISK [extra flags...]
         RUN_FINAL="$RUN/$retry_rid"
         M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$RUN/$retry_rid" \
             "$TMO" "$BJJ" -- \
-            ./beebjit -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@"
+            ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$disc" -cycles "$CYC" "$@"
         RUN_RC=$?
     fi
     note "   $rid: beebjit exit $RUN_RC (DFS ROM sha256 $(sha256sum "$DFSROM" | cut -d' ' -f1 | cut -c1-16)...)"
