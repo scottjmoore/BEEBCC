@@ -2676,3 +2676,33 @@ clone (§12 determinism)**.
   oversized build fails clearly). M4 plan skeleton next; first M4 leg
   needs the legs.conf scope-tag + --milestone vocabulary extension
   (m3-plan backlog item (e)).
+
+---
+
+## 2026-12-17 — M4 plan skeleton created (inventory-verified; D1-D7 open)
+
+- docs/m4-plan.md created (director): §8:198 decomposed into six
+  elements (installable SDK / DFS packaging / memory reports / MODE 7
+  file utility / MODE 2 sprite demo / oversized-build negative) +
+  §8:204 subset integration.
+- Inventory findings (facts, grounded): PRESENT — filedemo.c, mkssd.py,
+  tools/launcher/, toolchain/bootstrap.sh + pins, lib/ + feature table,
+  tests/{host,launcher,m0..m3} + suite v2, SPEC/ABI. ABSENT (verified):
+  driver/ + unified beebcc CLI (builds live in per-test runners calling
+  pinned clang directly), memory-report code, sprite fixtures (zero
+  grep hits — M5's "existing sprite fixtures" control does not apply),
+  make interface, installer. M4 = where the driver CLI materializes.
+- Dispatch plan (draft): M4-1 build interface + memory reports →
+  M4-2 examples + negative paths → M4-3 install + clean-install
+  verification + suite integration + final evidence run → QA#10.
+  Acceptance-map skeleton at M4-1 dispatch (M3 pattern).
+- Backlog absorption review: NO M2 deferral forced into M4 (all stay
+  in the m3-plan backlog); page-one budget stays M6; memory-report
+  schema noted as the M6 measurement basis (D3 consumer).
+- Design decisions D1-D7 OPEN with director proposals recorded
+  (install form; CLI minimum-vs-stretch; report format; sprite demo
+  scope; new fileutil example vs fixture; suite extension via legs.conf
+  scope tags + vocabulary item (e); make commands materialization).
+  Resolution = next director work package (before M4-1 dispatch);
+  optional Strata researcher lookup on packaging conventions only if a
+  decision needs external evidence.
