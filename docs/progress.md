@@ -2373,9 +2373,43 @@ clone (§12 determinism)**.
   table published (docs/feature-table.md); 6 deferrals + 9 recorded
   limitations frozen as known-unknowns; QA#5-#8 audits passed; 4
   ADRs.
-- **M3 prep**: the deferral ledger seeds the M3+ backlog (flip
+- **M3 kickoff**: the deferral ledger seeds the M3+ backlog (flip
   mechanism; disc-full BRK-chain rescue; &B402 attribution; D9 OSCLI
   inventory; D7 OSGBPB-write half; page-one stack budget; strncat
   wrapper candidate; enum-runner scratch hardening; signal/__assert
   probe forms; bem-meta normalization; gap-reason label
   determinism). M3 kickoff: read PLAN §7 M3 scope + draft m3-plan.
+
+---
+
+## 2026-12-17 — M3 dispatched: M3-1 suite scaffold (design decisions resolved; brief banked)
+
+- Owner directive: "Deliver M3, make no mistakes" — M3 execution
+  begins; discipline emphasis: director spot-verification of every
+  claim, file-based report delivery (message-text loss happened once
+  — RUNTIME2), bridge-watcher pattern for long runs (used twice
+  successfully), every banked pitfall written into the brief.
+- m3-plan drafted (19fb24b) + DESIGN DECISIONS RESOLVED:
+  (1) orchestrating suite over the EXISTING runners UNMODIFIED
+  (runners read-only; QA#8 reproduced 10 legs through them);
+  (2) QA#8-proven git-archive snapshot harness (snapshot HEAD +
+  symlinked toolchain/upstream + fresh build/artifacts) — dissolves
+  the override gap (inventory fact: only run-m2-runtime.sh has
+  M2RUN_* overrides; 12 of 13 runners write defaults);
+  (3) replay unit = per-leg (exact command + snapshot manifest +
+  verdict lines recorded; --replay-leg check mode = M3-2);
+  (4) emulator coverage = runner-native only; (5) host-oracle
+  harness → tests/host/ (NEW; the 6-bug-catching pattern made
+  permanent); (6) domains language/abi/runtime/negative/infra.
+- Strata endpoint verified (200) per the delegation protocol before
+  dispatch. M3-1 brief banked
+  (/tmp/opencode/beebcc-check/m3-1-brief.md): scaffold + language/ABI
+  legs + subset selection + aggregation + integrity checks +
+  replay-command recording + tests/host/ scaffold + dev-run evidence;
+  runtime/negative legs + replay-check = M3-2; final full-suite
+  evidence run = M3-3. Eight banked pitfalls written into the brief
+  (incremental sh reads, AUD append-mode, fresh_rid, pkill
+  self-match, host-oracle-first, beebjit -writeable, PARTIAL verdict
+  honesty, background-run markers).
+- Dispatched: **M3-1 (Strata)**. Basalt idle — M3-2/M3-3 sequenced
+  behind (same tree, tests/m3/).

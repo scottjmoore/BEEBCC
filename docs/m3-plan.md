@@ -40,7 +40,7 @@ automated, replayable regression suite:
 
 | Dispatch | Scope | Tree(s) | Status |
 |---|---|---|---|
-| M3-1 suite scaffold | regression-runner skeleton + subset selection + host-oracle harness integration | tests/ (new m3/ or runner consolidation), tools/ | **next** |
+| M3-1 suite scaffold | regression-runner skeleton + subset selection + host-oracle harness integration | tests/m3/ (NEW), tests/host/ (NEW), artifacts/m3/, build/m3/ | **in flight** (**Strata** — endpoint verified 200; brief: /tmp/opencode/beebcc-check/m3-1-brief.md; design decisions RESOLVED — see below; Basalt idle) |
 | M3-2 language+ABI fixtures | consolidate M2 language/ABI probes into the suite + regression fixtures | tests/ | queued |
 | M3-3 runtime+negative fixtures | consolidate rt-*/negative probes; feature-table assertions | tests/ | queued |
 | M3-4 replay+corruption | deterministic failure replay + evidence-integrity automation | tests/, tools/ | queued |
@@ -60,14 +60,32 @@ automated, replayable regression suite:
   (QA#8 F5/F9 nuances).
 - (Page-one stack budget: **M6** per the M2 triage — not M3.)
 
-## Open questions (resolve at M3-1 dispatch)
+## Design decisions (RESOLVED 2026-12-17, director — at M3-1 dispatch)
 
-- Suite structure: consolidate the existing per-milestone runners
-  (m0run.sh, run-m1-*.sh, run-m2-*.sh) vs a new tests/m3/ suite that
-  orchestrates them? (§8:204's deliverable is the SUBSET runner; the
-  per-milestone runners remain the implementations.)
-- Host-oracle harness location (tools/ vs tests/host/).
-- Deterministic failure replay unit: single fixture vs full runner
-  leg (the dev-run/bail-retry pattern suggests per-leg).
-- Emulator coverage per leg: beebjit-only vs dual (B-Em legs are
-  expensive; M2 precedent = dual for file/launcher legs only).
+1. **Suite structure**: ORCHESTRATING suite (tests/m3/run-m3-suite.sh +
+   legs.conf) invoking the EXISTING per-milestone runners UNMODIFIED
+   (QA#8 reproduced 10 legs byte-identically through them — rewriting
+   risks regressions; the deliverable is consolidation, not
+   replacement). Existing runners are READ-ONLY for M3 dispatches;
+   a runner that can't be orchestrated as-is gets REPORTED, not edited.
+2. **Execution pattern**: the QA#8-proven git-archive snapshot harness
+   (snapshot HEAD + symlinked tools/build-toolchain/build-upstream +
+   fresh build/artifacts) — runner writes are disposable; verdicts are
+   extracted from the snapshot; suite evidence → artifacts/m3/. This
+   dissolves the override gap (only run-m2-runtime.sh has M2RUN_*
+   overrides; 12 of 13 runners write defaults — the snapshot makes
+   that safe). Dev iterations may run runners directly (fresh_rid);
+   NEVER the runtime runner against artifacts/m2 (AUD append-mode).
+3. **Replay unit**: per-leg — every run records the exact command,
+   snapshot manifest, evidence dir, verdict lines, wall ms; replay =
+   re-execute in a fresh snapshot + diff verdicts byte-identically.
+   (--replay-leg check mode = M3-2; recording starts M3-1.)
+4. **Emulator coverage**: runner-native only (beebjit legs + the
+   runners' own B-Em legs — FILEDEM, launcher); the suite adds no
+   B-Em legs (M2 precedent: dual coverage for file/launcher legs only).
+5. **Host-oracle harness**: tests/host/ (NEW) — the permanent home of
+   the runtime-core pattern (gcc harness, stubbed oswrch, fixtures
+   #included; caught 6 fixture bugs pre-target). Scaffold M3-1, full
+   coverage extension M3-2/3.
+6. **Domains**: language / abi / runtime / negative / infra (multi-tag
+   legs allowed; mapping in the M3-1 brief, director-reviewed).
