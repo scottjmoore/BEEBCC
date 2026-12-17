@@ -424,7 +424,7 @@ fi
 # ---- verdict ------------------------------------------------------------------------
 note
 if [ "$fail" -eq 0 ] && [ "$unavail" -eq 0 ]; then
-    note "RUNNER VERDICT: PASS — >32 KiB demo (33,280 B, 20 blocks) checksum read-back + KEYBOARD/SCREEN/DISK verified on BOTH emulators (beebjit two-stage ADFS + B-Em native !Boot); MODE 2 form + owner handoff artifacts."
+    note "RUNNER VERDICT: PASS — >32 KiB demo (33,280 B, 20 blocks) checksum read-back + KEYBOARD/SCREEN/DISK verified on BOTH emulators (beebjit two-stage ADFS + B-Em native .adl LOAD / DFS RUN; !Boot execution = D10 owner gate per F1-F3); MODE 2 form + owner handoff artifacts."
     rc=0
 elif [ "$fail" -ne 0 ]; then
     note "RUNNER VERDICT: FAIL — see FAIL lines above."

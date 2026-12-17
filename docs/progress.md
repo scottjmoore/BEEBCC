@@ -3729,3 +3729,29 @@ clone (§12 determinism)**.
   Procedure: tests/m5/adfs/HARDWARE-TEST.md §3.
 - Next: QA#11 close audit (Basalt, dispatched); M5 close gated on the
   D10 owner real-Master-128 test — the only remaining path.
+
+---
+
+## 2026-12-17 — QA#11 close audit: PASS 5/5 areas; M5 implementation+audit complete; D10 owner hw test = sole close gate
+
+- QA#11 (Basalt, read-only) audit of M5 against PLAN §M5 + docs/m5-plan.md
+  + acceptance map: areas 1-5 ALL PASS. Report:
+  /tmp/opencode/qa11-report.txt (HEAD 4e2177f, tree clean; llvm-mos clang
+  24.0.0git a40207a3; beebjit v0.9.8; B-Em fb059ce, isolated HOME).
+- Reproduced: run-m5-1.sh RC=0 (legs A-E), run-m5-3.sh RC=0, run-m5-5.sh
+  RC=0 (run m55-dev-20261217T205223Z; 30-token stream GREEN; demo_sum
+  matches recorded). run-m5-2.sh by-code audit: discrepancy note
+  FAILURES=2-gated in the failure branch only, raw verdict block
+  untouched, expectations untouched — fail-safe confirmed.
+- Owner handoff FOUR-WAY hash match: QA rebuild = owner artifact =
+  SHA256SUMS = map row 10/report (b67a798d…df74 / 7fa6e62a…80e, both
+  655,360 B). HARDWARE-TEST.md §3 complete + unambiguous.
+- MINOR-1 (non-blocking): run-m5-5.sh:427 verdict string overclaimed
+  "B-Em native !Boot" vs F1-F3 — FIXED in this commit (native .adl LOAD /
+  DFS RUN; !Boot execution = D10 owner gate). Recorded evidence files
+  (summary/verdicts/console/replay) intentionally NOT touched (history).
+- M5 close blockers short of D10 owner hw test: NONE. Map row 11 ->
+  CLOSED (integration); QA#11 PASS. Remaining: D10 owner real-Master-128
+  test (artifacts/m5/owner-hw-test/ + HARDWARE-TEST.md §3), then the M5
+  close record. Harness fixes (vocab + integrity symlink) director-owned,
+  queued next.
