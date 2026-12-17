@@ -15,19 +15,23 @@
 #include <bbc/sideways.h>
 #include <bbc/mos.h>
 
-/* DFS SRAM 1.04 pseudo-directory quirk (measured dbg3..dbg11):
+/* DFS SRAM 1.04 pseudo-directory quirk (measured dbg3..dbg18):
  *  1. after *SRDATA, the first transfer pair must be a WRITE then a READ
- *     at &0010 (first data byte). Write-only, read-only, or a first
- *     transfer at &0100+ leaves later offsets reading ZEROS silently (no
- *     MOS error, no self-heal).
- *  2. if the prime buffers live in LOW memory (.bss/.data ~&2000), the
- *     FIRST page>=1 user transfer reads ZEROS once (dbg10 V1/dbg11
- *     V0-V2: fail once, later transfers MATCH; prime buffers at &5000+
- *     never trigger it; .bss vs .data identical => address range, not
- *     initialization). The library's prime buffers are necessarily .bss
- *     => the quirk is inherent; a &0100 "disarm" did NOT absorb it in
- *     the two-reserve flow (measured sdb-6 == sdb-7). sd-bound W3/X2
- *     record this; failing checks preserved. */
+ *     at &0010 (first data byte, len>=1 — a len-0 read does NOT count,
+ *     dbg18). Write-only, read-only, or a first transfer at &0100+
+ *     leaves later offsets reading ZEROS silently (no MOS error, no
+ *     self-heal). A single prime after two *SRDATA commands fails even
+ *     with high buffers (dbg12 A5) — re-prime on EVERY reserve.
+ *  2. INHERENT (threshold-proven, dbg17): a prime buffer below ~&4900
+ *     (W-src &4800 fails / &5000 passes; R-dst low also triggers,
+ *     dbg11 V1) makes the directory flip window/bank state on the
+ *     FIRST page>=1 user read — ZEROS/garbage once, then self-heal
+ *     (instrumented trace sd-libdbg2). The library's buffers are
+ *     necessarily .bss/stack (low); >= &5000 is user memory. 10 absorb
+ *     variants + len-0 prime all measured to fail (dbg12/13/15/18).
+ *     sd-bound W3/X2 record this; failing checks preserved. Follow-up:
+ *     model the directory state machine from dfs.rom (~$3108-$3168,
+ *     latch $FE30/$F4 sites) — see report PART 3. */
 static uint8_t sd_prime_byte;
 
 /* OSWORD &42 pseudo transfer — MEASURED block layout (header comment).
@@ -74,14 +78,26 @@ int bbc_sd_reserve(uint8_t b)
     /* Prime the pseudo directory (see sd_prime_byte): 1-byte W+R at &0010.
      * Only when the window bank (4) is allocated — the &0010 window is
      * unresolvable otherwise (fatal MOS error). Re-prime on every reserve
-     * (a later *SRDATA may reset the directory).
-     * NOTE (measured, OPEN): a LOW-memory prime buffer (any .bss/.data —
-     * the library's only option) leaves the FIRST page>=1 user transfer
-     * reading ZEROS once (dbg10/dbg11); a 16-byte W+R "disarm" at &0100
-     * was tried and did NOT absorb it in the two-reserve flow (sdb-6 ==
-     * sdb-7 == FAILURES=2) — the self-heal model is incomplete (sd-bound
-     * X2 shows a second, copy-adjacent failure). W3/X2 recorded PARTIAL;
-     * failing checks preserved, never weakened. */
+     * (a later *SRDATA may reset the directory; a single prime after two
+     * *SRDATA fails even with high buffers — dbg12 A5).
+     * LIMITATION (measured INHERENT, dbg10-dbq18; sd-bound W3/X2 = the
+     * visible symptom): the prime buffers are necessarily LOW (.bss —
+     * the library cannot place data >= &5000 without colliding with the
+     * user program). A prime buffer below ~&4900 (W-src &4800 FAILS,
+     * &5000 passes — dbg17; R-dst low also triggers — dbg11 V1) makes
+     * the DFS SRAM 1.04 pseudo-directory flip its window/bank state on
+     * the FIRST page>=1 user read (instrumented trace sd-libdbg2: reads
+     * return ZEROS/garbage from a stale window; writes land, later
+     * reads self-heal; B-Em diverges — guest death). Exhausted escape
+     * routes, ALL measured to fail: 10 absorb/dummy/disarm variants
+     * (dbg12 A0-A3, dbg13 B0-B3, dbg15 V0-V2: page-0 pairs, &0100
+     * W/R/R dummies, two-page pairs, 1-byte dummies), len-0 read prime
+     * (dbg18 — fails even with HIGH buffers: the directory demands a
+     * real len>=1 read), high-memory prime buffers (user-memory
+     * collision — unsafe). Follow-up: model the DFS 1.04 directory
+     * state machine from the ROM (latch $FE30 / $F4 write sites at
+     * dfs.rom ~$3108-$3168) — out of M5-2 scope. Failing checks
+     * preserved, never weakened. */
     if (bbc_sd_alloc() & BBC_SD_BANK_BIT(BBC_SD_BANK_MIN)) {
         if (sd_xfer(0xC0u, 0x0010u, &sd_prime_byte, 1u) != BBC_SD_OK)
             return BBC_SD_EMOS;

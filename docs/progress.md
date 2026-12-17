@@ -3587,3 +3587,29 @@ clone (§12 determinism)**.
 - NEXT: fix W3/X2 (director — diagnosed + lib idle), re-run run-m5-2.sh
   green, then dispatch M5-5 (demo+suite). Owner hardware-test gate
   unchanged.
+
+---
+
+## 2026-12-17 — M5-2c: W3/X2 PROVEN INHERENT (DFS SRAM 1.04); library code unchanged; M5-5 dispatching
+
+- M5-2c (Basalt, 5th session) COMPLETE: W3/X2 PROVEN INHERENT DFS SRAM
+  1.04 limitation (not open). Threshold sweep dbg17: prime W-src &4800
+  FAILS / &5000 passes; R-dst low also triggers. 10 absorb/dummy
+  variants (dbg12/13/15) + len-0 prime (dbg18 — fails even high-buffered)
+  all measured fail. Instrumented trace (sd-libdbg2/rund-bg2): bank/
+  window flip in the directory state machine. Library buffers necessarily
+  .bss/stack (< threshold), >= &5000 = user memory => NO fix within
+  constraint. Director-verified: lib/src/bbc-sideways.c COMMENT-ONLY
+  update (36 ins/20 del, zero non-comment lines; code unchanged); sdb-8
+  FAILURES=2 preserved (W3 match BAD); runner RC=1 honest; report 8,241 B.
+- Follow-up recorded (NOT M5-blocking): model the DFS 1.04 directory
+  state machine from dfs.rom ~$3108-$3168 (latch $FE30/$F4 sites) —
+  M6-era if a green m5-sideways boundary is ever required.
+- Acceptance map: row 5 PARTIAL (W3/X2 proven-inherent, documented).
+  Map: 6/11 CLOSED (1,2,3,6,7,8), 4 PARTIAL (4,5,9,+row... ), 2 OPEN
+  (10,11). [rows: 1C 2C 3C 4P 5P 6C 7C 8C 9P 10O 11O]
+- M5-2 TRACK CLOSED (honest PARTIAL: library+mapping+error paths+
+  dual-emulator absolute agreement green; W3/X2 proven-inherent
+  documented). Basalt slot freed -> M5-5 (demo+suite) DISPATCHING.
+  m5-sideways suite leg = honest PARTIAL (W3/X2 proven-inherent); suite
+  is "4 green + m5-sideways PARTIAL" — recorded, not masked.
