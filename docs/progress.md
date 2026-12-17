@@ -2961,3 +2961,33 @@ clone (§12 determinism)**.
   corrected measurements + both handoffs (M4-1 Part 4, M4-2a Part 3)
   wired into the brief; B-Em sprite stream leg = explicit UNAVAILABLE
   (M4-2a measurement stands; no re-litigation, no fake).
+
+---
+
+## 2026-12-17 — M4-2b processed: VERIFIED, integrated (2bfcc11); M4-3 next
+
+- Report: /tmp/opencode/beebcc-check/m4-2b-report.txt (11,437 B, durable).
+  Verdict COMPLETE: full-runner PASS rc=0 twice + byte-identical
+  determinism (verdict lines + 6 binary artifacts cmp-clean); legs
+  A/B/C all PASS; B6 B-Em sprite stream explicit UNAVAILABLE (never a
+  pass — convention deviation from run-m4-1.sh recorded per brief).
+- Director spot-verification: independent rerun rc=0 with VERDICT: PASS
+  + the UNAVAILABLE line explicit (evidence m42-dev-20261217T130231Z);
+  tree state exactly the runner; report deviations all consistent
+  (marker-address deltas are build-config dependent — runner derives
+  from each build's ELF, nothing hardcoded; FILEUTI truncation vs
+  M4-2a's manual FILEUTL — no action, Q6 lesson holds).
+- Director fix (evidence-based, recorded): oversize.c header comment
+  corrected — the stale "~20 KB excess" prediction replaced by the
+  MEASURED product-path behavior (excess 2,864 B, .noinit top; lld
+  rejects against mode-7 geometry first). M4-2b flagged-not-fixed per
+  frozen-tree discipline; comment-only, no evidence invalidated.
+- Integration: commit 2bfcc11 (runner + comment fix). Map rows 5/6/7
+  annotated (M4-2b wiring done; clean-install + suite wiring = M4-3).
+- M4-3 scope (next dispatch, single implementer — trees entangled):
+  D1 installer + clean-install verification (§8:198 verbatim), Makefile
+  smoke/test/install (D7), suite v3 wiring (D6: scope tags +
+  --milestone vocab, artifacts/m3 no-overwrite, final evidence run
+  m4 scope + M3 --all regression into artifacts/m4/), then QA#10.
+  Handoff inputs: M4-2b Part 3 (wiring inputs, M42_RUN evidence knob,
+  permanent-UNAVAILABLE pattern options, determinism caveats).
