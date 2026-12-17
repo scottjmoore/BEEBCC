@@ -66,12 +66,43 @@ ho_case_bytes oswrch-stub \
     "$ROOT/tests/host/fixtures/oswrch-stub-demo.c" \
     "$ROOT/tests/host/fixtures/oswrch-stub.expected" || fail=1
 
+# 4. rt-mem oracle (runtime) — the ACTUAL tests/m2/rt-mem.c wired
+#    READ-ONLY via host-rtmem-stub.c (oswrch stub + glibc mem*; the
+#    runtime-core pattern that caught 6 fixture bugs pre-target, made
+#    permanent). All-pass stream pinned byte-exactly (no trailing NL).
+ho_case_bytes rt-mem \
+    "$ROOT/tests/host/fixtures/host-rtmem-stub.c" \
+    "$ROOT/tests/m2/rt-mem.c" \
+    "$ROOT/tests/host/fixtures/rt-mem.expected" \
+    -I "$ROOT/targets/platform/bbc/include" || fail=1
+
+# 5. rt-str oracle (runtime) — the ACTUAL tests/m2/rt-str.c wired
+#    READ-ONLY. HOST Glibc is strncat-CONFORMANT here: the pinned
+#    target libc's no-NUL deviation (STRNCAT-DEV on target) is a
+#    RECORDED target-side finding (ADR 0003) — the host oracle pins
+#    the conformant stream and neither asserts nor hides the deviation.
+ho_case_bytes rt-str \
+    "$ROOT/tests/host/fixtures/host-rtstr-stub.c" \
+    "$ROOT/tests/m2/rt-str.c" \
+    "$ROOT/tests/host/fixtures/rt-str.expected" \
+    -I "$ROOT/targets/platform/bbc/include" || fail=1
+
+# 6. rt-fmt oracle (runtime) — the ACTUAL tests/m2/rt-fmt.c + lib/src/
+#    bbc-lib.c (utoa/itoa — the sources the target image links) wired
+#    READ-ONLY. Fixed-width 32-bit arithmetic: valid on host. The
+#    fixture's embedded expected strings are the hand-verified constants.
+ho_case_bytes rt-fmt \
+    "$ROOT/tests/host/fixtures/host-rtfmt-stub.c" \
+    "$ROOT/tests/m2/rt-fmt.c" \
+    "$ROOT/tests/host/fixtures/rt-fmt.expected" \
+    -I "$ROOT/targets/platform/bbc/include" -I "$ROOT/lib/include" || fail=1
+
 total=$((HO_PASS + HO_FAIL))
 {
     echo ""
     echo "# cases: $total (PASS=$HO_PASS FAIL=$HO_FAIL)"
     if [ "$fail" -eq 0 ]; then
-        echo "HOST ORACLE VERDICT: PASS — $HO_PASS/$total host oracles match expected (enum ladder -fshort-enums; packed-layout hand-arithmetic == gcc-packed; oswrch-stub console byte-exact)."
+        echo "HOST ORACLE VERDICT: PASS — $HO_PASS/$total host oracles match expected (enum ladder -fshort-enums; packed-layout hand-arithmetic == gcc-packed; oswrch-stub console byte-exact; rt-mem/rt-str/rt-fmt fixtures wired read-only, byte-exact — strncat DEV is target-only, host glibc conformant)."
     else
         echo "HOST ORACLE VERDICT: FAIL — see HOST-CASE lines above."
     fi

@@ -11,10 +11,13 @@
 #   ho_case_text  NAME SRC EXPECTED [CCFLAGS...]
 #       Compile a standalone fixture, run it, diff stdout against the
 #       expected KEY=VALUE table. For host-independent arithmetic.
-#   ho_case_bytes NAME STUB FIXTURE EXPECTED
+#   ho_case_bytes NAME STUB FIXTURE EXPECTED [CCFLAGS...]
 #       Compile STUB (console stubbed via fputc, fixture #included —
 #       the runtime-core pattern), run it, cmp stdout BYTES against the
 #       expected byte file. For fixtures that emit via oswrch.
+#       Optional CCFLAGS (M3-2): extra include paths etc. (e.g.
+#       -I targets/platform/bbc/include for <bbc/mos.h>). Backward
+#       compatible: 4-arg calls behave exactly as before.
 #
 # VALID oracle subset (host-independent; from tests/m2/host-oracle.c):
 #   fixed-width arithmetic, C99 div/rem rules, shift values, conversion
@@ -68,11 +71,11 @@ ho_case_text() {
 
 # ho_case_bytes NAME STUB FIXTURE EXPECTED
 ho_case_bytes() {
-    hb_name=$1; hb_stub=$2; hb_fixture=$3; hb_expected=$4
+    hb_name=$1; hb_stub=$2; hb_fixture=$3; hb_expected=$4; shift 4
     hb_dir=$(CDPATH= cd -- "$(dirname -- "$hb_fixture")" && pwd) || return 1
     hb_bin="$HO_WORK/$hb_name.bin"
     hb_out="$HO_WORK/$hb_name.out"
-    if ! "$HO_CC" $HO_CCFLAGS -I "$hb_dir" -o "$hb_bin" "$hb_stub" >> "$HO_LOG" 2>&1; then
+    if ! "$HO_CC" $HO_CCFLAGS -I "$hb_dir" "$@" -o "$hb_bin" "$hb_stub" >> "$HO_LOG" 2>&1; then
         ho_note "HOST-CASE $hb_name: FAIL (host compile of stub+fixture)"
         HO_FAIL=$((HO_FAIL + 1))
         return 1

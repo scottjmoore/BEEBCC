@@ -16,7 +16,8 @@ run. This discipline caught **6 fixture bugs in runtime-core** (M2 log,
   summary[-N].txt` (fresh names, `HOST_ORACLE_EV` override for dev runs).
   Verdict line: `HOST ORACLE VERDICT: PASS/FAIL — ...` (the M3 suite
   extracts it like every other runner's `RUNNER VERDICT:` line).
-- `fixtures/` — M3-1 fixtures (proof-of-pattern, 3 cases):
+- `fixtures/` — M3-1 fixtures (proof-of-pattern, 3 cases) + M3-2 rt-*
+  runtime extensions (3 cases, wired READ-ONLY):
   1. `enum-ladder.c` (language) — mirrors `tests/m2/enumlayout.c`
      E1-E5/E9 exactly; compiled with `-fshort-enums` (the mos target's
      default rule). Host gcc 16.2.1 **calibrated 2026-12-17**: ladder
@@ -29,6 +30,42 @@ run. This discipline caught **6 fixture bugs in runtime-core** (M2 log,
      invalid subset (never asserted).
   3. `oswrch-stub-demo.c` + `harness-stub.c` (infra) — the oswrch-stub
      + `#include` pattern, byte-exact. Extension point for M3-2/3.
+  4. `rt-mem` (runtime, M3-2) — `host-rtmem-stub.c` #includes the
+     ACTUAL `tests/m2/rt-mem.c` (wired READ-ONLY — no mirror drift
+     possible). glibc supplies mem*; the fixture's hand-written oracle
+     loops stay independent. Valid subset: fixed-width arithmetic +
+     unsigned-char ordering (the fixture asserts neither sizeof,
+     alignment, nor plain-char signedness). Expected: all-pass stream
+     `MEMSET/MEMCPY/MEMMOV/MEMCMP/MEMCHR-OK ... MEMDONE f=0000`,
+     byte-exact, no trailing newline. This is the runtime-core
+     discipline that caught 6 fixture bugs pre-target in M2, made
+     permanent.
+  5. `rt-str` (runtime, M3-2) — `host-rtstr-stub.c` #includes the
+     ACTUAL `tests/m2/rt-str.c`. **Target-only deviation recorded
+     (ADR 0003)**: group 6b (strncat) reports STRNCAT-DEV on target —
+     the pinned llvm-mos libc appends NO NUL when strlen(src) >= n
+     (string.ll IR + on-target streams; runner II records it, not a
+     pass). Host glibc IS conformant, so this oracle pins the
+     CONFORMANT stream (STRNCAT-OK); it neither asserts nor hides the
+     deviation. Expected: all-groups-OK stream incl. `STRNCAT-OK`,
+     `STRDONE f=0000 d=0000`, byte-exact.
+  6. `rt-fmt` (runtime, M3-2) — `host-rtfmt-stub.c` #includes the
+     ACTUAL `tests/m2/rt-fmt.c` + `lib/src/bbc-lib.c` (utoa/itoa — the
+     very sources the target image links). Fixed-width 32-bit
+     arithmetic: VALID on host (the fixture tests the 32-bit lib/
+     domain, not the target's 16-bit int; it never asserts int width).
+     The fixture's embedded expected strings are the hand-verified
+     constants (fixture header + runner IV note). Expected:
+     `FMT-OK` stream, byte-exact.
+  Deferred candidates (recorded, NOT wired this cycle):
+  - `rt-printf` D matrix — the D1 literals ARE host-computable, but the
+    fixture's printf route differs host-vs-target (host: glibc printf
+    → stdout directly; target: printf.cc.obj + stdio-minimal →
+    __putchar → oswrch), so the oracle would pin glibc literals rather
+    than the target's printf route. Revisit in M3-3 with a route note.
+  - `rt-wide` — 64-bit vectors use explicit uint64_t (host-valid), but
+    the 64-bit division helpers are a measured cost driver; target leg
+    VI already carries the host-oracle recomputation (24 tokens).
 
 ## Valid / invalid oracle subsets (from tests/m2/host-oracle.c experience)
 
@@ -47,7 +84,9 @@ bitfield alignment — host aligns, target is packed.
   routine is standard** (mem*/str*/printf widths) — the exact recipe
   that caught the runtime-core bugs; keep the failing case when the
   TARGET deviates (e.g. the strncat NUL deviation is target-only; host
-  glibc passes — recorded, not "fixed").
+  glibc passes — recorded, not "fixed"). WIRED in M3-2: rt-mem, rt-str,
+  rt-fmt (per-fixture status above; rt-printf/rt-wide deferred with
+  reasons recorded).
 - Every host-checkable fixture runs BEFORE its target run (banked
   pitfall 5).
 - Divergences between host gcc and the target toolchain are FINDINGS to
