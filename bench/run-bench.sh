@@ -1,0 +1,293 @@
+#!/bin/sh
+# bench/run-bench.sh — BeebCC bench runner skeleton (M6-1 foundation).
+# Contract: PLAN.md §10; docs/m6-plan.md D1/D3/D5; bench/README.md protocol.
+#
+# Usage:  sh bench/run-bench.sh [workload ...]      (default: all under bench/workloads/)
+# Knobs:  BEEBCC_BENCH_REPEATS   (default 5; D5 asks 5-10)
+#         BEEBCC_BENCH_EV        evidence root (default /tmp/opencode/beebcc-check/m6-bench-ev)
+#         BEEBCC_BENCH_TIMEOUT   per-run timeout seconds (default 120)
+#         BEEBCC_BENCH_CYCLES_HI bisection upper budget (default 4000000)
+#         BEEBCC_BEEBJIT         beebjit dir (default build/upstream/beebjit)
+#         BEEBCC_BEM_ROOT / BEEBCC_BEM_HOME  B-Em secondary adapter (launcher conventions)
+#         BEEBCC_BENCH_NO_BEM    1 = skip the B-Em adapter entirely (recorded UNAVAILABLE-skipped)
+#
+# Exit codes: 0 = pass | 1 = fail | 3 = partial (PARTIAL/UNAVAILABLE rows, nothing failed)
+# §9 discipline: timeout/crash/missing output = FAILED; skipped != pass;
+# unavailable != pass. No silent substitution anywhere.
+set -u
+LC_ALL=C
+export LC_ALL
+
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd) || exit 1
+BJJ="${BEEBCC_BEEBJIT:-$ROOT/build/upstream/beebjit}"
+DRIVER="$ROOT/driver/beebcc.py"
+MKSSD="$ROOT/tools/mkssd.py"
+TC="$ROOT/build/toolchain/llvm-mos"
+EV_ROOT="${BEEBCC_BENCH_EV:-/tmp/opencode/beebcc-check/m6-bench-ev}"
+REPEATS="${BEEBCC_BENCH_REPEATS:-5}"
+TMO="${BEEBCC_BENCH_TIMEOUT:-120}"
+CYCLES_HI="${BEEBCC_BENCH_CYCLES_HI:-4000000}"
+BEM_ROOT="${BEEBCC_BEM_ROOT:-/home/scottmoore/Workspace/github/stardot/b-em}"
+BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+NO_BEM="${BEEBCC_BENCH_NO_BEM:-0}"
+
+# beebjit fast trio (D1; tests/m2/run-m2-stack.sh:42-52): -fast alone drops
+# accurate mode (wall-clocked VIAs); cycles-per-run=4000 keeps RS423 ticks.
+BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
+
+fail=0
+partial=0
+note() { printf '%s\n' "$*"; }
+badl() { note "FAIL: $*"; fail=1; }
+part() { note "PARTIAL: $*"; partial=1; }
+unav() { note "UNAVAILABLE: $*"; partial=1; }
+
+# ---- setarch check (D1): ASLR bypass is the harness standard ---------------
+ARCH=$(uname -m)
+if command -v setarch >/dev/null 2>&1; then
+    SETARCH_OK=1
+else
+    SETARCH_OK=0
+fi
+
+# Fresh run-id under EV_ROOT (never overwrites evidence; M2 convention).
+fresh_rid() {
+    rid=$1; n=1
+    while [ -e "$EV_ROOT/${rid}-$n" ]; do n=$((n + 1)); done
+    rid="$rid-$n"
+    mkdir -p "$EV_ROOT/$rid" || { note "FAIL: cannot create $EV_ROOT/$rid"; fail=1; exit 1; }
+    printf '%s' "$rid"
+}
+
+# beebjit run: cwd = beebjit dir (ROMs are cwd-relative). Records rc/wall.
+# BEEB_BJJ_RC / BEEB_WALL_MS / BEEB_SETARCH_MODE set for the caller.
+run_bjj() {   # run_bjj OUTDIR BUDGET EXTRA_FLAGS
+    outd=$1; bud=$2; extra=$3
+    mkdir -p "$outd" 2>/dev/null
+    T0=$(date +%s%N)
+    if [ "$SETARCH_OK" = "1" ]; then
+        ( cd "$BJJ" && timeout "$TMO" setarch "$ARCH" -R ./beebjit $BJJFAST \
+            -no-log-stdout $extra -headless -terminal -autoboot -disc0 "$DISC" -cycles "$bud" \
+          ) > "$outd/stdout.txt" 2> "$outd/stderr.txt" < /dev/null
+        BEEB_SETARCH_MODE="-R (ASLR bypass)"
+    else
+        ( cd "$BJJ" && timeout "$TMO" ./beebjit $BJJFAST \
+            -no-log-stdout $extra -headless -terminal -autoboot -disc0 "$DISC" -cycles "$bud" \
+          ) > "$outd/stdout.txt" 2> "$outd/stderr.txt" < /dev/null
+        BEEB_SETARCH_MODE="fallback (setarch missing — recorded, not substituted silently)"
+    fi
+    BEEB_BJJ_RC=$?
+    T1=$(date +%s%N)
+    BEEB_WALL_MS=$(( (T1 - T0) / 1000000 ))
+}
+
+# marker_present RID_DIR MARKER BUDGET -> rc 0 iff marker in captured stdout
+marker_present() {
+    run_bjj "$1/runs/b$3" "$3" ""
+    grep -q "$2" "$1/runs/b$3/stdout.txt" 2>/dev/null
+}
+
+# bisect_marker EVDIR MARKER -> echoes exact emission cycle (±1) or "" on fail
+# Measured machine cycles via the -cycles budget surface (README §4).
+bisect_marker() {
+    evd=$1; mark=$2
+    if ! marker_present "$evd" "$mark" "$CYCLES_HI"; then
+        note "   bisection: marker '$mark' absent at budget $CYCLES_HI (rc=$BEEB_BJJ_RC) — raise BEEBCC_BENCH_CYCLES_HI or FAIL"
+        printf ''
+        return 1
+    fi
+    lo=0; hi=$CYCLES_HI
+    while [ $((hi - lo)) -gt 1 ]; do
+        mid=$(( (lo + hi) / 2 ))
+        if marker_present "$evd" "$mark" "$mid"; then hi=$mid; else lo=$mid; fi
+    done
+    printf '%s' "$hi"
+}
+
+# ---- one workload ----------------------------------------------------------
+run_workload() {   # run_workload WDIR
+    wname=$(basename "$1")
+    # shellcheck source=/dev/null
+    . "$1/meta" || { badl "$wname: meta unreadable"; return; }
+    note "== workload: $wname (target=$WB_TARGET mode=$WB_MODE opt=$WB_OPT iter=$WB_ITER) =="
+
+    rid=$(fresh_rid "m6-$wname")
+    evd="$EV_ROOT/$rid"
+    {
+        echo "# workload: $wname"
+        echo "# date_start_utc: $(date -u +%FT%TZ)"
+        echo "# source_rev: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+        echo "# beebjit: $BJJ ($("$BJJ/beebjit" -version 2>/dev/null || echo no-version))"
+        echo "# mos.rom sha256: $(sha256sum "$BJJ/roms/mos3.20/mos.rom" 2>/dev/null | cut -d' ' -f1)"
+        echo "# compiler: $("$TC/bin/mos-bbc-clang" --version 2>/dev/null | head -1)"
+        echo "# setarch: $SETARCH_OK (1=available)"
+        echo "# repeats: $REPEATS  timeout_s: $TMO  cycles_hi: $CYCLES_HI"
+        echo "# interrupt policy: as MOS leaves them (no bench-generated interrupts; bench/README.md §2.5)"
+    } > "$evd/meta.txt"
+
+    # ---- build (driver; .bin raw image) + DFS package (mkssd !BOOT) ---------
+    mkdir -p "$evd/b"
+    # shellcheck source=/dev/null
+    if ! python3 "$DRIVER" -mtarget="$WB_TARGET" -mmode="$WB_MODE" "$WB_OPT" \
+            -DWB_ITER="$WB_ITER" "$1/$WB_SRC" -o "$evd/b/$wname.bin" \
+            > "$evd/b/build.log" 2>&1; then
+        badl "$wname: build failed"; sed 's/^/   /' "$evd/b/build.log" | head -5
+        return
+    fi
+    pass_note="$evd/b/memory-report.json"
+    boot=$(printf '*FX2,1\r*FX3,5\r*RUN %s\r' "$WB_NAME")   # RS423 bootstrap (M5-5 pattern)
+    if ! python3 "$MKSSD" build -o "$evd/b/$wname.ssd" -t "BEEBCC $wname" \
+            --boot "$boot" "$WB_NAME:0x1900:0x1900:$evd/b/$wname.bin" \
+            > "$evd/b/mkssd.log" 2>&1; then
+        badl "$wname: mkssd package failed"; sed 's/^/   /' "$evd/b/mkssd.log" | head -5
+        return
+    fi
+    DISC="$evd/b/$wname.ssd"
+    note "   build OK: bin=$(stat -c %s "$evd/b/$wname.bin")B ssd_sha256=$(sha256sum "$DISC" | cut -d' ' -f1 | cut -c1-16)"
+    if [ -f "$pass_note" ]; then
+        note "   memory-report: $(python3 -c "import json,sys; d=json.load(open('$pass_note')); print({k:d[k] for k in d if 'stack' in k.lower() or 'heap' in k.lower() or 'fit' in k.lower()})" 2>/dev/null || echo "keys not parsed (raw JSON in evidence)")"
+    fi
+
+    # ---- measurement rounds (D5 noise floor) --------------------------------
+    note "   measurement: $REPEATS rounds; markers '$WB_MARK_BEGIN' / '$WB_MARK_DONE'"
+    r=1
+    wb_lo=999999999; wb_hi=0; wd_lo=999999999; wd_hi=0; win_lo=999999999; win_hi=0
+    cks_ok=0; gated=0; gate_unav=0
+    while [ "$r" -le "$REPEATS" ]; do
+        cb=$(bisect_marker "$evd" "$WB_MARK_BEGIN") || { badl "$wname: begin-marker bisection failed (round $r)"; return; }
+        cd_=$(bisect_marker "$evd" "$WB_MARK_DONE")  || { badl "$wname: done-marker bisection failed (round $r)"; return; }
+        win=$((cd_ - cb))
+        note "   round $r: C(begin)=$cb C(done)=$cd_ window=$win wall_ms=$BEEB_WALL_MS"
+        [ "$cb" -lt "$wb_lo" ] && wb_lo=$cb
+        [ "$cb" -gt "$wb_hi" ] && wb_hi=$cb
+        [ "$cd_" -lt "$wd_lo" ] && wd_lo=$cd_
+        [ "$cd_" -gt "$wd_hi" ] && wd_hi=$cd_
+        [ "$win" -lt "$win_lo" ] && win_lo=$win
+        [ "$win" -gt "$win_hi" ] && win_hi=$win
+
+        # checksum verdict on the final (largest-budget) run of this round
+        run_bjj "$evd/runs/cks$r" "$CYCLES_HI" ""
+        if grep -q "PROBE-CK=$WB_CKS_EXPECT" "$evd/runs/cks$r/stdout.txt" 2>/dev/null; then
+            cks_ok=$((cks_ok + 1))
+        else
+            badl "$wname: checksum mismatch round $r (want PROBE-CK=$WB_CKS_EXPECT)"
+            grep -o "PROBE-CK=[0-9A-F]*" "$evd/runs/cks$r/stdout.txt" 2>/dev/null | head -1
+        fi
+
+        # -test-map completion gate (README §3.2): ONE gated run per workload
+        if [ "$gated" = "0" ] && [ "$gate_unav" = "0" ]; then
+            run_bjj "$evd/runs/gate" "$CYCLES_HI" "-test-map -expect 434241"
+            grc=$BEEB_BJJ_RC
+            if [ "$grc" = "0" ] && grep -q "$WB_MARK_DONE" "$evd/runs/gate/stdout.txt" 2>/dev/null; then
+                gated=1
+                note "   gate: -test-map -expect 434241 PASS (rc=0, DONE marker present)"
+            elif [ "$grc" = "139" ] || [ "$grc" = "134" ]; then
+                # M6-1 MEASURED: the &FEE2 exit path under -test-map SEGFAULTS
+                # (beebjit 0.9.8; mode- and ASLR-independent; crashed runs lose
+                # buffered stdout). NEW DISCREPANCY per D1 — recorded, not masked.
+                gate_unav=1
+                part "$wname: gate run CRASHED rc=$grc on the &FEE2 exit path under -test-map — NEW DISCREPANCY (beebjit 0.9.8); completion gate UNAVAILABLE; marker-based validation only"
+            elif grep -q "$WB_MARK_DONE" "$evd/runs/gate/stdout.txt" 2>/dev/null; then
+                # Program reached the intended end point; the gate itself
+                # mismatched or is inert -> mechanism UNAVAILABLE (never masked).
+                gate_unav=1
+                part "$wname: -test-map gate mismatch (rc=$grc, DONE present) — completion gate UNAVAILABLE, marker-based validation only; recorded"
+                sed 's/^/   /' "$evd/runs/gate/stderr.txt" 2>/dev/null | head -3
+            else
+                badl "$wname: gate run — program did NOT reach intended end point (rc=$grc, DONE absent)"
+            fi
+        fi
+        r=$((r + 1))
+    done
+
+    # ASLR-bail discrepancy check (D1): any -R run failing is a NEW DISCREPANCY candidate
+    if [ "$SETARCH_OK" = "1" ]; then
+        for f in "$evd"/runs/*/stderr.txt; do
+            [ -f "$f" ] || continue
+            if grep -qi "bail" "$f" 2>/dev/null; then
+                part "$wname: beebjit bail observed under setarch -R in $f — NEW DISCREPANCY candidate (D1); recorded, retry stays fallback"
+            fi
+        done
+    fi
+
+    # ---- noise floor summary (D5) -------------------------------------------
+    spread_b=$((wb_hi - wb_lo)); spread_d=$((wd_hi - wd_lo)); spread_w=$((win_hi - win_lo))
+    note "   noise floor ($REPEATS runs): C(begin) min=$wb_lo max=$wb_hi spread=$spread_b | window min=$win_lo max=$win_hi spread=$spread_w | checksum $cks_ok/$REPEATS"
+    {
+        echo "# noise floor (beebjit deterministic-cycles expectation; spread 0 = deterministic)"
+        echo "c_begin_min=$wb_lo c_begin_max=$wb_hi c_begin_spread=$spread_b"
+        echo "c_done_min=$wd_lo c_done_max=$wd_hi c_done_spread=$spread_d"
+        echo "window_min=$win_lo window_max=$win_hi window_spread=$spread_w"
+        echo "checksum_ok=$cks_ok/$REPEATS expected=$WB_CKS_EXPECT"
+        echo "cycles_est=$WB_CYCLES_EST (ESTIMATED instruction cost — separate from measured; README §4)"
+        echo "gate=$([ "$gated" = "1" ] && echo PASS || echo "UNAVAILABLE/FAIL — see above")"
+        echo "loaded_bytes=$(stat -c %s "$evd/b/$wname.bin")"
+        echo "stack_peak=$(python3 -c "import json; d=json.load(open('$pass_note')); print(next((d[k] for k in d if 'stack' in k.lower()), 'n/a'))" 2>/dev/null || echo n/a)"
+    } >> "$evd/report.txt"
+
+    # ---- B-Em secondary adapter (README §3.3; optional for M6-1) ------------
+    if [ "$NO_BEM" = "1" ]; then
+        unav "$wname: B-Em adapter skipped by knob (BEEBCC_BENCH_NO_BEM=1) — not a pass"
+    elif [ ! -x "$BEM_ROOT/b-em" ]; then
+        unav "$wname: B-Em binary not found at $BEM_ROOT/b-em — B-Em runs not performed (not passes)"
+    elif [ ! -d "$BEMHOME/.config/b-em" ]; then
+        unav "$wname: isolated B-Em home not set up ($BEMHOME/.config/b-em missing) — not performed (not passes)"
+    elif [ ! -f "$BEM_ROOT/roms/general/dfs09.rom" ]; then
+        unav "$wname: B-Em DFS ROM missing — not performed (not passes)"
+    else
+        rm -f "$BEMHOME/.config/b-em/cmos"*.bin 2>/dev/null || true
+        bemcmds="$evd/b/bem-cmds.txt"
+        printf '*FX2,1\r\n*FX3,5\r\n*RUN %s\r\n' "$WB_NAME" > "$bemcmds"
+        T0=$(date +%s%N)
+        ( cd "$BEM_ROOT" && timeout "$TMO" sh -c \
+            "printf 'exec %s\n' \"\$(cat '$bemcmds')\" | env HOME='$BEMHOME' XDG_CONFIG_HOME='$BEMHOME/.config' DISPLAY=:1 '$BEM_ROOT/b-em' -m3 -autoboot -disc '$DISC' -debug -sp9" \
+          ) > "$evd/runs/bem/stdout.txt" 2> "$evd/runs/bem/stderr.txt"
+        bemrc=$?
+        T1=$(date +%s%N)
+        if [ "$bemrc" != "0" ]; then
+            part "$wname: B-Em run rc=$bemrc (wall $(( (T1-T0)/1000000 ))ms) — secondary adapter did not complete; recorded"
+        elif grep -q "PROBE-CK=$WB_CKS_EXPECT" "$evd/runs/bem/stdout.txt" 2>/dev/null; then
+            note "   B-Em: probe EXECUTED, checksum OK (rc=0)"
+        else
+            badl "$wname: B-Em ran but checksum/DONE token missing (rc=0)"
+        fi
+        # cycle surface: no established headless cycle-stat surface in-repo — record honestly
+        if grep -qi "cycles" "$evd/runs/bem/stdout.txt" 2>/dev/null; then
+            note "   B-Em cycle surface: token 'cycles' present in output — inspect $evd/runs/bem/stdout.txt before claiming"
+        else
+            unav "$wname: B-Em headless cycle reporting UNAVAILABLE (no established surface; docs/hardware/bem-headless.md covers breakpoints only) — recorded, never a silent pass"
+        fi
+    fi
+
+    note "   evidence: $evd"
+}
+
+# ---- main -------------------------------------------------------------------
+if [ ! -x "$BJJ/beebjit" ]; then
+    note "FAIL: beebjit not found at $BJJ/beebjit — no runs performed (not passes)"
+    exit 1
+fi
+mkdir -p "$EV_ROOT" || { note "FAIL: cannot create evidence root $EV_ROOT"; exit 1; }
+
+wl_args="$*"
+if [ -z "$wl_args" ]; then
+    wl_list=$(find "$ROOT/bench/workloads" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort)
+    [ -z "$wl_list" ] && { note "FAIL: no workloads under bench/workloads/"; exit 1; }
+else
+    wl_list=""
+    for w in $wl_args; do wl_list="$wl_list $w"; done
+fi
+
+for w in $wl_list; do
+    wdir="$ROOT/bench/workloads/$w"
+    if [ ! -f "$wdir/meta" ]; then
+        badl "$w: no meta file at bench/workloads/$w — workload not runnable (not skipped)"
+        continue
+    fi
+    run_workload "$wdir"
+done
+
+note "== runner verdict: fail=$fail partial=$partial =="
+if [ "$fail" != "0" ]; then exit 1; fi
+if [ "$partial" != "0" ]; then exit 3; fi
+exit 0

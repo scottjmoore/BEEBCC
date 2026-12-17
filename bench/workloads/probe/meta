@@ -1,0 +1,14 @@
+# bench/workloads/probe/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+WB_NAME=PROBE
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O0                  # M6-1 baseline: -O0 (optimisation matrix = M6-4)
+WB_SRC=probe.c
+WB_ITER=100                 # input: loop iteration count (deterministic fixture)
+WB_CKS_EXPECT=1356          # sum(0..99) = 4950 = 0x1356 (hex, no prefix)
+WB_CYCLES_EST=0             # ESTIMATED instruction cost — filled from the linked
+                            # disassembly (instruction count x cycle weights),
+                            # kept SEPARATE from measured cycles (README §4).
+WB_MARK_BEGIN=PROBE-BEGIN
+WB_MARK_DONE=PROBE-DONE
