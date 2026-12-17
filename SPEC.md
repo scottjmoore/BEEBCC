@@ -17,7 +17,7 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 
 | Property | Value | Tag |
 |---|---|---|
-| Standard profile | C99 core development profile; tested C11 features added incrementally (PLAN §7) | [P] |
+| Standard profile | C99 core development profile; tested C11 features added incrementally (PLAN §7) | [M] (feature table `docs/feature-table.md` — frontend acceptance vs runtime helpers vs tested support; no full conformance claim; group F landed 2026-12-17; QA#8 scope 4 verified) |
 | Environment | Freestanding (no hosted libc assumption) | [M] (SDK platform model) |
 | Frontend | clang 24.0.0git (llvm-mos fork) | [M] |
 
@@ -36,8 +36,8 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 | Plain `char` signedness | **Unsigned** (`-fno-signed-char` in platform config) | [M] |
 | Struct/union/bitfield layout | **PACKED — align 1, no padding**: {u8,u16,u32,u8} size 8 (a@0 b@1 c@3 d@7); {u16,u8} size 3; union size 4 (LE overlap, partial write preserves bytes); bitfields packed (size 3) | [M] (DataLayout `a:8` + measurement ×3 opt levels; `artifacts/m2/abi-promotion-draft.txt` §B; natural alignment REFUTED) |
 | Enums | `-fshort-enums` in effect — **MEASURED layout (freeze-prep P3)**: default = smallest-type-fits the values (signed-or-unsigned per values; ladder S1=1/S2=1/S3=1/S4=2/S5=2/S9=4 identical at O0/O2/Os — reaches 4 B for enum{0,65536}; RTN={-1,0,1} → FFFF signed underlying, RTU={0,255} → 00FF unsigned-capable); `-fshort-enums` is the compiler default on the mos target (NOT in clang.cfg — the canary matrix is the proof; -fno-short-enums makes small enums 2 B). The earlier "16-bit or smaller where possible" is corrected: the ladder reaches 4 bytes | [M] (config + layout — canary matrix 4/4; negative controls ARE the evidence; `artifacts/m2/m2-enum-summary.txt`) |
-| Floating point | Document actual support + link cost when probed (M2) | [P] (fp size 2 observed indirectly via __call_indir — weak, not promoted) |
-| VLAs / atomics / wider arithmetic | Document actual support + link cost (M2) | [P] (64-bit mul/div correctness measured: 10^10 product; 123456789000/7 = 17636684142 r6 via __udivdi3; link costs NOT measured) |
+| Floating point | Document actual support + link cost when probed (M2) | [M] (MEASURED 2026-12-17: PRESENT soft-float; link cost 13,423 B delta, helpers __adddf3/__muldf3/__fe_getround/__lshrdi3/__muldi3/__ashldi3; Os 12,962 B — feature-table row; QA#8 re-derived; the earlier indirect fp-size-2 observation superseded) |
+| VLAs / atomics / wider arithmetic | Document actual support + link cost (M2) | [M] (MEASURED 2026-12-17: VLA PRESENT 572 B delta (Os 211 B, no helpers); atomics UNAVAILABLE — backend G_ATOMICRMW_ADD legalize crash all 4 configs (NOT a pass); wider arithmetic PRESENT PASS 2,888 B delta, 24/24 tokens, independent host oracle, oracle_fails=0 — feature table; QA#8 re-derived) |
 
 ## 3. Zero page and workspace
 
@@ -48,7 +48,7 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 | MOS coexistence | Verified: sentinel experiment verdict **INTACT** in both scenarios (MOS 1.20 + DFS 0.90 + BASIC II, beebjit 0.9.8); programs end-to-end correct; MOS/DFS healthy after exit | [M] (2026-12-16, `artifacts/m0/emulator/M0-RESULTS.txt`) |
 | Documented user reservation | NAUG §2.10: BASIC reserves `&70–&8F` for user machine code; `&0–&6F` is BASIC's workspace | [M] (documentation) |
 | Software stack | RAM-based `__stack`, loaded via crt0 into `__rc0/__rc1`; location per target manifest (model-b: `stack.ram = 0x800`) | [M] (manifest-fixed; crt0 disassembly-verified in all 6 M1 images; on-target operation at all 3 opt levels, `artifacts/m1/`; indirect — high-water instrumentation = M2/M6) |
-| Page-one stack budget | Return addresses + nested MOS calls + interrupt headroom — measured separately (PLAN §6) | [P] |
+| Page-one stack budget | Return addresses + nested MOS calls + interrupt headroom — measured separately (PLAN §6) | [P — RECORDED DEFERRAL → M6] (the HWSP &0100-floor question CLOSED by adjudication: docs/hwsp-adjudication.md — SP is an index, stack top &01F1 in range, page-1-fixed; stack direction/alignment MEASURED: m2-stack-summary-4.txt; the budget methodology rides M6 per the freeze-plan triage) |
 
 ## 4. Runtime and helpers
 
@@ -179,7 +179,8 @@ results, carry, control blocks, Escape, file errors, cleanup.
   not the whole line). Open (recorded, none
   blocking): &7C-after-C=1-exit anomaly (A6POST_CLRX=00
   vs A6FFPOST=80). Evidence: `artifacts/m2/m2-osword-summary{,
-  -2..-6}.txt`, `bjj-osword-*` dirs (runs 1-6 preserved),
+  -2..-7}.txt`, `bjj-osword-*` dirs (runs 1-7 preserved — run-7 backs
+  the true-overlong EXERCISED claim),
   `m2-diag-osword-p-trace-excerpt.txt`, dry-parse proof. Fixture
   integrity: osword.c UNCHANGED all dispatch (sha256 e6b3929c…
   matches the run-3 record). [M]
@@ -293,9 +294,9 @@ harness). [M build-time] / [M runtime]
 ## 7. Assembly interoperability
 
 See `ABI.md` (to be drafted from M0 step-3 probe data and M2 layout probes).
-Cross-language call tests (C→asm, asm→C, mixed opt levels) are M2 deliverables. [P]
+Cross-language call tests (C→asm, asm→C, mixed opt levels) are M2 deliverables. [M] (interop fixtures I01-I04 QA#5 audited; the asm-side aggregate residual RESOLVED 2026-12-17: I05-I09, `m2-agg-summary-3.txt` — ≤4 B register-pool scalarization / ≥5 B pointer+sret; ABI §1:66 + §3:106-108 converted)
 
-### 7.1 Exit/BRK contract + reentrancy (M2 — EXIT/BRK dispatch, measured; verbatim source: artifacts/m2/m2-exitbrk-summary-4.txt section C)
+### 7.1 Exit/BRK contract + reentrancy (M2 — EXIT/BRK dispatch, measured; verbatim source: artifacts/m2/m2-exitbrk-summary-5.txt section C — post-HWSP-adjudication text; run-4 §C = original publication)
 
 **Exit contract** (run-4 evidence: bjj-exn/efc/efi/brkctl/brkmos/bcsq/dfl/esc/rent dirs):
 - **Normal exit**: main returns → crt0 `__exit_return` (_fini) → RTS to the *RUN caller; exit status in A (caller ignores it — manifest rule). **Convention: 0 = success; 1 = refusal/error class** (launcher refusal shape: diagnostic + side-effect absence + nonzero return — LAUNCH2 measured precedent); **2 = failed init** (reserved for future classes). Failed-init reporting = oswrch diagnostic BEFORE any side effect + nonzero A + clean exit (no BRK storm). [S1/S2 measured: EXN-RET=00 + positional round trip ("Mistake"/"Bad program" only AFTER EXN-DONE); EFC-CHK a=00 plain op-5 → EFC-CLASS=02 + clean exit]

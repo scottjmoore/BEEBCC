@@ -29,7 +29,7 @@ linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
 | console input (getchar/fgetc/fgets) | **GAP**: stdio.h wraps undefined `__getchar` | libc.a defines no `__getchar` (audit gap-reason) |
 | stdio files (fopen/fclose/fflush) | **UNLINKABLE**: syscall deps absent | audit I.c: `close`/`open`/`write`/`__osmaperrno`/`__sysremove` undefined |
 | integer parsing (atoi/strtol family) | PRESENT libc | 395 B atoi delta; strtol 2374 B |
-| integer formatting (lib/ utoa/itoa) | **ADDED gap-fill**; on-target PASS (IV) | libcost probe: combined 3903 B; utoa 2397 B, itoa 2775 B, div-infra 876 B |
+| integer formatting (lib/ utoa/itoa) | **ADDED gap-fill**; on-target PASS (IV) | libcost probe (`artifacts/m2/m2-libcost-probes.txt` — sources embedded, F1-banked): combined 3903 B; utoa 2397 B, itoa 2775 B, div-infra 876 B |
 | wider arithmetic (64-bit) | PRESENT via compiler helpers; PASS (VI) | img=2995 B, delta=2888 B, helpers `[__divdi3 __muldi3 __udivdi3]` |
 | atomics | **UNAVAILABLE**: backend legalize crash | BUILD-FAIL `G_ATOMICRMW_ADD` on all 4 configs (not a pass) |
 | FP double (soft-float) | PRESENT; large | img=13530 B, delta=13423 B, helpers `[__adddf3 __ashldi3 __fe_getround __lshrdi3 __muldf3 __muldi3]` |
@@ -81,4 +81,5 @@ linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
 - Run verdicts: `artifacts/m2/m2-runtime-summary.txt` (sections
   I-VII; RUNNER VERDICT line).
 - Runner: `tests/m2/run-m2-runtime.sh`; fixtures: `tests/m2/rt-*.c`;
-  lib/: `lib/include/bbc/lib.h` + `lib/src/bbc-lib.c`.
+  lib/: `lib/include/bbc/lib.h` + `lib/src/bbc-lib.c`; lib/ cost-probe
+  record (F1-banked): `artifacts/m2/m2-libcost-probes.txt`.

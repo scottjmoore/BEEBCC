@@ -1,10 +1,10 @@
 # 0004 — M2 ABI freeze decision
 
-Status: **PROPOSED — SKELETON** (2026-12-17, director — drafted as
-freeze-gate prep; finalizes at the M2 close gate after RUNTIME2
-final evidence + freeze-prep conversions + QA#8 audit. Sections
-marked PENDING update at the freeze turn; the deferral/limitation
-lists below are stable from the current record).
+Status: **ACCEPTED — M2 CLOSED** (2026-12-17, director — finalized after:
+RUNTIME2 final evidence (green 24/0) + freeze-prep (all 4 probes landed,
+5 conversions) + QA#8 M2 close audit (evidence base SOUND; 10/10 legs
+byte-identical) + freeze-integration pass (residual [P] rows converted/
+deferred) + fix-first list cleared (F1-F4)).
 
 ## Context
 
@@ -37,26 +37,31 @@ Freeze-gate open items resolved as of this skeleton:
   range; refinement: entry-chain consumption ≈12-14 B, effective
   budget ≈241 B).
 
-PENDING at skeleton time: freeze-prep conversions (asm-side
-aggregate interop, enum layout, stack direction/alignment, OSWORD
-true-overlong fix, exit/BRK S9 formula fix); runtime-core final
-evidence + feature-table integration (docs/feature-table.md from
-the RUNTIME2 proposal); QA#8 M2 close audit; SPEC [P] row
-conversions at integration.
+PENDING at skeleton time — **ALL LANDED + processed 2026-12-17**:
+freeze-prep conversions (asm-side aggregate interop I05-I09, enum
+layout canary, stack direction/alignment + exit/BRK S9 formula fix,
+OSWORD true-overlong run-7); runtime-core final evidence (green
+24/0) + feature table integrated (docs/feature-table.md); QA#8 M2
+close audit (evidence base SOUND); SPEC [P] conversions at the
+freeze-integration pass (rows 20/39/40/296 + ABI:105; row 51
+recorded deferral).
 
-## Decision (proposed)
+## Decision (final)
 
-Freeze the BeebCC ABI at the M2 state, conditional on:
+Freeze the BeebCC ABI at the M2 state. Conditions — ALL SATISFIED:
 
-1. RUNTIME2 final evidence run lands green (fresh names; 151
-   preserved entries intact; tree-drift baseline verified).
-2. Freeze-prep conversions land, or are recorded as deferrals with
-   evidence.
-3. QA#8 (M2 close audit, PLAN §11.6 contract + independent
-   reproduction) passes — the audit precedes the freeze record per
-   the M1 precedent.
-4. SPEC [P] rows converted to [M] with evidence refs, or deferred
-   with record.
+1. ✅ RUNTIME2 final evidence run green (RUNNER EXIT 0; 13 fresh /
+   151 preserved provably intact via find -newermt; NO tree drift).
+2. ✅ Freeze-prep conversions landed (all 4 probes: OSWORD
+   true-overlong run-7; stack direction/alignment + S9 formula fix;
+   enum layout canary; asm-side aggregate I05-I09) — 5 conversions
+   + row-51 recorded deferral.
+3. ✅ QA#8 passed (evidence base SOUND; 10/10 reproduction legs
+   byte-identical; report: /tmp/opencode/beebcc-check/qa8-report.txt)
+   — audit preceded this record per the M1 precedent.
+4. ✅ SPEC [P] rows converted or deferred with record (five
+   freeze-prep conversions + SPEC 20/39/40/296 + ABI:105 at the
+   freeze-integration pass; row 51 RECORDED DEFERRAL → M6).
 
 The frozen contract = SPEC (published §§5-7.1) + ABI (§§1-6,
 §6 = per-binding table) + manifest (targets/model-b/manifest.txt,
@@ -64,6 +69,30 @@ KEY=VALUE per ADR 0002) + feature table (docs/feature-table.md).
 Post-freeze contract changes require a new ADR + an ABI revision;
 no silent edits to frozen text (precedent: the D1 contamination
 correction required a recorded explanation everywhere).
+
+## QA#8 verdict + freeze-rule fulfillment (2026-12-17)
+
+QA#8 (M2 close audit, PLAN §11.6): **EVIDENCE BASE SOUND** — 10/10
+reproduction legs PASS (runtime override-only per the AUD append-mode
+constraint; OSWORD/stack/enum/agg/bindings/closeout/launcher/exitbrk;
+negative zp-overflow refusal re-derived; manifest check PASS); every
+reproduced verdict, disc hash, image size, and probe line byte-identical
+to the committed record; zero evidence overwrite, zero contamination;
+tree clean. Findings F1-F4 (fix-first) CLEARED: F1 (MEDIUM) probe
+breakdown banked to artifacts/m2/m2-libcost-probes.txt (persistent
+evidence store); F2 freeze-plan citation fixed; F3 SPEC §5 citation
++= summary-7; F4 SPEC §7.1 header cites summary-5 §C (post-HWSP
+text). F5/F7/F8/F9 informational — recorded, no action.
+
+**Freeze rule** (SPEC "Freeze rule"): the §2–§3 [P] rows are ALL
+converted to [M] by target-verified probes EXCEPT row 51 (page-one
+stack budget), which carries a RECORDED DEFERRAL → M6 — a known-unknown
+in the deferral ledger, not a layout-verification gap (the HWSP stack
+claim is resolved by adjudication, docs/hwsp-adjudication.md; stack
+direction/alignment measured, m2-stack-summary-4.txt). The
+binary-compatibility claim proceeds on the converted rows; row 51
+rides M6. This record satisfies the rule's "recorded in
+docs/decisions/ with the probe evidence" requirement.
 
 ## Recorded deferrals (frozen as known-unknowns)
 
@@ -131,6 +160,12 @@ Each deferral becomes an M3+ backlog item with a measurement plan.
   (freeze ledger); docs/m2-freeze-plan.md (pipeline);
   docs/m2-acceptance-map.md (rows).
 - artifacts/m0/, artifacts/m1/, artifacts/m2/ (bindings, launcher,
-  exit/BRK runs 1-4, OSWORD runs 1-6, CLOSE/5b/5c, runtime-core
-  final evidence — PENDING at skeleton time).
-- RUNTIME2 8-part report (PENDING at skeleton time).
+  exit/BRK runs 1-5, OSWORD runs 1-7, CLOSE/5b/5c, runtime-core
+  final evidence + freeze-prep evidence: m2-osword-summary-7,
+  m2-stack-summary-4, m2-exitbrk-summary-5, m2-enum-summary,
+  m2-agg-summary{,-2,-3}; lib/ cost-probe record
+  artifacts/m2/m2-libcost-probes.txt — F1 fix).
+- RUNTIME2 8-part report: /tmp/opencode/beebcc-check/runtime2-report.txt
+  (transcribed); freeze-prep report: freeze-prep-report.txt
+  (director-transcribed); QA#8 report: qa8-report.txt (verdicts +
+  findings recorded above).

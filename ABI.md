@@ -102,7 +102,8 @@ text.
   companion symbol reference); rejected alternatives recorded (promotion
   draft §D). [M]
 - Inline-assembly clobber documentation: save classes documented in §1
-  (C-2); per-binding clobber tables land with the bindings dispatch. [P]
+  (C-2); per-binding clobber tables LANDED: ABI §6 (aggregated
+  2026-12-17 from the measured verdicts — 14 bindings). [M — §6]
 - Aggregates across the asm boundary (asm reading/writing C struct fields
   at packed offsets): **RESOLVED (freeze-prep P4, 2026-12-17)** —
   I05-I09 measured both directions × both boundaries (≤4 B register-pool

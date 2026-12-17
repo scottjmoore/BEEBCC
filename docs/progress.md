@@ -2321,3 +2321,61 @@ clone (§12 determinism)**.
   /tmp/opencode/beebcc-check/qa8-brief.md; runtime legs reproduce
   via /tmp overrides ONLY — AUD append-mode constraint). Basalt
   idle.
+
+---
+
+## 2026-12-17 — QA#8 processed: M2 CLOSED — ABI frozen (ADR 0004 ACCEPTED)
+
+- **QA#8 (Strata) COMPLETE — EVIDENCE BASE SOUND**: 10/10
+  reproduction legs PASS (runtime override-only per the AUD
+  constraint — verdict lines byte-identical, 24 PASS/0 FAIL, 87 RTN;
+  OSWORD/stack/enum/agg/bindings/closeout/launcher/exitbrk; negative
+  zp-overflow refusal re-derived; manifest check PASS); every
+  reproduced verdict, disc hash, image size, and probe line
+  byte-identical to the committed record; zero evidence overwrite,
+  zero contamination; tree clean. Report:
+  /tmp/opencode/beebcc-check/qa8-report.txt (16,862 B). Notable
+  §9-honest moments: the enum first-attempt FAIL was a QA harness
+  gap (fresh EV lacked scratch/) — runner correctly refused to pass
+  skipped runs; re-run byte-identical.
+- **Fix-first list CLEARED**: F1 (MEDIUM) — the utoa 2397/itoa
+  2775/div-infra 876 breakdown now traces to
+  `artifacts/m2/m2-libcost-probes.txt` (persistent evidence store;
+  probe sources embedded + image sizes + deltas; /tmp probes verified
+  intact before banking; committed docs cite it); F2 — freeze-plan
+  citation 0004-m2-abi-freeze.md; F3 — SPEC §5 citation += summary-7
+  (runs 1-7); F4 — SPEC §7.1 header cites summary-5 §C (post-HWSP
+  text). F5 (gap-reason label nondeterminism), F7 (by-design ADR
+  0003 flag in files-summary-4), F8 (row count), F9 (enum-runner
+  scratch hardening → M3+ candidate): informational — recorded.
+- **Freeze-integration pass (F6)**: residual [P] rows converted —
+  SPEC 20 (standard profile → [M] feature table), 39 (FP → [M]
+  13,423 B measured), 40 (VLA/atomics/wider → [M] measured; atomics
+  UNAVAILABLE recorded), 296 (§7 interop → [M]; asm-side residual
+  resolved I05-I09), 51 (page-one budget → [P — RECORDED DEFERRAL →
+  M6] with HWSP-adjudication context); ABI:105 (clobber docs → [M —
+  §6]). The freeze gate has ZERO open conversions.
+- **ADR 0004 FINALIZED — ACCEPTED, M2 CLOSED**: all 4 decision
+  conditions ✅ (evidence green / conversions landed / QA#8 passed /
+  conversions-or-deferrals recorded); QA#8 verdict + freeze-rule
+  fulfillment section added (row 51 deferral = known-unknown in the
+  ledger, not a layout-verification gap; binary-compatibility claim
+  proceeds on the converted rows); evidence index completed. Pair of
+  record per pins.md: mos-bbc-clang 24.0.0git a40207a3; SDK v23.4.0
+  = 327de902; beebjit 0921eda v0.9.8; B-Em fb059ce; DFS ROM
+  ea8230cf….
+- **Close records**: acceptance-map freeze-gate section → FROZEN
+  2026-12-17 (all residual [P] resolved); m2-plan header → M2
+  CLOSED; freeze-plan → EXECUTED (steps 1-6 ✅).
+- **M2 in numbers**: 7/7 acceptance rows DONE; 6/6 bindings +
+  launcher + exit/BRK + runtime-core (87-routine audit; 24/0 final
+  run); ABI §§1-6 frozen (incl. §6 per-binding table); feature
+  table published (docs/feature-table.md); 6 deferrals + 9 recorded
+  limitations frozen as known-unknowns; QA#5-#8 audits passed; 4
+  ADRs.
+- **M3 prep**: the deferral ledger seeds the M3+ backlog (flip
+  mechanism; disc-full BRK-chain rescue; &B402 attribution; D9 OSCLI
+  inventory; D7 OSGBPB-write half; page-one stack budget; strncat
+  wrapper candidate; enum-runner scratch hardening; signal/__assert
+  probe forms; bem-meta normalization; gap-reason label
+  determinism). M3 kickoff: read PLAN §7 M3 scope + draft m3-plan.

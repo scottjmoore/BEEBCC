@@ -1,6 +1,6 @@
 # M2 freeze plan — ABI freeze gate pipeline (director skeleton, 2026-12-16)
 
-Status: **PLAN — skeleton drafted while runtime-core runs**; the freeze
+Status: **EXECUTED — M2 CLOSED 2026-12-17**; the freeze
 is M2's last gate (PLAN §7 freeze rule: "No binary-compatibility claim
 until §2–§3 [P] rows are converted to [M]"). Checklist authority:
 docs/m2-abi-promotion.md "Freeze gate checklist". This plan sequences
@@ -24,11 +24,11 @@ what remains between runtime-core landing and the M2 close.
 ## Pipeline sequence
 
 1. **runtime-core LANDED + processed** (2026-12-17): feature table integrated (`docs/feature-table.md`); group F rows resolved with measured data; link costs banked; final evidence = the `artifacts/m2` runtime triple (m2-runtime-summary/audit/feature-table-proposal + 10 run dirs; 24 PASS / 0 FAIL). **OPERATIONAL NOTE: the final runtime runner MUST NOT be re-run against artifacts/m2** (AUD is append-mode; a second run appends + creates summary-1) — QA#8/freeze-prep reproduction of runtime legs goes through /tmp overrides (dev-run pattern) only.
-2. **Freeze-prep probe dispatch** (ONE small dispatch: asm-side aggregates + stack direction/alignment + OSWORD overlong fix — all tests/m2/-small-probe scope; trees disjoint from nothing else running at that point).
-3. **Director integration**: per-binding flag/clobber tables (aggregation from SPEC §5 landed measurements) + SPEC [P] triage + deferral rows recorded in the worksheet.
-4. **QA#8 — M2 close audit** (independent verification per PLAN §11.6: the freeze evidence base — re-derive sample verdicts from committed state, the usual §9 meta/image-fact checks; symmetric to QA#5/#6/#7).
-5. **Freeze decision record** (docs/decisions/0004-abi-freeze.md: the freeze + the compiler/SDK pair of record per pins.md + checklist verification + deferral ledger) → **M2 CLOSES**.
-6. HWSP adjudication rides step 3/5 (director decision, ADR 0003 discipline).
+2. **Freeze-prep probe dispatch** (ONE small dispatch: asm-side aggregates + stack direction/alignment + OSWORD overlong fix — all tests/m2/-small-probe scope; trees disjoint from nothing else running at that point). → **LANDED + processed 2026-12-17** (all 4 priorities; 5 conversions integrated; S9 formula fix executed).
+3. **Director integration**: per-binding flag/clobber tables (aggregation from SPEC §5 landed measurements) + SPEC [P] triage + deferral rows recorded in the worksheet. → **DONE 2026-12-17** (ABI §6 table; triage + conversions; HWSP adjudication).
+4. **QA#8 — M2 close audit** (independent verification per PLAN §11.6: the freeze evidence base — re-derive sample verdicts from committed state, the usual §9 meta/image-fact checks; symmetric to QA#5/#6/#7). → **DONE 2026-12-17** (evidence base SOUND; 10/10 legs byte-identical; F1-F4 cleared).
+5. **Freeze decision record** (docs/decisions/0004-m2-abi-freeze.md: the freeze + the compiler/SDK pair of record per pins.md + checklist verification + deferral ledger) → **M2 CLOSES**. → **DONE 2026-12-17 — M2 CLOSED** (ADR 0004 ACCEPTED).
+6. HWSP adjudication rides step 3/5 (director decision, ADR 0003 discipline). → **DONE 2026-12-17** (docs/hwsp-adjudication.md; S9 formula fix + stack probe corroborate).
 
 ## Notes
 

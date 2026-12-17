@@ -2,7 +2,10 @@
 
 Contract: PLAN.md §7 (+ §6 leftovers, ABI freeze rule, 0001 open item 6).
 Baseline: **M1 CLOSED** (91765e7; all eight §5 acceptance items evidenced —
-docs/m1-acceptance-map.md).
+docs/m1-acceptance-map.md). Result: **M2 CLOSED 2026-12-17** — ABI
+frozen (ADR 0004 ACCEPTED; QA#8 evidence base SOUND 10/10 legs;
+SPEC/ABI [P] rows converted or recorded-deferred; feature table
+docs/feature-table.md; runtime-core final run green 24/0).
 
 ## Dispatch status (2026-12-16)
 
