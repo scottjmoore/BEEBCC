@@ -302,12 +302,18 @@ run_leg()
         lg_wall=0; lg_sumfile=""
     else
         t0=$(date +%s%3N)
+        # < /dev/null (director fix A, M3-1 dev-run defect): runner chains must
+        # NOT inherit the leg loop's stdin (= legs.conf's shared file
+        # description) — beebjit -terminal via tools/m0run.sh reads stdin and
+        # consumed the manifest tail, truncating selection. Consumers vary
+        # (beebjit, python tools), so the fix is consumer-agnostic. Runners are
+        # batch scripts; none legitimately needs stdin.
         if [ "$lg_env" != "-" ] && [ -n "$lg_env" ]; then
             ( cd "$SNAP" && env $lg_env timeout "$LEG_TIMEOUT" \
-              sh "$SNAP/$lg_runner" ) > "$console" 2>&1
+              sh "$SNAP/$lg_runner" ) < /dev/null > "$console" 2>&1
         else
             ( cd "$SNAP" && timeout "$LEG_TIMEOUT" \
-              sh "$SNAP/$lg_runner" ) > "$console" 2>&1
+              sh "$SNAP/$lg_runner" ) < /dev/null > "$console" 2>&1
         fi
         lg_rc=$?
         t1=$(date +%s%3N)
@@ -373,11 +379,14 @@ run_leg()
             fi
         fi
 
-        # §9 overlays: suite timeout = FAILED; PASS verdict + nonzero exit =
-        # recorded mismatch (PARTIAL, honest).
+        # §9 overlays: suite timeout = FAILED; signal death = FAILED; PASS
+        # verdict + nonzero exit = recorded mismatch (PARTIAL, honest).
         if [ "$lg_rc" -eq 124 ]; then
             lg_class=FAIL
             lg_vline="TIMEOUT after ${LEG_TIMEOUT}s (§9: timeout = FAILED) — $lg_vline"
+        elif [ "$lg_rc" -ge 128 ]; then
+            lg_class=FAIL
+            lg_vline="SIGNAL DEATH (runner exit $lg_rc — §9: crash = FAILED) — $lg_vline"
         elif [ "$lg_class" = "PASS" ] && [ "$lg_rc" -ne 0 ]; then
             lg_class=PARTIAL
             lg_vline="EXIT-MISMATCH (verdict PASS, runner exit $lg_rc) — $lg_vline"
@@ -434,6 +443,17 @@ run_leg()
     echo "  -> $lg_id: $lg_class (exit $lg_rc, ${lg_wall}ms)"
 }
 
+# Parse-completeness guard setup (director fix B): count manifest legs up
+# front. A silently truncated run (a leg child consuming legs.conf via the
+# loop's inherited fd 0) is a FAILED run per §9, never a quiet short
+# selection. Same line filter as the parse loop below.
+n_manifest=0
+while IFS='|' read -r f1 rest || [ -n "$f1" ]; do
+    case $f1 in ''|\#*) continue ;; esac
+    n_manifest=$((n_manifest + 1))
+done < "$LEGFILE"
+parse_incomplete=0
+
 # Parse legs.conf once; run selected legs in manifest order.
 while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 || [ -n "$f1" ]; do
     case $f1 in ''|\#*) continue ;; esac
@@ -443,6 +463,12 @@ while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 || [ -n "$f1" ]; do
         run_leg
     fi
 done < "$LEGFILE"
+
+# Parse-completeness guard (§9): n_total counts every parsed manifest line.
+if [ "$n_total" -ne "$n_manifest" ]; then
+    parse_incomplete=1
+    echo "run-m3-suite.sh: manifest parse incomplete (n_total=$n_total of $n_manifest legs parsed) — stdin consumption suspected (§9: truncated run = FAILED)" >&2
+fi
 
 if [ "$n_selected" -eq 0 ]; then
     echo "run-m3-suite.sh: selection matched NO legs (selector/milestone)" >&2
@@ -504,7 +530,12 @@ integrity_ok=1
     echo "contamination: $contam_status ($CONTAM_N files newer than $START_TS outside declared dirs; list: contamination.txt)"
     echo "#"
     echo "legs: total $n_selected — PASS $legs_pass, FAIL $legs_fail, PARTIAL $legs_partial, MISSING $legs_missing"
-    if [ "$legs_fail" -gt 0 ] || [ "$legs_missing" -gt 0 ]; then
+    if [ "$n_total" -eq "$n_manifest" ]; then
+        echo "manifest-parse: complete ($n_total of $n_manifest legs)"
+    else
+        echo "manifest-parse: INCOMPLETE ($n_total of $n_manifest — stdin consumption suspected; §9: truncated run = FAILED)"
+    fi
+    if [ "$parse_incomplete" -eq 1 ] || [ "$legs_fail" -gt 0 ] || [ "$legs_missing" -gt 0 ]; then
         suite_verdict="FAIL"
     elif [ "$legs_partial" -gt 0 ]; then
         suite_verdict="PARTIAL — recorded, not passes"
@@ -524,7 +555,7 @@ integrity_ok=1
 } >> "$SUMMARY"
 
 echo "$STAMP" > "$EV/SUITE-DONE.txt"
-if [ "$legs_fail" -gt 0 ] || [ "$legs_missing" -gt 0 ]; then
+if [ "$parse_incomplete" -eq 1 ] || [ "$legs_fail" -gt 0 ] || [ "$legs_missing" -gt 0 ]; then
     echo "exit: 1" >> "$EV/SUITE-DONE.txt"
     echo "M3 suite complete: $EV — VERDICT FAIL"
     exit 1
