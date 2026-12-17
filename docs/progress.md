@@ -3680,3 +3680,52 @@ clone (§12 determinism)**.
   m5 wiring (5 legs; --milestone m5-N NOT in harness case list -> use
   --legs, record harness gap) -> suite run (expect 4 PASS + m5-sideways
   PARTIAL, exit 3) -> HARDWARE-TEST §3 + map rows 10/11 + report file.
+
+---
+
+## 2026-12-17 — M5-5 COMPLETE (director integration): demo+suite GREEN; map rows 10/11 closed; integrity root-caused
+
+- M5-5 work package 60e1cd5 (worker; director-verified 5 files +512/-3):
+  run-m5-5.sh PASS RC=0 (run /tmp/opencode/beebcc-check/m55-dev-
+  20261217T202848Z). Demo: 20 × 1,664 B = 33,280 B > 32 KiB; beebjit
+  two-stage ADFS (-writeable -mutable) 30/30 stream tokens GREEN
+  (catalogue + 20/20 C==E V=O + KB/SH/DK/ALL=O); B-Em D1 native .adl
+  LOAD + D2 DFS RUN of SAME binary (demo_sum = 14 01 01 01 DE 00 00 ED).
+  Escape-clear fix (osbyte 0x7C after KB section) resolved the measured
+  truncation; determinism A3 byte-identical ×2; footprint 5,766 B <
+  5,888 B window cap.
+- F1-F3 MEASURED: B-Em ADFS !Boot execution is emulator-UNVERIFIABLE
+  (-debug+ADFS-disc boot = BRK at 0100 incl. owner MasterWelcome
+  control; two-stage cross-drive no-launch; native boot no writeback).
+  Owner hardware = the ONLY ADFS !Boot verification path (D10 gate).
+- Suite: sh tests/m3/run-m3-suite.sh --legs m5-build,m5-sideways,
+  m5-shadow,m5-adfs,m5-demo --jobs 4 --evidence-dir
+  /tmp/opencode/beebcc-check/m55-suite-ev — legs PASS 3 / PARTIAL 2 /
+  FAIL 0; suite RC=1 = environmental integrity VIOLATION, legs clean.
+  ROOT CAUSE (director, root-caused — NOT a rogue hook): /tmp/opencode/
+  beebcc-check is a SYMLINK into artifacts/preserved-tmp/2026-12-17/
+  beebcc-check (deliberate 2026-12-16 tmpfs-rescue sweep, README.md);
+  the suite's own evidence resolves inside artifacts/ and is flagged
+  "outside declared dirs" (35 files: evidence dir + m5-5-report.txt
+  mirrors), plus 1 third-party artifacts/perf CSV from the GPU sampler
+  (perf-sampler.sh m4-resume-b2s1, PID 3539044 — STOPPED by director;
+  no sampler process running since). Had integrity been clean, the leg
+  classes would have produced exit 3 per convention.
+- Harness gaps (director-owned, pending): (1) run-m3-suite.sh
+  --milestone vocab is m3-1..m4-3 only — m5 suite runs use --legs;
+  vocab extension needed. (2) Integrity declared-dir list must account
+  for the preserved-tmp symlink (realpath resolution) — declare or
+  exclude; also pause any external artifacts/ writers during suite runs.
+- Map rows 10/11 applied (director; worker permission-blocked): row 10
+  CLOSED (emulator legs); owner hw = D10. Row 11 CLOSED (integration);
+  QA#11 audit pending. Map state: 8 CLOSED / 3 PARTIAL (rows 4, 5, 9) /
+  0 OPEN.
+- sd-dbg12/13/15/16/17/18.c (M5-2 W3/X2 diagnostic probes, untracked
+  remnants) COMMITTED as diagnostic evidence — consistent with the
+  already-tracked sd-dbg3..11 / sd-recon* series in the same tree.
+- Owner hardware-test package STAGED: artifacts/m5/owner-hw-test/
+  (demo.adl + demo-gw.img + SHA256SUMS + README). Director re-verified
+  hashes byte-exact: b67a798d…df74 / 7fa6e62a…80e, both 655,360 B.
+  Procedure: tests/m5/adfs/HARDWARE-TEST.md §3.
+- Next: QA#11 close audit (Basalt, dispatched); M5 close gated on the
+  D10 owner real-Master-128 test — the only remaining path.
