@@ -2470,3 +2470,53 @@ clone (§12 determinism)**.
   measured) + --replay-leg check mode (byte-identical verdict diff) +
   oracle coverage extension (rt-* fixtures). Brief:
   /tmp/opencode/beebcc-check/m3-2-brief.md. Basalt idle.
+
+---
+
+## 2026-12-17 — M3-2 processed: runtime/negative legs + replay mode + oracles DONE; M3-3 staged
+
+- **M3-2 (Strata) COMPLETE** — report: /tmp/opencode/beebcc-check/m3-2-report.txt
+  (17,713 B). Commits 08da29a (P3) → 9421063 (P2) → d5f4491 (P2 fix)
+  → 04f72ff (discrepancy treatment) — pushed by director.
+- **P1**: 17 legs as-run (085110, 27m40s): 15 PASS / 1 FAIL (m2-files)
+  / 1 PARTIAL (exitbrk P5-(a) injection UNAVAILABLE — expected); suite
+  exit 1 HONEST as-run (no masking); integrity CLEAN/INTACT
+  (1551/1551 delta 0, RUNTIME2 included)/CLEAN; manifest-parse 17/17;
+  B-Em prereqs verified pre+post (cfg model=3 + vdfsenable=false
+  unchanged; 29 responder hits; launcher dual-emulator PASS);
+  m2-runtime PASS 774s (sections I-VII, both emulators exercised).
+- **m2-files FAIL root-caused + treatment (director design decision)**:
+  the FAIL is the runner's BY-DESIGN ADR 0003 NAUG-discrepancy flag
+  (QA#8 F7 — OSFILE A=5 P1=RESUMED-PLAIN a=00 vs NAUG:11680-11681
+  blanket; signature-verified by the agent across runner source :445 +
+  summary-4 + 085110, reproducible across 4 runs — NOT taken on the
+  director's word). Treatment (04f72ff): verdict-mode "discrepancy"
+  (m2-files ONLY) — FAIL + exact signature → PARTIAL (recorded, not a
+  pass; exit-3 convention); raw verdict line verbatim + note field;
+  FAIL-SAFE (wording change → signature absent → leg FAILs); runner
+  UNTOUCHED. Focused post-fix re-run (092910): m2-files PARTIAL, suite
+  exit 3 = the expected honest M3 state. The 085110 as-run record is
+  PRESERVED (treatment proven by re-run, not by rewriting history).
+- **P2 --replay-leg check mode**: 8 demos — 5 byte-identical PASS
+  (cross-HEAD determinism: M3-1 records at ed026d4 replayed at d5f4491;
+  PARTIAL-leg check: m2-files post-fix) + 3 DRIFT exit 1 kept (class
+  flip; 1-char line alteration; m2-files pre/post-fix semantic change —
+  the strongest demo: the contract empirically notices classification
+  changes). Two defects found by dev testing, kept + fixed: valueless-
+  option dash `shift 2` infinite loop (latent since M3-1; `$# -ge 2`
+  guards; runaway killed by exact PID) + replay-record leg-id parser
+  bug (header-comment fallback).
+- **P3 oracles**: 6/6 byte-exact (rt-mem 98B / rt-str 158B / rt-fmt
+  40B wired via READ-ONLY stubs #including the actual fixtures — no
+  mirror drift; rt-printf/rt-wide deferred with documented reasons —
+  glibc-vs-target route divergence / runner VI already carries host
+  recomputation). strncat DEV handled per ADR 0003: target records
+  STRNCAT-DEV, host oracle pins STRNCAT-OK — "neither asserted nor
+  hidden".
+- Records: m3-plan M3-2 → DONE; acceptance-map rows 3/4/7/8 → IN
+  PROGRESS with M3-2 evidence.
+- Dispatched: **M3-3 (Strata)**: final --all evidence run into
+  artifacts/m3 (expected exit 3: exitbrk + m2-files PARTIALs recorded)
+  + exit-evidence summary (the five §8:197/§8:204 mappings) + close
+  report + QA#9 handoff package. Brief:
+  /tmp/opencode/beebcc-check/m3-3-brief.md (finalized). Basalt idle.
