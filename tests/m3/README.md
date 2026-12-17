@@ -246,3 +246,67 @@ if no test machine), `make test TARGET=model-b` (delegates to this suite:
 `--milestone m4-3`, evidence build/test-evidence scratch — formal close
 runs are dispatch-driven), `make install PREFIX=...` (wrapper on
 tools/install.sh, D1 offline).
+
+## Suite v4 — suite-speedup (f)+(g) (owner directive 2026-12-17)
+
+Wall-time work package, implemented as specified in the dispatch brief
+(/tmp/opencode/beebcc-check/suite-speedup-brief.md). Version recorded in
+run manifests (`suite v4`). Sequential execution stays the DEFAULT and is
+byte-for-byte the v3 behavior.
+
+### (f) beebjit fast knob — env-gated, verification-gated, per-leg adoption
+
+- Mechanism: `BEEBCC_BEEBJIT_FAST=1`. Suite-level: set in the SUITE
+  environment, passed through to EVERY leg (gate runs; recorded in the
+  replay command + manifest). Steady-state: per-leg adoption via the
+  legs.conf env field, ONLY where the byte-identical capture gate passed.
+- Runner translation (15 runners, every beebjit invocation line): the knob
+  emits the fast TRIO `-fast -accurate -opt bbc:cycles-per-run=4000`, not
+  bare `-fast`. Measured reason (smoke evidence
+  /tmp/beebcc-live/suite-speedup/smoke/): beebjit 0.9.8 bare `-fast`
+  (1) drops accurate mode — VIAs/CRTC/ADC become wall-clock-clocked
+  (bbc.c:1537 "Accurate mode is implied if fast mode isn't selected") —
+  and (2) runs housekeeping at 1M cycles/pass (500MHz/500Hz estimate)
+  vs the normal 4000 (2MHz/500Hz), starving the per-pass RS423 service.
+  Both shift guest observables (smoke: 2M-cycle boot banner LOST with
+  bare -fast and with -fast -accurate alone). The trio keeps peripherals
+  cycle-driven and housekeeping at the normal-mode rate: BYTE-IDENTICAL
+  captures at 2M and 40M cycles, ~0.3s vs 20s wall at 40M.
+- Default OFF: BJJFAST empty — every invocation byte-for-byte as before.
+- Known incompatibility class: PACED-STDIN legs (wall-clock-slept feeds —
+  m2-bindings, m2-osword, m2-exitbrk): under fast host speed the guest
+  exhausts its cycle budget before the wall-paced feed delivers; the gate
+  measures, such legs stay default.
+- B-Em pacing: OUT OF SCOPE (video/event-loop coupled) — untouched.
+
+### (g) leg parallelization — `--jobs N` / `BEEBCC_JOBS` (CLI wins; default 1)
+
+- Design (recorded here per the brief; progress.md flag is director-owned):
+  per-slot resource isolation — dedicated git-archive snapshot per slot
+  (make_snapshot, shared with the replay path), dedicated B-Em HOME per
+  slot when the selection includes B-Em legs (runner knob
+  `BEEBCC_BEM_HOME`, base `BEEBCC_BEM_BASE` defaulting to the documented
+  local prerequisite /tmp/opencode/bem-home; fresh CMOS per B-Em run is
+  the runners' own convention), LPT scheduling on wall-est (descending,
+  legid tiebreak). Legs within a slot run sequentially = v3 per-leg
+  semantics. Discs/scratch/run-dirs live inside each slot's snapshot
+  (relative env knobs expand per snapshot) — no cross-slot sharing.
+- Replay preserved: records stay per-leg; `snapshot_dir` points at the
+  slot snapshot; --replay-leg builds its own fresh snapshot unchanged.
+- Sequential default kept: jobs=1 takes the v3 code path (inline SUMMARY
+  lines + counters). Parallel merge: workers write per-leg records only;
+  the parent merges SUMMARY lines in manifest order after `wait`.
+- Slot count: brief proposes min(cores/3, 8) = 8 with engines idle; the
+  2026-12-17 gating runs used 4 (host load ~27 from the GPU engines'
+  thread pools at dispatch time; legs are single-threaded — 4 slots keep
+  director/GPU headroom while still cutting wall-time ~4x on the
+  representative set). N is explicit per invocation; no auto-sizing.
+- Gate: byte-identical verdicts + captures vs the sequential baseline
+  (compare tool: /tmp/beebcc-live/suite-speedup/compare-runs.sh —
+  verdict_class/verdict_line byte-compare + snapshot capture hashes with
+  timestamp normalization, m0run meta.txt excluded by design).
+
+### Gate results (2026-12-17)
+
+(FILLED AFTER THE VERIFICATION RUNS — see /tmp/opencode/beebcc-check/
+suite-speedup-report.txt for the full evidence record.)

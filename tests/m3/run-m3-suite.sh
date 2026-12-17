@@ -44,10 +44,26 @@
 # runs: full M4 scope (--milestone m4-3) + the M3 --all regression into
 # artifacts/m4/ (D6).
 #
+# Suite v4 (suite-speedup work package, owner directive 2026-12-17):
+# (f) BEEBCC_BEEBJIT_FAST=1 in the SUITE environment is passed through to
+#     EVERY leg (gate runs; recorded in the replay command). Steady-state
+#     per-leg adoption lives in the legs.conf env field. Runners translate
+#     the knob into the measured-safe beebjit fast trio
+#     (-fast -accurate -opt bbc:cycles-per-run=4000): bare -fast in 0.9.8
+#     drops accurate mode (wall-clocked VIAs) AND runs housekeeping at
+#     1M cycles/pass (RS423 tick starvation) — both shift guest observables
+#     (smoke evidence: /tmp/beebcc-live/suite-speedup/smoke/).
+# (g) --jobs N (or env BEEBCC_JOBS; CLI wins) runs legs in parallel slots:
+#     per-slot git-archive snapshot + per-slot B-Em HOME (BEEBCC_BEM_HOME
+#     runner knob) + LPT scheduling on wall-est. Sequential (jobs=1) stays
+#     the DEFAULT and is byte-for-byte the v3 behavior. Replay semantics
+#     preserved: records stay per-leg (snapshot_dir = the slot snapshot);
+#     --replay-leg builds its own fresh snapshot as before.
+#
 # Usage:
 #   sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
 #        [--milestone m3-1|m3-2|m3-3|m4-1|m4-2|m4-3] [--evidence-dir DIR]
-#        [--timeout-per-leg SECS] [--list] [--help]
+#        [--timeout-per-leg SECS] [--jobs N] [--list] [--help]
 #
 #   sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
 #        [--evidence-dir DIR] [--timeout-per-leg SECS]
@@ -65,6 +81,17 @@
 #                        runs use /tmp dirs; formal close runs are
 #                        dispatch-driven — M4 close -> artifacts/m4, D6)
 #   --timeout-per-leg S  per-leg timeout wrapper (default 5400)
+#   --jobs N             parallel leg slots (default 1 = sequential = v3
+#                        behavior, byte-for-byte). Env BEEBCC_JOBS is the
+#                        same knob (CLI wins). Per-slot resource isolation:
+#                        dedicated git-archive snapshot + B-Em HOME per slot
+#                        (BEEBCC_BEM_HOME runner knob); LPT scheduling on
+#                        wall-est; the recorded gate is byte-identical
+#                        verdicts/captures vs the sequential baseline
+#                        (tests/m3/README.md "Suite-speedup"). Slot-count
+#                        guidance: min(nproc/3, 8) with engines idle; the
+#                        2026-12-17 gating runs used 4 (director/GPU-engine
+#                        headroom). Replay records stay per-leg.
 #   --list               print the leg manifest and exit
 #   --replay-leg LEGID   CHECK MODE (M3-2): consume the recorded
 #                        replay/<leg>.txt of a prior run, build a FRESH
@@ -88,7 +115,7 @@
 # $EVID_BASE/m3-replay-<leg>-<stamp>/ (dev: /tmp dirs).
 set -u
 
-SUITE_VERSION=3
+SUITE_VERSION=4
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 1
 LEGFILE="$REPO/tests/m3/legs.conf"
 MILESTONE=m3-1
@@ -100,10 +127,30 @@ REPL_RECORD=""
 EVID_BASE="$REPO/artifacts/m3"
 LEG_TIMEOUT=5400
 LIST_ONLY=0
+# (g) suite-speedup: parallel slots. Env knob BEEBCC_JOBS; CLI --jobs wins
+# (parsed below). Default 1 = sequential = v3 behavior.
+JOBS="${BEEBCC_JOBS:-1}"
 
 usage()
 {
-    sed -n '2,88p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,115p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+# QA#8 harness pattern (M3-1): git archive HEAD + tools/toolchain/upstream
+# symlinks + fresh build/artifacts dirs (runner scratch pre-created). ONE
+# implementation shared by the suite run, its per-slot snapshots (suite v4
+# --jobs) and the --replay-leg check mode — no divergence risk between
+# snapshot variants.
+make_snapshot()
+{
+    git -C "$REPO" archive --format=tar HEAD | tar -x -C "$1" || return 1
+    rm -rf "$1/tools"
+    ln -s "$REPO/tools" "$1/tools"
+    mkdir -p "$1/build"
+    ln -s "$REPO/build/toolchain" "$1/build/toolchain"
+    ln -s "$REPO/build/upstream" "$1/build/upstream"
+    mkdir -p "$1/artifacts/m0" "$1/artifacts/m1" "$1/artifacts/m2/scratch" \
+             "$1/artifacts/launcher/scratch" "$1/artifacts/host"
 }
 
 # Defect fixed M3-2 (found by dev testing — §9 honest): a value-taking
@@ -131,6 +178,9 @@ while [ $# -gt 0 ]; do
         --timeout-per-leg)
             [ $# -ge 2 ] || { echo "run-m3-suite.sh: --timeout-per-leg needs a value" >&2; exit 2; }
             LEG_TIMEOUT=$2; shift 2 ;;
+        --jobs)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --jobs needs a value" >&2; exit 2; }
+            JOBS=$2; shift 2 ;;
         --list)             LIST_ONLY=1; shift ;;
         --replay-leg)
             [ $# -ge 2 ] || { echo "run-m3-suite.sh: --replay-leg needs a leg id" >&2; exit 2; }
@@ -163,6 +213,13 @@ esac
 case $LEG_TIMEOUT in
     ''|*[!0-9]*) echo "run-m3-suite.sh: --timeout-per-leg must be a positive integer" >&2; exit 2 ;;
 esac
+case $JOBS in
+    ''|*[!0-9]*) echo "run-m3-suite.sh: --jobs/BEEBCC_JOBS must be a positive integer" >&2; exit 2 ;;
+esac
+if [ "$JOBS" -lt 1 ] || [ "$JOBS" -gt 256 ]; then
+    echo "run-m3-suite.sh: --jobs/BEEBCC_JOBS out of range (1..256): $JOBS" >&2
+    exit 2
+fi
 case $SELECTOR in
     replay)
         [ -n "$REPLAY_LEG" ] || { echo "run-m3-suite.sh: --replay-leg needs a leg id" >&2; exit 2; }
@@ -193,7 +250,9 @@ parse_leg()
     # $1..$10 = fields; sets lg_* globals; computes leg_selected.
     lg_id=$1; lg_runner=$2; lg_domains=$3; lg_scope=$4; lg_emu=$5
     lg_wall=$6; lg_sum=$7; lg_vreg=$8; lg_mode=$9; lg_env=${10}
-    n_total=$((n_total + 1))
+    # Suite v4: n_total counts the SELECTION pass only (PARSE_COUNT=1); the
+    # run pass re-parses the buffered selection and must not double-count.
+    [ "$PARSE_COUNT" -eq 1 ] && n_total=$((n_total + 1))
     leg_selected=0
     in_scope=0
     ssfx=${lg_scope#*-}
@@ -472,15 +531,8 @@ if [ "$SELECTOR" = "replay" ]; then
     RDIRTY_N=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     if [ "$RDIRTY_N" = "0" ]; then RTREE_STATE="clean"; else RTREE_STATE="dirty ($RDIRTY_N uncommitted paths)"; fi
 
-    git -C "$REPO" archive --format=tar HEAD | tar -x -C "$RSNAP" || {
+    make_snapshot "$RSNAP" || {
         echo "run-m3-suite.sh: git archive failed (replay-check)" >&2; exit 1; }
-    rm -rf "$RSNAP/tools"
-    ln -s "$REPO/tools" "$RSNAP/tools"
-    mkdir -p "$RSNAP/build"
-    ln -s "$REPO/build/toolchain" "$RSNAP/build/toolchain"
-    ln -s "$REPO/build/upstream" "$RSNAP/build/upstream"
-    mkdir -p "$RSNAP/artifacts/m0" "$RSNAP/artifacts/m1" "$RSNAP/artifacts/m2/scratch" \
-             "$RSNAP/artifacts/launcher/scratch" "$RSNAP/artifacts/host"
 
     RSUM="$REV/replay-check-summary.txt"
     {
@@ -581,20 +633,8 @@ HEAD_SHA=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)
 DIRTY_N=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 if [ "$DIRTY_N" = "0" ]; then TREE_STATE="clean"; else TREE_STATE="dirty ($DIRTY_N uncommitted paths)"; fi
 
-git -C "$REPO" archive --format=tar HEAD | tar -x -C "$SNAP" || {
+make_snapshot "$SNAP" || {
     echo "run-m3-suite.sh: git archive failed" >&2; exit 1; }
-# QA#8 harness pattern: symlink tools/ (m0run.sh then records the REAL HEAD —
-# git -C follows the symlinked path's real parent), symlink the toolchain and
-# upstream emulator (no rebuilds), fresh build/artifacts dirs.
-rm -rf "$SNAP/tools"
-ln -s "$REPO/tools" "$SNAP/tools"
-mkdir -p "$SNAP/build"
-ln -s "$REPO/build/toolchain" "$SNAP/build/toolchain"
-ln -s "$REPO/build/upstream" "$SNAP/build/upstream"
-# Runner needs: artifacts/m2/scratch + artifacts/launcher/scratch pre-created
-# (QA#8 enum first-attempt FAIL was a harness gap here, NOT a runner defect).
-mkdir -p "$SNAP/artifacts/m0" "$SNAP/artifacts/m1" "$SNAP/artifacts/m2/scratch" \
-         "$SNAP/artifacts/launcher/scratch" "$SNAP/artifacts/host"
 
 MANIFEST="$EV/snapshot-manifest.txt"
 {
@@ -622,6 +662,11 @@ MANIFEST="$EV/snapshot-manifest.txt"
         case $f1 in ''|\#*) continue ;; esac
         sha256sum "$REPO/$f2" 2>/dev/null
     done < "$LEGFILE"
+    echo "# suite v4 knobs:"
+    echo "jobs: $JOBS$([ "$JOBS" -gt 1 ] && echo ' (parallel — slot map: schedule-slots.txt, schedules: schedule-slot-*.txt)')"
+    if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+        echo "suite-env: BEEBCC_BEEBJIT_FAST=1 (passed through to every leg; runners emit the fast trio)"
+    fi
 } > "$MANIFEST"
 MANIFEST_SHA=$(sha256sum "$MANIFEST" | cut -d' ' -f1)
 
@@ -661,6 +706,7 @@ SUMMARY="$EV/m3-suite-summary.txt"
     echo "snapshot: $SNAP (manifest sha256 $MANIFEST_SHA)"
     echo "evidence: $EV"
     echo "per-leg timeout: ${LEG_TIMEOUT}s"
+    echo "jobs: $JOBS"
     echo "start-ts (contamination anchor): $START_TS"
     echo "#"
     echo "# per-leg verdict lines are copied to verdicts/<leg>.txt; exact"
@@ -676,12 +722,32 @@ legs_pass=0
 legs_fail=0
 legs_partial=0
 legs_missing=0
+# Suite v4: PARSE_COUNT=1 during the selection pass (n_total guard); the run
+# pass (sequential or slot workers) re-parses the buffered selection.
+# SUMMARY_DIRECT=1 writes SUMMARY lines + counters inline (sequential, v3
+# behavior); slot workers set it 0 and the parent merges in manifest order.
+PARSE_COUNT=1
+SUMMARY_DIRECT=1
 
 run_leg()
 {
     console="$EV/console/$lg_id.log"
     vfile="$EV/verdicts/$lg_id.txt"
     rfile="$EV/replay/$lg_id.txt"
+
+    # (f) suite-speedup passthrough: BEEBCC_BEEBJIT_FAST=1 in the SUITE
+    # environment applies to EVERY leg (gate runs; recorded in the replay
+    # command below). Steady-state per-leg adoption stays in legs.conf.
+    # Default OFF: lg_env_all == lg_env -> byte-for-byte v3 behavior.
+    lg_env_all=$lg_env
+    [ "$lg_env" = "-" ] && lg_env_all=""
+    if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
+        if [ -n "$lg_env_all" ]; then
+            lg_env_all="$lg_env_all BEEBCC_BEEBJIT_FAST=1"
+        else
+            lg_env_all="BEEBCC_BEEBJIT_FAST=1"
+        fi
+    fi
 
     if [ ! -f "$SNAP/$lg_runner" ]; then
         lg_rc=97; lg_class=MISSING; lg_vline="runner missing from snapshot: $lg_runner"
@@ -701,8 +767,8 @@ run_leg()
         # record below keeps the RELATIVE form (replay re-expands against
         # the fresh snapshot), so runners stay UNMODIFIED.
         lg_envrun=""
-        if [ "$lg_env" != "-" ] && [ -n "$lg_env" ]; then
-            for kv in $lg_env; do
+        if [ -n "$lg_env_all" ]; then
+            for kv in $lg_env_all; do
                 kv_k=${kv%%=*}; kv_v=${kv#*=}
                 case $kv_v in
                     /*)  lg_envrun="$lg_envrun $kv_k=$kv_v" ;;
@@ -760,8 +826,8 @@ run_leg()
         echo "snapshot_manifest_sha256: $MANIFEST_SHA"
         echo "head: $HEAD_SHA  tree: $TREE_STATE"
         echo "cwd: $SNAP"
-        if [ "$lg_env" != "-" ] && [ -n "$lg_env" ]; then
-            echo "command: env $lg_env timeout $LEG_TIMEOUT sh $SNAP/$lg_runner"
+        if [ -n "$lg_env_all" ]; then
+            echo "command: env $lg_env_all timeout $LEG_TIMEOUT sh $SNAP/$lg_runner"
         else
             echo "command: timeout $LEG_TIMEOUT sh $SNAP/$lg_runner"
         fi
@@ -779,16 +845,156 @@ run_leg()
         echo "summary_in_snapshot: ${lg_sumfile:-none}"
     } > "$rfile"
 
-    printf 'LEG %-14s exit %-4s wall %-7sms VERDICT %-8s %s\n' \
-        "$lg_id" "$lg_rc" "$lg_wall" "$lg_class" "$lg_vline" >> "$SUMMARY"
+    # Suite v4: sequential runs write the SUMMARY line + counters inline
+    # (v3 behavior, byte-for-byte). Slot workers set SUMMARY_DIRECT=0; the
+    # parent merges these lines in manifest order after `wait`.
+    if [ "$SUMMARY_DIRECT" -eq 1 ]; then
+        printf 'LEG %-14s exit %-4s wall %-7sms VERDICT %-8s %s\n' \
+            "$lg_id" "$lg_rc" "$lg_wall" "$lg_class" "$lg_vline" >> "$SUMMARY"
 
-    case $lg_class in
-        PASS)    legs_pass=$((legs_pass + 1)) ;;
-        PARTIAL) legs_partial=$((legs_partial + 1)) ;;
-        FAIL)    legs_fail=$((legs_fail + 1)) ;;
-        MISSING) legs_missing=$((legs_missing + 1)) ;;
-    esac
-    echo "  -> $lg_id: $lg_class (exit $lg_rc, ${lg_wall}ms)"
+        case $lg_class in
+            PASS)    legs_pass=$((legs_pass + 1)) ;;
+            PARTIAL) legs_partial=$((legs_partial + 1)) ;;
+            FAIL)    legs_fail=$((legs_fail + 1)) ;;
+            MISSING) legs_missing=$((legs_missing + 1)) ;;
+        esac
+        echo "  -> $lg_id: $lg_class (exit $lg_rc, ${lg_wall}ms)"
+    fi
+}
+
+# Suite v4 (g): one slot worker — runs its slot's legs SEQUENTIALLY (v3
+# per-leg semantics) inside its OWN snapshot, with its own B-Em HOME when
+# provisioned. Inherits $EV (per-leg record paths are leg-unique: no
+# cross-slot collision). SUMMARY_DIRECT=0: the parent merges SUMMARY.
+run_slot_worker()
+{
+    SLOT=$1
+    SNAPDIR=$2
+    BEMH=$3
+    SNAP=$SNAPDIR
+    SUMMARY_DIRECT=0
+    if [ -n "$BEMH" ]; then
+        export BEEBCC_BEM_HOME="$BEMH"
+    fi
+    while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 || [ -n "$f1" ]; do
+        parse_leg "$f1" "$f2" "$f3" "$f4" "$f5" "$f6" "$f7" "$f8" "$f9" "$f10"
+        run_leg
+    done < "$EV/schedule-slot-$SLOT.txt"
+}
+
+# Suite v4 (g): parallel slot execution — LPT scheduling on wall-est
+# (descending; legid tiebreak) into min(JOBS, n_selected) slots; per-slot
+# git-archive snapshot; per-slot B-Em HOME copy when the selection includes
+# B-Em legs (BEEBCC_BEM_HOME runner knob; base BEEBCC_BEM_BASE, default the
+# documented local prerequisite /tmp/opencode/bem-home). The parent merges
+# SUMMARY lines in manifest order after `wait` and owns the integrity POST.
+run_parallel_slots()
+{
+    ORDER="$EV/schedule-order.txt"
+    sort -t'|' -k6,6nr -k1,1 "$SELECTED_LIST" > "$ORDER" || return 1
+    nslots=$JOBS
+    [ "$nslots" -gt "$n_selected" ] && nslots=$n_selected
+    i=1
+    loads=""
+    while [ "$i" -le "$nslots" ]; do
+        : > "$EV/schedule-slot-$i.txt"
+        loads="$loads 0"
+        i=$((i + 1))
+    done
+    # greedy least-loaded assignment (first minimum wins -> deterministic)
+    while IFS='|' read -r f1 rest || [ -n "$f1" ]; do
+        wall=$(printf '%s' "$rest" | cut -d'|' -f5)
+        case $wall in ''|*[!0-9]*) wall=0 ;; esac
+        minl=999999999; besti=1; idx=0
+        for l in $loads; do
+            idx=$((idx + 1))
+            if [ "$l" -lt "$minl" ]; then minl=$l; besti=$idx; fi
+        done
+        printf '%s|%s\n' "$f1" "$rest" >> "$EV/schedule-slot-$besti.txt"
+        newloads=""; idx=0
+        for l in $loads; do
+            idx=$((idx + 1))
+            [ "$idx" -eq "$besti" ] && l=$((l + wall))
+            newloads="$newloads $l"
+        done
+        loads=$newloads
+    done < "$ORDER"
+
+    # B-Em provisioning: only when a selected leg's emulator field names B-Em.
+    BEM_NEEDED=0
+    while IFS='|' read -r f1 f2 f3 f4 f5 rest || [ -n "$f1" ]; do
+        case $f5 in *B-Em*) BEM_NEEDED=1 ;; esac
+    done < "$SELECTED_LIST"
+    BEMROOT=""
+    if [ "$BEM_NEEDED" -eq 1 ]; then
+        BEM_BASE="${BEEBCC_BEM_BASE:-/tmp/opencode/bem-home}"
+        [ -d "$BEM_BASE/.config/b-em" ] || {
+            echo "run-m3-suite.sh: B-Em base home incomplete ($BEM_BASE) — B-Em legs will report their own UNAVAILABLE" >&2; }
+        BEMROOT=$(mktemp -d /tmp/beebcc-bem.XXXXXX) || {
+            echo "run-m3-suite.sh: mktemp B-Em slot roots failed" >&2; return 1; }
+    fi
+
+    # per-slot snapshots + slot map (slot 1 REUSES the main SNAP — already
+    # created + populated above; the -e collision probe below would wrongly
+    # rename it, found by dev smoke 2026-12-17, §9 honest)
+    : > "$EV/schedule-slots.txt"
+    i=1
+    while [ "$i" -le "$nslots" ]; do
+        if [ "$i" -eq 1 ]; then
+            S=$SNAP
+        else
+            S="$M3BUILD/snap-$STAMP-$i"
+            r=2
+            while [ -e "$S" ]; do S="$S-r$r"; r=$((r + 1)); done
+            mkdir -p "$S" || { echo "run-m3-suite.sh: slot $i snapshot mkdir failed" >&2; return 1; }
+            make_snapshot "$S" || {
+                echo "run-m3-suite.sh: git archive failed (slot $i)" >&2; return 1; }
+        fi
+        BEMH=""
+        if [ -n "$BEMROOT" ]; then
+            hasbem=0
+            while IFS='|' read -r g1 g2 g3 g4 g5 grest || [ -n "$g1" ]; do
+                case $g5 in *B-Em*) hasbem=1 ;; esac
+            done < "$EV/schedule-slot-$i.txt"
+            if [ "$hasbem" -eq 1 ]; then
+                BEMH="$BEMROOT/slot-$i"
+                mkdir -p "$BEMH" || { echo "run-m3-suite.sh: slot $i B-Em home mkdir failed" >&2; return 1; }
+                cp -a "$BEM_BASE/." "$BEMH/" 2>/dev/null || {
+                    echo "run-m3-suite.sh: slot $i B-Em home copy failed" >&2; return 1; }
+            fi
+        fi
+        printf '%s|%s|%s\n' "$i" "$S" "$BEMH" >> "$EV/schedule-slots.txt"
+        i=$((i + 1))
+    done
+
+    # spawn workers
+    while IFS='|' read -r s_i s_snap s_bem || [ -n "$s_i" ]; do
+        run_slot_worker "$s_i" "$s_snap" "$s_bem" &
+    done < "$EV/schedule-slots.txt"
+    wait
+
+    # parent merge: SUMMARY lines in manifest order + counters
+    while IFS='|' read -r f1 rest || [ -n "$f1" ]; do
+        vfile="$EV/verdicts/$f1.txt"
+        if [ ! -f "$vfile" ]; then
+            v_exit=97; v_wall=0; v_class=MISSING
+            v_line="worker produced no verdict record ($vfile) — §9: missing output = FAILED"
+        else
+            v_exit=$(sed -n 's/^exit: //p' "$vfile" | head -1)
+            v_wall=$(sed -n 's/^wall_ms: //p' "$vfile" | head -1)
+            v_class=$(sed -n 's/^verdict_class: //p' "$vfile" | head -1)
+            v_line=$(sed -n 's/^verdict_line: //p' "$vfile" | head -1)
+        fi
+        printf 'LEG %-14s exit %-4s wall %-7sms VERDICT %-8s %s\n' \
+            "$f1" "$v_exit" "$v_wall" "$v_class" "$v_line" >> "$SUMMARY"
+        case $v_class in
+            PASS)    legs_pass=$((legs_pass + 1)) ;;
+            PARTIAL) legs_partial=$((legs_partial + 1)) ;;
+            FAIL)    legs_fail=$((legs_fail + 1)) ;;
+            MISSING) legs_missing=$((legs_missing + 1)) ;;
+        esac
+        echo "  -> $f1: $v_class (exit $v_exit, ${v_wall}ms)"
+    done < "$SELECTED_LIST"
 }
 
 # Parse-completeness guard setup (director fix B): count manifest legs up
@@ -802,15 +1008,35 @@ while IFS='|' read -r f1 rest || [ -n "$f1" ]; do
 done < "$LEGFILE"
 parse_incomplete=0
 
-# Parse legs.conf once; run selected legs in manifest order.
+# Suite v4: the selection pass buffers the selected legs (manifest order)
+# into $EV/legs-selected.txt; the run pass then executes them sequentially
+# (jobs=1, v3 behavior) or schedules them across parallel slots (jobs>1).
+# Buffering also makes manifest truncation structurally impossible for the
+# run pass (legs.conf is read once, by the parent; no child fd inheritance).
+SELECTED_LIST="$EV/legs-selected.txt"
+: > "$SELECTED_LIST"
 while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 || [ -n "$f1" ]; do
     case $f1 in ''|\#*) continue ;; esac
     parse_leg "$f1" "$f2" "$f3" "$f4" "$f5" "$f6" "$f7" "$f8" "$f9" "$f10"
     if [ "$leg_selected" -eq 1 ]; then
         n_selected=$((n_selected + 1))
-        run_leg
+        printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+            "$f1" "$f2" "$f3" "$f4" "$f5" "$f6" "$f7" "$f8" "$f9" "$f10" \
+            >> "$SELECTED_LIST"
     fi
 done < "$LEGFILE"
+PARSE_COUNT=0
+
+if [ "$JOBS" -le 1 ]; then
+    # Sequential (default): selected legs in manifest order, v3 behavior.
+    while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 || [ -n "$f1" ]; do
+        parse_leg "$f1" "$f2" "$f3" "$f4" "$f5" "$f6" "$f7" "$f8" "$f9" "$f10"
+        run_leg
+    done < "$SELECTED_LIST"
+else
+    run_parallel_slots || {
+        echo "run-m3-suite.sh: parallel slot execution failed (see above) — §9: FAILED run" >&2; exit 1; }
+fi
 
 # Parse-completeness guard (§9): n_total counts every parsed manifest line.
 if [ "$n_total" -ne "$n_manifest" ]; then
