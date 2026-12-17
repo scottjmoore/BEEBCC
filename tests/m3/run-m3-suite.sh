@@ -30,6 +30,9 @@
 #        [--milestone m3-1|m3-2|m3-3] [--evidence-dir DIR]
 #        [--timeout-per-leg SECS] [--list] [--help]
 #
+#   sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
+#        [--evidence-dir DIR] [--timeout-per-leg SECS]
+#
 #   --domains CSV        legs whose domain tags intersect CSV (scope gate:
 #                        scope <= --milestone applies)
 #   --legs CSV           exact leg ids (scope gate BYPASSED — explicit
@@ -41,41 +44,78 @@
 #                        use /tmp dirs — the FINAL evidence run is M3-3)
 #   --timeout-per-leg S  per-leg timeout wrapper (default 5400)
 #   --list               print the leg manifest and exit
+#   --replay-leg LEGID   CHECK MODE (M3-2): consume the recorded
+#                        replay/<leg>.txt of a prior run, build a FRESH
+#                        snapshot harness, re-execute the exact recorded
+#                        command, diff the verdict lines BYTE-IDENTICALLY
+#                        against the recorded verdict. Exit 0 =
+#                        byte-identical; exit 1 = DRIFT (§9: a replay drift
+#                        is a FAILED replay — recorded, never masked).
+#                        Mutually exclusive with the selectors/--list.
+#   --replay-record FILE explicit replay record to consume (default: latest
+#                        $EVID_BASE/m3-suite-*/replay/<leg>.txt; if none
+#                        exists, exit 2 with guidance — re-recording is a
+#                        normal suite run, not something check mode fakes)
 #
 # Exit: 0 = all selected legs PASS + integrity CLEAN; 1 = any FAIL/MISSING
 # or integrity VIOLATED; 3 = no FAIL but PARTIAL verdicts present (recorded,
 # not passes). The suite continues past leg failures (§9 honest record).
+# Replay-check mode: 0 = byte-identical verdict, 1 = drift, 2 = usage/record
+# problems (no verdict produced). Replay mode runs NO integrity checks (the
+# full-suite run owns those); its evidence lands under
+# $EVID_BASE/m3-replay-<leg>-<stamp>/ (dev: /tmp dirs).
 set -u
 
-SUITE_VERSION=1
+SUITE_VERSION=2
 REPO=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 1
 LEGFILE="$REPO/tests/m3/legs.conf"
 MILESTONE=m3-1
 SELECTOR=""
 DOMAINS=""
 LEGLIST=""
+REPLAY_LEG=""
+REPL_RECORD=""
 EVID_BASE="$REPO/artifacts/m3"
 LEG_TIMEOUT=5400
 LIST_ONLY=0
 
 usage()
 {
-    sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,66p' "$0" | sed 's/^# \{0,1\}//'
 }
 
+# Defect fixed M3-2 (found by dev testing — §9 honest): a value-taking
+# option given WITHOUT its value made `shift 2` fail in dash ("shift count
+# out of range") WITHOUT consuming any argument — the while loop then spun
+# forever printing the error (observed: sh run-m3-suite.sh --replay-leg
+# hung, killed by exact PID; the same latent hang existed for --milestone/
+# --domains/--legs/--evidence-dir/--timeout-per-leg since M3-1, never
+# tested valueless). Every value-taking option now guards $# >= 2 first.
 while [ $# -gt 0 ]; do
     case $1 in
-        --domains)          DOMAINS=${2-}; SELECTOR=domains; shift 2 ;;
-        --legs)             LEGLIST=${2-}; SELECTOR=legs; shift 2 ;;
+        --domains)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --domains needs a value" >&2; exit 2; }
+            DOMAINS=$2; SELECTOR=domains; shift 2 ;;
+        --legs)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --legs needs a value" >&2; exit 2; }
+            LEGLIST=$2; SELECTOR=legs; shift 2 ;;
         --all)              SELECTOR=all; shift ;;
-        --milestone)        MILESTONE=${2-}; shift 2 ;;
-        --evidence-dir)     EVID_BASE=${2-}; shift 2 ;;
-        --timeout-per-leg)  LEG_TIMEOUT=${2-}; shift 2 ;;
+        --milestone)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --milestone needs a value" >&2; exit 2; }
+            MILESTONE=$2; shift 2 ;;
+        --evidence-dir)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --evidence-dir needs a value" >&2; exit 2; }
+            EVID_BASE=$2; shift 2 ;;
+        --timeout-per-leg)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --timeout-per-leg needs a value" >&2; exit 2; }
+            LEG_TIMEOUT=$2; shift 2 ;;
         --list)             LIST_ONLY=1; shift ;;
         --replay-leg)
-            echo "run-m3-suite.sh: --replay-leg CHECK MODE is M3-2 scope." >&2
-            echo "M3-1 records the replay commands: <evidence>/replay/<leg>.txt." >&2
-            exit 2 ;;
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --replay-leg needs a leg id" >&2; exit 2; }
+            REPLAY_LEG=$2; SELECTOR=replay; shift 2 ;;
+        --replay-record)
+            [ $# -ge 2 ] || { echo "run-m3-suite.sh: --replay-record needs a file path" >&2; exit 2; }
+            REPL_RECORD=$2; shift 2 ;;
         -h|--help)          usage; exit 0 ;;
         *)
             echo "run-m3-suite.sh: unknown argument: $1" >&2
@@ -91,6 +131,16 @@ esac
 case $LEG_TIMEOUT in
     ''|*[!0-9]*) echo "run-m3-suite.sh: --timeout-per-leg must be a positive integer" >&2; exit 2 ;;
 esac
+case $SELECTOR in
+    replay)
+        [ -n "$REPLAY_LEG" ] || { echo "run-m3-suite.sh: --replay-leg needs a leg id" >&2; exit 2; }
+        [ "$LIST_ONLY" -eq 0 ] || { echo "run-m3-suite.sh: --replay-leg and --list are mutually exclusive" >&2; exit 2; }
+        ;;
+esac
+if [ -n "$REPL_RECORD" ] && [ "$SELECTOR" != "replay" ]; then
+    echo "run-m3-suite.sh: --replay-record applies only to --replay-leg" >&2
+    exit 2
+fi
 
 [ -f "$LEGFILE" ] || { echo "run-m3-suite.sh: missing legs.conf at $LEGFILE" >&2; exit 1; }
 
@@ -137,6 +187,86 @@ parse_leg()
     esac
 }
 
+# classify_leg_result SNAP SUMGLOB VREG MODE CONSOLE RC TIMEOUT
+# Sets RCL (class), RVL (verdict line), RSM (summary file, "" if none).
+# ONE implementation shared by the suite run_leg path and the M3-2
+# --replay-leg check mode (no divergence risk between record and check).
+# Verdict extraction (M3-1, proven) + §9 overlays (rc 124 timeout = FAIL;
+# rc >= 128 signal death = FAIL; PASS + nonzero exit = PARTIAL
+# EXIT-MISMATCH).
+classify_leg_result()
+{
+    cl_snap=$1; cl_sum=$2; cl_vreg=$3; cl_mode=$4; cl_console=$5; cl_rc=$6; cl_tmo=$7
+    RSM=""
+    if [ "$cl_sum" != "-" ]; then
+        cl_rel=$(cd "$cl_snap" && ls -1t $cl_sum 2>/dev/null | head -1)
+        [ -n "$cl_rel" ] && RSM="$cl_snap/$cl_rel"
+    fi
+    RVL=""
+    RCL=MISSING
+    if [ "$cl_mode" = "exit" ]; then
+        RVL=$(grep -E "$cl_vreg" "$cl_console" 2>/dev/null | tail -1)
+        if [ "$cl_rc" -eq 0 ] && [ -n "$RVL" ]; then
+            RCL=PASS
+        else
+            RCL=FAIL
+        fi
+    elif [ -z "$RSM" ]; then
+        RCL=MISSING
+        RVL="no summary file matched: $cl_sum"
+    else
+        RVL=$(grep -E "$cl_vreg" "$RSM" 2>/dev/null | tail -1)
+        if [ -z "$RVL" ]; then
+            RCL=MISSING
+            RVL="verdict line absent from $RSM"
+        else
+            # first word after the verdict keyword, lowercased
+            cl_lw=$(printf '%s' "$RVL" \
+                 | sed 's/^.*[A-Z ]VERDICT:[[:space:]]*//; s/^.*CHECK:[[:space:]]*//' \
+                 | awk '{print tolower($1)}')
+            case $cl_mode in
+                standard)
+                    case $cl_lw in
+                        pass)   RCL=PASS ;;
+                        partial) RCL=PARTIAL ;;
+                        fail)   RCL=FAIL ;;
+                        *)      RCL=MISSING ;;
+                    esac
+                    ;;
+                probe)
+                    # two-form runners: "see FAIL / FLAGGED / DEFECT ..." = FAIL
+                    case $cl_lw in
+                        see) RCL=FAIL ;;
+                        *)   RCL=PASS ;;
+                    esac
+                    ;;
+                runtime)
+                    # exact known forms (run-m2-runtime.sh note())
+                    case $cl_lw in
+                        partial)  RCL=PARTIAL ;;
+                        see)      RCL=FAIL ;;
+                        sections) RCL=PASS ;;
+                        *)        RCL=MISSING ;;
+                    esac
+                    ;;
+            esac
+        fi
+    fi
+
+    # §9 overlays: suite timeout = FAILED; signal death = FAILED; PASS
+    # verdict + nonzero exit = recorded mismatch (PARTIAL, honest).
+    if [ "$cl_rc" -eq 124 ]; then
+        RCL=FAIL
+        RVL="TIMEOUT after ${cl_tmo}s (§9: timeout = FAILED) — $RVL"
+    elif [ "$cl_rc" -ge 128 ]; then
+        RCL=FAIL
+        RVL="SIGNAL DEATH (runner exit $cl_rc — §9: crash = FAILED) — $RVL"
+    elif [ "$RCL" = "PASS" ] && [ "$cl_rc" -ne 0 ]; then
+        RCL=PARTIAL
+        RVL="EXIT-MISMATCH (verdict PASS, runner exit $cl_rc) — $RVL"
+    fi
+}
+
 # --list mode: print manifest, exit.
 if [ "$LIST_ONLY" -eq 1 ]; then
     echo "# M3 leg manifest (legs.conf) — milestone bound: $MILESTONE"
@@ -172,6 +302,180 @@ case $SELECTOR in
         done
         ;;
 esac
+
+# ---------------------------------------------------------------- replay-check mode (M3-2)
+# --replay-leg LEGID: consume the recorded replay/<leg>.txt of a prior run,
+# build a FRESH snapshot harness, re-execute the exact recorded command, and
+# diff the verdict lines BYTE-IDENTICALLY against the recorded verdict.
+# Exit 0 = byte-identical; exit 1 = DRIFT (§9: a replay drift is a FAILED
+# replay — recorded, never masked). Check mode runs NO integrity checks (the
+# full-suite run owns those); evidence under $EVID_BASE/m3-replay-<leg>-<stamp>/.
+# It never fabricates a record: with no record to consume it exits 2 with
+# guidance (re-recording = a normal suite run).
+if [ "$SELECTOR" = "replay" ]; then
+    # -- locate the leg in the manifest (fields f1..f10 as in the suite run)
+    rl_lg_id=""; rl_lg_runner=""; rl_lg_sum=""; rl_lg_vreg=""; rl_lg_mode=""
+    while IFS='|' read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 || [ -n "$f1" ]; do
+        case $f1 in ''|\#*) continue ;; esac
+        if [ "$f1" = "$REPLAY_LEG" ]; then
+            rl_lg_id=$f1; rl_lg_runner=$f2; rl_lg_sum=$f7; rl_lg_vreg=$f8; rl_lg_mode=$f9
+            break
+        fi
+    done < "$LEGFILE"
+    [ -n "$rl_lg_id" ] || { echo "run-m3-suite.sh: unknown leg id '$REPLAY_LEG' (--replay-leg)" >&2; exit 2; }
+
+    # -- locate the replay record (explicit, or latest under EVID_BASE)
+    RC_FILE=""
+    if [ -n "$REPL_RECORD" ]; then
+        [ -f "$REPL_RECORD" ] || { echo "run-m3-suite.sh: --replay-record not found: $REPL_RECORD" >&2; exit 2; }
+        RC_FILE=$REPL_RECORD
+    else
+        RC_FILE=$(ls -1t "$EVID_BASE"/m3-suite-*/replay/"$REPLAY_LEG".txt 2>/dev/null | head -1)
+        if [ -z "$RC_FILE" ]; then
+            echo "run-m3-suite.sh: no replay record for leg '$REPLAY_LEG' under $EVID_BASE (searched m3-suite-*/replay/)." >&2
+            echo "Re-record by running the suite with the leg selected (normal mode), or pass" >&2
+            echo "--replay-record FILE explicitly. Check mode never fabricates a record." >&2
+            exit 2
+        fi
+    fi
+
+    # -- parse the recorded fields
+    rc_leg=$(sed -n 's/^leg: //p' "$RC_FILE" | head -1)
+    rc_cmd=$(sed -n 's/^command: //p' "$RC_FILE" | head -1)
+    rc_exit=$(sed -n 's/^exit: //p' "$RC_FILE" | head -1)
+    rc_class=$(sed -n 's/^verdict_class: //p' "$RC_FILE" | head -1)
+    rc_vline=$(sed -n 's/^verdict_line: //p' "$RC_FILE" | head -1)
+    rc_head=$(sed -n 's/^head: \([^ ]*\).*/\1/p' "$RC_FILE" | head -1)
+    rc_wall=$(sed -n 's/^wall_ms: //p' "$RC_FILE" | head -1)
+    [ -n "$rc_cmd" ] && [ -n "$rc_exit" ] && [ -n "$rc_class" ] || {
+        echo "run-m3-suite.sh: replay record malformed (missing command/exit/verdict_class): $RC_FILE" >&2
+        exit 2; }
+    [ "$rc_leg" = "$REPLAY_LEG" ] || {
+        echo "run-m3-suite.sh: replay record is for leg '$rc_leg', not '$REPLAY_LEG': $RC_FILE" >&2
+        exit 2; }
+    case $rc_exit in ''|*[!0-9]*)
+        echo "run-m3-suite.sh: replay record exit field malformed: $rc_exit" >&2; exit 2 ;;
+    esac
+
+    # -- rebuild the command against a FRESH snapshot: env + timeout come
+    # from the recorded command; the runner path is cross-checked against
+    # the manifest (a record from a different manifest is rejected).
+    set -- $rc_cmd
+    rl_env=""
+    rl_tmo=$LEG_TIMEOUT
+    case $1 in
+        env) rl_env=$2; shift 2 ;;
+    esac
+    case $1 in
+        timeout) rl_tmo=$2; shift 2 ;;
+    esac
+    case $1 in
+        sh) rl_rec_runner=$2; shift 2 ;;
+        *) echo "run-m3-suite.sh: replay record command not parseable: $rc_cmd" >&2; exit 2 ;;
+    esac
+    case $rl_rec_runner in
+        */$rl_lg_runner) ;;
+        *) echo "run-m3-suite.sh: record runner '$rl_rec_runner' != manifest runner '$rl_lg_runner' for leg $REPLAY_LEG" >&2; exit 2 ;;
+    esac
+
+    # -- fresh evidence dir + snapshot harness (the suite-run pattern)
+    RSTAMP=$(date -u +%Y%m%d-%H%M%S)
+    REV="$EVID_BASE/m3-replay-$REPLAY_LEG-$RSTAMP"
+    rsn=2
+    while [ -e "$REV" ]; do
+        REV="$EVID_BASE/m3-replay-$REPLAY_LEG-$RSTAMP-$rsn"
+        rsn=$((rsn + 1))
+    done
+    mkdir -p "$REV/console" || exit 1
+
+    M3BUILD="$REPO/build/m3"
+    RSNAP="$M3BUILD/snap-$RSTAMP"
+    rsn2=2
+    while [ -e "$RSNAP" ]; do
+        RSNAP="$M3BUILD/snap-$RSTAMP-$rsn2"
+        rsn2=$((rsn2 + 1))
+    done
+    mkdir -p "$M3BUILD" "$RSNAP" || exit 1
+
+    RHEAD_SHA=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || echo unknown)
+    RDIRTY_N=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    if [ "$RDIRTY_N" = "0" ]; then RTREE_STATE="clean"; else RTREE_STATE="dirty ($RDIRTY_N uncommitted paths)"; fi
+
+    git -C "$REPO" archive --format=tar HEAD | tar -x -C "$RSNAP" || {
+        echo "run-m3-suite.sh: git archive failed (replay-check)" >&2; exit 1; }
+    rm -rf "$RSNAP/tools"
+    ln -s "$REPO/tools" "$RSNAP/tools"
+    mkdir -p "$RSNAP/build"
+    ln -s "$REPO/build/toolchain" "$RSNAP/build/toolchain"
+    ln -s "$REPO/build/upstream" "$RSNAP/build/upstream"
+    mkdir -p "$RSNAP/artifacts/m0" "$RSNAP/artifacts/m1" "$RSNAP/artifacts/m2/scratch" \
+             "$RSNAP/artifacts/launcher/scratch" "$RSNAP/artifacts/host"
+
+    RSUM="$REV/replay-check-summary.txt"
+    {
+        echo "# M3 replay check — leg $REPLAY_LEG — $(date -u +%FT%TZ) (suite v$SUITE_VERSION)"
+        echo "record consumed: $RC_FILE"
+        echo "recorded head: ${rc_head:-unknown}   replay head: $RHEAD_SHA  tree: $RTREE_STATE"
+        echo "recorded command: $rc_cmd"
+        echo "recorded exit: $rc_exit  recorded wall_ms: ${rc_wall:-?}  recorded class: $rc_class"
+        echo "replay snapshot: $RSNAP"
+    } > "$RSUM"
+    cp "$RC_FILE" "$REV/record-consumed.txt"
+
+    RCONSOLE="$REV/console/$REPLAY_LEG.log"
+    rt0=0; rt1=0
+    if [ ! -f "$RSNAP/$rl_lg_runner" ]; then
+        rr_rc=97
+        classify_leg_result "$RSNAP" "$rl_lg_sum" "$rl_lg_vreg" "$rl_lg_mode" "$RCONSOLE" "$rr_rc" "$rl_tmo"
+    else
+        rt0=$(date +%s%3N)
+        # < /dev/null (director fix A): same stdin isolation as the suite run.
+        if [ -n "$rl_env" ]; then
+            ( cd "$RSNAP" && env $rl_env timeout "$rl_tmo" sh "$RSNAP/$rl_lg_runner" ) < /dev/null > "$RCONSOLE" 2>&1
+        else
+            ( cd "$RSNAP" && timeout "$rl_tmo" sh "$RSNAP/$rl_lg_runner" ) < /dev/null > "$RCONSOLE" 2>&1
+        fi
+        rr_rc=$?
+        rt1=$(date +%s%3N)
+        classify_leg_result "$RSNAP" "$rl_lg_sum" "$rl_lg_vreg" "$rl_lg_mode" "$RCONSOLE" "$rr_rc" "$rl_tmo"
+    fi
+    rr_wall=$((rt1 - rt0))
+
+    # -- byte-identical verdict diff (class + line; exit/head recorded)
+    printf '%s\n' "$rc_vline" > "$REV/verdict-recorded.txt"
+    printf '%s\n' "$RVL" > "$REV/verdict-replayed.txt"
+    diff -u "$REV/verdict-recorded.txt" "$REV/verdict-replayed.txt" > "$REV/verdict-diff.txt" 2>&1
+    drift=0
+    [ "$RCL" = "$rc_class" ] || drift=1
+    cmp -s "$REV/verdict-recorded.txt" "$REV/verdict-replayed.txt" || drift=1
+
+    rc_exit_match=0
+    [ "$rr_rc" -eq "$rc_exit" ] && rc_exit_match=1
+    head_match=0
+    [ "$RHEAD_SHA" = "$rc_head" ] && head_match=1
+
+    {
+        echo "replayed class: $RCL  exit: $rr_rc  wall_ms: $rr_wall"
+        echo "exit-match: $rc_exit_match   head-match: $head_match (head mismatch = determinism spans the code change; the verdict diff is the contract)"
+        echo "verdict-line diff: verdict-diff.txt (byte cmp of recorded vs replayed lines)"
+    } >> "$RSUM"
+
+    if [ "$drift" -eq 0 ]; then
+        echo "REPLAY VERDICT: PASS — byte-identical (verdict_class + verdict_line) — leg $REPLAY_LEG, head-match $head_match, exit-match $rc_exit_match" >> "$RSUM"
+        echo "exit: 0" >> "$RSUM"
+        echo "M3 replay check: leg $REPLAY_LEG — VERDICT PASS (byte-identical) — evidence $REV"
+        exit 0
+    fi
+    echo "REPLAY VERDICT: FAIL — DRIFT (§9: replay drift = FAILED replay; recorded, never masked) — leg $REPLAY_LEG" >> "$RSUM"
+    {
+        echo "  recorded class: $rc_class | replayed class: $RCL"
+        echo "  recorded line:  $rc_vline"
+        echo "  replayed line:  $RVL"
+    } >> "$RSUM"
+    echo "exit: 1" >> "$RSUM"
+    echo "M3 replay check: leg $REPLAY_LEG — VERDICT FAIL (DRIFT) — evidence $REV"
+    exit 1
+fi
 
 # ---------------------------------------------------------------- evidence dir
 STAMP=$(date -u +%Y%m%d-%H%M%S)
@@ -320,77 +624,18 @@ run_leg()
         lg_wall=$((t1 - t0))
 
         # ---- verdict extraction ----
-        # lg_sumfile MUST be absolute: the ls runs inside (cd "$SNAP") but the
-        # grep/cp below run with the suite's cwd (repo root). (M3-1 dev-run
-        # attempt-1 bug: relative path -> verdict grep missed -> MISSING.)
-        lg_sumfile=""
-        if [ "$lg_sum" != "-" ]; then
-            rel=$(cd "$SNAP" && ls -1t $lg_sum 2>/dev/null | head -1)
-            [ -n "$rel" ] && lg_sumfile="$SNAP/$rel"
-        fi
-        lg_vline=""
-        lg_class=MISSING
-        if [ "$lg_mode" = "exit" ]; then
-            lg_vline=$(grep -E "$lg_vreg" "$console" 2>/dev/null | tail -1)
-            if [ "$lg_rc" -eq 0 ] && [ -n "$lg_vline" ]; then
-                lg_class=PASS
-            else
-                lg_class=FAIL
-            fi
-        elif [ -z "$lg_sumfile" ]; then
-            lg_class=MISSING
-            lg_vline="no summary file matched: $lg_sum"
-        else
-            lg_vline=$(grep -E "$lg_vreg" "$lg_sumfile" 2>/dev/null | tail -1)
-            if [ -z "$lg_vline" ]; then
-                lg_class=MISSING
-                lg_vline="verdict line absent from $lg_sumfile"
-            else
-                # first word after the verdict keyword, lowercased
-                lw=$(printf '%s' "$lg_vline" \
-                     | sed 's/^.*[A-Z ]VERDICT:[[:space:]]*//; s/^.*CHECK:[[:space:]]*//' \
-                     | awk '{print tolower($1)}')
-                case $lg_mode in
-                    standard)
-                        case $lw in
-                            pass)   lg_class=PASS ;;
-                            partial) lg_class=PARTIAL ;;
-                            fail)   lg_class=FAIL ;;
-                            *)      lg_class=MISSING ;;
-                        esac
-                        ;;
-                    probe)
-                        # two-form runners: "see FAIL / FLAGGED / DEFECT ..." = FAIL
-                        case $lw in
-                            see) lg_class=FAIL ;;
-                            *)   lg_class=PASS ;;
-                        esac
-                        ;;
-                    runtime)
-                        # exact known forms (run-m2-runtime.sh note())
-                        case $lw in
-                            partial)  lg_class=PARTIAL ;;
-                            see)      lg_class=FAIL ;;
-                            sections) lg_class=PASS ;;
-                            *)        lg_class=MISSING ;;
-                        esac
-                        ;;
-                esac
-            fi
-        fi
-
-        # §9 overlays: suite timeout = FAILED; signal death = FAILED; PASS
-        # verdict + nonzero exit = recorded mismatch (PARTIAL, honest).
-        if [ "$lg_rc" -eq 124 ]; then
-            lg_class=FAIL
-            lg_vline="TIMEOUT after ${LEG_TIMEOUT}s (§9: timeout = FAILED) — $lg_vline"
-        elif [ "$lg_rc" -ge 128 ]; then
-            lg_class=FAIL
-            lg_vline="SIGNAL DEATH (runner exit $lg_rc — §9: crash = FAILED) — $lg_vline"
-        elif [ "$lg_class" = "PASS" ] && [ "$lg_rc" -ne 0 ]; then
-            lg_class=PARTIAL
-            lg_vline="EXIT-MISMATCH (verdict PASS, runner exit $lg_rc) — $lg_vline"
-        fi
+        # ONE shared implementation (classify_leg_result, M3-2): the suite
+        # run and the --replay-leg check mode classify identically — no
+        # divergence risk between a recorded verdict and its replay diff.
+        # lg_sumfile stays ABSOLUTE inside the function: the ls runs inside
+        # (cd "$SNAP") but the grep reads the absolute path from the suite's
+        # cwd. (M3-1 dev-run attempt-1 bug: relative path -> verdict grep
+        # missed -> MISSING; fixed f30b13b.)
+        classify_leg_result "$SNAP" "$lg_sum" "$lg_vreg" "$lg_mode" \
+            "$console" "$lg_rc" "$LEG_TIMEOUT"
+        lg_sumfile=$RSM
+        lg_vline=$RVL
+        lg_class=$RCL
     fi
 
     # ---- per-leg records ----
@@ -423,7 +668,8 @@ run_leg()
         echo "#   tools/build-toolchain/build-upstream symlinks + fresh build/"
         echo "#   artifacts + scratch pre-create) + re-execute the recorded"
         echo "#   command + diff verdict lines byte-identically. The"
-        echo "#   --replay-leg CHECK MODE is M3-2."
+        echo "#   --replay-leg CHECK MODE (implemented M3-2, suite v2) consumes"
+        echo "#   this record: exit 0 = byte-identical, exit 1 = DRIFT (§9)."
         echo "exit: $lg_rc"
         echo "wall_ms: $lg_wall"
         echo "verdict_class: $lg_class"

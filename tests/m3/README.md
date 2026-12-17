@@ -4,13 +4,15 @@ PLAN §8:197 (M3 · Correctness) + §8:204 (run the relevant subset at every
 milestone). Design authority: docs/m3-plan.md (decisions RESOLVED
 2026-12-17). M3-1 scope: orchestrator + leg manifest + language/ABI legs
 wired and verified; runtime/negative legs wired in the manifest but executed
-from M3-2; `--replay-leg` check mode is M3-2 (M3-1 records the commands).
+from M3-2; `--replay-leg` check mode IMPLEMENTED in M3-2 (suite v2).
 
 ## Run
 
     sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
         [--milestone m3-1|m3-2|m3-3] [--evidence-dir DIR]
         [--timeout-per-leg SECS] [--list]
+    sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
+        [--evidence-dir DIR]
 
 - `--domains CSV` — legs whose domain tags intersect CSV, gated by
   `scope <= --milestone` (default m3-1 → 9 legs for `language,abi`).
@@ -23,6 +25,41 @@ from M3-2; `--replay-leg` check mode is M3-2 (M3-1 records the commands).
 - Exit: 0 = all selected legs PASS + integrity CLEAN; 1 = any
   FAIL/MISSING leg, parse-incomplete manifest, or integrity VIOLATED;
   3 = no FAIL but PARTIAL verdicts present (recorded, NOT passes — §9).
+
+## Replay-check mode (`--replay-leg`, M3-2 · suite v2)
+
+Consumes the recorded `replay/<leg>.txt` of a PRIOR suite run, builds a
+FRESH snapshot harness (git archive HEAD + tools/toolchain/upstream
+symlinks + fresh build/artifacts + scratch pre-create), re-executes the
+EXACT recorded command (env prefix + timeout + runner, `< /dev/null`), and
+diffs the verdict byte-identically against the recorded verdict:
+
+    sh tests/m3/run-m3-suite.sh --replay-leg m2-stack \
+        [--replay-record FILE] [--evidence-dir DIR]
+
+- Record source: `--replay-record FILE` explicitly, else the LATEST
+  `$EVID_BASE/m3-suite-*/replay/<leg>.txt`. Check mode NEVER fabricates a
+  record: with no record to consume it exits 2 with guidance (re-recording
+  = a normal suite run).
+- PASS ⇔ verdict_class match AND verdict_line byte-identical (cmp of the
+  two extracted lines; `verdict-diff.txt` in the evidence dir). Exit-code
+  drift surfaces through the §9 classification overlays (EXIT-MISMATCH /
+  TIMEOUT / SIGNAL-DEATH prefix lines embed the rc), so it changes the
+  verdict line and fails the byte-diff honestly.
+- HEAD mismatch is RECORDED, not gating: the verdict diff is the contract,
+  so determinism spanning a code change is a stronger demo than same-HEAD.
+- Mutually exclusive with selectors/`--list` (rc 2); the record's `leg:`
+  field must equal the requested leg; the record's runner path must match
+  the manifest runner (rc 2 otherwise); no integrity checks in replay mode
+  (the full-suite run owns those).
+- Exit: 0 = byte-identical; 1 = DRIFT (§9: replay drift = FAILED replay,
+  recorded never masked); 2 = usage/record problems (no verdict produced).
+- Evidence: `$EVID_BASE/m3-replay-<leg>-<stamp>/` (record-consumed.txt,
+  console/, verdict-recorded.txt, verdict-replayed.txt, verdict-diff.txt,
+  replay-check-summary.txt).
+- Classification is ONE shared implementation (`classify_leg_result`) used
+  by both the suite run_leg path and check mode — no divergence risk
+  between a recorded verdict and its replay diff.
 
 ## Design (summary)
 
@@ -40,7 +77,8 @@ from M3-2; `--replay-leg` check mode is M3-2 (M3-1 records the commands).
 3. **Replay unit = per leg**: exact command (env + runner + args), snapshot
    manifest sha256, HEAD + tree state, evidence dir, verdict lines, wall ms,
    exit — recorded under `<evidence>/replay/<leg>.txt`. Check mode (fresh
-   snapshot + re-execute + byte-identical verdict diff) is M3-2.
+   snapshot + re-execute + byte-identical verdict diff) IMPLEMENTED M3-2 —
+   see "Replay-check mode" above.
 4. **Verdict extraction** — first word after the verdict keyword, lowercased
    (substring matching breaks: exitbrk's PASS line contains "failed init").
    Modes: `standard` (pass/partial/fail keyword), `probe` (two-form runners:
@@ -78,6 +116,16 @@ the RUNTIME2 triple is THE evidence set).
   isolated HOME hygiene (cfg model=3 + vdfsenable=false, responder-check);
   m2-exitbrk P5-(a) injection stays UNAVAILABLE (beebjit 0.9.8) — expect
   PARTIAL, record as measured.
-- `--replay-leg` check mode + wall-time refinement of legs.conf estimates.
+- `--replay-leg` check mode: IMPLEMENTED (suite v2) — see above. Remaining
+  M3-2 item: wall-time refinement of legs.conf estimates (post-run, from
+  P1 actuals).
+- Defect fixed M3-2 (found by dev testing, §9 honest record): a value-taking
+  option given WITHOUT its value made dash's `shift 2` fail without consuming
+  the argument → the arg loop spun forever printing the error (observed with
+  `--replay-leg`; same latent hang existed for --milestone/--domains/--legs/
+  --evidence-dir/--timeout-per-leg since M3-1, never tested valueless).
+  Fixed: every value-taking option guards `$# -ge 2` first (rc 2 with a
+  clear message). The runaway dev process was killed by exact PID (never
+  pkill -f).
 - Wall actuals so far (M3-1 dev runs): host ~0.4s, m0-probes ~5s,
   m1-manifest ~0.02s, m1-build ~3s, m1-neg ~12s, m2-core ~76s.
