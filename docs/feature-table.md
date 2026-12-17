@@ -1,0 +1,84 @@
+# BeebCC optional-facility feature table (M2 runtime-core)
+
+Integrated 2026-12-17 (director) from the RUNTIME2 final-run proposal
+(`artifacts/m2/m2-feature-table-proposal.txt`, generated
+2026-12-17T03:12:36Z; final evidence run RUNNER EXIT: 0, 24 PASS /
+0 FAIL). Compiler: clang 24.0.0git (llvm-mos a40207a3). Cost basis:
+linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
+= 107 B). Raw evidence: `artifacts/m2/m2-runtime-audit.txt`
+(87-routine inventory), summary sections I.b/I.c/II-VI, run dirs
+`bjj-RT*`/`bem-FILEDEM`.
+
+## Verdict semantics (PLAN §9)
+
+- **PRESENT + tested** = linked, NMOS-clean, on-target correctness
+  PASS.
+- **GAP** = declared in the SDK header, unresolved in libc.a (link
+  failure is the evidence).
+- **UNAVAILABLE** = backend/platform cannot produce it; NOT a pass.
+- **DISABLED BY DESIGN** = manifest decision (heap), not a defect.
+
+## Facility table
+
+| Facility | Status | Measured / notes |
+|---|---|---|
+| memory (memcpy/memmove/memcmp/memchr/memset) | PRESENT libc-weak; on-target PASS (II) | 173 B memcpy delta (O0-fno-lto); memmove 345, memset 123, memcmp 189, memchr 195 |
+| string (strcpy..strtok family) | PRESENT; **strncat NUL DEVIATION** | 158 B strlen delta; strcpy 177, strcmp 162. strncat appends NO NUL when strlen(src) ≥ n — measured, RECORDED, not a pass (see note 2) |
+| console output (printf family) | PRESENT; on-target PASS (III) | 4927 B printf delta — ~19% of the 25,344 B budget (see note 1) |
+| console output (puts/putchar) | PRESENT (`__putchar`→oswrch, M0) | 305 B puts delta; putchar 177 B |
+| console input (getchar/fgetc/fgets) | **GAP**: stdio.h wraps undefined `__getchar` | libc.a defines no `__getchar` (audit gap-reason) |
+| stdio files (fopen/fclose/fflush) | **UNLINKABLE**: syscall deps absent | audit I.c: `close`/`open`/`write`/`__osmaperrno`/`__sysremove` undefined |
+| integer parsing (atoi/strtol family) | PRESENT libc | 395 B atoi delta; strtol 2374 B |
+| integer formatting (lib/ utoa/itoa) | **ADDED gap-fill**; on-target PASS (IV) | libcost probe: combined 3903 B; utoa 2397 B, itoa 2775 B, div-infra 876 B |
+| wider arithmetic (64-bit) | PRESENT via compiler helpers; PASS (VI) | img=2995 B, delta=2888 B, helpers `[__divdi3 __muldi3 __udivdi3]` |
+| atomics | **UNAVAILABLE**: backend legalize crash | BUILD-FAIL `G_ATOMICRMW_ADD` on all 4 configs (not a pass) |
+| FP double (soft-float) | PRESENT; large | img=13530 B, delta=13423 B, helpers `[__adddf3 __ashldi3 __fe_getround __lshrdi3 __muldf3 __muldi3]` |
+| VLA | PRESENT | img=679 B, delta=572 B, helpers `[__mulhi3]` |
+| heap (malloc/free) | **DISABLED BY DESIGN** (manifest) | M1 neg section D: malloc.cc never pulled; no heap row in images. Linkable in isolated probes — both facts coexist by design |
+| zero-page placement | STRUCTURALLY ABSENT (link-enforced) | zp region LENGTH=0; `.zp.*` attrs overflow with exact byte counts (VII-A/B) |
+
+## Director notes
+
+1. **Cost reconciliation**: the earlier provisional printf-family
+   citation (≈4830 B, IMPL#RUNTIME first agent) vs the final-run
+   measurement (4927 B, RUNTIME2, reproduced) — **4927 B is
+   authoritative** (final evidence run, same O0-fno-lto basis). The
+   `lib/include/bbc/lib.h` comment citation is updated to match.
+2. **strncat deviation** (pinned libc): omits the mandatory NUL when
+   strlen(src) ≥ n — target-only, disassembly-confirmed; host glibc
+   passes. ADR 0003 discipline: both sides recorded; the STRNCAT-DEV
+   split preserves the conformant expectation and records the
+   deviation signature. NOT a pass. **Disposition (director,
+   2026-12-17): ACCEPT DEVIATION + RECORD** — no lib/ wrapper now
+   (the defect is upstream llvm-mos libc; a wrapper adds cost/scope);
+   M3+ candidate if a conformant strncat becomes needed.
+3. **SPEC conversions enabled**: §2 row 20 (standard profile), row 39
+   (floating point — measured cost 13,423 B delta), row 40 (VLAs /
+   atomics / wider arithmetic — measured above) have the data they
+   need; conversion happens at the freeze-integration pass.
+4. **Freeze-gate inputs** (ADR 0004 skeleton lists these as recorded
+   limitations): atomics UNAVAILABLE, stdio-input GAPs (6 routines),
+   heap disabled by design, zp structurally absent.
+5. **Heap-row decision (director, 2026-12-17)**: DISABLED BY DESIGN
+   stands — the manifest governs (M1 neg section D: malloc.cc never
+   pulled; no heap row in images). The audit's isolated-probe fact
+   (libc defines the malloc family STRONG — linkable in call probes)
+   is recorded alongside; it does not change the product decision.
+6. **signal/__assert audit BUILD-FAILs = probe-form artifacts** (not
+   libc gaps): volatile fn-ptr type mismatch / 3-arg call vs the
+   platform's 4-arg declaration; both are avail=ok 8/8. A future
+   dispatch may fix the probe forms.
+
+## Evidence pointers
+
+- Proposal (generated, authoritative text):
+  `artifacts/m2/m2-feature-table-proposal.txt` — incl. raw evidence
+  lines (gap-reasons, per-config OPT probes, stdio minimal/full
+  differential, archive symbol differentials, per-routine RTN cost
+  deltas).
+- Audit inventory (87 routines × 8 configs):
+  `artifacts/m2/m2-runtime-audit.txt`.
+- Run verdicts: `artifacts/m2/m2-runtime-summary.txt` (sections
+  I-VII; RUNNER VERDICT line).
+- Runner: `tests/m2/run-m2-runtime.sh`; fixtures: `tests/m2/rt-*.c`;
+  lib/: `lib/include/bbc/lib.h` + `lib/src/bbc-lib.c`.

@@ -16,7 +16,7 @@
  *   <<<RTPR-BEGIN>>> <D1 literal matrix> <<<RTPR-D1>>> <D2 newline case>
  *   <<<RTPR-D2>>> <<<RTPR-END>>>
  * D1 expected (byte-exact, runner-asserted via m1check):
- *   "042-4232767-32768 065535 0ffc0deaffff Az strrt 42 x ff% Q"
+ *   "042-4232767-32768 065535 0ffc0deffff Az strrt 42 x ff% Q"
  *   (%d: 0,42,-42,32767,-32768 | %u: 0,65535 | %x: 0,ff,c0de,ffff |
  *    %c: A,z | %s: "str","","rt" | multi: "42 x ff" | %%: "%" | putchar: Q)
  */

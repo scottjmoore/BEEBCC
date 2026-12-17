@@ -918,9 +918,9 @@ for entry in $RTLIST; do
     for opt in O0 O1 O2 Os; do
         for lto in -fno-lto -flto; do
             if "$CC" "-$opt" "$lto" "$adir/addr.c" -Wl,-u,probe_addr -o "$adir/addr-$opt$lto.img" 2>"$adir/addr-$opt$lto.err"; then
-                addr_avail="$addr_avail ${opt}${lto#=}=ok"
+                addr_avail="$addr_avail ${opt}${lto#-}=ok"
             else
-                addr_avail="$addr_avail ${opt}${lto#=}=GAP"
+                addr_avail="$addr_avail ${opt}${lto#-}=GAP"
             fi
         done
     done
@@ -941,7 +941,7 @@ for entry in $RTLIST; do
     cost_nb=""
     for opt in O0 O1 O2 Os; do
         for lto in -fno-lto -flto; do
-            tag="${opt}${lto#=}"
+            tag="${opt}${lto#-}"
             prov=""
             # CALL-DEFAULT: what the compiler emits in default mode
             if "$CC" "-$opt" "$lto" "$adir/call.c" -o "$adir/call-$tag.img" 2>"$adir/call-$tag.err"; then
@@ -995,12 +995,16 @@ for entry in $RTLIST; do
     done
 
     # --- NMOS/zp on the forced-external image (representative: O0 -fno-lto) ---
+    # NB: the image filename uses the STRIPPED tag (O0fno-lto, matching the
+    # ${lto#-} tag convention) — a hardcoded dash-form here silently degraded
+    # to "n/a no-image" for every routine (caught in the RUNTIME2 dev-run:
+    # the audit showed 87× no-image while 81 call images existed).
     nmosres="n/a"; zpnote="no-image"
-    if [ -s "$adir/call-O0-fno-lto.img" ]; then
-        nmos_scan "$adir/call-O0-fno-lto.img.elf"
+    if [ -s "$adir/call-O0fno-lto.img" ]; then
+        nmos_scan "$adir/call-O0fno-lto.img.elf"
         if [ -n "$FLAGGED" ]; then nmosres="FLAGGED:$FLAGGED"; else nmosres="clean"; fi
-        rc31=$("$NM" "$adir/call-O0-fno-lto.img.elf" 2>/dev/null | awk '$3=="__rc31"{print $1}')
-        zpsz=$("$RE" -S "$adir/call-O0-fno-lto.img.elf" 2>/dev/null | awk '$3 ~ /\.zp\.(data|bss)/ {s+=$7} END{print s+0}')
+        rc31=$("$NM" "$adir/call-O0fno-lto.img.elf" 2>/dev/null | awk '$3=="__rc31"{print $1}')
+        zpsz=$("$RE" -S "$adir/call-O0fno-lto.img.elf" 2>/dev/null | awk '$3 ~ /\.zp\.(data|bss)/ {s+=$7} END{print s+0}')
         zpnote="rc31=${rc31:-none} zpsz=${zpsz}"
     fi
 
@@ -1013,7 +1017,7 @@ for entry in $RTLIST; do
     aud "  call-default:$call_def"
     aud "  cost-default:$cost_def"
     aud "  cost-nobuiltin:$cost_nb"
-    aud "  nmos(O0-fno-lto):$nmosres  $zpnote"
+    aud "  nmos(O0fno-lto):$nmosres  $zpnote"
 
     printf '%-12s %-30s def:%s nb:%s%s\n' "$name" "$(echo $addr_avail | tr -s ' ' | cut -c1-30)" "$(echo $cost_def | tr -s ' ' | cut -c1-44)" "$(echo $cost_nb | tr -s ' ' | cut -c1-44)" "${gap_reason:+ GAPR=$gap_reason}" >> "$SUM"
 done
@@ -1056,7 +1060,7 @@ EOF
 for probe in fp vla atom wide; do
     for opt in O0 Os; do
         for lto in -fno-lto -flto; do
-            tag="${opt}${lto#=}"
+            tag="${opt}${lto#-}"
             if "$CC" "-$opt" "$lto" "$OFDIR/$probe.c" -o "$OFDIR/$probe-$tag.img" -Wl,-Map="$OFDIR/$probe-$tag.map" 2>"$OFDIR/$probe-$tag.err"; then
                 sz=$(stat -c %s "$OFDIR/$probe-$tag.img")
                 bs=$(base_sz "$opt" "$lto")
@@ -1172,16 +1176,22 @@ fi
 # success, RT_ERRLINE on failure. Records size + delta + NMOS/zp/rc31.
 rt_build() {
     rtf=$1; rto=$2; rtlto=$3
-    rtag="${rto}${rtlto#=}"
+    rtag="${rto}${rtlto#-}"
     rtimg="$RTFIX/$rtf-$rtag.img"
+    # source path: filedemo lives in examples/ (P5 deliverable); every other
+    # fixture lives in tests/m2/.
+    case "$rtf" in
+        filedemo) rtsrc="$ROOT/examples/filedemo.c" ;;
+        *) rtsrc="$ROOT/tests/m2/$rtf.c" ;;
+    esac
     if [ "$rtf" = "rt-fmt" ]; then
         rtok=0
         "$CC" "-$rto" "$rtlto" -I "$ROOT/lib/include" \
-            "$ROOT/tests/m2/$rtf.c" "$ROOT/lib/src/bbc-lib.c" \
+            "$rtsrc" "$ROOT/lib/src/bbc-lib.c" \
             -o "$rtimg" 2>"$RTFIX/$rtf-$rtag.err" && rtok=1
     else
         rtok=0
-        "$CC" "-$rto" "$rtlto" "$ROOT/tests/m2/$rtf.c" \
+        "$CC" "-$rto" "$rtlto" "$rtsrc" \
             -o "$rtimg" 2>"$RTFIX/$rtf-$rtag.err" && rtok=1
     fi
     if [ "$rtok" -eq 1 ] && [ -s "$rtimg" ]; then
@@ -1242,10 +1252,16 @@ rt_meta() {
 # the ASSERTION basis (IMPL#5b run-2 precedent); raw capture kept.
 rt_run() {
     rtr_base=$1; rtr_disc=$2; RUN_EXPECTED=$3
+    # Optional 4th arg: extra beebjit flags (space-separated). Disc-WRITING
+    # fixtures need -writeable: beebjit write-protects discs BY DEFAULT
+    # (measured: the FILEDEM op-0 save died with "Disk read only" -> "Bad
+    # program" -> thread exited; B-Em wrote fine, so the divergence was the
+    # beebjit default, not the fixture).
+    BJJ_EXTRA=${4-}
     rtr_rid=$(fresh_rid "$rtr_base")
     RUN_FINAL="$EV/$rtr_rid"
     M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$EV/$rtr_rid" "$TMO" "$BJJ" -- \
-        ./beebjit -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC"
+        ./beebjit -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC" $BJJ_EXTRA
     RUN_RC=$?
     rt_meta "$rtr_rid"
     note "   $rtr_rid: beebjit exit $RUN_RC (cycles $CYC; beebjit $BJJSHORT $BJJTAG; DFS ROM sha256 $DFSSH)"
@@ -1255,7 +1271,7 @@ rt_run() {
         sed 's/^/   /' "$EV/$rtr_rid/stderr.txt" >> "$SUM"
         RUN_FINAL="$EV/$rtr_retry"
         M0RUN_EXPECTED="$RUN_EXPECTED" sh "$ROOT/tools/m0run.sh" "$EV/$rtr_retry" "$TMO" "$BJJ" -- \
-            ./beebjit -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC"
+            ./beebjit -headless -terminal -autoboot -disc0 "$rtr_disc" -cycles "$CYC" $BJJ_EXTRA
         RUN_RC=$?
         rt_meta "$rtr_retry"
         note "   $rtr_retry: beebjit exit $RUN_RC (retry)"
@@ -1312,7 +1328,7 @@ if [ "$BJJ_OK" -eq 1 ]; then
         for rtlto in -fno-lto -flto; do
             rtopt=O0
             [ "$rtlto" = "-flto" ] && rtopt=O2
-            tag="${rtopt}${rtlto#=}"
+            tag="${rtopt}${rtlto#-}"
             case "$rtfix" in
                 rt-mem) rtname=RTMEM ;;
                 *) rtname=RTSTR ;;
@@ -1332,7 +1348,21 @@ if [ "$BJJ_OK" -eq 1 ]; then
                     "STRCMP-OK " "STRNCMP-OK " "STRCAT-OK " "STRCHR-OK " "STRSPN-OK " \
                     "STRVEC-OK " "STRDONE f=0000 d=0000 " "<<<RTSTR-END>>>" \
                     "STRLEN-FAIL:0" "STRCPY-FAIL:0" "STRNCPY-FAIL:0" "STRCMP-FAIL:0" \
-                    "STRNCMP-FAIL:0" "STRCAT-FAIL:0" "STRCHR-FAIL:0" "STRSPN-FAIL:0" "STRVEC-FAIL:0"
+                    "STRNCMP-FAIL:0" "STRCAT-FAIL:0" "STRCHR-FAIL:0" "STRSPN-FAIL:0" \
+                    "STRVEC-FAIL:0" "STRNCAT-FAIL:0"
+                # strncat outcome is NOT a strict-OK assertion: the pinned
+                # libc has a demonstrated deviation (no NUL when
+                # strlen(src) >= n — string.ll IR + stream evidence). The
+                # fixture reports OK (conformant), DEV (the deviation
+                # signature) or FAIL; DEV is RECORDED, never counted as a
+                # pass, and the conformant expectation stays in the fixture.
+                if grep -aq "STRNCAT-DEV " "$SOA"; then
+                    note "RECORDED II $rtname $tag: libc strncat deviation — no NUL appended when strlen(src) >= n (evidence: string.ll IR of the pinned libc.a + this stream); expectation preserved in the fixture; NOT a pass claim"
+                elif grep -aq "STRNCAT-OK " "$SOA"; then
+                    note "PASS II $rtname $tag: strncat conformant on both branches (no deviation observed)"
+                else
+                    note "FAIL II $rtname $tag: no strncat outcome token in stream"; fail=1
+                fi
             fi
         done
     done
@@ -1356,7 +1386,7 @@ if [ "$BJJ_OK" -eq 1 ]; then
             # the markers are RECORDED (M0 capture discipline), not asserted.
             rt_check "III RTPRNT" \
                 "<<<RTPR-BEGIN>>> " \
-                "042-4232767-32768 065535 0ffc0deaffff Az strrt 42 x ff% Q <<<RTPR-D1>>> " \
+                "042-4232767-32768 065535 0ffc0deffff Az strrt 42 x ff% Q <<<RTPR-D1>>> " \
                 "pt" \
                 "<<<RTPR-D2>>> <<<RTPR-END>>>" \
                 "%%:0"
@@ -1444,7 +1474,7 @@ if [ "$BJJ_OK" -eq 1 ]; then
     if [ -s "$RTFIX/filedemo-O0fno-lto.img" ]; then
         rt_disc "$RTFIX/filedemo-O0fno-lto.img" "FILEDEM-O0fno-lto" "FILEDEM"
         if [ -n "$RT_DISC" ]; then
-            rt_run "bjj-FILEDEM-O0fno-lto" "$RT_DISC" "minimal file example round trip (save/catalog/load)"
+            rt_run "bjj-FILEDEM-O0fno-lto" "$RT_DISC" "minimal file example round trip (save/catalog/load)" -writeable
             rt_check "V FILEDEM-beebjit" \
                 "<<<FILE-BEGIN>>> " "SV a=" " CL1 CT a=" " CL2 LD a=" \
                 " R=01 CL3 FD-DONE <<<FILE-END>>>" "R=00:0"
@@ -1592,7 +1622,7 @@ if [ "$BJJ_OK" -eq 1 ]; then
     for rtlto in -fno-lto -flto; do
         rtopt=O0
         [ "$rtlto" = "-flto" ] && rtopt=O2
-        tag="${rtopt}${rtlto#=}"
+        tag="${rtopt}${rtlto#-}"
         [ -s "$RTFIX/rt-wide-$tag.img" ] || { note "FAIL VI: no image for rt-wide $tag"; fail=1; continue; }
         rt_disc "$RTFIX/rt-wide-$tag.img" "RTWIDE-$tag" "RTWIDE"
         [ -n "$RT_DISC" ] || continue
@@ -1664,7 +1694,7 @@ rtn_cost0() {
     echo "# FACILITY                       | STATUS                          | MEASURED / NOTES"
     echo "# -------------------------------+---------------------------------+-----------------------------------"
     printf '%-29s| %-31s| %s\n' "memory (memcpy/memmove/memcmp/memchr/memset)" "PRESENT libc-weak; on-target PASS (II)" "$(rtn_cost0 memcpy) B memcpy delta (O0-fno-lto)"
-    printf '%-29s| %-31s| %s\n' "string (strcpy..strtok family)" "PRESENT libc-weak; on-target PASS (II)" "$(rtn_cost0 strlen) B strlen delta (O0-fno-lto)"
+    printf '%-29s| %-31s| %s\n' "string (strcpy..strtok family)" "PRESENT; strncat NUL DEVIATION" "$(rtn_cost0 strlen) B strlen delta (O0-fno-lto); strncat appends NO NUL when strlen(src)>=n — measured RECORDED (runner II), not a pass"
     printf '%-29s| %-31s| %s\n' "console output (printf family)" "PRESENT; on-target PASS (III)" "$(rtn_cost0 printf) B printf delta — ~19% of the 25344B budget"
     printf '%-29s| %-31s| %s\n' "console output (puts/putchar)" "PRESENT (__putchar->oswrch, M0)" "$(rtn_cost0 puts) B puts delta"
     printf '%-29s| %-31s| %s\n' "console input (getchar/fgetc/fgets)" "GAP: stdio.h wraps undefined __getchar" "libc.a defines no __getchar (audit gap-reason)"
@@ -1754,7 +1784,14 @@ fi
 
 # ================================================================================
 if [ "$fail" -eq 0 ] && [ "$unavail" -eq 0 ]; then
-    note "RUNNER VERDICT: sections I-VII complete; no FAILs, no UNAVAILABLE."
+    note "RUNNER VERDICT: sections I-VII complete; no FAILs; no UNAVAILABLE legs (beebjit+B-Em both present and exercised)."
+    # §9 accounting: the unavail counter covers EMULATOR legs only. Build-stage
+    # limitations are RECORDED above (audit/summary/FTPROP), never passes:
+    # atomics UNAVAILABLE (backend G_ATOMICRMW_ADD legalize crash, all 4
+    # configs); 6 stdio-input GAPs (__getchar/__sysremove); signal/__assert
+    # call-probe BUILD-FAIL (probe-form vs platform prototypes); libc strncat
+    # NUL deviation (RECORDED II).
+    note "Build-stage limitations RECORDED, NOT passes: atomics UNAVAILABLE (backend crash); 6 stdio-input GAPs; signal/__assert probe BUILD-FAIL; strncat NUL deviation (II)."
 elif [ "$fail" -eq 0 ]; then
     note "RUNNER VERDICT: partial — UNAVAILABLE legs recorded (NOT passes); no FAILs."
 else

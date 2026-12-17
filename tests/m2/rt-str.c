@@ -17,8 +17,12 @@
  * PRNG: xorshift32, FIXED SEED 0x0C0FFEE1 (deterministic; §9 seed field).
  *
  * Stream (single line, ASCII-only via oswrch, no osnewl):
- *   <<<RTSTR-BEGIN>>> STRLEN-OK|FAIL[str-f=NN d=HHHH] STRCPY-OK|FAIL ...
- *   STRDONE f=NNNN <<<RTSTR-END>>>
+ *   <<<RTSTR-BEGIN>>> STRLEN-OK|FAIL STRCPY-OK|FAIL STRNCPY-OK|FAIL
+ *   STRCMP-OK|FAIL STRNCMP-OK|FAIL STRCAT-OK|FAIL STRNCAT-OK|DEV|FAIL
+ *   STRCHR-OK|FAIL STRSPN-OK|FAIL STRVEC-OK|FAIL STRDONE f=NNNN d=HHHH
+ *   <<<RTSTR-END>>>
+ * STRNCAT-DEV = the pinned libc's strncat appends no NUL when
+ * strlen(src) >= n (group 6b comment; recorded finding, not a pass).
  */
 #include <stdint.h>
 #include <stddef.h>
@@ -169,9 +173,14 @@ int main(void)
         strncpy((char *)buf1, (const char *)sbuf, 4);
         for (i = 0; i < 4; ++i)
             if (buf1[i] != (uint8_t)('a' + i)) bad((uint8_t)('a' + i), buf1[i]);
-        /* source longer than n: truncated, NO NUL terminator */
+        /* source longer than n: truncated, NO NUL terminator.
+         * Sentinel note: the padding subcase's memset zeroed buf1[2..7];
+         * the sentinel MUST be re-established at buf1[4] here (prefill 5
+         * bytes), otherwise the "byte 4 untouched" check tests a stale
+         * premise. (An earlier revision prefilled only buf1[0..3] and the
+         * on-target run failed with exactly f=0001 on this check.) */
         for (i = 0; i < 6; ++i) sbuf[i] = (uint8_t)('x' + i);
-        for (i = 0; i < 4; ++i) buf1[i] = 0x7E;
+        for (i = 0; i < 5; ++i) buf1[i] = 0x7E;
         strncpy((char *)buf1, (const char *)sbuf, 4);
         for (i = 0; i < 4; ++i)
             if (buf1[i] != (uint8_t)('x' + i)) bad((uint8_t)('x' + i), buf1[i]);
@@ -220,9 +229,12 @@ int main(void)
         for (i = 0; i < 8; ++i) { sbuf[i] = (uint8_t)('q' + i); tbuf[i] = (uint8_t)('q' + i); }
         sbuf[8] = 0; tbuf[8] = 0;
         if (strncmp((char *)sbuf, (char *)tbuf, 8) != 0) bad(0, 1);
-        /* difference exactly at position n */
+        /* difference exactly at position n: tbuf[7] incremented ->
+         * sbuf < tbuf -> the result MUST be negative. (An earlier revision
+         * asserted the opposite sign and misfired; the on-target run that
+         * exposed it failed with exactly f=0001.) */
         tbuf[7] = (uint8_t)(tbuf[7] + 1);
-        if (strncmp((char *)sbuf, (char *)tbuf, 8) <= 0) bad(sbuf[7], tbuf[7]);
+        if (strncmp((char *)sbuf, (char *)tbuf, 8) >= 0) bad(sbuf[7], tbuf[7]);
         /* NUL boundary: "AB" vs "AB\0X" with n=3 -> compares the NULs -> equal */
         sbuf[0] = 'A'; sbuf[1] = 'B'; sbuf[2] = 0; sbuf[3] = 'X';
         tbuf[0] = 'A'; tbuf[1] = 'B'; tbuf[2] = 0;
@@ -231,7 +243,7 @@ int main(void)
         else { putstr("STRNCMP-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }
     }
 
-    /* ---- 6. STRCAT / STRNCAT: append at boundaries ---- */
+    /* ---- 6. STRCAT: append at boundaries (strict C conformance) ---- */
     {
         uint16_t gf = fails;
         /* append to "" */
@@ -245,16 +257,49 @@ int main(void)
         sbuf[0] = 'Z'; sbuf[1] = 0;
         strcat((char *)buf1, (const char *)sbuf);
         if (buf1[3] != 'Z' || buf1[4] != 0 || buf1[5] != 0x7E) bad('Z', buf1[3]);
-        /* strncat boundary: append at most n chars + NUL */
+        if (fails == gf) putstr("STRCAT-OK ");
+        else { putstr("STRCAT-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }
+    }
+
+    /* ---- 6b. STRNCAT: append at most n chars + terminating NUL ----
+     * KNOWN LIBC DEVIATION (evidence: string.ll IR of the pinned libc.a +
+     * on-target streams, 2026-12-16): when strlen(src) >= n the
+     * implementation routes through strncpy, which writes exactly n bytes
+     * and NO terminator; C99 7.23.12.4 requires the appended NUL. The
+     * conformant expectation is PRESERVED below; the fixture detects this
+     * exact signature and reports STRNCAT-DEV (a recorded finding, NOT a
+     * pass claim and NOT counted in the failure tally). Any other mismatch
+     * is STRNCAT-FAIL. The strlen(src) < n branch (strcpy route) is
+     * conformant and asserted strictly. */
+    {
+        uint16_t gf = fails;
+        uint8_t ndev = 0;
+        /* strlen(src) < n: strcpy route — append all + NUL */
+        for (i = 0; i < 8; ++i) buf1[i] = (uint8_t)('a' + i);
+        buf1[4] = 0;
+        sbuf[0] = 'P'; sbuf[1] = 'Q'; sbuf[2] = 0;
+        strncat((char *)buf1, (const char *)sbuf, 8);
+        /* buf1[4..5]="PQ", buf1[6]=NUL, buf1[7]='h' untouched */
+        if (buf1[4] != 'P' || buf1[5] != 'Q' || buf1[6] != 0 || buf1[7] != 'h')
+            bad('P', buf1[4]);
+        /* strlen(src) >= n: strncpy route — the deviation signature */
         for (i = 0; i < 12; ++i) buf1[i] = (uint8_t)('a' + i);
         buf1[4] = 0;
         sbuf[0] = 'P'; sbuf[1] = 'Q'; sbuf[2] = 'R'; sbuf[3] = 'S'; sbuf[4] = 0;
         strncat((char *)buf1, (const char *)sbuf, 2);
-        /* buf1[4..5] = P Q, buf1[6] = NUL terminator, buf1[7] = 'h' untouched */
-        if (buf1[4] != 'P' || buf1[5] != 'Q' || buf1[6] != 0 || buf1[7] != 'h')
-            bad('P', buf1[4]);
-        if (fails == gf) putstr("STRCAT-OK ");
-        else { putstr("STRCAT-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }
+        /* conformant: buf1[4..5]="PQ", buf1[6]=NUL, buf1[7]='h' untouched */
+        if (buf1[4] != 'P' || buf1[5] != 'Q' || buf1[7] != 'h') {
+            bad('P', buf1[4]);          /* a real mismatch, not the signature */
+        } else if (buf1[6] != 0) {
+            ndev = 1;                   /* missing-NUL signature (recorded) */
+        }
+        if (fails != gf) {
+            putstr("STRNCAT-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" ");
+        } else if (ndev) {
+            putstr("STRNCAT-DEV ");
+        } else {
+            putstr("STRNCAT-OK ");
+        }
     }
 
     /* ---- 7. STRCHR / STRRCHR / STRSTR: found / absent / NUL search ---- */
@@ -267,9 +312,11 @@ int main(void)
         if (strchr((char *)sbuf, 'Z') != NULL) bad('Z', 1);
         /* NUL search: strchr(s, '\0') -> pointer to the terminator */
         if (strchr((char *)sbuf, '\0') != (char *)sbuf + 6) bad(6, 2);
-        /* strrchr last occurrence: "ABBA" -> 'A' at index 2 */
+        /* strrchr last occurrence: "ABBA" -> the LAST 'A' is index 3
+         * (an earlier revision expected index 2 — miscounted; the
+         * on-target run that exposed it failed with exactly f=0001) */
         tbuf[0]='A'; tbuf[1]='B'; tbuf[2]='B'; tbuf[3]='A'; tbuf[4]=0;
-        if (strrchr((char *)tbuf, 'A') != (char *)tbuf + 2) bad(2, 3);
+        if (strrchr((char *)tbuf, 'A') != (char *)tbuf + 3) bad(3, 3);
         /* strstr: "" found at head; "CD" at middle; absent "YZ" */
         if (strstr((char *)sbuf, "") != (char *)sbuf) bad(0, 4);
         if (strstr((char *)sbuf, "CD") != (char *)sbuf + 2) bad(2, 5);
@@ -283,19 +330,26 @@ int main(void)
     /* ---- 8. STRSPN / STRCSPN / STRPBRK: membership classes ---- */
     {
         uint16_t gf = fails;
-        /* "aaabccc" with accept "a" -> strspn = 3 */
-        sbuf[0]='a'; sbuf[1]='a'; sbuf[2]='a'; sbuf[3]='b'; sbuf[4]='c'; sbuf[5]='c'; sbuf[6]=0;
+        /* "aaabccc" with accept "a":
+         * strspn  = initial segment WITH chars from accept  -> 3 ('aaa')
+         * strcspn = initial segment WITHOUT chars from accept -> 0
+         *          (s[0]='a' IS in the accept set; C99 7.23.13.6. An
+         *          earlier revision expected the complement value 3 and
+         *          misfired — one of the two f=0002 failures on target.) */
+        sbuf[0]='a'; sbuf[1]='a'; sbuf[2]='a'; sbuf[3]='b'; sbuf[4]='c'; sbuf[5]='c'; sbuf[6]='c'; sbuf[7]=0;
         tbuf[0]='a'; tbuf[1]=0;
         if (strspn((char *)sbuf, (char *)tbuf) != 3) bad(3, 0);
-        /* strcspn = first char NOT in accept: index 3 ('b') */
-        if (strcspn((char *)sbuf, (char *)tbuf) != 3) bad(3, 1);
+        if (strcspn((char *)sbuf, (char *)tbuf) != 0) bad(0, 1);
         /* strpbrk: first char in "bc" -> index 3 */
         tbuf[0]='b'; tbuf[1]='c'; tbuf[2]=0;
         if (strpbrk((char *)sbuf, (char *)tbuf) != (char *)sbuf + 3) bad(3, 2);
-        /* empty accept string: strspn = 0, strcspn = 0, strpbrk = NULL */
+        /* empty accept string: strspn = 0; strcspn = WHOLE string length
+         * (no character is "in" the empty set, so all 7 chars qualify —
+         * an earlier revision expected 0 and misfired — the other
+         * f=0002 failure on target); strpbrk = NULL */
         tbuf[0] = 0;
         if (strspn((char *)sbuf, (char *)tbuf) != 0) bad(0, 3);
-        if (strcspn((char *)sbuf, (char *)tbuf) != 0) bad(0, 4);
+        if (strcspn((char *)sbuf, (char *)tbuf) != 7) bad(7, 4);
         if (strpbrk((char *)sbuf, (char *)tbuf) != NULL) bad(0, 5);
         if (fails == gf) putstr("STRSPN-OK ");
         else { putstr("STRSPN-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }

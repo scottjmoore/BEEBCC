@@ -81,13 +81,13 @@ direction/alignment. Table below kept as the probe→row record:
 | ~~ABI-freeze open question (HIGHEST PRIORITY from this dispatch)~~ **CLOSED — ADJUDICATED 2026-12-17** | **HWSP=&F1 vs manifest stack.hw &0100-&01FF — verdict: measurement valid, manifest claim STANDS**: SP=&F1 is an 8-bit INDEX — stack top = &0100+&F1 = &01F1, IN RANGE; the 6502 hardware stack is hardwired to page 1 (push address = &0100+SP; page-0 descent geometrically impossible); the "15 bytes below floor" line was runner arithmetic (run-m2-exitbrk.sh:759 treated the index as an absolute address). Residual refinement: *RUN entry chain consumes ≈12-14 B before payload (LAUNCH2 precedent); effective JSR/RTS budget ≈241 B at probe. Full analysis: docs/hwsp-adjudication.md; formula fix + fresh S9 re-derivation queued to freeze-prep. |
 | Disc-full BRK-chain armed rescue | OPEN (unmeasured): "Disk full"+"Bad program" consistent with BRK signalling — an armed handler MIGHT rescue; not tested (single-stack measurement — version risk per mos-bindings §D7 context) |
 
-## F. QUEUED — runtime core / optional-facility dispatch
+## F. INTEGRATED — runtime core / optional-facility dispatch (2026-12-17)
 
 | Row | Notes |
 |---|---|
-| SPEC §2 standard profile (C99 core + tested C11) | feature table: frontend acceptance vs runtime helpers vs tested support; no full conformance claim |
-| SPEC §2 floating point | actual support + link cost when probed |
-| SPEC §2 VLAs / atomics / wider arithmetic | same; PLAN §7 wider-arithmetic test vector discipline (§ oracle rules) |
+| SPEC §2 standard profile (C99 core + tested C11) | **DATA LANDED**: `docs/feature-table.md` (frontend acceptance vs runtime helpers vs tested support; no full conformance claim); conversion at freeze-integration |
+| SPEC §2 floating point | **MEASURED**: PRESENT soft-float, 13,423 B delta (helpers __adddf3/__muldf3/__fe_getround/...); Os 12,962 B; conversion at freeze-integration |
+| SPEC §2 VLAs / atomics / wider arithmetic | **MEASURED**: VLA PRESENT 572 B (Os 211 B, no helpers); atomics UNAVAILABLE (backend G_ATOMICRMW_ADD legalize crash, all 4 configs — NOT a pass); wider-arith PRESENT PASS 2,888 B (24/24 tokens, independent host oracle, oracle_fails=0 — §7 test-vector discipline); conversion at freeze-integration |
 
 ## G. LATER — M6+ (instrumented measurement)
 

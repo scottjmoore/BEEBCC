@@ -14,9 +14,10 @@ M2 (PLAN §7) is the ABI-contract milestone. State at skeleton time:
   DONE (QA#5 audited).
 - Row 5 (six bindings + OSFIND): DONE — 6/6 closed (OSWORD run-6
   PASS, deterministic; preservation table = ABI §1 feed).
-- Row 6 (runtime core + feature table): PENDING — RUNTIME2 final
-  evidence run in flight (dev-run4 green: 24 PASS / 0 FAIL; all
-  report data collected).
+- Row 6 (runtime core + feature table): DONE — RUNTIME2 final run
+  green (24 PASS / 0 FAIL, processed 2026-12-17; feature table
+  integrated `docs/feature-table.md`; costs banked; strncat NUL
+  deviation RECORDED — disposition ACCEPT+RECORD).
 - Row 7 (exit/BRK + reentrancy): DONE with recorded limitations
   (SPEC §7.1 published; injection probe UNAVAILABLE).
 - Launcher (SPEC §6 runtime half): DONE — §6 gap CLOSED, ABI §4 row
@@ -91,7 +92,9 @@ Each deferral becomes an M3+ backlog item with a measurement plan.
 - strncat pinned-libc deviation: omits the mandatory NUL when
   strlen(src) ≥ n (target-only, disassembly-confirmed; host glibc
   passes) — RECORDED, not passed (STRNCAT-DEV split preserves the
-  conformant expectation).
+  conformant expectation). **Disposition: ACCEPT + RECORD** (no
+  lib/ wrapper now — upstream llvm-mos libc; M3+ candidate if a
+  conformant strncat becomes needed).
 - Atomics UNAVAILABLE (backend crash "unable to legalize
   G_ATOMICRMW_ADD") — not a pass; feature-table row.
 - stdio input-side GAP (6 routines: getchar/fgetc/fgets wrap

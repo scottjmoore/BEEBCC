@@ -2193,3 +2193,75 @@ clone (§12 determinism)**.
   CLOSED; freeze-plan HWSP row → ADJUDICATED; formula fix + fresh
   S9 re-derivation QUEUED to the freeze-prep brief (P2, sequencing:
   after RUNTIME2 completes); ADR 0004 incorporates.
+
+---
+
+## 2026-12-17 — RUNTIME2 processed: runtime-core CLOSED (final run green 24/0); feature table integrated; freeze-prep dispatched
+
+- **RUNTIME2 (Strata) COMPLETE — all 8 report parts reached**
+  (report: /tmp/opencode/beebcc-check/runtime2-report.txt, 452
+  lines; delivered as a FILE after the message text didn't reach
+  the parent record — the agent's in-flight summary + closing
+  confirmations had landed, the report itself hadn't).
+- **Final evidence run GREEN**: RUNNER EXIT 0 (03:12 UTC, defaults
+  CYC=40M/TMO=90, no overrides); 24 PASS / 0 FAIL / 0 BAIL; verdict
+  "sections I-VII complete; no UNAVAILABLE legs (beebjit+B-Em both
+  exercised)" + build-stage limitations RECORDED (atomics
+  UNAVAILABLE; 6 stdio GAPs; signal/__assert probe BUILD-FAIL;
+  strncat NUL deviation). 13 fresh entries (summary 33,811 B /
+  audit 57,357 B / FTPROP 5,634 B + 10 run dirs); 151 pre-existing
+  provably intact (find -newermt); NO tree drift (mtime baseline).
+  **OPERATIONAL: the runner must NOT be re-run against
+  artifacts/m2 (AUD append-mode)** — QA reproduction via /tmp
+  overrides only (recorded in the freeze plan).
+- **Iteration history** (each fix host-root-caused): dev-run2 exit 1
+  → 10 root causes (6 fixture-literal bugs host-reproduced with
+  glibc: MEMMOV oracle, MEMCMP stale-ref, STRNCPY sentinel, STRNCMP
+  sign, STRCHR index, STRSPN strcspn semantics; FILEDEM beebjit
+  -writeable — beebjit write-protects by DEFAULT; rt-wide 12M
+  truncation = cycle-budget artifact → 40M; section-I nmos tag
+  mismatch = 87x SILENT "no-image" degradation CAUGHT) → dev-run3
+  killed (runner edited mid-read — corruption precedent honored) →
+  dev-run4 green → final green. Bridge-watcher pattern used twice
+  (dev-run4 + final run): director shell notified on RUNNER EXIT —
+  robust if the native completion-notification path failed (owner
+  flagged the tracking-gap risk).
+- **strncat NUL deviation (NEW finding)**: pinned-libc defect —
+  strncat omits the mandatory NUL when strlen(src) ≥ n
+  (disassembly: strncat@0x6071 routes via strncpy@0x5f60, epilogue
+  pure restore+rts; target dump buf1=50 51 67 68 missing NUL; host
+  glibc PASSES → target-only). FAILING CASE PRESERVED: conformant
+  expectation kept; STRNCAT-DEV records the signature; runner
+  prints RECORDED "NOT a pass claim"; FTPROP string row carries
+  DEVIATION. **Disposition (director): ACCEPT + RECORD** (upstream
+  llvm-mos libc; no local wrapper now; M3+ candidate).
+- **Director decisions recorded**: heap row = DISABLED BY DESIGN
+  stands (manifest governs; isolated-probe STRONG linkability
+  recorded alongside — doesn't change the product decision);
+  cost reconciliation — printf 4,927 B authoritative (final run;
+  lib.h comment updated from the ≈4,830 B provisional), div-infra
+  876 B (probe) vs ≈1,028 B (earlier variant) — both recorded
+  (ADR 0003); signal/__assert BUILD-FAILs = probe-form artifacts
+  (avail=ok 8/8; future probe-form fix candidate); bem-meta nuance
+  (B-Em run dir lacks rom_sha256 — summary carries it) banked for
+  meta-normalization.
+- **Integration landed**: docs/feature-table.md NEW (integrated
+  from FTPROP + decisions); acceptance-map row 6 → DONE + feature-
+  table section → INTEGRATED; m2-plan RUNTIME2 → DONE; promotion
+  ledger group F → INTEGRATED (SPEC §2 rows 20/39/40 data landed;
+  conversions at freeze-integration); freeze-plan step 1 → LANDED
+  + operational note; ADR 0004 row 6 → DONE + strncat disposition.
+- **Provenance note (GPU-incident residue)**: the 4 handoff files
+  carried uncommitted external edits at RUNTIME2's takeover —
+  concurrent-edit residue of the zombie-session incident (the
+  resumed runtime-core session shared the GPU 22:47→02:20);
+  RUNTIME2 verified every external edit against host/glibc before
+  retention ("matching my host diagnoses" — both agents reached
+  the same conclusions from the same evidence). Final state green
+  + no drift; nothing lost.
+- Dispatched: **freeze-prep** (Strata — 2070 slot free; brief
+  /tmp/opencode/beebcc-check/freeze-prep-brief.md, handoff state
+  updated): P1 OSWORD true-overlong fix; P2 stack
+  direction/alignment + HWSP formula fix (run-m2-exitbrk.sh:759 +
+  reentr.c:8); P3 enum layout; P4 asm-side aggregate interop.
+  Basalt idle.

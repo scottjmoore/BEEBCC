@@ -168,9 +168,13 @@ int main(void)
         static const unsigned char lens[] = {0, 1, 4, 8, 15, 16, 32, 64};
         for (n = 0; n < (uint8_t)sizeof(lens); ++n) {
             uint8_t len = lens[n];
-            /* (a) forward overlap: dst = src + 4 within work (dst > src) */
+            /* (a) forward overlap: dst = src + 4 within work (dst > src).
+             * Oracle = the SOURCE bytes: after the move, work[4+i] must
+             * equal the PRE-move work[i] for every i. (An earlier revision
+             * snapshotted work[i+4] here — wrong buffer; the on-target run
+             * that exposed it failed with f = the sum of all lens.) */
             for (i = 0; i < 128; ++i) work[i] = (uint8_t)(i * 11u + 5u);
-            for (i = 0; i < len; ++i) ref[i] = work[i + 4];
+            for (i = 0; i < len; ++i) ref[i] = work[i];
             memmove(work + 4, work, len);
             for (i = 0; i < len; ++i)
                 if (work[i + 4] != ref[i]) bad(ref[i], work[i + 4]);
@@ -214,14 +218,24 @@ int main(void)
         if (memcmp(src, ref, 32) != 0) bad(0, 1);
         /* length 0 */
         if (memcmp(src, ref, 0) != 0) bad(0, 2);
+        /* Each probe below isolates ONE difference: memcmp short-circuits
+         * at the FIRST differing byte, so every earlier edit must be
+         * restored before the next probe. (An earlier revision left ref[0]
+         * modified while probing ref[16] — the comparison short-circuited
+         * at byte 0 and the probe misfired; the on-target run that exposed
+         * it failed with exactly f=0001.) */
         /* first-byte difference */
         ref[0] = (uint8_t)(src[0] + 1);
         if (memcmp(src, ref, 32) >= 0) bad(src[0], ref[0]);   /* src < ref */
+        ref[0] = src[0];
         /* middle difference */
         ref[16] = (uint8_t)(src[16] - 1);
         if (memcmp(src, ref, 32) <= 0) bad(src[16], ref[16]); /* src > ref */
+        ref[16] = src[16];
         /* last-byte difference */
         ref[31] = (uint8_t)(src[31] ^ 0x80);
+        if (memcmp(src, ref, 32) >= 0) bad(src[31], ref[31]); /* src < ref */
+        ref[31] = src[31];
         /* unsigned-char ordering: 0x80-high byte compares GREATER than any
          * low byte regardless of plain-char signedness */
         {
