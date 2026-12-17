@@ -2796,3 +2796,29 @@ clone (§12 determinism)**.
 - Repo state: HEAD eb705ad + this commit; working tree carries ONLY
   the two untracked M4-1 partial files (documented above). No
   sub-agents running; GPUs idle; queue owner-gated.
+
+---
+
+## 2026-12-17 — Owner: resume (the /tmp sweep was precautionary; no restart occurred). M4 window re-dispatched
+
+- Owner instruction: continue working now; the sweep was precautionary
+  (no restart happened).
+- M4-1 partial-work adjudication (the stop record's resume prerequisite):
+  driver/beebcc.py (397 lines) + tools/memory-report.py (420 lines) —
+  both py_compile CLEAN; structure matches the briefs (beebcc.py:
+  die/echo/run/parse_args/remove_previous/dfs_name/write_disk_meta/main
+  = the D2 surface incl. stale-output discipline; memory-report.py:
+  manifest parse/readelf sections/symbols/provenance = D3 schema v1;
+  docstrings cite the resolved decisions accurately). JUDGMENT: ADOPT —
+  the re-dispatched M4-1 reviews them against the brief (fix/complete
+  sound parts, replace unsound ones; the decision gets recorded in its
+  report) — not blind trust, not wholesale discard. Snapshots stay at
+  artifacts/preserved-tmp/2026-12-17/m4-1-partial-work/.
+- Re-dispatched (same three-worker config; disjoint trees unchanged):
+  M4-1 (implementer/Basalt), M4-2a (implementer/Basalt), researcher
+  (Strata — endpoint re-checked UP, 401 auth-gated). Briefs unchanged
+  (durable at artifacts/preserved-tmp/2026-12-17/beebcc-check/); the
+  M4-1 prompt carries the partial-work adjudication. GPU sampler
+  relaunched (label m4-resume-b2s1, epoch 12:03:36 UTC).
+- Acceptance map rows unchanged (OPEN/QUEUED — no processing happened);
+  the stop record (7280832) stands as the interruption history.
