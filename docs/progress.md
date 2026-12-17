@@ -3024,3 +3024,44 @@ clone (§12 determinism)**.
 - M4-3 RESUMED (same session, fresh budget): plan steps 2-6 (clean-leg
   re-run -> commit-all -> dev suite expecting CLEAN -> WP4 close runs
   -> report). Budget priority: WP4 + report first.
+
+---
+
+## 2026-12-17 — M4-3 processed: COMPLETE, all claims verified; map rows 1-10 CLOSED; QA#10 + suite-speedup dispatching
+
+- Report: /tmp/opencode/beebcc-check/m4-3-report.txt (21,229 B, durable).
+  WP1-WP4 ALL COMPLETE. Director verification: run (a) m3-suite-
+  20261217-140404 exit 3 + run (b) m3-suite-20261217-143841 exit 3
+  (both: 19 PASS / 0 FAIL / 2 PARTIAL = the documented stable states —
+  m2-files discrepancy + m2-exitbrk P5-(a); integrity CLEAN both —
+  nowow INTACT 39276/39276 m3 FROZEN, contamination 0; parse guard
+  21/21; all 4 M4 legs green); attempt-1 exit 1 PRESERVED (132720,
+  never masked); tree clean; commits 77d6c5d + 98a806f; sampler
+  restarted PID 2854585 (era CSV gpu-m4-resume-b2s1-20261217-151410;
+  stopped window 13:27-15:14 = the two integrity windows, recorded).
+- Suite v3 manifest delta: legs.conf sha 03fe5e5d -> 2684eee3 (POST-M3-
+  EVIDENCE edit per backlog (c) convention; M3 snapshot preserves the
+  old sha as history; SUITE_VERSION=3 in every run manifest).
+- Map: rows 1-10 CLOSED (row 6 CLOSED-with-recorded-PARTIAL: B6 B-Em
+  sprite stream UNAVAILABLE — M3-close pattern, never a pass); row 11
+  IN PROGRESS (QA#10 dispatching).
+- BACKLOG LEDGER (owner directive 2026-12-17: execute at the earliest
+  safe moment, NOT deferred post-M4):
+  (f) beebjit -fast speed-up — env-knob design (BEEBCC_BEEBJIT_FAST;
+      invocations distributed across runners, m0run.sh is a recorder not
+      an invoker); gate = byte-identical captures vs default-accuracy
+      baseline (determinism oracle), per-leg adoption; B-Em pacing
+      investigated separately (video/event-loop coupled).
+  (g) suite leg parallelization — harness redesign (own decision +
+      review): per-slot resource isolation (B-Em HOME/cfg, beebjit cwd,
+      disc dirs), replay semantics preserved, byte-identical determinism
+      check vs sequential baseline; 24 cores / load ~6 = headroom real;
+      slots sized against director/GPU-engine headroom. (f)+(g) compound.
+  Dispatched as the suite-speedup work package IN PARALLEL with QA#10
+  (Basalt 2 + Strata 1 — ceiling, trees disjoint; M4 close record
+  unaffected: QA audits the recorded config).
+- Researcher track: run-5 (execution-only scope) in flight, staged
+  writes; run-2 + run-4 text reports moved to durable paths
+  (preserved-tmp beebcc-check/). Run-4's MOS 1.20 vector decode
+  (&DC1C shared BRK/IRQ entry) is new measured evidence for the
+  findings doc.
