@@ -340,15 +340,22 @@ if [ "$SELECTOR" = "replay" ]; then
     fi
 
     # -- parse the recorded fields
+    # Leg identity: NO replay record carries a `leg:` field — the leg id
+    # lives in the header comment "# M3 replay record — leg <LEGID>
+    # (suite <stamp>)" (found by dev testing, §9 honest: first demo attempt
+    # rc 2 "record is for leg ''"). Parse the field if ever present, else
+    # fall back to the header comment. (verdicts/<leg>.txt DOES carry
+    # `leg:` — different file, not consumed here.)
     rc_leg=$(sed -n 's/^leg: //p' "$RC_FILE" | head -1)
+    [ -n "$rc_leg" ] || rc_leg=$(sed -n 's/^# M3 replay record — leg \([^ ]*\) .*/\1/p' "$RC_FILE" | head -1)
     rc_cmd=$(sed -n 's/^command: //p' "$RC_FILE" | head -1)
     rc_exit=$(sed -n 's/^exit: //p' "$RC_FILE" | head -1)
     rc_class=$(sed -n 's/^verdict_class: //p' "$RC_FILE" | head -1)
     rc_vline=$(sed -n 's/^verdict_line: //p' "$RC_FILE" | head -1)
     rc_head=$(sed -n 's/^head: \([^ ]*\).*/\1/p' "$RC_FILE" | head -1)
     rc_wall=$(sed -n 's/^wall_ms: //p' "$RC_FILE" | head -1)
-    [ -n "$rc_cmd" ] && [ -n "$rc_exit" ] && [ -n "$rc_class" ] || {
-        echo "run-m3-suite.sh: replay record malformed (missing command/exit/verdict_class): $RC_FILE" >&2
+    [ -n "$rc_cmd" ] && [ -n "$rc_exit" ] && [ -n "$rc_class" ] && [ -n "$rc_vline" ] || {
+        echo "run-m3-suite.sh: replay record malformed (missing command/exit/verdict_class/verdict_line): $RC_FILE" >&2
         exit 2; }
     [ "$rc_leg" = "$REPLAY_LEG" ] || {
         echo "run-m3-suite.sh: replay record is for leg '$rc_leg', not '$REPLAY_LEG': $RC_FILE" >&2
