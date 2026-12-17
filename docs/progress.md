@@ -3904,3 +3904,27 @@ clone (§12 determinism)**.
   stays pinned v0.9.8 @ 0921edac44e4 + setarch -R standard. Re-evaluate
   when #58 merges upstream. A bail under -R during M6 = new discrepancy
   (record, don't mask; retry stays fallback).
+
+- M6-1 STEP BUDGET EXPIRED (session ses_d7a2c7891ffeI6Xevb7mxXeuz5) —
+  FILES-FIRST HELD: bench/README.md (protocol) + bench/run-bench.sh
+  (runner skeleton) + bench/workloads/probe/ secured + report skeleton;
+  committed 5620662. Smoke MEASURED: build rc=0 (734 B image, footprint
+  2,783 B &1900-&23df, FITS, sw stack 2,048 B); disc+run rc=0 under
+  setarch -R + trio + -no-log-stdout + budget 2,000,000; PROBE-CK=1356
+  matches expected (sum 0..99). Provisional verdict: PARTIAL.
+- NEW DISCREPANCY (measured, recorded not masked): beebjit -test-map
+  &FEE2 EXIT PATH SEGFAULTS (rc=139, core dumped) — reproduced in jit
+  AND interp, WITH and WITHOUT setarch -R (runs A/B/C/D, evidence
+  /tmp/opencode/beebcc-check/m6-bench-ev/smoke/); -test-map alone with
+  a tiny budget exits 0 -> the crash is specifically the exit path;
+  crashed runs lose buffered stdout. CONSEQUENCE: the -test-map
+  completion gate is UNAVAILABLE on pinned v0.9.8; marker-based
+  validation carries the load. Also: beebjit log lines interleave into
+  stdout and split tokens -> -no-log-stdout MANDATORY. Candidate for
+  docs/hardware/ record via the researcher stretch package; upstream
+  issue candidate after M6.
+- M6-1b RE-DISPATCHED (narrower scope, session ses_d7a1a90b9fferPWbPS8Xhvs3vW):
+  (1) WB_CYCLES_EST disassembly count; (2) noise floor REPEATS=5 end-to
+  end runner run; (3) B-Em secondary verify-or-record-UNAVAILABLE;
+  (4) report sections 1-7 fill. Map row 1 stays OPEN until M6-1b
+  report lands (director fills from report).
