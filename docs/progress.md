@@ -3239,3 +3239,11 @@ clone (§12 determinism)**.
   report skeleton (files-first behavior active); blocker-first ordering
   per the resume brief.
 - M5-4a still running (own trees: tools/mkadfs.py, tests/m5/adfs/).
+- HOUSEKEEPING: /tmp/beebcc-live/pending-records-20261217.md (§1-§6 +
+  checklist, M4-3-era staging) is SUPERSEDED by direct records: §1
+  run-2 event + §2 GATE + §2b WP4 pre-verification -> M4 close records
+  (1edef1e); §4 backlog (f)/(g) -> executed + recorded ("Suite-speedup
+  processed" record above; commits 97bfdd4/94443a4/902f2f4/85c4a25);
+  §3 checklist -> completed (window closed, records committed); §6
+  researcher r5 -> "Researcher track CLOSED" record; §5 -> resolved via
+  r5. No further application needed; file retained in /tmp as history.
