@@ -3447,3 +3447,33 @@ clone (§12 determinism)**.
   B-Em -m10); report. FILES-FIRST; skeletons on disk.
 - Basalt: M5-2 (re-dispatched) + M5-3 (shadow) = 2 (ceiling, disjoint
   lib-sideways vs lib-shadow).
+
+---
+
+## 2026-12-17 — M5-3 budget expiry: library+fixtures COMPLETE, beebjit smoke GREEN; PHA-leak find recorded; re-dispatched for runner+B-Em+report
+
+- M5-3 (Basalt) hit max steps with the COMPLETE library (shadow.h 6616 B
+  / bbc-shadow.c 2284 B) + fixtures (sh-main.c, sh-vdu.S, sh-asmref.c/S)
+  on disk, beebjit -master smoke GREEN (all tokens: EF/AC/PG/DP/XR/VD/RS
+  SHADOW OK, AS AC=18, ASM OK, PRINT 6*7 -> 42). run-m5-3.sh + B-Em leg +
+  report NOT written. Re-dispatched (same session, narrow scope).
+- PHA-LEAK BUG (valuable find, recorded recon §4): the MRM E.4-8 switch
+  skeleton (LDA &FE34/PHA/TRB…PLA/TSB) CANNOT split save/restore across
+  a C call — a PHA outliving its RTS makes the caller's RTS pop the
+  leaked byte (measured: run killed). Fix: absolute save slot < &3000 +
+  both-direction restore. E.4-8 valid for INLINE asm, not a C-callable
+  split. Also: TRB/TSB CMOS-only -> NMOS-equivalent RMW (manifest
+  cpu.list); lib must not pull __umodsi3/__memset + >2 KiB stack above
+  &3000 (placement — hand-written output + -Os, llvm-nm asserted).
+- MEASURED (MOS 3.20): ACCCON baseline &18; &EF -> OFF default (closes
+  §7-5 for 3.20); OSBYTE &6C ≡ direct ACCCON X; D-bit no CPU redirect;
+  &70=2+X=1 OSWRSC -> shadow view, main untouched; full restoration;
+  MOS healthy post. Emulator-agreement source divergence gathered
+  (beebjit copy-not-paging quirk vs B-Em vidbank); runtime diff pending.
+- RE-DISPATCH SCOPE (worker's next action): run-m5-3.sh from M5-1
+  template (smoke-verified boot chain *FX2,1 *FX3,5 *BASIC MODE 7 *RUN
+  SHMAIN *RUN SHASM PRINT 6*7, -Os, placement+NMOS-scan legs, ROM-hash
+  gate, AUD, dual-emulator) -> B-Em model_10 leg + agreement diff ->
+  report (Part 0 = 3 defects; Part 1 = separation + measured facts;
+  Part 2 = rows 7-8; Part 3 = agreement + M5-5 screen handoff).
+- Basalt: M5-2 (sideways) + M5-3 (shadow) = 2 (ceiling, disjoint).

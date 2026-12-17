@@ -133,6 +133,28 @@ M5-3 requirement (PLAN §8 note 2): distinct main/shadow patterns over
 interrupt dependencies accessible throughout the transition; CRTC-display
 vs CPU/MOS-VDU-access separation proven independently.
 
+**M5-3 MEASURED (beebjit -master, MOS 3.20; lib/src/bbc-shadow.c +
+tests/m5/shadow/ fixtures, smoke GREEN):** ACCCON baseline &18 (Y=1 HAZEL
++ ITU=1); &EF -> OFF default (**closes §7-5 for MOS 3.20** — the &27F
+shadow flag reads 0 by default here); OSBYTE &6C path ≡ direct ACCCON X
+path; **D-bit display set does NOT redirect CPU access**; VDU &70=2 +
+X=1 -> OSWRSC lands in the shadow view, main view untouched; full
+restoration exact; MOS healthy post-restoration (PRINT 6*7 -> 42).
+TRB/TSB are **CMOS-only** — excluded from the manifest NMOS cpu.list, so
+the library uses NMOS-equivalent ACCCON read-modify-write.
+
+**PHA-LEAK BUG (M5-3 find — corrects the MRM E.4-8 skeleton as a C-call
+template):** the MRM E.4-8 switch (`LDA &FE34 / PHA / TRB &FE34 / … /
+PLA / TSB &FE34`) CANNOT split save/restore across a C call — a PHA that
+outlives its RTS makes the caller's RTS pop the leaked byte (measured:
+run killed). Fix used: **absolute save slot < &3000 + both-direction
+restore** (saved=1 -> set/TSB-dir, saved=0 -> clear/TRB-dir); the MRM's
+TSB-only trick works only because their switch clears. Also: lib code
+must not pull __umodsi3/__memset + a >2 KiB stack reservation above
+&3000 (placement violation — hand-written output + -Os keeps all symbols
+< &3000, asserted via llvm-nm). The E.4-8 pattern is valid for INLINE
+assembly switch routines, not as a C-callable save/restore split.
+
 ## 5. MOS 3.20 vs 1.20 zero-page differences
 
 [H] NAUG §6.6.1 ZP map is MOS 3.x-era; the MOS-1.2-specific deltas are
