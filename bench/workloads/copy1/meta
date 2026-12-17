@@ -1,0 +1,22 @@
+# bench/workloads/copy1/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-2 NOTE (mandel-1 lesson, applied): WB_DEFS value is QUOTED (multi-word
+# assignments must be quoted or sh treats extra words as commands); comment
+# continuation lines must each start with '#'.
+WB_NAME=COPY1
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # M6-2/M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=copy.c
+WB_ITER=1                    # UNUSED by copy.c (runner passes -DWB_ITER
+                             # unconditionally); real inputs = WB_BSZ / WB_OFF
+WB_DEFS="-DWB_BSZ=8192 -DWB_OFF=1"   # alignment variant: 1
+                             # (0 = aligned; 1 / 3 = offset-by-N variants)
+WB_CKS_EXPECT=EFE0            # wrapping uint16 sum of the copied dst bytes
+                             # (oracle: expected-gen.py); hex, no prefix
+WB_CK_PREFIX=COPY1-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-3a (honest
+                             # EST=0; est derivation deferred to M6-4 — the
+                             # measured -cycles-bisection window is the surface)
+WB_MARK_BEGIN=COPY1-BEGIN
+WB_MARK_DONE=COPY1-DONE

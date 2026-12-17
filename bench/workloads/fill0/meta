@@ -1,0 +1,23 @@
+# bench/workloads/fill0/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-2 NOTE (mandel-1 lesson, applied): WB_DEFS value is QUOTED (multi-word
+# assignments must be quoted or sh treats extra words as commands); comment
+# continuation lines must each start with '#'.
+WB_NAME=FILL0
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # M6-2/M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=fill.c
+WB_ITER=1                    # UNUSED by fill.c (runner passes -DWB_ITER
+                             # unconditionally); real inputs = WB_BSZ / WB_OFF
+WB_DEFS="-DWB_BSZ=8192 -DWB_OFF=0"   # alignment variant: 0
+                             # (0 = aligned; 1 = offset-by-1 variant)
+WB_CKS_EXPECT=A000            # wrapping uint16 sum of the filled dst bytes
+                             # = (8192*0xA5)&0xFFFF — variant-INDEPENDENT for
+                             # a uniform fill (oracle cross-checks closed form)
+WB_CK_PREFIX=FILL0-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-3a (honest
+                             # EST=0; est derivation deferred to M6-4 — the
+                             # measured -cycles-bisection window is the surface)
+WB_MARK_BEGIN=FILL0-BEGIN
+WB_MARK_DONE=FILL0-DONE

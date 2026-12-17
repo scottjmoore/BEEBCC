@@ -1,0 +1,22 @@
+# bench/workloads/sort/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-2 NOTE (mandel-1 lesson, applied): WB_DEFS value is QUOTED (multi-word
+# assignments must be quoted or sh treats extra words as commands); comment
+# continuation lines must each start with '#'.
+WB_NAME=SORT
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # M6-2/M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=sort.c
+WB_ITER=1                    # UNUSED by sort.c (runner passes -DWB_ITER
+                             # unconditionally); real input = WB_N
+WB_DEFS="-DWB_N=64"          # 64 uint16 elements; LCG seed 0x1234 (source+oracle)
+WB_CKS_EXPECT=04640429            # hex8 TWO-FIELD: (cmp hex4)(swp hex4) — order-
+                             # sensitive counts in checksum (oracle asserts
+                             # sorted result); runner grep stays exact
+WB_CK_PREFIX=SORT-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-3a (honest
+                             # EST=0; est derivation deferred to M6-4 — the
+                             # measured -cycles-bisection window is the surface)
+WB_MARK_BEGIN=SORT-BEGIN
+WB_MARK_DONE=SORT-DONE

@@ -1,0 +1,22 @@
+# bench/workloads/ptrwalk/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-2 NOTE (mandel-1 lesson, applied): WB_DEFS value is QUOTED (multi-word
+# assignments must be quoted or sh treats extra words as commands); comment
+# continuation lines must each start with '#'.
+WB_NAME=PTRWALK
+WB_TARGET=model-b
+WB_MODE=7
+WB_OPT=-O2                   # M6-2/M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=ptrwalk.c
+WB_ITER=1                    # UNUSED by ptrwalk.c (runner passes -DWB_ITER
+                             # unconditionally); real inputs = WB_NODES/WB_STEP
+WB_DEFS="-DWB_NODES=256 -DWB_STEP=7"   # 256-node cyclic chain, step 7
+                             # (gcd(7,256)=1 -> single full cycle)
+WB_CKS_EXPECT=7880            # wrapping uint16 sum of visited node values
+                             # (oracle: expected-gen.py); hex, no prefix
+WB_CK_PREFIX=PTRWALK-CK
+WB_CYCLES_EST=0              # ESTIMATED cost NOT derived for M6-3a (honest
+                             # EST=0; est derivation deferred to M6-4 — the
+                             # measured -cycles-bisection window is the surface)
+WB_MARK_BEGIN=PTRWALK-BEGIN
+WB_MARK_DONE=PTRWALK-DONE
