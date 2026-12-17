@@ -68,6 +68,49 @@ dfs.rom ~$3108-$3168, latch $FE30/$F4) = stretch research package
 is a correctness quirk, not a performance fix; M6 close does NOT
 depend on it.
 
+D8 Optimisation matrix spec (M6-4, director-drafted 2026-12-17):
+- Variants: baseline trio -O0/-O2/-Os (existing settings, §10) on ALL
+  12 workloads (probe + arithmetic 5 + data 4); extended -Oz/-O3 and
+  LTO on/off ONLY after (a) pinned-toolchain verification (record
+  clang version + sha) and (b) a correctness-suite run (--milestone
+  m5-5 or relevant subset; recorded green) per §10/D4. LTO = platform
+  config default (-flto); LTO-off = -fno-lto passthrough (driver
+  beebcc.py:50).
+- Default choice (beebcc.py:18-20 reserved): pick from measurements
+  (fit + cycles); any driver default change = documented change +
+  test updates, only if measurements support it; otherwise record
+  "no default change warranted" honestly.
+- Unmodified LLVM-MOS baseline isolation: raw clang (pinned
+  build/toolchain/llvm-mos) -O2 minimal-startup build of ONE
+  compute-only workload vs beebcc -O2 same workload — cycles delta =
+  BBC platform-config effect (§10 "isolate the effect of BBC-specific
+  changes"). Record the delta, no claims beyond it.
+- Regression gate (D5/§10): noise floor 0 (M6-1b) → 5% threshold as
+  configured; per-workload absolute + relative deltas vs the -O2
+  baseline run; rejects (incorrect/overflow/ABI) and >5% flags
+  recorded; documented size-vs-speed trade-offs allowed when FITS.
+- Linked-assembly review: the M6-2 (mandel 5176.5 cyc/iter) and
+  M6-3a (corrected cyc/unit vs hand 6502) observations — review the
+  -O2 lowering (16-bit index arithmetic) in linked asm BEFORE
+  proposing backend passes (§10 "review final linked assembly").
+  Observation-level only; no backend changes in M6 without a
+  recorded case.
+
+D9 Hardware-timing protocol (row 8, §10 "hardware timing to check
+representative emulator results"; owner-assisted, does NOT gate close):
+- Representative pick (M6-4 decides; candidates: div — exact
+  1000.0 cyc/div — or mul, plus one data-movement workload).
+- Scaled variant: WB_ITER scaled so the bracketed window ≈ 1-10 s at
+  nominal 1 MHz (1-10M cycles); bench/ variant built by the
+  performance agent (bench tree) at M6-4.
+- Owner procedure: load via LDR on the real Master 128, run, time the
+  bracketed section with a stopwatch (markers on screen), report
+  wall seconds. Check: window_cycles / wall_seconds ≈ 0.9-1.1 MHz
+  sanity band (Model B nominal); record measured rate. Master 128
+  clock rate recorded as observed, not assumed.
+- Owner declines/unavailable → row 8 recorded UNAVAILABLE honestly
+  (§9: unavailable ≠ pass); close proceeds on emulator evidence.
+
 ## Packages
 
 - M6-1 (performance/Strata): bench/ foundation — tree, protocol runner,
