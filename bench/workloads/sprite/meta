@@ -1,0 +1,21 @@
+# bench/workloads/sprite/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-3b NOTE: WB_DEFS value QUOTED (M6-2 lesson); comment continuation
+# lines each start with '#'.
+WB_NAME=SPRITE
+WB_TARGET=model-b
+WB_MODE=2                # workload SELF-SWITCHES via VDU 22,2 (disc !BOOT
+                         # carries no MODE cmd — sprite-demo precedent);
+                         # boot-default MODE 7, switch OUTSIDE window
+WB_OPT=-O2               # M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=sprite.c
+WB_ITER=1                # UNUSED by sprite.c (runner passes -DWB_ITER
+                         # unconditionally); real input = WB_FRAMES
+WB_DEFS="-DWB_FRAMES=16"
+WB_CKS_EXPECT=52C0 # wrapping uint16 sum over the blitted-address
+                         # walk (oracle expected-gen.py; last-write-wins)
+WB_CK_PREFIX=SPRITE-CK
+WB_CYCLES_EST=0          # ESTIMATED cost NOT derived for M6-3b (honest
+                         # EST=0; est derivation deferred to M6-4)
+WB_MARK_BEGIN=SPRITE-BEGIN
+WB_MARK_DONE=SPRITE-DONE

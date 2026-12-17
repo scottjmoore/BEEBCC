@@ -1,0 +1,21 @@
+# bench/workloads/tile/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-3b NOTE: WB_DEFS value QUOTED (M6-2 lesson); comment continuation
+# lines each start with '#'.
+WB_NAME=TILE
+WB_TARGET=model-b
+WB_MODE=4                # workload SELF-SWITCHES via VDU 22,4 (disc !BOOT
+                         # carries no MODE cmd — sprite-demo precedent);
+                         # boot-default MODE 7, switch OUTSIDE window
+WB_OPT=-O2               # M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=tile.c
+WB_ITER=1                # UNUSED by tile.c (runner passes -DWB_ITER
+                         # unconditionally); real input = WB_FRAMES
+WB_DEFS="-DWB_FRAMES=8"
+WB_CKS_EXPECT=DBB4 # wrapping uint16 sum over the final 32x40 block
+                         # region (oracle expected-gen.py)
+WB_CK_PREFIX=TILE-CK
+WB_CYCLES_EST=0          # ESTIMATED cost NOT derived for M6-3b (honest
+                         # EST=0; est derivation deferred to M6-4)
+WB_MARK_BEGIN=TILE-BEGIN
+WB_MARK_DONE=TILE-DONE
