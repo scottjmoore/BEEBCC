@@ -2749,3 +2749,50 @@ clone (§12 determinism)**.
   launched, both GPUs idle, queue owner-gated. On resume: M4-1
   dispatch prep (brief + docs/m4-acceptance-map.md skeleton + GPU
   sampler relaunch).
+
+---
+
+## 2026-12-17 — Owner stop-work: M4 window interrupted; /tmp swept to artifacts/preserved-tmp/
+
+- Owner instruction: stop work ASAP; make sure nothing important is
+  stored in /tmp; report back.
+- M4 launch (recorded retroactively — the window was interrupted
+  before its processing entry): 11:29-11:30 UTC three-worker config
+  dispatched — M4-1 (implementer/Basalt, build interface + memory
+  reports), M4-2a (implementer/Basalt, example sources), researcher
+  (Strata, B-Em injection feasibility = backlog item (b)). Routing
+  verified at session level (providerID in the DB, not assumed). GPU
+  sampler relaunched (label m4-3worker-b2s1); acceptance-map skeleton
+  committed first (eb705ad, 11 rows).
+- Stop executed: all three sessions confirmed CANCELLED via
+  session.interrupt (which also stops their background commands); GPU
+  sampler stopped (exact PID 1566428); stray-process scan clean.
+  Interrupted-session token accounting (DB): M4-1 in=234,070
+  out=19,262 reasoning=24,993; M4-2a in=239,662 out=4,180
+  reasoning=36,629; researcher in=155,178 out=3,763 reasoning=18,427.
+- M4 state on resume: acceptance-map rows UNCHANGED (OPEN/QUEUED — no
+  processing happened); briefs durable at
+  artifacts/preserved-tmp/2026-12-17/beebcc-check/{m4-1-brief.md,
+  m4-2a-brief.md, emu-injection-brief.md}. M4-1 left UNCOMMITTED
+  partial files in the working tree: driver/beebcc.py (16,674 B) +
+  tools/memory-report.py (16,852 B) — snapshot-copied to
+  artifacts/preserved-tmp/2026-12-17/m4-1-partial-work/ (insurance).
+  Unverified → NOT committed; on resume: review or discard before
+  re-dispatch. M4-2a + researcher: no file writes (interrupted before
+  first write — trees clean).
+- /tmp sweep (owner instruction): /tmp is tmpfs (RAM) — wiped on
+  restart (the 12-16 README fact). All BeebCC material MOVED to
+  artifacts/preserved-tmp/2026-12-17/ (258 entries; symlinks left at
+  the original /tmp paths — every citation in docs/ and reports stays
+  valid); 6,073 excluded entries = the 12-16 adjudicated
+  regenerable/other-project list + clearly other-project families
+  (full list in the preserved-tmp README sweep section). Integrity
+  spot-checks: the four milestone report sizes exact (29,484/17,713/
+  23,386/18,780 B); osword-trace-s1.txt apparent size exact
+  (314,537,038 B; DEST du 386M apparent / 208M actual — btrfs
+  compression); 085110-era records (QA#9 Check C citation) preserved;
+  all key symlinks resolve. bem-home: live path untouched (conventions
+  hardcode it) + snapshot copy preserved.
+- Repo state: HEAD eb705ad + this commit; working tree carries ONLY
+  the two untracked M4-1 partial files (documented above). No
+  sub-agents running; GPUs idle; queue owner-gated.
