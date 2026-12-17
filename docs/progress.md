@@ -3187,3 +3187,29 @@ clone (§12 determinism)**.
   (beebcc -mtarget=master128 -> owner-testable image) = M5-4b/M5-5
   scope, close record requires the owner's hardware-test result.
   M5-4a follow-up sent (directive + priority).
+
+---
+
+## 2026-12-17 — M5-1 budget expiry handled: recon preserved, model_10 corrected, resumed files-first
+
+- M5-1 session hit max steps: ZERO files written (tree clean at e1fca6e)
+  but substantial MEASURED recon: llvm-mos default emission = NMOS 6502
+  (byte-identical to -mcpu=6502; -mcpu value list measured); ROM hashes
+  (beebjit mos3.20 set: mos 3ddd234b, dfs dea28edb = "Acorn 1770 DFS /
+  DFS 2.24" WD1770-compatible, adfs da7a9afb = ADFS 1.50, basic4
+  a5f86f4c; B-Em mos320.rom 8336c2e3 matches run-4); beebjit -master
+  config details; KEY BLOCKER: beebjit -master produces NO guest
+  terminal output (no banner even disc-less; hello.ssd exits 0 with
+  zero guest tokens) — routes untried (B-Em -m10 probe; beebjit
+  debugger loadmem/-debug tracing).
+- Text report preserved: /tmp/opencode/beebcc-check/m5-1-report-text-
+  only-20261217.txt.
+- DIRECTOR CORRECTION (worker's finding #4): B-Em Master 128 =
+  [model_10], CLI -m10 (provisioned b-em.cfg + model.c) — "model 5"
+  in plan/map/brief corrected everywhere (my dispatch error).
+- M5-1 RESUMED (same session, fresh budget): files-first priority
+  (skeletons before work), blocker-first among work items (B-Em -m10
+  probe + beebjit debugger routes — boot-path decision shapes the
+  runner), recon cited not re-measured, priority order stated.
+- Running: M5-1 (resumed, Basalt) + M5-4a (Basalt) + M5-RECON
+  (Strata). Owner hardware-test close gate active (4e7b36a).

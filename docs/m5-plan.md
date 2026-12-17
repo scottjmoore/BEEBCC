@@ -128,7 +128,8 @@ empty by design (user-supplied discipline); b-em discs collection holds
 ## Recon delegation (scoped into the briefs, owner trees)
 
 - M5-1: llvm-mos backend emission for the Master CPU selection; MOS 3.20
-  zero-page + &1900 profile validation; B-Em model 5 config + ROM need.
+  zero-page + &1900 profile validation; B-Em model_10 (-m10; Master 128 per provisioned b-em.cfg + model.c —
+  M5-1 recon correction 2026-12-17) config + ROM need.
 - M5-2/3: OSBYTE &44/&45 + OSWORD &42 behaviour on MOS 3.20 (ARM +
   experimental mapping); LYNNE bank behaviour in both emulators.
 - M5-4: B-Em ADFS .ssd exact geometry (disc.c/sdf-geo.c); gw acorn.adfs

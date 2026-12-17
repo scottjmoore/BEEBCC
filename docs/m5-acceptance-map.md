@@ -12,7 +12,7 @@ that enable it).
 |---|---|---|---|
 | 1 | master128 manifest + explicit NMOS-subset instruction list; backend emission checked (§2 prose); HAZEL/ANDY excluded from allocator; MOS 3.20 ROM ids + hashes recorded | M5-1 records | OPEN |
 | 2 | CLI: -mtarget=master128 supported (M4 rejection flipped), -mshadow, mode validation, CPU-derived (no escape hatch), ADFS-default packaging (D2) | M5-1/M5-4 records | OPEN |
-| 3 | Flat Model-B-compatible code builds + runs on BOTH emulators (beebjit -master + B-Em model 5); 65C12 qualification: short-branch range + NMOS fallback individually tested (D8) | M5-1 records | OPEN |
+| 3 | Flat Model-B-compatible code builds + runs on BOTH emulators (beebjit -master + B-Em model_10 / -m10); 65C12 qualification: short-branch range + NMOS fallback individually tested (D8) | M5-1 records | OPEN |
 | 4 | Sideways discovery: OSBYTE &44/&45; missing/occupied/non-contiguous banks tested; owner allocation respected (notes 3) | M5-2 records | OPEN |
 | 5 | Sideways API boundary tests: zero length, final byte, 16 KiB crossing, rejected overflow, restoration after errors (notes 5) | M5-2 records | OPEN |
 | 6 | *SRDATA vs *SRROM distinction + OSWORD &42 mapping established EXPERIMENTALLY before API exposure (notes 4) | M5-2 records | OPEN |
