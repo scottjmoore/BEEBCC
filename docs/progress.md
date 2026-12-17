@@ -3104,3 +3104,53 @@ clone (§12 determinism)**.
 - In flight: suite-speedup (f)/(g) (owner directive — wall-time
   reduction for M5+); researcher r5 (backlog (b) decision). Next
   milestone: M5 (master128) — planning after these land.
+
+---
+
+## 2026-12-17 — Suite-speedup processed + (f) gate decision; researcher track closed; M5 prep staged
+
+- Suite-speedup report: /tmp/opencode/beebcc-check/suite-speedup-report.txt
+  (11,486 B, durable). Honest PARTIAL: (g) --jobs 4 ADOPTED as opt-in
+  mechanism (baseline 417s -> 283s, -32% suite wall / -41% leg critical
+  path; determinism gate PASS; sequential default unchanged — commits
+  97bfdd4/94443a4/902f2f4, tree clean); (f) zero adoption under the
+  STRICT byte-identical gate (m2-bindings PASS->FAIL paced-stdin class —
+  structural; m4-examples/m4-clean-install: guest layer identical, ONE
+  host info:jit diagnostic line shifted). Sampler stop/restart by exact
+  PID (2854585->3539044, window 15:37:37-16:06:46Z; era CSV 160646);
+  4 verification runs all integrity CLEAN.
+- DIRECTOR DECISION (report Part 3.1): the (f) gate is the
+  GUEST-OBSERVABLE layer (assert basis + verdict + binaries — M4-2b
+  determinism precedent; host info: lines are assertion-basis noise by
+  design). m4-examples + m4-clean-install ADOPTED BEEBCC_BEEBJIT_FAST=1
+  (measured-safe trio -fast -accurate -opt bbc:cycles-per-run=4000):
+  beebjit walls 48.1s->10.5s / 42.6s->3.9s (4.5x/11x). Director
+  verification: live adopted-leg run RC=0 VERDICT PASS (evidence
+  /tmp/beebcc-live/fadopt-verify). legs.conf adoption + decision note
+  committed. m2-bindings stays DEFAULT. Future strict-gate candidates
+  recorded in legs.conf (plain-run legs may pass strict — the info:jit
+  shift is workload-specific). Handoff notes 3/6 recorded (b-emlog
+  run-varying capture design; --jobs B-Em HOME provisioning gate before
+  a full-suite parallel close).
+- Researcher track CLOSED: r5 measured verdict FEASIBLE (BRK + IRQ
+  injection end-to-end; NMI not injectable/not needed); PC+1 claim
+  RETRACTED (B-Em pushes PC+2 = real 6502); &DC1C discriminator = B
+  flag; v1/v3 delivery failures = E6-vs-EE encoding bugs. Deliverables
+  moved durable: docs/hardware/b-em-injection-feasibility.md (11,264 B)
+  + preserved-tmp beebcc-check/emu-injection-report.txt (28,068 B).
+  Backlog (b) CONVERTED; exitbrk leg work package = M5-era schedule.
+- M5 PREP STAGED (/tmp/beebcc-live/m5-plan-skeleton.md -> docs/m5-plan.md
+  at finalization): owner directive D10 ADFS disc output (Master
+  defaults to ADFS); AT LEAST L format (640K = 80-track double-sided —
+  confirmed vs the Watford ARM local copy: *FORMAT S/M/L, 16x256 B/
+  track, WD1770, offset 7, skew 9, track-layout table = raw-image
+  spec); physical-media requirements (Greaseweazle + Gotek/HXC on a
+  real Master). Recon RESOLVED via web (SearXNG owner-fixed): gw
+  native acorn.adfs.640 (discussion #601); HXC native Acorn *.ADL
+  read/write + flashfloppy acorn config => .adl (655,360 B) is the
+  COMMON container (beebjit + Gotek) — builder emits .adl primary +
+  gw acorn.adfs.640 physical image. Remaining recon: B-Em .adl
+  support, gw format family/write syntax, ADFS version id, !Boot
+  semantics, B-Em Master ROM need. b-em discs collection holds 5x
+  ARMEvaluationSystem .adl @ 655,360 B (= L) + MasterWelcome.adl as
+  test material.
