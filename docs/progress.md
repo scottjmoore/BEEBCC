@@ -2822,3 +2822,36 @@ clone (§12 determinism)**.
   relaunched (label m4-resume-b2s1, epoch 12:03:36 UTC).
 - Acceptance map rows unchanged (OPEN/QUEUED — no processing happened);
   the stop record (7280832) stands as the interruption history.
+
+---
+
+## 2026-12-17 — Owner pause: 2 Basalt workers stopped (Basalt engine restart required)
+
+- Owner instruction: pause the 2 Basalt sub-agents when safe; the
+  Basalt engine (RTX 5060 Ti) needs a restart.
+- Safety scan before the interrupts: CLEAN — no file writes in the
+  worker trees in the preceding 30 s; no background build/emulator
+  processes. Both sessions interrupted (session.interrupt; confirmed
+  cancelled — background commands stopped with them).
+- Paused state on disk (all UNTRACKED = unverified work, uncommitted
+  per discipline): M4-1 progressed substantially this window —
+  driver/beebcc.py + tools/memory-report.py (the ADOPT-review set,
+  grown), plus NEW: Makefile, tools/doctor.sh, tests/m4/ leg runners.
+  M4-2a: ZERO file writes (interrupted while still reading/verifying).
+  Token accounting at pause (resume sessions): M4-1 in=233,988
+  out=25,699; M4-2a in=83,436 out=2,455.
+- Researcher (Strata, ses_d7c1ca78affd4r1imaIsSIaPiF) UNAFFECTED —
+  still running (DB last-update advancing; out=5,555 and growing).
+  GPU sampler keeps running (m4-resume-b2s1 — records the engine-
+  restart window on the 5060 Ti).
+- Paused-tree snapshot: the r2 partial set (M4-1's current files)
+  copied to artifacts/preserved-tmp/2026-12-17/m4-1-partial-work-r2/
+  (the r1 snapshot stays as the interrupted-window record).
+- Resume protocol (owner signal after the restart): verify tree state
+  against the pause baseline above (git status: Makefile, driver/,
+  tests/m4/, tools/doctor.sh, tools/memory-report.py untracked), then
+  either (a) follow-up the same sessionIDs (context preserved) or
+  (b) fresh dispatch from the durable briefs — M4-1's review set is
+  now the full r2 file list, not just the original two. Both routes are
+  covered by the briefs' verify-before-report discipline; the
+  acceptance map stays OPEN/QUEUED until processing.
