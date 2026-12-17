@@ -2991,3 +2991,8 @@ clone (§12 determinism)**.
   m4 scope + M3 --all regression into artifacts/m4/), then QA#10.
   Handoff inputs: M4-2b Part 3 (wiring inputs, M42_RUN evidence knob,
   permanent-UNAVAILABLE pattern options, determinism caveats).
+- M4-3 DISPATCHED (Basalt; brief m4-3-brief.md — WPs 1-4, director
+  B6-pattern decision recorded: keep run-m4-2.sh's PASS-with-explicit-
+  UNAVAILABLE convention, close record carries the PARTIAL; commit-
+  before-snapshot ordering mandated for WP4). Researcher confirmation
+  (Strata) still running — trees disjoint.
