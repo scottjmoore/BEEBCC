@@ -306,7 +306,40 @@ byte-for-byte the v3 behavior.
   verdict_class/verdict_line byte-compare + snapshot capture hashes with
   timestamp normalization, m0run meta.txt excluded by design).
 
-### Gate results (2026-12-17)
+### Gate results (2026-12-17, measured)
 
-(FILLED AFTER THE VERIFICATION RUNS — see /tmp/opencode/beebcc-check/
-suite-speedup-report.txt for the full evidence record.)
+Representative set: m4-build, m4-examples, m4-install, m4-clean-install,
+m2-bindings (--legs; evidence /tmp/beebcc-live/suite-speedup/
+{base,fast,par,comb}/m3-suite-*; HEAD 94443a4, tree clean, sampler
+stopped 15:37:37Z–16:06:46Z, all four runs integrity CLEAN per their
+records). Suite walls: base 417s, fast 204s, par(--jobs 4) 283s,
+combined 165s. Per-leg wall_ms in each run's verdicts/.
+
+(f) byte-identical gate (base vs fast):
+- m4-build, m4-install: IDENTICAL (no beebjit — knob is a no-op).
+- m4-examples, m4-clean-install: verdicts IDENTICAL; guest-observable
+  layer IDENTICAL (stdout-assert.txt byte-equal; m1check diffs were
+  snapshot-path embedding only); RAW beebjit stdout shifted by ONE host
+  diagnostic line `info:jit:JIT handled fault (log every 10k)` in
+  bjj-fileutil-1 (fast mode drops the accurate-mode memory-written sync
+  callback, bbc.c:1255-1273 — fileutil-workload-specific; the sprite
+  beebjit leg was byte-identical). Strict gate per the brief → both
+  legs stay DEFAULT; shift recorded.
+- m2-bindings: verdict DIFF (PASS→FAIL) — PACED-STDIN class confirmed:
+  wall-slept feed cannot deliver before the fast guest exhausts its
+  cycle budget. Stays DEFAULT.
+- ADOPTION: zero beebjit legs adopted on the representative set. The
+  knob stays available for future gating of plain-run legs.
+
+(g) determinism gate (base vs par, --jobs 4, no knob):
+- ALL 5 legs: verdicts IDENTICAL + captures IDENTICAL except
+  b-emlog.txt ×2 (m4-examples) — proven run-varying WITHOUT the knob:
+  the runner copies the shared append-only B-Em host log, and the base
+  copy is a strict PREFIX of the par copy (18750 ⊂ 18812 lines,
+  timestamp+path-normalized). Excluded with that recorded evidence.
+- GATE: PASS. Parallelization is determinism-neutral on this set.
+- Wall: 417s → 283s (−32% suite wall; leg critical path 242s → 142s).
+
+Combined (fast + jobs 4): 165s (−60%); same shift classes as (f) alone
+(parallelism adds no new shifts). NOT the steady-state recommendation:
+(f) legs are not adoptable — steady-state opt-in is --jobs.
