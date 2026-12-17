@@ -40,10 +40,13 @@ automated, replayable regression suite:
 
 | Dispatch | Scope | Tree(s) | Status |
 |---|---|---|---|
-| M3-1 suite scaffold | regression-runner skeleton + subset selection + host-oracle harness integration | tests/m3/ (NEW), tests/host/ (NEW), artifacts/m3/, build/m3/ | **in flight** (**Strata** — endpoint verified 200; brief: /tmp/opencode/beebcc-check/m3-1-brief.md; design decisions RESOLVED — see below; Basalt idle) |
-| M3-2 language+ABI fixtures | consolidate M2 language/ABI probes into the suite + regression fixtures | tests/ | queued |
-| M3-3 runtime+negative fixtures | consolidate rt-*/negative probes; feature-table assertions | tests/ | queued |
-| M3-4 replay+corruption | deterministic failure replay + evidence-integrity automation | tests/, tools/ | queued |
+| M3-1 suite scaffold + language/ABI legs | orchestrator + manifest + subset selection + integrity checks + replay recording + tests/host/ scaffold; language/ABI legs wired + verified | tests/m3/, tests/host/, artifacts/m3/, build/m3/ | **DONE (2026-12-17)**: 17 legs wired; fix re-run Run A 9/9 + Run B 11/11 PASS, manifest-parse 17/17, integrity CLEAN/INTACT(1551); P1 selection-truncation defect (stdin consumption — beebjit-via-m0run) director-diagnosed + fixed (ed026d4: stdin isolation + parse guard + signal-death tightening APPROVED); ghost-run/stale-read incidents preserved (§9-honest); report: /tmp/opencode/beebcc-check/m3-1-report.txt (29,484 B) |
+| M3-2 runtime/negative legs + replay mode | wire + verify execution of the 6 m3-2-scope legs (m2-files/files5c/closeout/exitbrk/runtime + launcher; B-Em hygiene); --replay-leg check mode (byte-identical verdict diff); oracle coverage extension (rt-* fixtures) | tests/m3/, tests/host/ | **next** (brief: /tmp/opencode/beebcc-check/m3-2-brief.md) |
+| M3-3 final evidence run | full-suite --all run into artifacts/m3 + M3 exit-evidence summary + report | tests/m3/, artifacts/m3/ | queued |
+
+(Note: the original 4-dispatch plan consolidated into 3 by practice —
+the old M3-4 replay+corruption scope folded into M3-1 (replay-command
+recording + integrity checks landed) and M3-2 (check mode).)
 
 ## M3+ backlog candidates (M2 deferral ledger — correctness-scope items)
 

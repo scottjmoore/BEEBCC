@@ -2413,3 +2413,60 @@ clone (§12 determinism)**.
   honesty, background-run markers).
 - Dispatched: **M3-1 (Strata)**. Basalt idle — M3-2/M3-3 sequenced
   behind (same tree, tests/m3/).
+
+---
+
+## 2026-12-17 — M3-1 processed: suite scaffold DONE (17 legs; 9/9 + 11/11 fix re-run); P1 selection defect diagnosed + fixed; M3-2 dispatched
+
+- **M3-1 (Strata) COMPLETE** — report: /tmp/opencode/beebcc-check/m3-1-report.txt
+  (29,484 B = body + addendum). Suite: tests/m3/run-m3-suite.sh +
+  legs.conf (17 legs × 10 fields; domains language/abi/runtime/negative/
+  infra; scope gating m3-1/m3-2/m3-3; 4 verdict modes; subset selection
+  --domains/--legs/--all/default); QA#8-proven snapshot harness;
+  per-leg replay records; integrity checks on every run (tree-drift 156
+  files mtime+sha256; no-overwrite 1551-file manifest incl. the RUNTIME2
+  triple; contamination find). tests/host/ scaffold (harness.sh
+  ho_case_text/ho_case_bytes + runner + README + 3 fixtures — enum-ladder
+  calibrated to the target ladder on gcc 16.2.1 -fshort-enums,
+  packed-layout dual-computation, oswrch-stub byte-exact; 3/3 PASS — the
+  pattern caught a real issue pre-target: missing trailing newlines).
+  Commits a260868 → f30b13b → ed026d4 (pushed by director).
+- **P1 DEFECT (director spot-check caught it)**: selection truncation —
+  the leg loop terminated after the last executed leg (Run A 4/9, Run B
+  5/11; present since the scaffold, both attempts). Mechanism (director-
+  diagnosed, agent-confirmed): run_leg inherited the loop's stdin
+  (legs.conf's SHARED open file description); **beebjit -terminal via
+  tools/m0run.sh (exec-inherited stdin) consumed the remaining manifest
+  lines** — consistency check: run-m1.sh 0 beebjit/m0run matches (didn't
+  consume) vs run-neg 9 / run-m2* 12-19 (consumed), exactly the legs
+  after which both runs stopped. Fix (ed026d4, director spec):
+  (A) `< /dev/null` stdin isolation on both invocation variants;
+  (B) parse-completeness guard (n_total vs n_manifest → FAIL — catches
+  the bug class); + §9 tightening (rc≥128 signal death = FAIL —
+  DIRECTOR APPROVED with rationale recorded). Fix re-run: **Run A 9/9 +
+  Run B 11/11 PASS, manifest-parse 17/17, integrity CLEAN/INTACT, walls
+  530.0s/538.6s within estimates** — acceptance met exactly.
+- **§9-honest incident records preserved**: attempt-1 extraction bug
+  (relative path → verdict greps read STALE real-tree summaries — the
+  attempt-1 PASS verdicts potentially stale; f30b13b absolute-path fix
+  makes all reads snapshot-fresh); ghost-run forensics (the exact-PID
+  kill was correct in intent but driver.sh OUTLIVED it — runs 074429/
+  074603 completed as ghosts; 074603 m1-neg PARTIAL = stale-read PASS +
+  external SIGTERM 143, NOT a toolchain finding — the motivation for
+  the rc≥128 tightening); all attempt logs + run dirs preserved.
+- **Director flags dispositioned**: flag 1 (emulator labels) — m1-build
+  corrected beebjit→none (run-m1.sh zero beebjit/m0run invocations;
+  "dual-verified" = mkssd build + read-back + info.pl catalogue); flag 2
+  (stale reads) — recorded; flag 3 (m2-core legacy hatch) — ACCEPTED
+  (snapshot isolation makes the overwrite hazard structurally absent;
+  hatch record obligation met by manifest note + report + this entry;
+  hatch command recorded in the replay record).
+- Records: m3-plan M3-1 → DONE (4-dispatch plan consolidated to 3 by
+  practice — old M3-4 folded into M3-1 recording + M3-2 check mode);
+  acceptance-map rows 1/2/5/6/7/9 progress recorded.
+- Dispatched: **M3-2 (Strata)**: runtime/negative legs execution
+  (6 m3-2-scope legs; B-Em hygiene DISPLAY=:1 + isolated HOME + cfg
+  guards; exitbrk PARTIAL expected — injection UNAVAILABLE, record as
+  measured) + --replay-leg check mode (byte-identical verdict diff) +
+  oracle coverage extension (rt-* fixtures). Brief:
+  /tmp/opencode/beebcc-check/m3-2-brief.md. Basalt idle.
