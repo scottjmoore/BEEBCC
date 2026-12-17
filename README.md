@@ -6,52 +6,144 @@ pinned LLVM-MOS. The contract is [PLAN.md](PLAN.md); the running log is
 
 ## Status (2026-12-17)
 
-M0-M5 CLOSED — architecture proof, first runnable Model B disc, language/ABI/SDK,
-test consolidation, Model B preview (SDK install, DFS packaging, memory reports),
-Master 128 (sideways RAM, shadow screen, ADFS disc output, demo — owner-verified
-on real hardware, D10). M6 (Performance) in progress: bench/ foundation,
-arithmetic and data-movement workloads green; graphics in flight.
+M0–M5 CLOSED — architecture proof, first runnable Model B disc,
+language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
+packaging, memory reports), Master 128 (sideways RAM, shadow screen, ADFS
+disc output, demo — owner-verified on real hardware, D10). M6
+(Performance) in progress: bench/ foundation, arithmetic and
+data-movement workloads green; graphics in flight.
 
-## Quick start
+## Installing and setting up after a git clone
+
+Prerequisites: Linux x86-64, Python 3 (system), git, cmake + a C
+toolchain (first bootstrap run needs network; later runs are
+offline-friendly).
 
 ```sh
-# compile + package (disc image by extension; ADFS default for master128)
-python3 driver/beebcc.py -mtarget=model-b -mmode=7 -O0 \
-    examples/fileutil.c -o fileutil.ssd
-python3 driver/beebcc.py -mtarget=master128 -mmode=2 -mshadow -O2 \
-    examples/master128/demo.c -o demo.adl
+git clone <repo-url> && cd BEEBCC
+
+# 1. Versioned pre-commit hook (blocks copyrighted material from git):
+git config core.hooksPath tools/githooks
+
+# 2. Pinned toolchain acquisition (idempotent; verifies checksums and
+#    commits against toolchain/pins.md — never improvises):
+make bootstrap
+#    -> build/toolchain/llvm-mos   (prebuilt LLVM-MOS, Linux x86-64)
+#    -> build/upstream/llvm-mos-sdk (SDK source at the pinned tag; the
+#       in-repo bbc platform from targets/platform/bbc/ is wired in and
+#       the bbc platform libraries built against the pinned compiler)
+
+# 3. Emulator prerequisites (versioned reproduction):
+sh tools/bootstrap-emulators.sh
+#    -> build/upstream/beebjit  (pinned v0.9.8 = 0921edac44e4..., built
+#       from source; the documented gcc-16 -Werror workaround is applied
+#       to the BUILD SCRIPT only — upstream sources untouched)
+
+# 4. ROMs — USER-SUPPLIED, never bundled, never in version control:
+#    beebjit: build/upstream/beebjit/roms/mos3.20/mos.rom and
+#             build/upstream/beebjit/roms/DFS-0.9.rom (paths are
+#             cwd-relative — always run beebjit from build/upstream/beebjit)
+#    B-Em (secondary emulator, LOCAL prerequisite — not fetched by the
+#    script): clone https://github.com/stardot/b-em (convention location
+#    ~/Workspace/github/stardot/b-em; rev fb059ce... recorded, a local
+#    unpushed commit — see docs/decisions/0001); ROMs os12.rom,
+#    dfs09.rom, basic2.rom (required hashes: docs/hardware/m0-inventory.md)
+#    beebasm (only for assembly fixtures): stardot/beebasm @ 92fff61...
+
+# 5. Environment check — explicit OK / FAIL / UNAVAILABLE per item
+#    (UNAVAILABLE is a recorded result, NOT a pass):
+make doctor
+
+# 6. Optional SDK install (offline; driver + tools + lib/ + targets/ +
+#    examples/ + quickstart):
+make install PREFIX=/usr/local
 ```
 
-Full driver surface: `driver/beebcc.py` docstring. Toolchain: pinned
-LLVM-MOS under `build/toolchain/llvm-mos` (see `docs/decisions/` + pins
-records). Environment checks: `tools/doctor.sh`; build entry points:
-`Makefile`, `tools/install.sh`, `tools/bootstrap-emulators.sh`.
+Notes: `build/` and `artifacts/` are gitignored local products; the
+`references/` tree (manuals, ROMs, disc images) is gitignored and blocked
+by the pre-commit hook. A pristine toolchain state is always recoverable
+by deleting the prefix and re-running `make bootstrap`.
 
-## Repository map
+## Using the toolchain
 
-| Path | What |
-|---|---|
-| `PLAN.md` | The contract: milestones M0-M8, test strategy (§9), performance policy (§10) |
-| `ABI.md`, `SPEC.md` | ABI and product spec |
-| `docs/progress.md` | Running milestone log (start here for state) |
-| `docs/m*-plan.md`, `docs/m*-acceptance-map.md` | Per-milestone plans + evidence maps |
-| `docs/decisions/`, `docs/hardware/` | Decision records; hardware references + discrepancies |
-| `driver/` | `beebcc.py` build interface |
-| `targets/` | Target manifests (model-b, master128) |
-| `lib/` | SDK libraries (incl. shadow screen, sideways RAM) |
-| `examples/` | fileutil (MODE 7), sprite-demo (MODE 2), master128 demo |
-| `tests/` | Milestone test trees; suite: `tests/m3/run-m3-suite.sh` (`--milestone m5-5` / `--legs` / `--all`) |
-| `bench/` | M6 performance workloads + measurement protocol (`bench/README.md`) |
-| `tools/` | mkssd/mkadfs disc builders, memory-report, streamcheck, doctor, githooks |
-| `artifacts/`, `build/` | Local products (gitignored) |
+### Driver (build interface)
+
+```
+python3 driver/beebcc.py -mtarget=model-b|master128 [-mmode=0..7] [-mshadow]
+                         [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin
+```
+
+- `-mmode` default 7 (the manifest's first configuration); `-mshadow`
+  requires `-mtarget=master128` (shadow-screen API selection).
+- Disc defaults: master128 → ADFS `.adl` (L format, 655,360 B) unless a
+  `.ssd` extension or `-mfs=dfs` is given; model-b → DFS `.ssd` (`.adl`
+  there is rejected). `-mfs=...` selects explicitly; the extension must
+  agree.
+- CPU is derived from the target (model-b → NMOS 6502; master128 → 65C12
+  NMOS subset per the manifest) — incompatible overrides are rejected,
+  no CPU escape hatch.
+- `-O*` is passthrough with NO implicit default (the default choice is
+  the M6 measurement decision, PLAN §10). `-S`/`-c` passthrough (the
+  driver adds `-fno-lto` automatically; platform configs default to
+  `-flto`).
+- Disc builds place ELF + listing + raw image + disk metadata + memory
+  report alongside the `.ssd`/`.adl`; `.bin` builds omit disk metadata.
+- Failure clarity: staging directory, promoted only on success; previous
+  outputs removed before building — a failed build never leaves a stale
+  success looking current. Every external command is echoed.
+- Full flag surface: the `driver/beebcc.py` docstring.
+
+```sh
+# Model B MODE 7 file utility -> DFS disc
+python3 driver/beebcc.py -mtarget=model-b -mmode=7 -O0 examples/fileutil.c -o fileutil.ssd
+# Master 128 MODE 2 shadow demo -> ADFS disc
+python3 driver/beebcc.py -mtarget=master128 -mmode=2 -mshadow -O2 examples/master128/demo.c -o demo.adl
+```
+
+### Disc builders and support tools
+
+- `tools/mkssd.py` — classic DFS SSD builder (+ independent read
+  validator). `tools/mkadfs.py` — ADFS `.adl` (S/M/L) + gw companion.
+- `tools/memory-report.py` — footprint/stack/capacity report.
+- `tools/streamcheck.py` — asserted-stream checking
+  (`<<<BC-START>>>/<<<BC-END>>>` markers).
+- `tools/m0run.sh` — emulator run wrapper (output capture, retries).
+
+### Tests and benchmarks
+
+- Suite: `sh tests/m3/run-m3-suite.sh --milestone m3-1..m5-5 | --legs CSV
+  | --all [--jobs N] [--evidence-dir DIR]` (per-leg verdicts, integrity
+  checks, parallel slots; evidence-not-claims per PLAN §9).
+- Benchmarks (M6): `bench/run-bench.sh` + protocol in `bench/README.md`.
+- Make targets: `make doctor | bootstrap | smoke TARGET=model-b MODE=7
+  OPT=-Os | test TARGET=model-b | install PREFIX=/usr/local`.
+
+### Running discs in the emulators
+
+beebjit (primary — always `cd build/upstream/beebjit`, ROM paths are
+cwd-relative):
+
+```sh
+./beebjit -headless -terminal -autoboot -disc0 FILE.ssd [-writeable -mutable] -cycles N
+# RS423 stdio: the guest must enable it first (*FX2,1 *FX3,5) — then
+# piped commands reach MOS and -terminal captures output.
+# Master 128: add -master. ADFS write access: -writeable -mutable.
+# Benchmark surface: setarch $(uname -m) -R + -fast -accurate
+#   -opt bbc:cycles-per-run=4000 + -no-log-stdout (log lines otherwise
+#   interleave into and split stdout tokens).
+```
+
+B-Em (secondary): Master 128 = model #10 (`-m10`); use an isolated HOME
+(`BEEBCC_BEM_BASE`); headless cycle surface is not established (see
+docs/hardware/bem-headless.md).
 
 ## Rules that matter here
 
-- Evidence-not-claims (PLAN §9): timeout/crash/missing = FAILED; skipped is
-  not a pass; unavailable is not a pass; PARTIALs are recorded, never masked.
+- Evidence-not-claims (PLAN §9): timeout/crash/missing = FAILED; skipped
+  is not a pass; unavailable is not a pass; PARTIALs are recorded, never
+  masked.
 - Keep copyrighted material (manuals, ROMs, disc images) out of version
-  control — `references/` is gitignored and a pre-commit hook blocks it
-  (`git config core.hooksPath tools/githooks` to activate a fresh clone).
+  control — gitignored trees + the pre-commit hook enforce it.
 - Delivery framework: [AGENTS.md](AGENTS.md).
 
 Licence: see [LICENCE](LICENCE).
