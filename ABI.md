@@ -67,7 +67,7 @@ text.
 | Variadic calls | Fixed args per the slots above; the ellipsis list is stack-passed; **variadic functions must be called only if prototyped** (.td — the variadic and regular conventions differ) | [M] (§A4 + layout.c P15 measured ×3 levels; .td) |
 | Callbacks / function pointers | 16-bit pointers; indirect call via `__call_indir` | [M] (layout.c probe, `artifacts/m2/`) |
 | Decimal flag | Startup forces D=0 (CLD, `.init.050`) — REQUIRED by the runtime stack arithmetic (`clc; adc`). **Measured: MOS 1.20 leaves D=0 at entry** (route (a); `.init.040` PHP/PLA probe pre-CLD; `artifacts/m1/decimal-*`) — contract holds regardless of caller state. D is **callee-saved** across C calls (upstream .td §A5) | [M forced + measured] |
-| Flag assumptions / clobbers across MOS calls | Documented per binding as bindings land (M2); **carry is NOT part of the C contract** (caller-saved; inline-asm only — IMPL#3 E-4) | [P per-binding] |
+| Flag assumptions / clobbers across MOS calls | Documented per binding as bindings land (M2); **carry is NOT part of the C contract** (caller-saved; inline-asm only — IMPL#3 E-4). **§6 table LANDED (2026-12-17)** — aggregated from the landed bindings' measured verdicts | [M — §6] |
 | Stack direction / alignment | Not yet probed | [P residual] |
 
 ## 2. Zero page
@@ -212,6 +212,43 @@ text.
   at offset 1, no alignment). **Hand-written asm accessing struct fields
   MUST use these packed offsets.** Full table: `SPEC.md` §2 +
   `artifacts/m2/abi-promotion-draft.txt` §B. [M]
+
+## 6. MOS-binding register/flag/clobber table (M2 — aggregated 2026-12-17 from the landed bindings; the §1 "per-binding" row's evidence)
+
+**General conventions (all bindings; bbc.S header, M0-measured)**: callees may
+clobber A/X/Y + caller-saved zp (`__rc2`..`__rc19`) — the compiler spills live
+values around calls, wrappers need not preserve them. Tail-jmp wrappers leave
+the hardware stack untouched; jsr/rts+pha/pla wrappers are net-zero (the
+hardware stack is shared with MOS — never assume it empty). **Carry is
+caller-saved and NOT part of the C contract — use the `_ex` form whenever C
+matters; all three conversions (osrdch_ex/osgpbp_ex/osword_ex) are MEASURED
+working.** MOS service vectors (BYTEV/FINDV/FILEV/GBPBV/WORDV) are NOT
+honoured — direct-entry convention, recorded limitation (launcher-relevant:
+BYTEV interception would diverge). Error-path maps live in SPEC §5 + the
+mos.h ERROR-PATH CONTRACT; the table cites the measured verdicts.
+
+| Binding | Entry shape | C return | Register/flag exit | Measured verdicts (key) | Evidence |
+|---|---|---|---|---|---|
+| `oswrch(c)` | tail jmp &FFEE | void | A=char in; exit per convention; flags undefined | VDU side effects; RS423-tap CR/LF artifacts (M0) | all fixture streams |
+| `osnewl()` | tail jmp &FFE7 | void | as oswrch | CR+LF via OSWRCH | M1 fixtures |
+| `osbyte(a,x,y)` | `ldy __rc2; jmp &FFF4` | uint8 = A = **call number** (MOS exit PRESERVES A — NAUG §6.3.1; not a result) | results in X/Y; flags pass through, not C contract | &83/&84/&85: OSHWM=&1900, HIMEM=&7C00 ×2; `>=` rule (equality holds); BYTEV not honoured | bjj-osbyte-*; IMPL#3 |
+| `osbyte16(a,x,y)` | jsr/rts; `sty __rc3` | uint16: A=lo(X-res), X=hi(Y-res) | as osbyte; __rc3 scratch | &83/&84/&85 pair rule (NAUG §6.6.3/§12.2) | bjj-osbyte-* |
+| `osrdch()` | tail jmp &FFE0 | uint8 = A = char | MOS: X/Y preserved; N/V/Z undefined; interrupts may be enabled; **C discarded** (plain form) | D1=BLOCKING empty queue; D2=ESC pass-through RS423; D3=default RS423 | bjj-osrdch-*; QA#6 |
+| `osrdch_ex()` | jsr/rts+pha/pla | uint16: lo=char, hi=1 if C=1 | C→hi conversion measured lossless | as osrdch | bjj-osrdch-* |
+| `oscli(str)` | `lda __rc2/tax/ldy __rc3/jmp &FFF7` | void | **ALL regs+flags UNDEFINED at exit**; "return may not occur in all cases" (NAUG:4550-4552) — known-returning commands only; caller supplies CR | *FX2,1 effect measured; D9 (non-returning inventory) OPEN | bjj-oscli-*; IMPL#4 |
+| `osfind(op,name)` | `ldx __rc2/ldy __rc3/jmp &FFCE` | uint8 = A = handle (0 = could-not-open, NAUG:11267-11272) | X/Y preserved = ENTRY values (X carries NO result — uint16-return convention must NOT apply); flags undocumented — never inspect | BRK map (supersedes NAUG caveat): empty-name armed 4/5 BRK+rescue; digit-initial armed 2/3; double-open HANDLER-DEPENDENT (armed plain / unarmed FATAL — flip = handler-state, mechanism unresolved); 'Not found error' NEVER appears | bjj-brkprob*/osfind*/syn1rep*/syn2dp*; QA#7 D1; CLOSE |
+| `osfind_close(y)` | `tay/lda #0/jmp &FFCE` | uint8 (close status — undocumented as meaningful; don't interpret) | as osfind | CLS1: handle released; reopen + RW/RR functional proof | bjj-osgbp-* runs 2-4 (5c2) |
+| `osfile(op,block)` | `ldx __rc2/ldy __rc3/jmp &FFDD` | uint8: meaningful ONLY op 5 (0/1/2/&FF-ADFS); else undefined — don't interpret | X/Y preserved; others undefined; interrupts may be enabled; block updated per op (D4) | A=5 missing plain A=00 (NAUG:11680 blanket fails — ADR 0003); op 0 [start,end) END +14..+15; op 255 round-trip; D5 write+delete FATAL on bit-3; **D7 disc-full FATAL+message (op-0 A NOT a success indicator; catalogue = ground truth; 397/400 sectors)**; D8 op 7 a=0x21 creates nothing; LOAD-class FATAL ("File not found\r\r"@0x142A) | bjj-osfile-*; 5c/5c2/CLOSE/EXIT-BRK |
+| `osgpbp(op,block)` | `ldx __rc2/ldy __rc3/jmp &FFD1` | uint8 = preserved A = action number (NAUG says preserved; **PB measured a=00 — discrepancy recorded, ADR 0003**; NOT a result either way) | C discarded (plain); C=1 block update: +5..+8 not-transferred, +1..+4 next-addr (quirk = input_addr − not_transferred), +9..+12 pointer | D10: EOF clean C=1+update; op-3 at-EOF NOT fatal; far-past-EOF FATAL ("File read only"); closed-handle FATAL ("Channel"); handle at XY+0 | bjj-osgbp-* runs 1-4 |
+| `osgpbp_ex(op,block)` | jsr/rts+pha/pla | uint16: lo=preserved A, hi=1 if C=1 | C→hi measured | as osgpbp | bjj-osgbp-* |
+| `osword(op,block)` | `ldx __rc2/ldy __rc3/jmp &FFF1` | uint8 = post-call A — undocumented for &00; don't interpret | **&00 MEASURED: MOS CLOBBERS X/Y (XCLOB/YCLOB); A preserved (00→00); C=0 at RETURN-termination; wrappers NO register influence (P2≡P1 raw); MRM "preserved registers all" (80186) NOT transferred** | &00 block +0/+1 buf, +2 max (DATA chars), +3 min, +4 max-char; **Y = data-char count (CR stored NOT counted — NAUG "incl. CR" divergence, ADR 0003 both sides)**; DELETE &7F editing works via RS423; CTRL-U consumed; RS423 ESC = data; &7D sim honoured (C=1); unknown op=&29 → paged-ROM path non-fatal; > &80 DFS-intercepted as OSBYTE &7F | bjj-osword-* runs 3-6; OSWORD2 table |
+| `osword_ex(op,block)` | jsr/rts+pha/pla | uint16: lo=post-call A (undocumented), hi=1 if C=1 (&00: hi=1 = ESCAPE-terminated) | C→hi conversion measured == raw carry (P3 PASS); Y NOT returned by the wrapper (fixture probes capture it) | as osword | bjj-osword runs 5-6 |
+
+Integration status (2026-12-17): this table converts ABI §1's "[P per-binding]"
+row — every cell cites landed on-target evidence (dirs above); the carry rule
+is confirmed by the three measured _ex conversions; the residual [P] rows in
+§1 (asm-side aggregates, stack direction/alignment, enum layout) are the
+freeze-prep probe dispatch's scope (docs/m2-freeze-plan.md).
 
 ## Freeze rule
 
