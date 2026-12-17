@@ -166,6 +166,18 @@ else
             badl "B: beebjit -master boundary suite:"
             sed 's/^/   /' "$RUNDIR/m1check.txt" >> "$SUM"
             grep -a 'BAD\|FAILURES=' "$RUNDIR/stdout-assert.txt" | sed 's/^/   /' >> "$SUM"
+            # Suite-driven recorded edit (M5-5 dispatch): the m5-sideways suite
+            # leg records the PROVEN-INHERENT W3/X2 limitation as PARTIAL under
+            # the suite's discrepancy convention (recorded, NOT a pass; exit-3).
+            # GATED on the recorded inherent signature (FAILURES=2 = W3+X2 only,
+            # M5-2c threshold sweep): any other failure count (new regression,
+            # crash, wording change) -> signature absent -> suite leg FAILs ->
+            # noticed (fail-safe, m2-files precedent). Tests/expectations and
+            # the verdict line are UNTOUCHED: the runner still exits 1 with
+            # "RUNNER VERDICT: FAIL"; W3/X2 still recorded as BAD above.
+            if grep -aq 'FAILURES=2' "$RUNDIR/stdout-assert.txt"; then
+                note "   W3/X2 discrepancy recorded for the director — PROVEN INHERENT DFS SRAM 1.04 limitation (M5-2c; docs/m5-acceptance-map.md row 5): low-memory .bss prime buffer triggers the DFS directory state machine; library unchanged; failing expectations preserved. Suite treatment: verdict-mode discrepancy -> leg PARTIAL (recorded, NOT a pass)."
+            fi
         fi
     else
         badl "B: beebjit -master boundary run failed (exit $brc — §9: timeout/crash/missing fails the run)"

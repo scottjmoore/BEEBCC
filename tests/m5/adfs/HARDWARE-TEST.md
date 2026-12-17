@@ -78,9 +78,35 @@ With the M5-4a fixture disc (`--boot '*CAT'`, entries !Boot + HELLO):
    space (first free sector 9 on the fixture); `LOAD HELLO 1900` +
    `CALL &1900` runs the fixture payload.
 
-With the M5-5 demo disc (when it lands): !Boot sets MODE 2 and runs
-the demo; expected screen = demo output >32 KiB combined assets
-(D6), keyboard/screen/disc operations intact afterwards.
+With the M5-5 demo disc (`examples/master128/` — one-command pipeline:
+`python3 driver/beebcc.py -mtarget=master128 -mmode=2 -mshadow -O2
+examples/master128/demo.c -o demo.adl` -> `demo.adl` 655,360 B L format +
+byte-identical `demo-gw.img`): !Boot (`*ADFS *BASIC MODE 2 *RUN DEMO`)
+sets MODE 2 and runs the demo. Expected on-screen result (single-line
+stream, MODE 2 teletext — mirrors the emulator captures in
+tests/m5/run-m5-5.sh leg C/D):
+
+    <<<BC-START>>> M5-5 DEMO CK 00 C=3D6B E=3D6B V=O CK 01 C=3EDF E=3EDF
+    V=O ... CK 13 C=3D07 E=3D07 V=O M5-5 CK=14 M5-5 KB=O M5-5 SH=O
+    M5-5 DK=O M5-5 ALL=O <<<BC-END>>>
+
+i.e. all 20 asset-block checksums compare (33,280 B > 32 KiB combined),
+then `CK=14` (20/20 blocks OK, hex), `KB=O` (keyboard escape-simulation
+route), `SH=O` (shadow-screen separation), `DK=O` (catalogue/delete disk
+ops), `ALL=O`. The demo also WRITES the 20 asset files at runtime
+(`*CAT` after the demo shows ASSET00..ASSET18 — ASSET19 deleted by the
+demo's disk section), so the disc image changes after the run (owner
+note: keep a writable copy for repeat tests). After the demo returns,
+MOS stays healthy: the next command (`*CAT`, cursor + prompt) completes.
+Real-hardware deltas vs the emulator legs (recorded M5-5 measurements):
+the owner test is the D10 close gate for ADFS !Boot auto-execution + the
+physical write path (gw interleave caveat §1 applies). Emulator evidence:
+beebjit two-stage ADFS (full stream, leg C of tests/m5/run-m5-5.sh) +
+B-Em native .adl load + B-Em DFS run of the same binary (leg D). B-Em
+ADFS !Boot EXECUTION is NOT emulatable on current B-Em (measured: -debug +
+ADFS-disc boot = BRK at 0100 incl. MasterWelcome control; native boot
+leaves no execution evidence) — findings F1-F3 recorded in the runner;
+real-media !Boot verification is owner-hardware-only.
 
 ## 4. Failure triage
 

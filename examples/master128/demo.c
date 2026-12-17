@@ -218,6 +218,10 @@ int main(void)
     osbyte(0x7C, 0, 0);
     osbyte(0x7D, 0, 0);
     uint16_t r2 = osword_ex(0x00, wrd);
+    osbyte(0x7C, 0, 0);   /* CLEAR the escape condition — leaving it set
+                           * fires MOS "Escape" at the next input event
+                           * (measured M5-5: it truncated the final stream
+                           * token). Keyboard-path hygiene: restore state. */
     kb = (uint8_t)((((r1 & 0xFF00u) != 0u) && ((r2 & 0xFF00u) != 0u)) ? 1u : 0u);
     demo_sum[1] = kb;
     putstr(" M5-5 KB=");
