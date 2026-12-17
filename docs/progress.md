@@ -2706,3 +2706,46 @@ clone (§12 determinism)**.
   Resolution = next director work package (before M4-1 dispatch);
   optional Strata researcher lookup on packaging conventions only if a
   decision needs external evidence.
+
+---
+
+## 2026-12-17 — D1-D7 RESOLVED (owner instruction: resolve ONLY, then stop — M4 NOT started)
+
+- All seven M4 design decisions resolved in docs/m4-plan.md (each with
+  Decision + grounding + boundary; zero external research needed —
+  every decision grounded in PLAN.md + verified repo state):
+  - D1: offline POSIX-sh installer tools/install.sh, PREFIX-capable
+    (default /usr/local), toolchain = prerequisite (never fetched),
+    disposable-prefix acceptance verification, tarball/full docs = M8.
+  - D2: CLI MUST-list = §3:59-63 canonical spellings + §2:39 override
+    rejection + §3:65 artifact rules (disk: 5-piece set; .bin: 4-piece)
+    + failure clarity (staging→promote, never stale) + command echo +
+    clang.cfg/platform wrapping; passthrough set (-S/-c/-I/-D/-Werror/
+    deps/multi-TU); stretch = linker maps; deferrals recorded with
+    reasons (never silent).
+  - D3: human summary + memory-report.json schema v1 (§6:153 content
+    verbatim; §4:89 M0 lineage; declared budgets only — never
+    fabricated measurements; byte-stable/golden-testable; M6-additive).
+  - D4: minimal examples/sprite-demo.c (VDU render, ≤16×16 embedded
+    sprite, .bin form, 5,888 B ceiling — shrink the sprite, never the
+    check; streamcheck capture; doubles as §2:32's tight-budget probe).
+  - D5: NEW examples/fileutil.c (deterministic batch catalogue/save/
+    load/compare on M2-proven OSFILE patterns); filedemo.c STAYS
+    frozen fixture (evidence chains cite it).
+  - D6: suite v3 — legs.conf scope tags + --milestone vocabulary
+    (= backlog item (e) absorbed); artifacts/m3 frozen into the
+    no-overwrite set; M4 close = m4 scope + M3 --all regression into
+    artifacts/m4/ fresh names.
+  - D7: Makefile at M4-1 (doctor + bootstrap wrapper) growing at M4-3
+    (smoke/test/install); bench=M6, release-check=M8 recorded.
+- FOUND during grounding (record hygiene; NOT fixed this turn per the
+  scope instruction): ABI.md line 3 status header still reads "DRAFT /
+  PRE-FREEZE" although the ABI is FROZEN (ADR 0004 ACCEPTED — M2
+  CLOSED). The header is a status record, not frozen contract text;
+  proposed one-line correction with the ADR 0004 citation awaits owner
+  go-ahead (next record pass). Flagged because a new reader could be
+  misled about contract status before M4 work references ABI.md.
+- STOP state per owner instruction: no M4 dispatch, no sub-agents
+  launched, both GPUs idle, queue owner-gated. On resume: M4-1
+  dispatch prep (brief + docs/m4-acceptance-map.md skeleton + GPU
+  sampler relaunch).
