@@ -2883,3 +2883,42 @@ clone (§12 determinism)**.
 - Concurrent workers: M4-1 + M4-2a (Basalt) resuming from pause;
   M4-2a's examples/ partials visible in the tree (untracked =
   unverified — processed only when its report lands).
+
+---
+
+## 2026-12-17 — M4-1 processed: VERIFIED, integrated (9c3dd9c), map rows 2+4 CLOSED
+
+- Report: /tmp/opencode/beebcc-check/m4-1-report.txt (20,250 B, durable
+  symlink). Verdict M4-1 COMPLETE; partial work ADOPTED + completed
+  (11 driver fixes + 5 report-tool completions, all live-test-found,
+  recorded in Part 0 — the adopt/replace adjudication honored).
+- Director spot-verification (independent, not trusting the report):
+  py_compile CLEAN; targets/ diff empty (read-only honored);
+  tests/m4/run-m4-1.sh RERUN rc=0 with VERDICT: PASS in the fresh dev
+  evidence (m41-dev-20261217T124654Z — runner writes verdicts to the
+  evidence dir, stdout silent: convention noted); make doctor rc=0
+  (9 OK / 0 UNAVAILABLE / 0 FAIL) — matches claims exactly.
+- Integration: commit 9c3dd9c (M4-1's tree only: Makefile, driver/,
+  tools/doctor.sh, tools/memory-report.py, tests/m4/ ×4; examples/
+  left untracked for M4-2a's running session).
+- Map: rows 2 (CLI D2) + 4 (D3 reports) CLOSED with evidence; rows
+  3/7/10 annotated (M4-1 portion recorded, M4-3 pending); rows 5/6
+  await M4-2a; rows 1/8/9 are M4-3; row 11 = QA#10.
+- Open questions Q1-Q3 dispositioned (report Part 4):
+  Q1 doctor cfg-guard path (/tmp bem-home, tmpfs → explicit
+  UNAVAILABLE after restart): DEFER — convention hardcoded across
+  runners; not an M4 gate; §9 discipline already correct (not a pass).
+  Q2 provenance dirty-flag flips with any tree change: runner holds
+  tree state fixed for goldens (documented); "inputs-only hash"
+  recorded as an M6 additive schema candidate.
+  Q3 modes 0-6 link against mode-7 geometry, ceiling enforced
+  driver-side: ACCEPTED as the M4 contract (link.ld header forbids
+  extension; per-mode manifests = M5+ target-contract event).
+- M4-2b handoff notes received (Part 4: invocation, artifact sets,
+  overflow-fixture assertions, per-dir report rule, DFS naming,
+  streamcheck convention) — feeds the M4-2b brief when unblocked.
+- GPU policy: Basalt slot 2 idle by decision — the next Basalt task
+  (M4-2b example leg wiring) is BLOCKED on M4-2a's sources; no
+  legitimate work to fill the slot without violating tree disjointness.
+  M4-2a (examples/) + researcher confirmation (docs/hardware//tmp)
+  still running.
