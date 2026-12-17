@@ -3338,3 +3338,42 @@ clone (§12 determinism)**.
   PASSED with no disc error (its DFS path is the intended interim —
   ADFS packaging is M5-4), so the observation targets the ADFS path /
   M5-4 default, confirmed with owner.
+
+---
+
+## 2026-12-17 — M5-4a processed: builder GREEN (golden director-reproduced); beebjit ADFS boot gap found; M5-3 dispatching
+
+- M5-4a (Basalt) COMPLETE: PARTIAL verdict (exit 3, unavail recorded).
+  Verified on disk + DIRECTOR-REPRODUCED: builder golden L sha
+  31d80c85… rebuilds BYTE-IDENTICAL (independent mkadfs.py run);
+  B-Em -m10 native .adl load PASS ("format ADFS-L, double-sided,
+  interleaved, 80 tracks, double-density, 16 256 byte sectors/track",
+  model #10). Section I builder 9/9 PASS (determinism ×2, S/M/L matrix
+  163840/327680/655360, phys skew9/7 ARM conformance + data fidelity,
+  negatives >10-char name + disc-full rejected). HARDWARE-TEST.md
+  close-gate doc done (gw write command + companion diskdefs interleave
+  9 + Gotek placement + expected screen).
+- BEEBJIT MASTER+ADFS BOOT GAP (NEW emulator finding, control-proven):
+  beebjit -master does NOT execute ADFS !Boot (v0.9.8). Proof: -mutable
+  write-back leaves disc unchanged; real MasterWelcome.adl equally
+  silent; bootopt 0-3 matrix + disc0/disc1 + -rom 9 override + -no-dfs
+  all silent; Model B DFS control + M5-1 E1 (DFS + *FX2,1/*FX3,5 chain)
+  PASS same invocation. Resolves M5-1's open "beebjit -master no guest
+  output" question: DFS capture works via *FX RS423 route; the ADFS
+  boot path itself does not fire. CORRELATES with owner's DFS/ADFS
+  observation (emulator boot FS default = DFS). MITIGATION: B-Em covers
+  ADFS boot (native .adl PASS); owner real-hardware test = close gate.
+  beebjit = container/read-back + DFS boot only for M5. Optional
+  upstream investigation noted (not blocking — B-Em + hardware cover).
+- M5-4b HANDOFF (driver integration, next): driver master128 packaging
+  MUST DEFAULT to ADFS (D10 standing); EVERY master128 emulator leg sets
+  ADFS explicitly (recipe proven in run-m5-4.sh: *FX2,1 *FX3,5 *ADFS);
+  builder integration point = `python3 tools/mkadfs.py build -o OUT.adl
+  -f L -t TITLE --boot CONTENT NAME:LOAD:EXEC:PATH` (+ --gw-out);
+  -mfs=adfs|dfs spelling = driver decision (D2).
+- Acceptance map: row 9 PARTIAL (builder + B-Em PASS; beebjit boot
+  UNAVAILABLE emulator gap; gw not live-tested; owner hardware = gate).
+  Rows 1/3 CLOSED, 2 PARTIAL, 4-8/10-11 OPEN.
+- Basalt slot freed (M5-4a done) -> M5-3 (shadow screen) DISPATCHING.
+  M5-2 (sideways) still running. Basalt = M5-2 + M5-3 = 2 (ceiling,
+  disjoint: lib-sideways vs lib-shadow).
