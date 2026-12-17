@@ -3825,3 +3825,35 @@ clone (§12 determinism)**.
   V=F) + whether !Boot auto-executed at power-on (the F1-F3 gap).
   Photos to be archived at artifacts/m5/owner-hw-test/ (owner to supply
   path) with sha256 before the close record.
+
+---
+
+## 2026-12-17 — M5 CLOSED: D10 owner hardware test satisfied; map 9 CLOSED / 2 PARTIAL (honest)
+
+- Owner confirmation (2026-12-17): "Shift boot worked, switched to MODE 2
+  and ran the demo" — Shift-boot = ADFS !Boot AUTO-EXECUTION on real
+  Master 128. The F1-F3 emulator gap (B-Em/beebjit could not verify ADFS
+  !Boot execution) is now filled by owner hardware evidence. D10 gate
+  SATISFIED.
+- Evidence package (recorded precisely, §9): (1) owner statement —
+  Shift-boot !Boot auto-exec, MODE 2 switch, demo ran; (2) photo 2
+  (*CAT): our disc on hardware — BEEBCC/Drive:4/Option 03 (Exec)/
+  Lib unset/!Boot+DEMO+ASSET00-19 — OSFILE save writeback present;
+  (3) photo 1 (owner harness): summary lines incl. ADFS/demo.adl OK +
+  demo_sum-matching hex line (transcription uncertain — harness photo,
+  supplementary). Caveat recorded: full stream tokens (20×V=O, ALL=O,
+  <<<BC-END>>>) owner-reported, not separately enumerated; photos to be
+  archived at artifacts/m5/owner-hw-test/ when owner supplies paths.
+- Map row 9 -> CLOSED (D10 satisfied; beebjit read-back gap filled by
+  M5-5 two-stage recipe; gw-live not performed — .adl native route,
+  stretch recorded). Map FINAL: 9 CLOSED (1,2,3,6,7,8,9,10,11) /
+  2 PARTIAL (4, 5 — honest, reasons recorded: bank-config not
+  exercisable under emulator; W3/X2 PROVEN INHERENT DFS SRAM 1.04) /
+  0 OPEN.
+- QA#11: PASS 5/5 (bd6fd79). Harness: vocab + integrity fixed and e2e
+  verified (26d9634). M5-5 demo + suite: green (60e1cd5).
+- M5 FOLLOW-UPS (recorded, non-blocking): (1) model the DFS SRAM 1.04
+  directory state machine (dfs.rom ~$3108-$3168, latch $FE30/$F4) to
+  address W3/X2 (row 5) — M6-era; (2) archive owner photos with sha256
+  when paths supplied.
+- NEXT: M6 planning (director) — or owner-directed priority.
