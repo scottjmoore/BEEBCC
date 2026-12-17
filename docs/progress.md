@@ -2996,3 +2996,31 @@ clone (§12 determinism)**.
   UNAVAILABLE convention, close record carries the PARTIAL; commit-
   before-snapshot ordering mandated for WP4). Researcher confirmation
   (Strata) still running — trees disjoint.
+
+---
+
+## 2026-12-17 — M4-3 mid-flight: step budget hit; integrity flags DIAGNOSED (environmental); resumed
+
+- M4-3 session hit max steps mid-work: WP1 LANDED+verified (install.sh);
+  WP2 LANDED, clean-leg fixes applied, post-fix re-run pending; WP3
+  LANDED, dev-run partial (m4-build/m4-examples PASS; m4-install/
+  m4-clean-install MISSING exit 97 = uncommitted, git-archive harness;
+  integrity VIOLATED/CONTAMINATED flagged, agent correctly refused to
+  proceed undiagnosed); WP4 NOT STARTED; report unwritten.
+- DIRECTOR DIAGNOSIS (read-only verification of the agent's evidence):
+  flags are ENVIRONMENTAL SELF-REFERENCES, not defects — (1) /tmp/
+  opencode/beebcc-check is a SYMLINK into artifacts/preserved-tmp/
+  (12-17 rescue): the dev suite's own evidence wrote inside the
+  protected tree (+15 nowow, 21/22 contamination entries); (2) the
+  live GPU sampler CSV appended mid-window (remaining delta + 1
+  entry). Contamination scan is repo-wide find -newermt + declared-
+  dir prunes; all 22 entries artifacts/-scoped; researcher had written
+  no docs/hardware/ files (no contamination role).
+- Mitigation rules issued with the resume: suite --evidence-dir under
+  a REAL /tmp dir (/tmp/beebcc-live/); sampler stop/start around each
+  suite window (exact PID); report written only after the last
+  integrity capture; docs/hardware/ contamination (if any) = explained
+  concurrent-worker writes, recorded not fatal.
+- M4-3 RESUMED (same session, fresh budget): plan steps 2-6 (clean-leg
+  re-run -> commit-all -> dev suite expecting CLEAN -> WP4 close runs
+  -> report). Budget priority: WP4 + report first.
