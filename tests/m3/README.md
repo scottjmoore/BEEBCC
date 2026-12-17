@@ -9,7 +9,7 @@ from M3-2; `--replay-leg` check mode IMPLEMENTED in M3-2 (suite v2).
 ## Run
 
     sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
-        [--milestone m3-1|m3-2|m3-3|m4-1|m4-2|m4-3] [--evidence-dir DIR]
+        [--milestone m3-1..m3-3|m4-1..m4-3|m5-1..m5-5] [--evidence-dir DIR]
         [--timeout-per-leg SECS] [--list]
     sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
         [--evidence-dir DIR]
@@ -195,9 +195,10 @@ this suite (documented at M3 close, 2026-12-17):
    exit 1 is never masked.
 4. **New legs** — append to legs.conf (10 fields) with the new milestone's
    scope tag (m4-N). DONE at M4-3 (suite v3, D6): the `--milestone`
-   validation vocabulary is m3-1|m3-2|m3-3|m4-1|m4-2|m4-3 (M3 backlog item
-   (e) ABSORBED; the parser is suffix-generic — scope comparison is numeric
-   on the suffix, m3-N/m4-N share the 1..3 scale). Suite v3 also expands
+   validation vocabulary is m3-1..m3-3|m4-1..m4-3|m5-1..m5-5 (M3 backlog
+   item (e) ABSORBED; m5-N added at M5-5 close, director 2026-12-17; the
+   parser is suffix-generic — scope comparison is numeric on the suffix,
+   m3-N/m4-N/m5-N share the 1..5 scale). Suite v3 also expands
    RELATIVE legs.conf env values (evidence-dir knobs M41_RUN/M42_RUN/
    M43_RUN/M43C_RUN) against the snapshot root at invocation ("suite sets
    them to snapshot paths"); replay records keep the relative form and

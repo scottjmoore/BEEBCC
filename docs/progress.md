@@ -3755,3 +3755,32 @@ clone (§12 determinism)**.
   test (artifacts/m5/owner-hw-test/ + HARDWARE-TEST.md §3), then the M5
   close record. Harness fixes (vocab + integrity symlink) director-owned,
   queued next.
+
+---
+
+## 2026-12-17 — Harness fixes (director, post-QA#11): --milestone vocab + integrity realpath/preserved-tmp exclusion — e2e verified
+
+- Both director-owned harness gaps FIXED (tests/m3/run-m3-suite.sh +
+  legs.conf comment + README.md):
+  1. --milestone vocab extended: m5-1..m5-5 accepted (case list + usage +
+     error text); m6-1 still rejected (rc=2). Suffix-generic scope parser
+     unchanged (m3/m4/m5 share the 1..5 scale).
+  2. Integrity: contamination scan now realpath-resolves --evidence-dir
+     (EV_REAL prune — a symlinked evidence dir writes through to its real
+     location) and excludes artifacts/preserved-tmp (external tmpfs-rescue
+     mirror); no-overwrite coverage excludes artifacts/preserved-tmp too.
+     Decisions recorded in code comments + summary echo. Sampler note
+     stands: pause external artifacts/ writers during suite runs.
+- E2E verification (the exact false-positive shape): sh
+  tests/m3/run-m3-suite.sh --legs m5-build --evidence-dir
+  /tmp/opencode/beebcc-check/harness-fix-test (symlinked path) -> rc=0;
+  tree-drift CLEAN / no-overwrite INTACT (1330/1330) / contamination
+  CLEAN (0); manifest-parse 26/26; verdict PASS. Log
+  /tmp/opencode/qa11-harness-fix-test.txt, evidence
+  /tmp/opencode/beebcc-check/harness-fix-test/m3-suite-20261217-205617.
+- Note: no-overwrite pre-count is now 1,330 suite-managed artifacts files
+  (the earlier 39,989 included ~38.6k preserved-tmp mirror files — the
+  exclusion is the intended change, recorded above).
+- M5 state: implementation + QA#11 COMPLETE; close gated ONLY on the D10
+  owner real-Master-128 hardware test (artifacts/m5/owner-hw-test/ +
+  HARDWARE-TEST.md §3).

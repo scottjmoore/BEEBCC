@@ -62,7 +62,7 @@
 #
 # Usage:
 #   sh tests/m3/run-m3-suite.sh [--domains CSV | --legs CSV | --all]
-#        [--milestone m3-1|m3-2|m3-3|m4-1|m4-2|m4-3] [--evidence-dir DIR]
+#        [--milestone m3-1..m3-3|m4-1..m4-3|m5-1..m5-5] [--evidence-dir DIR]
 #        [--timeout-per-leg SECS] [--jobs N] [--list] [--help]
 #
 #   sh tests/m3/run-m3-suite.sh --replay-leg LEGID [--replay-record FILE]
@@ -76,7 +76,8 @@
 #                        run; M4 close regression pattern per D6)
 #   (no selector)        every leg with scope <= --milestone (default m3-1)
 #   --milestone M        milestone scope bound (default m3-1; m4-N vocab
-#                        from M4-3 — M3 backlog item (e) ABSORBED)
+#                        from M4-3 — M3 backlog item (e) ABSORBED; m5-N
+#                        vocab from M5-5 close, director 2026-12-17)
 #   --evidence-dir DIR   suite evidence base (default artifacts/m3; dev
 #                        runs use /tmp dirs; formal close runs are
 #                        dispatch-driven — M4 close -> artifacts/m4, D6)
@@ -207,8 +208,8 @@ case $EVID_BASE in
 esac
 
 case $MILESTONE in
-    m3-1|m3-2|m3-3|m4-1|m4-2|m4-3) ;;
-    *) echo "run-m3-suite.sh: invalid --milestone '$MILESTONE' (m3-1|m3-2|m3-3|m4-1|m4-2|m4-3)" >&2; exit 2 ;;
+    m3-1|m3-2|m3-3|m4-1|m4-2|m4-3|m5-1|m5-2|m5-3|m5-4|m5-5) ;;
+    *) echo "run-m3-suite.sh: invalid --milestone '$MILESTONE' (m3-1..m3-3|m4-1..m4-3|m5-1..m5-5)" >&2; exit 2 ;;
 esac
 case $LEG_TIMEOUT in
     ''|*[!0-9]*) echo "run-m3-suite.sh: --timeout-per-leg must be a positive integer" >&2; exit 2 ;;
@@ -236,8 +237,9 @@ fi
 # ---------------------------------------------------------------- selection
 # leg fields are read into per-leg globals; selection happens inline while
 # parsing (no arrays in POSIX sh).
-# Suite v3: suffix-generic — MILESTONE is m3-N|m4-N (validated above); the
-# numeric suffix compares scopes across milestones (m3-N/m4-N share 1..3).
+# Suite v3: suffix-generic — MILESTONE is m3-N|m4-N|m5-N (validated above);
+# the numeric suffix compares scopes across milestones (m3-N/m4-N/m5-N
+# share the 1..5 scale).
 MS_SFX=${MILESTONE#*-}
 
 leg_selected=0        # 1 if the leg we just parsed belongs to this run
@@ -690,7 +692,10 @@ NOWOW_PRE="$EV/integrity/nowow-pre.txt"
 # M3 close evidence joins RUNTIME2 as protected recorded evidence).
 nowow_list()
 {
-    find "$REPO/artifacts" -path "$REPO/artifacts/m4" -prune -o -type f -print \
+    # artifacts/preserved-tmp EXCLUDED (external tmpfs-rescue evidence
+    # mirror, director 2026-12-17): not suite-managed, grows independently.
+    find "$REPO/artifacts" -path "$REPO/artifacts/m4" -prune \
+        -o -path "$REPO/artifacts/preserved-tmp" -prune -o -type f -print \
         | LC_ALL=C sort
 }
 nowow_list > "$EV/integrity/nowow-files-pre.txt"
@@ -1077,14 +1082,24 @@ else
 fi
 
 # Contamination: nothing in the repo newer than suite start, outside the
-# suite's declared dirs (evidence dir, build/m3 scratch, .git VCS metadata —
-# git archive/ls-files/rev-parse are read-only; an index stat-cache refresh
-# is excluded by policy and recorded here).
+# suite's declared dirs (evidence dir — realpath-resolved, because a
+# symlinked evidence dir writes through to its real location; build/m3
+# scratch; artifacts/preserved-tmp — external tmpfs-rescue mirror,
+# director 2026-12-17; .git VCS metadata — git archive/ls-files/rev-parse
+# are read-only; an index stat-cache refresh is excluded by policy and
+# recorded here).
 CONTAM="$EV/integrity/contamination.txt"
 EV_PRUNE=""
 case $EVID_BASE in
-    "$REPO"/*) EV_PRUNE="-path $EVID_BASE -prune -o" ;;
+    "$REPO"/*) EV_PRUNE="$EV_PRUNE -path $EVID_BASE -prune -o" ;;
 esac
+EV_REAL=$(realpath "$EVID_BASE" 2>/dev/null || readlink -f "$EVID_BASE" 2>/dev/null || printf '%s' "$EVID_BASE")
+if [ "$EV_REAL" != "$EVID_BASE" ]; then
+    case $EV_REAL in
+        "$REPO"/*) EV_PRUNE="$EV_PRUNE -path $EV_REAL -prune -o" ;;
+    esac
+fi
+EV_PRUNE="$EV_PRUNE -path $REPO/artifacts/preserved-tmp -prune -o"
 # shellcheck disable=SC2046
 find "$REPO" -path "$REPO/.git" -prune -o -path "$M3BUILD" -prune -o \
     $EV_PRUNE -type f -newermt "$START_TS" -print > "$CONTAM"
@@ -1100,7 +1115,7 @@ integrity_ok=1
     echo "#"
     echo "# integrity (P2):"
     echo "tree-drift: $drift_status (baseline: $DRIFT_PRE -> $DRIFT_POST; delta: drift-delta.txt)"
-    echo "no-overwrite: $nowow_status ($NOWOW_PRE_N files pre, $NOWOW_POST_N post; delta: nowow-delta.txt) — covers ALL recorded artifacts/ evidence EXCEPT artifacts/m4 (live M4 evidence dir); artifacts/m3 FROZEN (joined the artifacts/m2/RUNTIME2 set, D6)"
+    echo "no-overwrite: $nowow_status ($NOWOW_PRE_N files pre, $NOWOW_POST_N post; delta: nowow-delta.txt) — covers ALL recorded artifacts/ evidence EXCEPT artifacts/m4 (live M4 evidence dir); artifacts/m3 FROZEN (joined the artifacts/m2/RUNTIME2 set, D6); artifacts/preserved-tmp EXCLUDED (external tmpfs-rescue mirror, director 2026-12-17)"
     echo "contamination: $contam_status ($CONTAM_N files newer than $START_TS outside declared dirs; list: contamination.txt)"
     echo "#"
     echo "legs: total $n_selected — PASS $legs_pass, FAIL $legs_fail, PARTIAL $legs_partial, MISSING $legs_missing"
