@@ -3811,3 +3811,17 @@ clone (§12 determinism)**.
   ALL=O)? (4) photo to be archived at artifacts/m5/owner-hw-test/ with
   sha256 (in-conversation image has no repo path).
 - On confirmation: flip map row 9 -> CLOSED, write M5 close record.
+- UPDATE (owner photo 2, straight-on): *CAT of OUR disc on the real
+  Master 128 — "BEEBCC / Drive:4 / Option 03 (Exec) / Lib. 'Unset'" +
+  !Boot LR + DEMO LR + ASSET00..ASSET19 WR — catalogue shape MATCHES the
+  builder record (progress:3630 BEEBCC/Option 03; demo.c saves
+  ASSET00..ASSET19 via OSFILE op 0). ASSET writeback PRESENT = the demo's
+  ADFS SAVE path executed on real hardware (LDR floppy emulator, drive 4).
+  ADFS write path on hardware: CONFIRMED by photo.
+- Photo 1's program is NOT demo.c (ends "channel 5"; demo ends
+  "M5-5 ALL=O" + " <<<BC-END>>>"; demo.c has no "channel" string) — an
+  owner harness image, supplementary evidence only. D10 STILL needs: the
+  run stream (<<<BC-START>>> ... 20x V=O ... ALL=O ... <<<BC-END>>>, no
+  V=F) + whether !Boot auto-executed at power-on (the F1-F3 gap).
+  Photos to be archived at artifacts/m5/owner-hw-test/ (owner to supply
+  path) with sha256 before the close record.
