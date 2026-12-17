@@ -2855,3 +2855,31 @@ clone (§12 determinism)**.
   now the full r2 file list, not just the original two. Both routes are
   covered by the briefs' verify-before-report discipline; the
   acceptance map stays OPEN/QUEUED until processing.
+
+---
+
+## 2026-12-17 — Researcher text-only verdict preserved; confirmation follow-up dispatched (Strata)
+
+- The resumed researcher session hit its step budget: verdict delivered
+  TEXT-ONLY, deliverable files NOT written (mandatory file delivery
+  missed — recorded, not masked). Verdict preserved verbatim at
+  /tmp/opencode/beebcc-check/emu-injection-report-text-only-20261217.txt
+  (5,030 B; symlink → preserved-tmp, durable).
+- Verdict (PROVISIONAL): mechanism-FEASIBLE, source-verified against the
+  local b-em clone (fb059ce, read-only) — BRK injectable via rset PC +
+  0x00 opcode semantics; IRQ injectable via debugger-programmed System
+  VIA (writem FE44/FE45 + FE4E C0); NMI not injectable (FDC-only — not
+  needed for P5). Runtime confirmation PENDING: probes P0/P1/P2
+  designed but NOT executed (zero probe runs).
+- Backlog discipline: item (b) does NOT convert to an exitbrk leg until
+  the measured runtime confirmation lands.
+- Confirmation follow-up dispatched to the SAME session (fresh step
+  budget; endpoint re-checked UP 12:41 UTC, session idle): execute
+  P0/P1/P2 on the pre-built fixtures (/tmp/opencode/beebcc-check/
+  emu-injection/ — 6 files intact), measure the flagged MOS-dispatch
+  dependencies, WRITE BOTH deliverables (report Parts 0-4 +
+  docs/hardware/b-em-injection-feasibility.md) — files-first priority,
+  honest PARTIAL valid, unwritten files not.
+- Concurrent workers: M4-1 + M4-2a (Basalt) resuming from pause;
+  M4-2a's examples/ partials visible in the tree (untracked =
+  unverified — processed only when its report lands).
