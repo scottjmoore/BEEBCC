@@ -3154,3 +3154,27 @@ clone (§12 determinism)**.
   semantics, B-Em Master ROM need. b-em discs collection holds 5x
   ARMEvaluationSystem .adl @ 655,360 B (= L) + MasterWelcome.adl as
   test material.
+
+---
+
+## 2026-12-17 — M5 LAUNCHED (owner directive: complete M5 now; faster testing)
+
+- docs/m5-plan.md FINALIZED (e1fca6e): D1-D10 RESOLVED (D9 exitbrk leg
+  DEFERRED TO M6 — reason recorded, feasibility measured; D10 ADFS per
+  owner directive: L-format minimum, physical-first builder, .adl common
+  container, gw + B-Em paths). docs/m5-acceptance-map.md: 11 rows OPEN.
+- Three workers dispatched (routing DB-verified; Basalt 2 + Strata 1 =
+  ceiling, trees disjoint):
+  M5-1 (Basalt): targets/master128/ + CLI + report rows + dual-emulator
+  flat-code qualification (tests/m5/run-m5-1.sh) + scoped recon (backend
+  emission, MOS 3.20 zero-page, B-Em model 5).
+  M5-4a (Basalt): tools/mkadfs.py physical-first ADFS builder (.adl
+  primary + gw acorn.adfs.640 + B-Em stub) + format recon (B-Em .ssd
+  geometry, ARM boot wording, gw family, B-Em ROM need).
+  M5-RECON (Strata): docs/hardware/master128-sideways-shadow-recon.md —
+  OSBYTE &44/&45, OSWORD &42, LYNNE mechanics, emulator support facts
+  (for M5-2/3).
+- Faster-testing mandate active: M5 legs wire into suite v4 (--jobs +
+  adopted -fast trio, guest-observable gate) from day one (D7).
+- Next: process reports as they land -> M5-2/M5-3 dispatches -> M5-4b
+  (driver ADFS integration) -> M5-5 (demo + suite) -> QA#11 -> close.
