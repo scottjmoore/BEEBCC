@@ -158,3 +158,47 @@ the RUNTIME2 triple is THE evidence set).
   pkill -f).
 - Wall actuals so far (M3-1 dev runs): host ~0.4s, m0-probes ~5s,
   m1-manifest ~0.02s, m1-build ~3s, m1-neg ~12s, m2-core ~76s.
+- Wall actuals (M3-3 FINAL run 094017, all within manifest estimates):
+  host-oracles 0.5s, m0-probes 4.3s, m1-manifest 0.02s, m1-build 2.6s,
+  m1-neg 11.5s, m2-core 75.4s, m2-bindings 141.9s, m2-osword 201.7s,
+  m2-stack 20.9s, m2-enum 61.9s, m2-agg 20.8s, m2-files 41.7s,
+  m2-files5c 31.5s, m2-closeout 21.0s, m2-exitbrk 194.2s, m2-runtime
+  782.8s, launcher 48.7s; legs sum 1661.3s, suite wall 27m51s. The
+  legs.conf estimate refinement stays deferred (M3+ backlog: estimates
+  are informational, not gates; the final-run manifest hash stays intact).
+
+## M4+ usage — the suite IS the per-milestone subset runner (§8:204)
+
+PLAN §8:204: "Run the relevant subset at every milestone." How M4+ invokes
+this suite (documented at M3 close, 2026-12-17):
+
+1. **Per-dispatch subset runs** — select the relevant legs:
+   - `sh tests/m3/run-m3-suite.sh --domains <csv> --milestone <bound>`
+     (scope gate: legs with scope <= bound whose domain tags intersect);
+   - `--legs <csv>` for exact leg ids (scope gate BYPASSED — explicit
+     override, recorded in the snapshot manifest);
+   - dev iterations: `--evidence-dir /tmp/...` (artifacts/m3 stays for
+     evidence runs only; fresh stamp names per run, never overwrite).
+2. **Milestone close** — the `--all` full-suite evidence run into
+   artifacts/m3 (M3 precedent: m3-suite-20261217-094017). Every run carries
+   the integrity checks; the no-overwrite manifest covers ALL recorded
+   artifacts/ evidence except the suite's own dir, so accumulated M4+
+   evidence dirs are corruption-checked automatically.
+3. **Exit conventions** (honoured by any CI/wrapper): 0 = all selected legs
+   PASS + integrity CLEAN; 1 = any FAIL/MISSING leg, parse-incomplete
+   manifest, or integrity VIOLATED; 3 = no FAIL but PARTIAL verdicts present
+   (recorded, NOT passes — §9). A PARTIAL close is a valid honest state;
+   exit 1 is never masked.
+4. **New legs** — append to legs.conf (10 fields) with the new milestone's
+   scope tag (m4-N); the `--milestone` validation vocabulary
+   (m3-1|m3-2|m3-3) and the scope-suffix parser must be extended when the
+   first M4 leg lands — recorded extension point (NOT done in M3 scope;
+   the parser is suffix-generic, the validation whitelist is the bound).
+5. **Replay** — every run records per-leg replay commands under
+   `<evidence>/replay/<leg>.txt`; `--replay-leg LEGID [--replay-record
+   FILE]` consumes them for the byte-identical verdict diff (exit 0/1/2).
+   Replay drift = FAILED replay (§9), recorded never masked.
+6. **Append-mode safety** — runners with append-mode audits (m2-runtime's
+   AUD) stay safe through the snapshot harness (fresh EV per snapshot);
+   NEVER re-run a real-tree runner against a recorded evidence dir. The
+   M4+ runners follow the same snapshot pattern (suite decision 2).
