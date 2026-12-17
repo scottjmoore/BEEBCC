@@ -3178,3 +3178,12 @@ clone (§12 determinism)**.
   adopted -fast trio, guest-observable gate) from day one (D7).
 - Next: process reports as they land -> M5-2/M5-3 dispatches -> M5-4b
   (driver ADFS integration) -> M5-5 (demo + suite) -> QA#11 -> close.
+- OWNER DIRECTIVE 2026-12-17 (close-gate): **M5 MUST NOT CLOSE until
+  the owner has tested a compiler-produced ADFS disc image on a real
+  Master 128 machine.** Applied to docs/m5-plan.md D10 (supersedes the
+  recorded boundary) + the acceptance-map header: builder outputs
+  owner-testable artifacts (gw acorn.adfs.640 + .adl for HXC/Gotek),
+  hardware-test README = close-gate artifact, one-command pipeline
+  (beebcc -mtarget=master128 -> owner-testable image) = M5-4b/M5-5
+  scope, close record requires the owner's hardware-test result.
+  M5-4a follow-up sent (directive + priority).

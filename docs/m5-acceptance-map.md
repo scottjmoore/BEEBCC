@@ -3,6 +3,10 @@
 Close gate: every row CLOSED with recorded evidence (or explicitly
 PARTIAL/OPEN with reason) before QA#11. §9 discipline: timeout/crash/
 missing = FAILED; skipped ≠ pass; unavailable ≠ pass; PARTIALs recorded.
+OWNER DIRECTIVE 2026-12-17: M5 MUST NOT CLOSE until the owner has
+tested a compiler-produced ADFS disc image on a real Master 128 machine
+(row 9 + the close record carry this gate; QA#11 audits the artifacts
+that enable it).
 
 | # | Deliverable | Evidence (fill per dispatch) | Status |
 |---|---|---|---|

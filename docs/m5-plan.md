@@ -111,11 +111,19 @@ empty by design (user-supplied discipline); b-em discs collection holds
   boot section — "!Boot" literal grep missed; implementer greps "boot"
   sections; D10b). ADFS ROM: beebjit roms/mos3.20/adfs.rom (1.50)
   present; B-Em Master ADFS ROM need = M5-4 recon (user-supplied
-  discipline; 1.50 = parity target). Physical-disc verification boundary:
-  Greaseweazle write + Gotek playback on REAL hardware = owner-hardware
-  task — recorded; builder unit-tests format conformance + emulator
-  read-back. Test material: b-em discs ARMEvaluationSystem .adl x5
-  (655,360 B) + MasterWelcome.adl (read-only).
+  discipline; 1.50 = parity target). PHYSICAL-DISC VERIFICATION — OWNER
+  DIRECTIVE 2026-12-17 (SUPERSEDES the recorded boundary): **M5 MUST NOT
+  CLOSE until the owner has tested a compiler-produced ADFS disc image
+  on a real Master 128 machine.** Consequences: (a) builder outputs
+  owner-testable artifacts — gw acorn.adfs.640 (Greaseweazle physical
+  write) + .adl (HXC/Gotek native read/write); (b) a hardware-test
+  README (what to write where; expected on-screen result) is a
+  close-gate artifact; (c) the ONE-COMMAND pipeline (beebcc
+  -mtarget=master128 ... -o demo.ssd -> owner-testable image) is M5-4b/
+  M5-5 integration scope; (d) the M5 close record requires the owner's
+  hardware-test result recorded (QA#11 + owner gate). Test material:
+  b-em discs ARMEvaluationSystem .adl x5 (655,360 B) + MasterWelcome.adl
+  (read-only).
 
 ## Recon delegation (scoped into the briefs, owner trees)
 
