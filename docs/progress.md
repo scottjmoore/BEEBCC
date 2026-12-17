@@ -3857,3 +3857,26 @@ clone (§12 determinism)**.
   address W3/X2 (row 5) — M6-era; (2) archive owner photos with sha256
   when paths supplied.
 - NEXT: M6 planning (director) — or owner-directed priority.
+
+---
+
+## 2026-12-17 — D10 evidence UPGRADE: photo 3 = FULL demo stream on real hardware; close record refined
+
+- Owner photo 3 (straight-on, real Master 128 + LDR, drive 4): catalogue
+  tail (ASSET03-19 WR + DEMO LR) then ">*DEMO" typed — MANUAL run —
+  full expected stream on screen:
+  <<<BC-START>>> M5-5 DEMO; CK 00..13 = 20/20 lines, every C==E, every
+  V=O; M5-5 CK=14 (matches recorded beebjit/B-Em value); M5-5 KB=O
+  SH=O DK=O ALL=O; <<<BC-END>>>. NO V=F anywhere.
+- O/0 note: screen shows "KB=0"-style glyphs; demo.c appends letter O
+  (source: " V=O"/" V=F", KB/SH/DK/ALL tokens recorded as letter O) —
+  photo font ambiguity, not a discrepancy.
+- BOTH routes now evidenced: shift-boot !Boot AUTO-execution (owner
+  statement + photos 1-2 context) AND manual *DEMO full stream (photo 3).
+- Prior caveat "full stream tokens owner-reported, not separately
+  enumerated" — SUPERSEDED: stream directly visible in photo 3.
+  Map row 9 evidence updated accordingly.
+- Photos still to be archived at artifacts/m5/owner-hw-test/ (owner:
+  "on phone, not able to add to folder currently") — pending follow-up,
+  non-blocking; in-conversation copies cited in the records above.
+- M5 close (1341244) STANDS; evidence strengthened, not changed.
