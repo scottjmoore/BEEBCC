@@ -2922,3 +2922,42 @@ clone (§12 determinism)**.
   legitimate work to fill the slot without violating tree disjointness.
   M4-2a (examples/) + researcher confirmation (docs/hardware//tmp)
   still running.
+
+---
+
+## 2026-12-17 — M4-2a processed: VERIFIED, integrated (33eb300); M4-2b dispatched
+
+- Report: /tmp/opencode/beebcc-check/m4-2a-report.txt (15,056 B, durable).
+  Verdicts: fileutil PASS (dual-emulator byte-exact), sprite-demo
+  PARTIAL (fit + beebjit PASS; B-Em MODE 2 stream capture UNAVAILABLE —
+  recorded, not masked), neg-oversize PASS (lld rejection verbatim).
+- Director spot-verification via the PRODUCT PATH (driver — M4-2a could
+  only direct-build; cross-validates M4-1 + M4-2a together):
+  neg-oversize rc=1 + report-only promotion + OVERFLOW status;
+  fileutil .ssd rc=0 + 6-artifact set; sprite-demo .bin rc=0 + FITS.
+  Evidence: /tmp/opencode/beebcc-check/m42-director/.
+- TWO DELTAS recorded (predictions corrected by measurement):
+  (1) sprite sizes are build-config dependent — agent's direct
+  -O0 -fno-lto: 1,989/4,037 B; driver -O0 passthrough (platform
+  -flto): 1,834/3,883 B. Both FIT (headroom ≥1,851); legs must
+  measure the ceiling, never hardcode.
+  (2) M4-2a Q4's "~20 KB excess under -mmode=2" prediction WRONG —
+  mode-7 link geometry makes lld reject first: measured excess
+  2,864 B (.noinit top contributor; .bss 815). M4-2b brief carries
+  the corrected numbers.
+- Q routing: Q1 (B-Em MODE 2 debugger-dump invisibility, 5 experiments,
+  MODE 7 control proves method) → backlog: emulator/researcher task
+  AFTER the injection confirmation lands (don't expand the running
+  researcher's scope mid-flight); Q2/Q3 (PLOT byte order + coordinate
+  space — recorded assumptions, valid under both candidates) → visual
+  confirmation deferred (no screenshot tooling in M4-2a scope); Q5
+  (OSFILE op-5 missing-file A=0 measurement) → hardware-notes backlog;
+  Q6 name-collision lesson lives in fileutil.c header.
+- Integration: commit 33eb300 (5 examples/ files; filedemo.c frozen —
+  diff empty). Map rows 5/6 annotated OPEN (wiring M4-2b/M4-3; row 6
+  carries the recorded PARTIAL).
+- M4-2b dispatched (Basalt slot 2 — unblocked by 9c3dd9c + 33eb300):
+  tests/m4/ example leg runner through the driver product path,
+  corrected measurements + both handoffs (M4-1 Part 4, M4-2a Part 3)
+  wired into the brief; B-Em sprite stream leg = explicit UNAVAILABLE
+  (M4-2a measurement stands; no re-litigation, no fake).
