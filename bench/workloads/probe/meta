@@ -7,8 +7,16 @@ WB_OPT=-O0                  # M6-1 baseline: -O0 (optimisation matrix = M6-4)
 WB_SRC=probe.c
 WB_ITER=100                 # input: loop iteration count (deterministic fixture)
 WB_CKS_EXPECT=1356          # sum(0..99) = 4950 = 0x1356 (hex, no prefix)
-WB_CYCLES_EST=0             # ESTIMATED instruction cost — filled from the linked
-                            # disassembly (instruction count x cycle weights),
-                            # kept SEPARATE from measured cycles (README §4).
+WB_CYCLES_EST=24756         # ESTIMATED instruction cost, loop region only:
+                            # 100 x 247 cyc/iter (head 46 + cont 11 + body 190)
+                            # + 56 exit pass. From llvm-objdump -d probe2.elf
+                            # (byte-identical .bin to the runner build), standard
+                            # 6502 base weights, no page-cross penalty, branch
+                            # directions as disassembled. Window overhead beyond
+                            # the loop (init 65 cyc + emit boundary machinery +
+                            # 11 OSWRCH calls: linked jsr+jmp=9 each, MOS ROM
+                            # internals @ $FFEE outside the linked image) is
+                            # accounted in notes.md — NOT in this estimate.
+                            # KEPT SEPARATE from measured cycles (README §4).
 WB_MARK_BEGIN=PROBE-BEGIN
 WB_MARK_DONE=PROBE-DONE

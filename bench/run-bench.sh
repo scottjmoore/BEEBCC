@@ -69,14 +69,19 @@ run_bjj() {   # run_bjj OUTDIR BUDGET EXTRA_FLAGS
         ( cd "$BJJ" && timeout "$TMO" setarch "$ARCH" -R ./beebjit $BJJFAST \
             -no-log-stdout $extra -headless -terminal -autoboot -disc0 "$DISC" -cycles "$bud" \
           ) > "$outd/stdout.txt" 2> "$outd/stderr.txt" < /dev/null
+        rc=$?
         BEEB_SETARCH_MODE="-R (ASLR bypass)"
     else
         ( cd "$BJJ" && timeout "$TMO" ./beebjit $BJJFAST \
             -no-log-stdout $extra -headless -terminal -autoboot -disc0 "$DISC" -cycles "$bud" \
           ) > "$outd/stdout.txt" 2> "$outd/stderr.txt" < /dev/null
+        rc=$?
         BEEB_SETARCH_MODE="fallback (setarch missing — recorded, not substituted silently)"
     fi
-    BEEB_BJJ_RC=$?
+    # M6-1b FIX: capture $? INSIDE each branch — after if/fi the assignment
+    # BEEB_SETARCH_MODE=... resets $? to 0, masking the subshell rc (MEASURED:
+    # gate segfault rc=139 read as rc=0 -> misclassified FAIL, gate retried).
+    BEEB_BJJ_RC=$rc
     T1=$(date +%s%N)
     BEEB_WALL_MS=$(( (T1 - T0) / 1000000 ))
 }
@@ -145,7 +150,20 @@ run_workload() {   # run_workload WDIR
     DISC="$evd/b/$wname.ssd"
     note "   build OK: bin=$(stat -c %s "$evd/b/$wname.bin")B ssd_sha256=$(sha256sum "$DISC" | cut -d' ' -f1 | cut -c1-16)"
     if [ -f "$pass_note" ]; then
-        note "   memory-report: $(python3 -c "import json,sys; d=json.load(open('$pass_note')); print({k:d[k] for k in d if 'stack' in k.lower() or 'heap' in k.lower() or 'fit' in k.lower()})" 2>/dev/null || echo "keys not parsed (raw JSON in evidence)")"
+        # M6-1b FIX: memory-report keys are NESTED (sizes/checks) — top-level
+        # 'stack'/'heap'/'fit' filter printed {} (MEASURED). Extract properly.
+        note "   memory-report: $(python3 -c "
+import json
+d = json.load(open('$pass_note'))
+s = d.get('sizes', {})
+st = s.get('reserved_stack', {})
+h = s.get('heap', {})
+hb = h.get('bytes') if isinstance(h, dict) else h
+print('status=' + str(d.get('checks', {}).get('status'))
+      + ' footprint=' + str(s.get('runtime_footprint_bytes')) + 'B'
+      + ' stack_reserved=' + str(st.get('bytes')) + 'B'
+      + ' heap=' + str(hb) + 'B')
+" 2>/dev/null || echo "keys not parsed (raw JSON in evidence)")"
     fi
 
     # ---- measurement rounds (D5 noise floor) --------------------------------
@@ -154,10 +172,16 @@ run_workload() {   # run_workload WDIR
     wb_lo=999999999; wb_hi=0; wd_lo=999999999; wd_hi=0; win_lo=999999999; win_hi=0
     cks_ok=0; gated=0; gate_unav=0
     while [ "$r" -le "$REPEATS" ]; do
+        # wall measured in the PARENT shell: bisect_marker runs in a command
+        # substitution (subshell), so run_bjj's BEEB_WALL_MS never propagates
+        # here (M6-1b MEASURED: set -u aborted the round loop on it).
+        TR0=$(date +%s%N)
         cb=$(bisect_marker "$evd" "$WB_MARK_BEGIN") || { badl "$wname: begin-marker bisection failed (round $r)"; return; }
         cd_=$(bisect_marker "$evd" "$WB_MARK_DONE")  || { badl "$wname: done-marker bisection failed (round $r)"; return; }
+        TR1=$(date +%s%N)
+        round_wall=$(( (TR1 - TR0) / 1000000 ))
         win=$((cd_ - cb))
-        note "   round $r: C(begin)=$cb C(done)=$cd_ window=$win wall_ms=$BEEB_WALL_MS"
+        note "   round $r: C(begin)=$cb C(done)=$cd_ window=$win bisect_wall_ms=$round_wall"
         [ "$cb" -lt "$wb_lo" ] && wb_lo=$cb
         [ "$cb" -gt "$wb_hi" ] && wb_hi=$cb
         [ "$cd_" -lt "$wd_lo" ] && wd_lo=$cd_
@@ -222,7 +246,9 @@ run_workload() {   # run_workload WDIR
         echo "cycles_est=$WB_CYCLES_EST (ESTIMATED instruction cost — separate from measured; README §4)"
         echo "gate=$([ "$gated" = "1" ] && echo PASS || echo "UNAVAILABLE/FAIL — see above")"
         echo "loaded_bytes=$(stat -c %s "$evd/b/$wname.bin")"
-        echo "stack_peak=$(python3 -c "import json; d=json.load(open('$pass_note')); print(next((d[k] for k in d if 'stack' in k.lower()), 'n/a'))" 2>/dev/null || echo n/a)"
+        # M6-1b FIX: honest label — memory-report carries the RESERVED stack
+        # (static reservation), not a measured runtime stack peak.
+        echo "stack_reserved=$(python3 -c "import json; d=json.load(open('$pass_note')); print(d.get('sizes',{}).get('reserved_stack',{}).get('bytes','n/a'))" 2>/dev/null || echo n/a) (reserved, static — no measured runtime peak surface in-repo)"
     } >> "$evd/report.txt"
 
     # ---- B-Em secondary adapter (README §3.3; optional for M6-1) ------------
@@ -236,6 +262,7 @@ run_workload() {   # run_workload WDIR
         unav "$wname: B-Em DFS ROM missing — not performed (not passes)"
     else
         rm -f "$BEMHOME/.config/b-em/cmos"*.bin 2>/dev/null || true
+        mkdir -p "$evd/runs/bem" 2>/dev/null || true   # M6-1b FIX: redirect target dir (MEASURED: missing dir aborted the B-Em attempt before exec)
         bemcmds="$evd/b/bem-cmds.txt"
         printf '*FX2,1\r\n*FX3,5\r\n*RUN %s\r\n' "$WB_NAME" > "$bemcmds"
         T0=$(date +%s%N)
