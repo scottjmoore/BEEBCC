@@ -24,7 +24,7 @@ acceptance-map + progress record; NO freeze ADR (M4 is not an ABI gate).
 | 8 | Clean-install verification (§8:198 acceptance verbatim): disposable-prefix install → both examples build+run offline after bootstrap | M4-3 WP2: run-m4-3-clean.sh PASS rc 0 (both examples build AND run offline via disposable-prefix tree; neg-oversize fails clearly; M8 two-clean-build binary-diff boundary recorded, not pre-empted) | CLOSED |
 | 9 | Suite v3 integration (D6): M4 legs + scope tags + --milestone vocabulary (backlog (e) absorbed); artifacts/m3 frozen into no-overwrite; M4 close = m4 scope + M3 --all regression into artifacts/m4/ | M4-3: SUITE_VERSION=3, 21 legs, m4-N vocab (m4-4 rejected rc 2), env expansion suite-side (runners UNMODIFIED), m3 FROZEN (39276/39276 both runs), legs.conf sha 03fe5e5d→2684eee3 noted (post-evidence edit); close runs artifacts/m4/{140404 exit 3, 143841 exit 3} + attempt-1 132720 exit 1 PRESERVED | CLOSED |
 | 10 | Make interface (D7): doctor + bootstrap (M4-1), smoke/test/install (M4-3); bench=M6, release-check=M8 deferrals recorded | M4-1 doctor+bootstrap (director rerun rc=0); M4-3 smoke PASS rc 0 / test delegates / install wraps (doctor/bootstrap byte-identical targets) | CLOSED |
-| 11 | QA#10 M4 close audit (§11.6, symmetric to QA#5-#9) | brief finalized from M4-3 Part 4 handoff; dispatching | IN PROGRESS |
+| 11 | QA#10 M4 close audit (§11.6, symmetric to QA#5-#9) | qa10-report.txt (15,301 B): CLOSE-WITH-RECORDED-PARTIALS — 6/6 checks PASS, 4/4 replays byte-identical vs isolated 98a806f worktree, no [P1]/[P2], 2 [P3] nits dispositioned no-action | CLOSED |
 
 ## Close criteria
 

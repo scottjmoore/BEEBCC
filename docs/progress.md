@@ -3065,3 +3065,42 @@ clone (§12 determinism)**.
   (preserved-tmp beebcc-check/). Run-4's MOS 1.20 vector decode
   (&DC1C shared BRK/IRQ entry) is new measured evidence for the
   findings doc.
+
+---
+
+## 2026-12-17 — M4 CLOSED (QA#10: CLOSE-WITH-RECORDED-PARTIALS)
+
+- QA#10 report: /tmp/opencode/beebcc-check/qa10-report.txt (15,301 B,
+  durable). Recommendation: CLOSE-WITH-RECORDED-PARTIALS — all 6
+  checks PASS; close state matches the contract EXACTLY (21 legs
+  19/0/2, exit 3 ×2, integrity CLEAN, attempt-1 preserved, B6
+  unmasked); 4/4 replays byte-identical vs the ISOLATED 98a806f
+  worktree (build/qa10-wt, removed after — the moving live tree
+  contributed NO verdict; concurrent speedup edits audited out);
+  no [P1]/[P2] findings.
+- [P3] nits dispositioned (director): (a) director rerun logs are
+  0-byte redirects — citation weakness only (substantive evidence in
+  sibling dev dirs, verified present); (b) M4-3 "no docs/ writes" vs
+  diff-range artifact (75c92ea director record inside 38522c7..77d6c5d;
+  progress.md director-owned; the agent commit itself touches no
+  docs). No action — recorded.
+- [P-obs] recorded: 0-byte console logs = the accepted M3-close
+  pattern (authoritative evidence = verdicts/ + replay/ + snapshot
+  summaries); per-leg detail summaries ephemeral by D6 design.
+- EXIT STATE: close runs artifacts/m4/{m3-suite-20261217-140404 (a),
+  m3-suite-20261217-143841 (b)} — both exit 3 (PARTIAL — recorded,
+  not passes); attempt-1 132720 exit 1 PRESERVED. PARTIAL inventory:
+  B6 B-Em sprite stream (Q1 routed — researcher track live),
+  m2-exitbrk P5-(a) (M3 carry-in; backlog (b) decision pending
+  researcher r5), m2-files discrepancy (documented stable state,
+  ADR 0003 pattern).
+- No freeze ADR (M4 is not an ABI gate; ABI stays frozen per ADR 0004;
+  any ABI-affecting discovery routes to deferral + ADR process).
+- M4 delivered (Model B preview): beebcc CLI (D2), memory reports
+  schema v1 (D3), examples fileutil/sprite-demo/neg-oversize (D4/D5),
+  offline installer + clean-install verification (D1), Makefile
+  doctor/bootstrap/smoke/test/install (D7), suite v3 21 legs (D6),
+  QA-audited close evidence.
+- In flight: suite-speedup (f)/(g) (owner directive — wall-time
+  reduction for M5+); researcher r5 (backlog (b) decision). Next
+  milestone: M5 (master128) — planning after these land.
