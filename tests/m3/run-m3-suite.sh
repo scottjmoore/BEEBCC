@@ -314,9 +314,13 @@ run_leg()
         lg_wall=$((t1 - t0))
 
         # ---- verdict extraction ----
+        # lg_sumfile MUST be absolute: the ls runs inside (cd "$SNAP") but the
+        # grep/cp below run with the suite's cwd (repo root). (M3-1 dev-run
+        # attempt-1 bug: relative path -> verdict grep missed -> MISSING.)
         lg_sumfile=""
         if [ "$lg_sum" != "-" ]; then
-            lg_sumfile=$(cd "$SNAP" && ls -1t $lg_sum 2>/dev/null | head -1)
+            rel=$(cd "$SNAP" && ls -1t $lg_sum 2>/dev/null | head -1)
+            [ -n "$rel" ] && lg_sumfile="$SNAP/$rel"
         fi
         lg_vline=""
         lg_class=MISSING
