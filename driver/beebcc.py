@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+"""BeebCC driver — the M4-1 build interface (docs/m4-plan.md D2 RESOLVED;
+PLAN.md §3:54-65, §2:39, §6:139-165).
+
+A small Python 3 driver (§3:54): compile, link, disk packaging and memory
+reporting stay separate steps so each can be diagnosed in isolation.
+
+D2 MUST surface:
+  - Canonical spellings (§3:59-63): -mtarget=model-b (the ONLY supported
+    target at M4; master128 -> M5, tube-6502 -> M7), -mmode=0..7 (§6
+    ceiling table; default 7 = the manifest's first configuration),
+    -O0/-O2/-Os (and any other -O*) passthrough with NO implicit default
+    optimisation (no -O flag -> nothing passed; the default choice is the
+    M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.bin.
+  - CPU derived from the target (§2:39); incompatible CPU overrides are
+    REJECTED with an explanation — no CPU escape hatch at M4.
+  - Artifact rules (§3:65): disk builds place ELF + listing + raw image +
+    disk metadata + memory report alongside the .ssd; .bin builds place
+    ELF + listing + raw image + memory report (no disk metadata —
+    disk-build-only).
+  - Failure clarity (§3:65): unsupported options explained + nonzero exit;
+    NEVER leave stale output looking like a successful build — everything
+    is built in a staging directory, promoted only on success, and all
+    staging + partials are cleaned up on failure. Previous outputs for the
+    same -o target are removed BEFORE building, so a failed build can
+    never leave a previous success looking current.
+  - Command echo on by default (§3:54): every external command is printed
+    before execution (satisfies §3:65 "verbose commands" with no extra flag).
+  - Platform wrapping: the pinned clang wrapper (mos-bbc-clang, which
+    applies targets/platform/bbc/clang.cfg through the installed platform
+    config — never bypassed, never modified) + the target manifest
+    (load base, zero page, stack, capacity) governs the link.
+
+PASSTHROUGH (D2 tested-cheap set): -S, -c (the driver adds -fno-lto
+automatically — platform configs default to -flto, so bare -S/-c would
+emit IR; toolchain/pins.md), -I, -D, -Werror, dependency files
+(-M*, -MF, -MT, -MP), multiple input TUs (separate compilation =
+multi-TU link), other -W* / -Wl,* flags forwarded to clang.
+-STRETCH landed: the listing artifact is the link map (-Wl,-Map), wired
+by the driver; a user-supplied map flag is rejected with an explanation
+(the driver reserves the flag so the artifact set stays deterministic).
+DEFERRED (recorded, M8 candidates): curated warnings polish, response
+files, other targets.
+
+Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
+        beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
+"""
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+
+# Report-tool exit contract (tools/memory-report.py): 0 = FITS,
+# 1 = OVERFLOW (diagnostics in the report), 2 = tool/usage error.
+REPORT_RC_OVERFLOW = 1
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# -mmode validation is 0..7 (§6 ceiling table lives in tools/memory-report.py,
+# the single consumer of the ceilings — one table, one owner).
+DEFAULT_MODE = 7          # manifest display.mode = 7 (first configuration)
+TARGET = "model-b"        # the only supported target at M4
+UNSUPPORTED_TARGET_MILESTONE = {
+    "master128": "M5 (Master 128: shadow screen + sideways data, PLAN §8)",
+    "tube-6502": "M7 (native Tube client, PLAN §8)",
+}
+
+# lld overflow report (tests/m1/run-neg.sh precedent):
+#   ld.lld: error: section '.x' will not fit in region 'r': overflowed by N bytes
+LDD_OVERFLOW_RE = re.compile(
+    r"ld\.lld: error: section '([^']+)' will not fit in region '([^']+)': "
+    r"overflowed by (\d+) bytes")
+
+
+def die(msg, rc=2):
+    print(f"beebcc: error: {msg}", file=sys.stderr)
+    sys.exit(rc)
+
+
+def echo(argv):
+    """Command echo on by default (§3:54/§3:65 verbose commands)."""
+    print("+ " + shlex.join([str(a) for a in argv]))
+    sys.stdout.flush()
+
+
+def run(argv, capture):
+    """Echo then run; capture=True returns (rc, stdout, stderr) with the
+    child's stderr replayed to ours (diagnosable), else inherited stdio."""
+    argv = [str(a) for a in argv]
+    echo(argv)
+    if capture:
+        p = subprocess.run(argv, capture_output=True, text=True)
+        if p.stderr:
+            sys.stderr.write(p.stderr)
+            sys.stderr.flush()
+        return p.returncode, p.stdout, p.stderr
+    p = subprocess.run(argv)
+    return p.returncode, "", ""
+
+
+def parse_args(argv):
+    opts = []               # user flags forwarded to clang (incl. -O*)
+    inputs = []
+    target = None
+    mode = None
+    out = None
+    compile_only = False    # -S / -c present
+    i = 0
+    n = len(argv)
+    while i < n:
+        a = argv[i]
+        if a == "--help":
+            print(__doc__.strip().split("\n")[0])
+            print("usage: beebcc -mtarget=model-b [-mmode=N] [-O...] inputs... -o FILE.ssd|FILE.bin")
+            print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2).")
+            sys.exit(0)
+        elif a.startswith("-mtarget="):
+            if target is not None:
+                die("duplicate -mtarget= (one canonical spelling per option, §2:39)")
+            target = a.split("=", 1)[1]
+        elif a.startswith("-mmode="):
+            if mode is not None:
+                die("duplicate -mmode= (one canonical spelling per option, §2:39)")
+            v = a.split("=", 1)[1]
+            if not re.fullmatch(r"[0-7]", v):
+                die(f"-mmode={v!r} invalid: MODE must be 0..7 (PLAN §6 ceiling "
+                    f"table); got {v!r}")
+            mode = int(v)
+        elif a == "-o":
+            i += 1
+            if i >= n:
+                die("-o requires a value")
+            if out is not None:
+                die("duplicate -o (one canonical spelling per option, §2:39)")
+            out = argv[i]
+        elif a.startswith("-mcpu") or a.startswith("-march") \
+                or a.startswith("-target") or a.startswith("--target"):
+            die(f"{a}: CPU selection is derived from the target (model-b -> "
+                f"nmos-6502 per the target manifest); incompatible overrides "
+                f"are rejected (§2:39) — no CPU escape hatch at M4")
+        elif a in ("-S", "-c"):
+            compile_only = True
+            opts.append(a)
+        elif a in ("-I", "-D", "-U", "-include", "-imacros", "-iquote",
+                   "-isystem", "-idirafter", "-isysroot", "--sysroot"):
+            # Flags taking a SEPARATE value: the value is part of the
+            # flag, never an input file (clang accepts both spellings;
+            # the space form is common user habit).
+            i += 1
+            if i >= n:
+                die(f"{a} requires a value")
+            opts.append(a)
+            opts.append(argv[i])
+        elif a.startswith("-Wl,") and re.search(r"(?:^|,)-{1,2}map(?:=|$)",
+                                                a, re.IGNORECASE):
+            die(f"{a}: the driver reserves the linker map flag for the "
+                f"listing artifact (§3:65 artifact rules); remove it from "
+                f"your flags")
+        elif a.startswith("-"):
+            opts.append(a)      # clang-owned: -O*, -I, -D, -W, -M, -Wl,...
+        else:
+            inputs.append(a)
+        i += 1
+
+    if target is None:
+        target = TARGET        # documented default (manifest first configuration)
+    if target != TARGET:
+        where = UNSUPPORTED_TARGET_MILESTONE.get(target)
+        why = f" is planned for {where}" if where else " is not a supported target"
+        die(f"-mtarget={target}{why}; the only supported target at M4 is "
+            f"'model-b' (§3:59-63; master128 -> M5, tube-6502 -> M7)")
+    if mode is None:
+        mode = DEFAULT_MODE
+
+    if not inputs:
+        die("no input files")
+    if out is None:
+        die("-o FILE is required (beebcc never guesses an output name)")
+    ext = os.path.splitext(out)[1].lower()
+    if not compile_only and ext not in (".ssd", ".bin"):
+        die(f"output extension {ext!r} is not supported: beebcc links to a "
+            f"DFS disc image (.ssd, via tools/mkssd.py) or a raw image "
+            f".bin (PLAN §3:60); anything else would be a guess (§3:65). "
+            f"Compile-only (-S/-c) accepts any explicit -o")
+    if compile_only and "-fno-lto" not in opts:
+        # Platform configs enable -flto by default (toolchain/pins.md):
+        # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
+        # assembly/object inspection.
+        opts.append("-fno-lto")
+    return opts, inputs, target, mode, out, compile_only, ext
+
+
+def remove_previous(paths):
+    """Stale-output discipline (§3:65): remove everything a build of this
+    -o target could have left behind BEFORE building, so a failure can
+    never leave stale output looking like a success."""
+    removed = []
+    for p in paths:
+        if os.path.isdir(p):
+            shutil.rmtree(p)
+            removed.append(p)
+        elif os.path.exists(p):
+            os.remove(p)
+            removed.append(p)
+    if removed:
+        print("beebcc: removed previous outputs for this -o target "
+              "(stale-output discipline, §3:65):")
+        for p in removed:
+            print(f"  - {os.path.relpath(p, ROOT)}")
+
+
+def dfs_name(stem):
+    """DFS catalogue name from the output stem: uppercase, 7 chars max
+    (mkssd.py convention, tests/m1/run-m1.sh precedent). Truncation is
+    recorded in the disk metadata; non-ASCII cannot be encoded -> error."""
+    name = stem.upper()[:7]
+    try:
+        name.encode("ascii")
+    except UnicodeEncodeError:
+        die(f"output stem {stem!r} cannot form a DFS file name (ASCII only)")
+    if name != stem.upper():
+        print(f"beebcc: note: DFS name truncated to {name!r} "
+              f"(7-char catalogue limit)")
+    return name
+
+
+def write_disk_meta(path, title, cycle, opt, boot, entries):
+    """Disk metadata artifact (§3:65): what the DFS now contains.
+    Deterministic (no volatile fields)."""
+    meta = {
+        "title": title,
+        "cycle": cycle,
+        "boot_option": opt,
+        "boot_chain": boot,
+        "files": entries,
+    }
+    with open(path, "w", encoding="ascii") as fh:
+        json.dump(meta, fh, indent=2)
+        fh.write("\n")
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv:
+        print(__doc__.strip())
+        sys.exit(2)
+    opts, inputs, target, mode, out, compile_only, ext = parse_args(argv)
+
+    tc = os.environ.get("BEEBCC_TOOLCHAIN",
+                        os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
+    cc = os.path.join(tc, "bin", "mos-bbc-clang")
+    manifest_rel = os.path.join("targets", "model-b", "manifest.txt")
+    manifest = os.path.join(ROOT, manifest_rel)
+    lib_include = os.path.join(ROOT, "lib", "include")
+    report_tool = os.path.join(ROOT, "tools", "memory-report.py")
+    mkssd = os.path.join(ROOT, "tools", "mkssd.py")
+
+    if not os.path.isfile(cc):
+        die(f"pinned clang not found at {os.path.relpath(cc, ROOT)} — run "
+            f"'make bootstrap' (or sh toolchain/bootstrap.sh) first; set "
+            f"BEEBCC_TOOLCHAIN to override the toolchain prefix")
+    if not os.path.isfile(manifest):
+        die(f"target manifest missing: {manifest_rel}")
+
+    # Manifest-governed geometry (§2:28): the link base comes from the
+    # target manifest, never hardcoded here.
+    load_base = None
+    with open(manifest, "r", encoding="utf-8") as fh:
+        for line in fh:
+            mo = re.match(r"^load\.base\s*=\s*(0x[0-9a-fA-F]+)", line)
+            if mo:
+                load_base = int(mo.group(1), 16)
+                break
+    if load_base is None:
+        die(f"{manifest_rel}: no load.base key — the manifest governs the "
+            f"link geometry (§2:28)")
+
+    outdir = os.path.abspath(os.path.dirname(out)) or "."
+    os.makedirs(outdir, exist_ok=True)
+    stem = os.path.splitext(os.path.basename(out))[0]
+    stage = os.path.join(outdir, f".beebcc-{stem}.stage")
+
+    def rel(p):
+        """Display path: repo-relative inside the repo, absolute outside."""
+        p = os.path.abspath(p)
+        r = os.path.relpath(p, ROOT)
+        return r if not r.startswith("..") else p
+
+    # ---- compile-only passthrough (-S / -c): no link, no packaging --------
+    if compile_only:
+        # Stale-output discipline (§3:65): a failed compile must never
+        # leave a previous output looking current.
+        remove_previous([out])
+        rc, _, _ = run([cc] + opts + ["-I", lib_include] + inputs +
+                       ["-o", out], capture=False)
+        if rc == 0:
+            print(f"beebcc: compile-only OK — {rel(out)}")
+        sys.exit(rc)
+
+    # ---- link + package (staging -> promote on success) --------------------
+    stage_img = os.path.join(stage, f"{stem}.img")
+    stage_elf = stage_img + ".elf"
+    stage_map = os.path.join(stage, f"{stem}.map")
+    stage_report = os.path.join(stage, "memory-report.json")
+    stage_meta = os.path.join(stage, f"{stem}.meta.json")
+    stage_ssd = os.path.join(stage, f"{stem}.ssd")
+    stage_lld = os.path.join(stage, "lld-error.txt")
+
+    elf_final = os.path.join(outdir, f"{stem}.elf")
+    map_final = os.path.join(outdir, f"{stem}.map")
+    finals = {
+        ".ssd": [os.path.join(outdir, f"{stem}.ssd"),
+                 os.path.join(outdir, f"{stem}.img"),
+                 elf_final, map_final,
+                 os.path.join(outdir, f"{stem}.meta.json")],
+        ".bin": [os.path.join(outdir, f"{stem}.bin"),
+                 elf_final, map_final],
+    }[ext]
+    remove_previous(finals + [os.path.join(outdir, "memory-report.json"),
+                              stage])
+    os.makedirs(stage, exist_ok=True)
+
+    def cleanup_stage():
+        if os.path.isdir(stage):
+            shutil.rmtree(stage)
+
+    def promote_report():
+        """The memory report is promoted on BOTH success and overflow —
+        status OVERFLOW inside it is the diagnostic, never 'a success'."""
+        shutil.copyfile(stage_report,
+                        os.path.join(outdir, "memory-report.json"))
+
+    # 1. Compile + link (platform wrapper applies clang.cfg; manifest
+    #    governs geometry via the platform link.ld).
+    cc_cmd = ([cc] + opts + ["-I", lib_include] + inputs +
+              ["-o", stage_img, "-Wl,-Map=" + stage_map])
+    rc, _, err = run(cc_cmd, capture=True)
+    if rc != 0:
+        m = LDD_OVERFLOW_RE.search(err or "")
+        if m:
+            # Productized M1 precedent: lld rejected the overflow (§6:153
+            # failing interval + excess + contributors via the report tool).
+            with open(stage_lld, "w", encoding="utf-8") as fh:
+                fh.write(err)
+            run([sys.executable, report_tool,
+                 "--toolchain", tc,
+                 "--manifest", manifest_rel,
+                 "--mode", str(mode),
+                 "--lld-error", stage_lld,
+                 "--out", stage_report], capture=False)
+            if os.path.isfile(stage_report):
+                promote_report()
+            print("beebcc: link REJECTED — payload does not fit (PLAN §6:153 "
+                  "diagnostics in memory-report.json; no artifacts promoted)")
+            cleanup_stage()
+            sys.exit(1)
+        # Non-overflow failure: clang's own message stands; no artifacts.
+        cleanup_stage()
+        sys.exit(rc)
+
+    # 2. Disk packaging (.ssd only; raw .bin is the link output itself) —
+    #    BEFORE the report, so the report can measure the real disc size.
+    disc_entries = None
+    if ext == ".ssd":
+        name = dfs_name(stem)
+        boot = f"*BASIC\rMODE {mode}\r*RUN {name}"
+        title = "BEEBCC"
+        brc, _, berr = run([sys.executable, mkssd, "build",
+                            "-o", stage_ssd, "-t", title,
+                            "--boot", boot,
+                            f"{name}:0x{load_base:x}:0x{load_base:x}:"
+                            f"{stage_img}"],
+                           capture=True)
+        if brc != 0:
+            cleanup_stage()
+            die("DFS packaging failed (tools/mkssd.py — see the echoed "
+                "command's output above)", rc=1)
+        rrc2, _, _ = run([sys.executable, mkssd, "read", stage_ssd],
+                         capture=False)
+        if rrc2 != 0:
+            cleanup_stage()
+            die("DFS read-back verification failed (mkssd.py read)", rc=1)
+        # Disk metadata (§3:65): what the DFS now contains — the inputs
+        # fed the builder + measured sizes (deterministic, no volatile
+        # fields); the read-back above verified the built disc itself.
+        disc_entries = [{
+            "name": name,
+            "load": f"0x{load_base:x}",
+            "exec": f"0x{load_base:x}",
+            "length_bytes": os.path.getsize(stage_img),
+            "start_sector": 2,
+            "sectors": (os.path.getsize(stage_img) + 255) // 256,
+        }]
+        write_disk_meta(stage_meta, title, 1, 3, boot, disc_entries)
+
+    # 3. Memory report (schema v1, D3) — sections, footprint, zero page,
+    #    stack, non-overlap + MODE-ceiling check. Exit 1 => OVERFLOW;
+    #    exit >= 2 => tool error (NOT overflow — never mask it as one).
+    inputs_json = json.dumps([os.path.relpath(os.path.abspath(p), ROOT)
+                              for p in inputs])
+    out_abs = os.path.join(outdir, os.path.basename(out))
+    output_name = rel(out_abs)
+    rep_cmd = [sys.executable, report_tool,
+               "--toolchain", tc,
+               "--manifest", manifest_rel,
+               "--mode", str(mode),
+               "--flags-json", json.dumps(opts),
+               "--inputs-json", inputs_json,
+               "--output-name", output_name,
+               "--elf", stage_elf,
+               "--img", stage_img,
+               "--out", stage_report]
+    if ext == ".ssd":
+        rep_cmd += ["--ssd", stage_ssd]
+    rrc, _, _ = run(rep_cmd, capture=False)
+    if rrc == REPORT_RC_OVERFLOW:
+        # Link succeeded but the MODE ceiling is exceeded (driver-side
+        # check; report exit 1): §6:153 diagnostics are in the report;
+        # promote ONLY the report, clean everything else.
+        promote_report()
+        cleanup_stage()
+        print("beebcc: build REJECTED — MODE ceiling exceeded (PLAN §6:153 "
+              "diagnostics in memory-report.json; no artifacts promoted)")
+        sys.exit(1)
+    if rrc != 0:
+        cleanup_stage()
+        die(f"memory-report generator failed (exit {rrc} — tool error, not "
+            f"an overflow verdict)", rc=1)
+
+    # 4. Promote on success: every artifact of the §3:65 set, then clean.
+    promote_report()
+    if ext == ".ssd":
+        shutil.move(stage_ssd, finals[0])
+        shutil.move(stage_img, finals[1])
+        shutil.move(stage_elf, finals[2])
+        shutil.move(stage_map, finals[3])
+        shutil.move(stage_meta, finals[4])
+    else:
+        shutil.move(stage_img, finals[0])
+        shutil.move(stage_elf, finals[1])
+        shutil.move(stage_map, finals[2])
+    cleanup_stage()
+    print("beebcc: build OK — artifacts:")
+    for p in finals + [os.path.join(outdir, "memory-report.json")]:
+        print(f"  - {rel(p)}")
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

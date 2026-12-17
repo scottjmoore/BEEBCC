@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+"""BeebCC memory-report generator — D3 schema v1 (docs/m4-plan.md D3
+RESOLVED; PLAN.md §6:139-165, §4:89 lineage, §3:65 artifact rules).
+
+Dual output: human summary on stdout + memory-report.json (machine-
+readable, beside the artifact). Determinism: same input + toolchain ->
+byte-stable report (NO volatile timestamps anywhere — golden-testable).
+Declared budgets only: the report never fabricates a measurement (measured
+high-water and cycles stay runner/M6 territory).
+
+Schema v1 (versioned for additive M6 extension):
+  provenance  source revision + dirty state, toolchain clang/llvm-mos
+              revisions (toolchain/pins.md), target manifest path + sha256,
+              mode, flags, inputs, output
+  capacity    mode exclusive ceiling (PLAN §6 table), capacity_bytes,
+              load base — manifest-governed (§6:141 &1900 convention)
+  sizes       file_size_bytes per output SEPARATE from runtime_footprint
+              (§6:153); per-section table (name/start/end/size/
+              address-space/class); zero-page ownership (§6:157-163);
+              reserved software stack; heap (declared per manifest);
+              counting rule: each byte once per address space incl.
+              alignment and simultaneous copies
+  checks      link-time non-overlap assertions per reservation (§6:153);
+              mode-ceiling check; status FITS | OVERFLOW
+  overflow    OVERFLOW-only: failing_interval start/end, excess_bytes,
+              contributors[] top-N (the §6:153 verbatim requirements)
+
+Exit: 0 = FITS, 1 = OVERFLOW (diagnostics printed), 2 = usage problem.
+Prose addresses use Acorn hex (§2:39); JSON machine values are 0x-strings.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# PLAN.md §6 ceiling table (exclusive ceiling per MODE).
+MODE_CEILINGS = {
+    0: 0x3000, 1: 0x3000, 2: 0x3000,
+    3: 0x4000,
+    4: 0x5800, 5: 0x5800,
+    6: 0x6000,
+    7: 0x7C00,
+}
+
+# lld overflow (tests/m1/run-neg.sh precedent), one or more occurrences.
+LDD_OVERFLOW_RE = re.compile(
+    r"ld\.lld: error: section '([^']+)' will not fit in region '([^']+)': "
+    r"overflowed by (\d+) bytes")
+
+TOP_CONTRIBUTORS = 5   # "largest contributors", §6:153
+
+SECTION_CLASS = {
+    ".text": "code",
+    ".rodata": "rodata",
+    ".data": "data",
+    ".bss": "bss",
+    ".noinit": "stack",
+    ".zp.data": "zero-page",
+    ".zp.bss": "zero-page",
+}
+SKIP_SECTIONS = {".comment", ".llvm_sympart", ".symtab", ".strtab",
+                 ".shstrtab", ".debug_info", ".debug_abbrev",
+                 ".debug_line", ".debug_str"}
+
+
+def acorn(v):
+    """Acorn hex notation for prose (§2:39)."""
+    return f"&{v:04X}"
+
+
+def die(msg):
+    """Tool/usage error: exit 2 — NEVER 1, which is the OVERFLOW verdict
+    (the driver distinguishes them; an analysis error must not masquerade
+    as an overflow)."""
+    print(f"memory-report: error: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def sha256_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def parse_manifest(path):
+    m = {}
+    with open(path, "r", encoding="utf-8") as fh:
+        for line in fh:
+            mo = re.match(r"^([A-Za-z0-9_.]+)\s*=\s*([^ #]+)", line)
+            if mo:
+                m[mo.group(1)] = mo.group(2)
+    return m
+
+
+def run_quiet(argv):
+    p = subprocess.run([str(a) for a in argv], capture_output=True,
+                       text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def readelf_sections(elf, tc):
+    """Section table from readelf -S: name, type, addr, size, flags."""
+    rc, out, err = run_quiet([os.path.join(tc, "bin", "llvm-readelf"),
+                              "-S", elf])
+    if rc != 0:
+        die(f"readelf failed: {err.strip()}")
+    secs = []
+    for line in out.splitlines():
+        mo = re.match(
+            r"^\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+"
+            r"([0-9a-f]+)\s+[0-9a-f]+\s+(\S*)", line)
+        if not mo:
+            continue
+        name, typ, addr, size, flags = mo.groups()
+        if name in SKIP_SECTIONS or name.startswith(".debug"):
+            continue
+        secs.append({
+            "name": name,
+            "type": typ,
+            "start": int(addr, 16),
+            "size": int(size, 16),
+            "flags": flags.strip(),
+            "class": SECTION_CLASS.get(name, "other"),
+        })
+    return secs
+
+
+def elf_symbols(elf, tc, names):
+    rc, out, _ = run_quiet([os.path.join(tc, "bin", "llvm-nm"), elf])
+    syms = {}
+    if rc != 0:
+        return syms
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[2] in names:
+            try:
+                syms[parts[2]] = int(parts[0], 16)
+            except ValueError:
+                pass
+    return syms
+
+
+def git_provenance():
+    rc, head, _ = run_quiet(["git", "-C", ROOT, "rev-parse", "HEAD"])
+    revision = head.strip() if rc == 0 else None
+    rc2, por, _ = run_quiet(["git", "-C", ROOT, "status", "--porcelain"])
+    dirty = (rc2 == 0 and por.strip() != "")
+    return revision, dirty
+
+
+def toolchain_provenance(tc):
+    rc, ver, _ = run_quiet([os.path.join(tc, "bin", "clang"), "--version"])
+    ver = ver.splitlines()[0].strip() if rc == 0 and ver else None
+    rev = None
+    if ver:
+        mo = re.search(r"\b([0-9a-f]{40})\b", ver)
+        if mo:
+            rev = mo.group(1)
+    sdk = None
+    pin = os.path.join(tc, ".beebeecc-pin")
+    if os.path.isfile(pin):
+        with open(pin, "r", encoding="utf-8") as fh:
+            sdk = fh.readline().strip() or None
+    return {"clang": ver, "llvm_mos_revision": rev, "sdk": sdk}
+
+
+def build_report(args):
+    man = parse_manifest(os.path.join(ROOT, args.manifest))
+    for key in ("load.base", "capacity", "zero_page"):
+        if key not in man:
+            die(f"manifest {args.manifest}: missing key {key}")
+    load_base = int(man["load.base"], 0)
+    ceiling = MODE_CEILINGS[args.mode]
+    capacity = ceiling - load_base
+
+    revision, dirty = git_provenance()
+    tc = args.toolchain
+    prefix_rel = os.path.relpath(tc, ROOT)
+
+    report = {
+        "schema": 1,
+        "generator": {"tool": "tools/memory-report.py",
+                      "milestone": "M4-1"},
+        "provenance": {
+            "source_revision": revision,
+            "source_dirty": dirty,
+            "toolchain": dict(toolchain_provenance(tc), prefix=prefix_rel),
+            "target_manifest": {"path": args.manifest,
+                                "sha256": sha256_file(
+                                    os.path.join(ROOT, args.manifest))},
+            "mode": args.mode,
+            "flags": json.loads(args.flags_json) if args.flags_json else [],
+            "inputs": json.loads(args.inputs_json) if args.inputs_json else [],
+            "output": args.output_name,
+        },
+        "capacity": {
+            "mode_ceiling": f"0x{ceiling:x}",
+            "capacity_bytes": capacity,
+            "load_base": f"0x{load_base:x}",
+            "governed_by": ["PLAN.md §6 ceiling table",
+                            f"{args.manifest} (load.base)"],
+        },
+    }
+
+    # ---- overflow from the linker (no ELF produced) ------------------------
+    if args.lld_error:
+        with open(args.lld_error, "r", encoding="utf-8",
+                  errors="replace") as fh:
+            text = fh.read()
+        hits = LDD_OVERFLOW_RE.findall(text)
+        if not hits:
+            die("--lld-error given but no overflow report found in it")
+        # Region intervals: the platform link.ld MEMORY regions (ram =
+        # load base .. manifest ceiling; zp = zero-length at __rc31+1).
+        ram_lo, ram_hi = load_base, load_base + int(man["capacity"], 0)
+        zp_lo = int(man["zero_page"].split("-")[1], 0) + 1  # __rc31+1
+        intervals = {"ram": (ram_lo, ram_hi), "zp": (zp_lo, zp_lo)}
+        contributors = []
+        fail_iv = None
+        excess = 0
+        for sec, region, nb in hits:
+            nb = int(nb)
+            contributors.append({"name": sec, "region": region,
+                                 "bytes": nb})
+            lo, hi = intervals.get(region, (None, None))
+            if lo is not None:
+                fail_iv = {"start": f"0x{lo:x}", "end": f"0x{hi:x}"}
+            excess = max(excess, nb)
+        contributors.sort(key=lambda c: -c["bytes"])
+        report["sizes"] = {
+            "file_size_bytes": {"raw_image": None,
+                                "disc_image": None},
+            "runtime_footprint_bytes": None,
+            "sections": [],
+            "zero_page": None,
+            "note": "link rejected — no runtime sections measured",
+        }
+        report["checks"] = {
+            "non_overlap": ("link-time region placement rejected the "
+                            "payload (lld MEMORY regions: zp LENGTH=0, "
+                            "ram load-base..ceiling) — §6:153"),
+            "mode_ceiling": {"checked": False},
+            "status": "OVERFLOW",
+        }
+        report["overflow"] = {
+            "source": "linker rejection (lld region overflow)",
+            "failing_interval": fail_iv,
+            "excess_bytes": excess,
+            "contributors": contributors[:TOP_CONTRIBUTORS],
+        }
+        return report
+
+    # ---- ELF analysis (link succeeded) ------------------------------------
+    secs = readelf_sections(args.elf, tc)
+    rc_names = {f"__rc{i}" for i in range(32)}
+    syms = elf_symbols(args.elf, tc, rc_names | {
+        "stack_start", "__stack", "__data_start", "__data_load_start"})
+
+    # Address spaces (§6:153: count each byte once per address space).
+    zp_secs = [s for s in secs if s["class"] == "zero-page"]
+    main_secs = [s for s in secs if s["start"] >= load_base]
+    below = [s for s in secs
+             if 0x100 < s["start"] < load_base and s["class"] != "zero-page"]
+
+    def entry(s):
+        end = s["start"] + s["size"]
+        space = ("zero-page" if s["class"] == "zero-page"
+                 else "main" if s["start"] >= load_base else "other")
+        return {"name": s["name"], "start": f"0x{s['start']:x}",
+                "end": f"0x{end:x}", "size": s["size"],
+                "address_space": space, "class": s["class"]}
+
+    footprint_end = max((s["start"] + s["size"] for s in main_secs),
+                        default=load_base)
+    footprint = footprint_end - load_base
+    stack_start = syms.get("stack_start")
+    stack_top = syms.get("__stack")
+
+    img_size = os.path.getsize(args.img) if args.img and os.path.isfile(
+        args.img) else None
+    ssd_size = os.path.getsize(args.ssd) if args.ssd and os.path.isfile(
+        args.ssd) else None
+
+    rc0 = syms.get("__rc0")
+    rc31 = syms.get("__rc31")
+    zp_range = man.get("zero_page", "0x70-0x8F")
+
+    # Pair layout (§6:157-163): __rc0..__rc31 present and contiguous
+    # (imag-regs.ld defines them; link.ld ASSERTs the __rc31 endpoint).
+    rc_vals = {n: syms.get(n) for n in sorted(rc_names,
+                                              key=lambda s: int(s[4:]))}
+    pair_ok = (len(rc_vals) == 32
+               and all(v == 0x70 + i for i, v in enumerate(rc_vals.values())))
+    zp_pair = {"present": len(rc_vals),
+               "contiguous_0x70_0x8F": pair_ok if len(rc_vals) == 32 else None,
+               "detail": ("all 32 __rcN symbols present, values 0x70..0x8F"
+                          if pair_ok else
+                          "CHECK — endpoints or contiguity not as declared")}
+
+    # Simultaneous copies (§6:153: count each byte once per address
+    # space, including any simultaneous data copies): the platform
+    # links .data LMA==VMA (raw image in place, targets/platform/bbc/
+    # link.ld TRIM(ram) + M1 verification), so there is NO second copy
+    # of initialised data — measured, not assumed.
+    dls = syms.get("__data_load_start")
+    dvs = syms.get("__data_start")
+    if dls is not None and dvs is not None:
+        copies = {"data_lma_equals_vma": dls == dvs,
+                  "second_copy_present": dls != dvs,
+                  "counted": "once (LMA==VMA in place)" if dls == dvs
+                             else "REVIEW — LMA != VMA"}
+    else:
+        copies = {"data_lma_equals_vma": None, "second_copy_present": None,
+                  "counted": "not observable (no .data symbols)"}
+
+    # Alignment padding (§6:153): gaps inside the footprint interval are
+    # padding, counted once — footprint minus the sum of section sizes.
+    main_sum = sum(s["size"] for s in main_secs)
+    padding = footprint - main_sum
+
+    report["sizes"] = {
+        "file_size_bytes": {"raw_image": img_size,
+                            "disc_image": ssd_size},
+        "runtime_footprint_bytes": footprint,
+        "runtime_footprint_interval": {"start": f"0x{load_base:x}",
+                                       "end": f"0x{footprint_end:x}"},
+        "alignment_padding_bytes": padding,
+        "simultaneous_copies": copies,
+        "sections": [entry(s) for s in secs
+                     if s["class"] != "other" or s["start"] != 0],
+        "zero_page": {
+            "range": zp_range,
+            "owner": "__rc0..__rc31 portable profile (PLAN §6:163)",
+            "endpoints": {"__rc0": f"0x{rc0:x}" if rc0 is not None else None,
+                          "__rc31": f"0x{rc31:x}" if rc31 is not None else None},
+            "endpoints_ok": rc0 == 0x70 and rc31 == 0x8F,
+            "pair_layout": zp_pair,
+            "zp_section_sizes": {s["name"]: s["size"] for s in zp_secs},
+            "extra_allocations": ("none — zp MEMORY region LENGTH=0 "
+                                  "(linker-enforced)" if not below and
+                                  all(s["size"] == 0 for s in zp_secs)
+                                  else "REVIEW — see sections table"),
+        },
+        "heap": man.get("heap", "unknown"),
+        "reserved_stack": ({"start": f"0x{stack_start:x}",
+                            "end": f"0x{stack_top:x}",
+                            "bytes": stack_top - stack_start}
+                           if stack_start is not None and stack_top is not None
+                           else None),
+        "counting_rule": ("each byte counted once within each address space, "
+                          "including alignment padding and simultaneous "
+                          "copies (PLAN §6:153)"),
+    }
+
+    fits = footprint_end <= ceiling
+    report["checks"] = {
+        "non_overlap": {
+            "enforced_by": ["lld MEMORY regions (link.ld): zp LENGTH=0, "
+                            f"ram {acorn(load_base)}..{acorn(ceiling)}",
+                            "link.ld ASSERT __rc31 == &8F"],
+            "result": ("link accepted every section within its reserved "
+                       "region — §6:153 non-overlap holds"),
+        },
+        "mode_ceiling": {"footprint_end": f"0x{footprint_end:x}",
+                         "ceiling": f"0x{ceiling:x}",
+                         "ok": fits},
+        "status": "FITS" if fits else "OVERFLOW",
+    }
+    if fits:
+        report["overflow"] = None
+    else:
+        excess = footprint_end - ceiling
+        by_size = sorted((s for s in secs if s["start"] >= load_base),
+                         key=lambda s: -s["size"])
+        report["overflow"] = {
+            "source": "driver-side mode-ceiling check (link succeeded)",
+            "failing_interval": {"start": f"0x{ceiling:x}",
+                                 "end": f"0x{footprint_end:x}"},
+            "excess_bytes": excess,
+            "contributors": [{"name": s["name"], "bytes": s["size"]}
+                             for s in by_size[:TOP_CONTRIBUTORS]],
+        }
+    return report
+
+
+def human_summary(report):
+    """Human summary on stdout (§3:65 / D3 dual output). Acorn hex in
+    prose (§2:39). No timestamps (byte-stability discipline extends to
+    stdout too)."""
+    c = report["capacity"]
+    p = report["provenance"]
+    print(f"memory report (schema v1): MODE {p['mode']}  target manifest "
+          f"{p['target_manifest']['path']}")
+    print(f"  load base {acorn(int(c['load_base'], 0))}  "
+          f"ceiling {acorn(int(c['mode_ceiling'], 0))}  "
+          f"capacity {c['capacity_bytes']:,} B")
+    if report["checks"]["status"] == "FITS":
+        s = report["sizes"]
+        fi = s.get("runtime_footprint_interval")
+        raw = s["file_size_bytes"].get("raw_image")
+        disc = s["file_size_bytes"].get("disc_image")
+        print(f"  file size (raw image)   {raw:,} B" if raw is not None
+              else "  file size (raw image)   n/a")
+        if disc is not None:
+            print(f"  file size (disc image)   {disc:,} B")
+        print(f"  runtime footprint       {s['runtime_footprint_bytes']:,} B "
+              f"({fi['start']}..{fi['end']})" if fi else
+              f"  runtime footprint       {s['runtime_footprint_bytes']:,} B")
+        zp = s["zero_page"]
+        print(f"  zero page {zp['range']}: endpoints __rc0={zp['endpoints']['__rc0']} "
+              f"__rc31={zp['endpoints']['__rc31']} "
+              f"({'OK' if zp['endpoints_ok'] else 'MISMATCH'}); "
+              f"pair layout: {zp['pair_layout']['detail']}; "
+              f"extra allocations: {zp['extra_allocations']}")
+        cp = s["simultaneous_copies"]
+        print(f"  simultaneous copies: {cp['counted']}; "
+              f"alignment padding: {s['alignment_padding_bytes']:,} B")
+        st = s.get("reserved_stack")
+        if st:
+            print(f"  reserved software stack {st['start']}..{st['end']} "
+                  f"({st['bytes']:,} B); heap: {s['heap']}")
+        print("  status: FITS (non-overlap enforced at link; footprint "
+              "within the mode ceiling)")
+    else:
+        o = report["overflow"]
+        fi = o["failing_interval"]
+        print(f"  status: OVERFLOW — payload does not fit (PLAN §6:153)")
+        print(f"  failing interval: {fi['start']}..{fi['end']}")
+        print(f"  excess bytes: {o['excess_bytes']:,}")
+        print("  largest contributors:")
+        for contrib in o["contributors"]:
+            print(f"    {contrib['name']}: {contrib['bytes']:,} B")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--toolchain", required=True)
+    ap.add_argument("--manifest", required=True,
+                    help="target manifest, repo-relative")
+    ap.add_argument("--mode", required=True, type=int)
+    ap.add_argument("--elf")
+    ap.add_argument("--img")
+    ap.add_argument("--ssd")
+    ap.add_argument("--flags-json")
+    ap.add_argument("--inputs-json")
+    ap.add_argument("--output-name")
+    ap.add_argument("--lld-error")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    if args.mode not in MODE_CEILINGS:
+        die(f"mode {args.mode} not in 0..7")
+    if not args.lld_error and not (args.elf and args.img):
+        die("--elf and --img required (unless --lld-error)")
+
+    report = build_report(args)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=2)
+        fh.write("\n")
+    human_summary(report)
+    sys.exit(0 if report["checks"]["status"] == "FITS" else 1)
+
+
+if __name__ == "__main__":
+    main()
