@@ -3880,3 +3880,27 @@ clone (§12 determinism)**.
   "on phone, not able to add to folder currently") — pending follow-up,
   non-blocking; in-conversation copies cited in the records above.
 - M5 close (1341244) STANDS; evidence strengthened, not changed.
+
+---
+
+## 2026-12-17 — M6 opened: plan + acceptance map committed; M6-1 dispatched; PR #58 check done
+
+- docs/m6-plan.md + docs/m6-acceptance-map.md committed (M6 = Performance,
+  PLAN §8 row + §10 policy; D1-D7 decisions; 6 packages; 10 rows).
+- M6-1 (performance/Strata, session ses_d7a2c7891ffeI6Xevb7mxXeuz5):
+  bench/ foundation — protocol, cycle adapters, noise floor, probe
+  workload. Files-first mandated (step budget 40).
+- PRE-DISPATCH CHECKS (director): setarch -R VERIFIED on this host
+  (/usr/sbin/setarch; `setarch $(uname -m) -R true` OK). Strata endpoint
+  live (401 = auth-required, reachable).
+- PR #58 CHECK (M2 "watch before any M6 pin bump"): scarybeasts/beebjit
+  #58 "Mirror f3160a3b for Linux: fix intermittent mmap startup failure"
+  — OPEN, no reviews, no assignee, no milestone, untouched since Apr
+  2026. Moves Linux/Windows mmap constants to the 0x70000000 band
+  (brk-grown heap colliding with K_JIT_ADDR = the ~1% ASLR "BAILING:
+  mmap in wrong location" class, issue #39). DECISION (M6, consistent
+  with M2 + pins policy): NO pin bump, NO local patch (unmerged branch =
+  unpinned dependency; local patch rejected by pins policy). Harness
+  stays pinned v0.9.8 @ 0921edac44e4 + setarch -R standard. Re-evaluate
+  when #58 merges upstream. A bail under -R during M6 = new discrepancy
+  (record, don't mask; retry stays fallback).
