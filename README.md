@@ -16,7 +16,8 @@ arithmetic and data-movement workloads green; graphics in flight.
 
 ```sh
 # compile + package (disc image by extension; ADFS default for master128)
-python3 driver/beebcc.py -mtarget=model-b examples/hello.c -o hello.ssd
+python3 driver/beebcc.py -mtarget=model-b -mmode=7 -O0 \
+    examples/fileutil.c -o fileutil.ssd
 python3 driver/beebcc.py -mtarget=master128 -mmode=2 -mshadow -O2 \
     examples/master128/demo.c -o demo.adl
 ```
