@@ -89,16 +89,29 @@ provided 2026-12-17) documents the assembly interface:
   use of bank. (Also NAUG:6822-6866; recon §1-§2.)
 - **OSWORD 66 (&42)** Block transfer to/from sideways RAM = *SRREAD +
   *SRWRITE. Param block 10 B: XY bit7 clear=read-from-sideways/set=write-
-  to-sideways, bit6 clear=absolute/set=pseudo, bits0-5=0; start address,
-  block length (LSB/MSB), <rom id> (absolute only; W/X/Y/Z = &10-&13),
-  sideways address (LSB/MSB). Exact byte offsets: read the full text.
+  to-sideways, bit6 clear=absolute/set=pseudo, bits0-5=0; then start
+  address, block length (LSB/MSB), <rom id> (absolute only; W/X/Y/Z =
+  &10-&13), sideways address (LSB/MSB). **EXACT LAYOUT MEASURED
+  (M5-2, ~20 variant runs, /tmp/opencode/m52-recon/) — the MRM Part 1
+  typeset table is a TYPESETTING ARTIFACT (its "+2 . +3 . +4 MSB" start
+  field is garbled); measurement wins:** +0 ctrl; +1/+2 start LE; +3/+4
+  len LE; +5 romid; +6/+7 side LE; +8/+9 zero. Round-trips (pseudo mode).
 - **OSWORD 67 (&43)** Load/save to/from sideways RAM = *SRLOAD + *SRSAVE.
   Param block 12 B (file-name address, rom id, start address, file length,
   buffer start/length).
-M5-2: build the API on the DOCUMENTED *SR*/OSWORD interface (not blind
-measurement); read references/Master_Reference_Manual_Part_1.txt for exact
-offsets. OSBYTE 68/69 discovery + OSWORD &42/&43 transfer are now both
-documented; runtime testing confirms against the pinned MOS 3.20.
+M5-2 MEASURED BEHAVIOUR (beebjit -master, MOS 3.20 + DFS SRAM 1.04):
+OSBYTE &44 presence 0x0F, &45 pseudo-use mask (results in X, A echoes
+call number -> use osbyte16). *SRDATA K allocates bank K pseudo; RE-ISSUE
+on an allocated bank KILLS the program; *SRROM after *SRDATA survived.
+PSEUDO mode (ctrl bit6=1, rid=0) is the ONLY working read path (single-
+bank); multi-bank pseudo broken in DFS 1.04. ABSOLUTE mode: writes
+accepted, reads DECISIVELY DEAD in every combination (DFS 1.04 — B-Em
+confirmation pending). Pseudo boundary (measured): len==1 side<=&3F60 OK;
+len>1 side<=&3F3F OK; conservative library rule skip header &0000-&000F,
+side+len<=&3F40. MOS errors are FATAL to the caller (no resume).
+M5-2: build the API PSEUDO-FIRST on the measured &42 layout; absolute
+mode secondary (document write-only-and-risky pending B-Em/hardware);
+runtime testing confirms against the pinned MOS 3.20.
 
 ## 4. LYNNE / shadow screen (&3000–&7FFF)
 

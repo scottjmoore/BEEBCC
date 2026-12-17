@@ -3417,3 +3417,33 @@ clone (§12 determinism)**.
   on v0.9.8 ADFS boot verification uses B-Em (native .adl PASS, M5-4a
   §III) + owner hardware (close gate); beebjit = DFS + container +
   debugger. Owner flags are authoritative for the runners.
+
+---
+
+## 2026-12-17 — M5-2 budget expiry: measured mapping preserved; &42 typeset artifact corrected; re-dispatched pseudo-first
+
+- M5-2 (Basalt) hit max steps with skeletons on disk + RICH MEASURED
+  mapping (~20 variant runs, /tmp/opencode/m52-recon/), library/runner/
+  report NOT yet filled. Re-dispatched (same session, fresh budget).
+- **OSWORD &42 LAYOUT CORRECTED (worker measured, MRM typeset = artifact)**:
+  true layout +0 ctrl (bit7 W/R, bit6 pseudo/abs), +1/+2 start LE, +3/+4
+  len LE, +5 romid, +6/+7 side LE, +8/+9 zero. The MRM Part 1 typeset
+  table ("+2 . +3 . +4 MSB" start) is garbled — measurement round-trips,
+  doc table doesn't. Recon §3 updated; library builds on MEASURED layout.
+- MEASURED BEHAVIOUR (beebjit -master, MOS 3.20 + DFS SRAM 1.04):
+  OSBYTE &44 presence 0x0F, &45 pseudo-use mask (results in X, A echoes
+  call number -> osbyte16). *SRDATA K pseudo-allocates; RE-ISSUE on an
+  allocated bank KILLS the program. PSEUDO = only working read path
+  (single-bank; multi-bank broken DFS 1.04). ABSOLUTE reads DECISIVELY
+  DEAD (DFS 1.04 — B-Em confirmation PENDING, not declared universal).
+  Pseudo boundary: len==1 side<=&3F60; len>1 side<=&3F3F; library rule
+  skip header &0000-&000F, side+len<=&3F40. MOS errors FATAL (no resume).
+- RE-DISPATCH SCOPE (worker recommendation approved): pseudo-first
+  library (bbc_sd_present/alloc via osbyte16 + *SRDATA on unallocated
+  banks; transfers keyed by physical bank, window [0x0010,0x3F40), EOVER,
+  zero-len OK); absolute mode SECONDARY + B-Em read probe before any
+  "dead" claim; run v13 (bank binding); boundary + bank-config fixtures;
+  FILL + RUN run-m5-2.sh END-TO-END (beebjit -master DFS *FX route +
+  B-Em -m10); report. FILES-FIRST; skeletons on disk.
+- Basalt: M5-2 (re-dispatched) + M5-3 (shadow) = 2 (ceiling, disjoint
+  lib-sideways vs lib-shadow).
