@@ -3939,3 +3939,20 @@ clone (§12 determinism)**.
   delta 19245 -> ~1.7K cyc/OSWRCH on beebjit UART model (labelled
   inference). Map row 1 -> PARTIAL (B-Em + gate reasons recorded).
   M6-2 (arithmetic workloads + B-Em stdin fix) dispatched.
+- M6-2 COMPLETE (report /tmp/opencode/beebcc-check/m6-2-report.txt,
+  191 lines; committed): 5/5 arithmetic workloads PASS — sieve
+  504,000 cyc (1631.1/prime), crc16 315,999 (308.6/B), mul 44,001
+  (171.9), div 199,999 (1000.0), mandel 1,496,002 (23,375/pt); -O2,
+  REPEATS=3, spread 0, CK 5/5 vs off-target oracles (π recount, CRC
+  KAT 0x29B1, mandel bounds asserts). B-Em stdin/exec fix VERIFIED:
+  -exec <file> with DEBUGGER commands (breakw FEE2 / c / q) -> rc=0 +
+  breakpoint fires on ALL workloads (guest reached endpoint); headless
+  CK capture + cycle surface remain UNAVAILABLE (ACIA tx = GUI-only
+  sysacia_fp; no headless cycle surface) — no B-Em numbers fabricated.
+  mandel-1 FAILED (WB_DEFS quoting + 13-char title) PRESERVED per §9;
+  mandel-2 clean. Honest gaps recorded: gate rc=139 carryover
+  (marker-only validation), WB_CYCLES_EST=0 (est derivation deferred
+  to M6-4), ~1-char marker UART systematic bias (labelled estimate),
+  mul==probe window coincidence (no comparison claimed), mandel
+  cyc/iter high vs hand expectation (-O2 int32 lowering observation
+  for M6-4). Map row 2 -> CLOSED. M6-3a (data movement) dispatched.
