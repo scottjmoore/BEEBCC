@@ -188,7 +188,8 @@ parse_leg()
 }
 
 # classify_leg_result SNAP SUMGLOB VREG MODE CONSOLE RC TIMEOUT
-# Sets RCL (class), RVL (verdict line), RSM (summary file, "" if none).
+# Sets RCL (class), RVL (verdict line), RSM (summary file, "" if none),
+# RDN (discrepancy note, "" unless the discrepancy treatment fired).
 # ONE implementation shared by the suite run_leg path and the M3-2
 # --replay-leg check mode (no divergence risk between record and check).
 # Verdict extraction (M3-1, proven) + §9 overlays (rc 124 timeout = FAIL;
@@ -198,6 +199,7 @@ classify_leg_result()
 {
     cl_snap=$1; cl_sum=$2; cl_vreg=$3; cl_mode=$4; cl_console=$5; cl_rc=$6; cl_tmo=$7
     RSM=""
+    RDN=""
     if [ "$cl_sum" != "-" ]; then
         cl_rel=$(cd "$cl_snap" && ls -1t $cl_sum 2>/dev/null | head -1)
         [ -n "$cl_rel" ] && RSM="$cl_snap/$cl_rel"
@@ -248,6 +250,34 @@ classify_leg_result()
                         sections) RCL=PASS ;;
                         *)        RCL=MISSING ;;
                     esac
+                    ;;
+                discrepancy)
+                    # m2-files (director design decision 2026-12-17; ADR 0003
+                    # §Consequences + QA#8 F7): the runner's by-design NAUG-
+                    # discrepancy flag ("FAIL M: P1 returned a=00 ... discrepancy
+                    # recorded for the director") is DOCUMENTED EXPECTED OUTPUT,
+                    # not a defect — but a suite whose verdict is permanently
+                    # FAIL carries no regression signal. Treatment: FAIL + the
+                    # runner's stable signature in the summary -> PARTIAL
+                    # (recorded, NOT a pass; same semantics as exitbrk's
+                    # injection UNAVAILABLE; exit-3-on-PARTIAL convention).
+                    # RAW verdict line preserved verbatim (RVL untouched);
+                    # RDN carries the explanation into the per-leg records.
+                    # FAIL-SAFE: the downgrade requires the EXACT signature
+                    # (grep -qF) — runner wording change -> no downgrade ->
+                    # leg FAILs -> suite notices. Unknown FAIL lines still
+                    # FAIL (exit 1).
+                    case $cl_lw in
+                        pass)   RCL=PASS ;;
+                        partial) RCL=PARTIAL ;;
+                        fail)   RCL=FAIL ;;
+                        *)      RCL=MISSING ;;
+                    esac
+                    if [ "$RCL" = "FAIL" ] && [ -n "$RSM" ] && \
+                       grep -qF "discrepancy recorded for the director" "$RSM" 2>/dev/null; then
+                        RCL=PARTIAL
+                        RDN="discrepancy-signature present (FAIL->PARTIAL per ADR 0003 §Consequences + QA#8 F7 + director decision 2026-12-17; recorded, NOT a pass; raw verdict line preserved verbatim; signature: 'discrepancy recorded for the director')"
+                    fi
                     ;;
             esac
         fi
@@ -465,6 +495,7 @@ if [ "$SELECTOR" = "replay" ]; then
         echo "replayed class: $RCL  exit: $rr_rc  wall_ms: $rr_wall"
         echo "exit-match: $rc_exit_match   head-match: $head_match (head mismatch = determinism spans the code change; the verdict diff is the contract)"
         echo "verdict-line diff: verdict-diff.txt (byte cmp of recorded vs replayed lines)"
+        if [ -n "$RDN" ]; then echo "replayed note: $RDN"; fi
     } >> "$RSUM"
 
     if [ "$drift" -eq 0 ]; then
@@ -610,7 +641,7 @@ run_leg()
 
     if [ ! -f "$SNAP/$lg_runner" ]; then
         lg_rc=97; lg_class=MISSING; lg_vline="runner missing from snapshot: $lg_runner"
-        lg_wall=0; lg_sumfile=""
+        lg_wall=0; lg_sumfile=""; lg_note=""
     else
         t0=$(date +%s%3N)
         # < /dev/null (director fix A, M3-1 dev-run defect): runner chains must
@@ -643,6 +674,7 @@ run_leg()
         lg_sumfile=$RSM
         lg_vline=$RVL
         lg_class=$RCL
+        lg_note=$RDN
     fi
 
     # ---- per-leg records ----
@@ -654,6 +686,7 @@ run_leg()
         echo "wall_ms: $lg_wall"
         echo "verdict_class: $lg_class"
         echo "verdict_line: $lg_vline"
+        if [ -n "$lg_note" ]; then echo "note: $lg_note"; fi
         echo "summary_in_snapshot: ${lg_sumfile:-none}"
         echo "console: $console"
         echo "verdicts: $vfile"
@@ -681,6 +714,7 @@ run_leg()
         echo "wall_ms: $lg_wall"
         echo "verdict_class: $lg_class"
         echo "verdict_line: $lg_vline"
+        if [ -n "$lg_note" ]; then echo "note: $lg_note"; fi
         echo "summary_in_snapshot: ${lg_sumfile:-none}"
     } > "$rfile"
 

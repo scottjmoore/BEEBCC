@@ -61,6 +61,35 @@ diffs the verdict byte-identically against the recorded verdict:
   by both the suite run_leg path and check mode — no divergence risk
   between a recorded verdict and its replay diff.
 
+## m2-files discrepancy treatment (director design decision 2026-12-17)
+
+The m2-files runner carries a BY-DESIGN FAIL flag: probe M measures
+OSFILE A=5 on a missing file → plain return A=00 (P1=RESUMED-PLAIN),
+which contradicts NAUG:11680-11681's blanket "never returns 0 or 2".
+The director adjudicated (docs/progress.md M2 file-bindings: measurement
+on the pinned ROMs outranks the NAUG blanket claim; attribution DFS vs
+MOS generic — FILEV &212 hook state — is a 5c measurement), QA#8 F7
+recorded the flag as informational, and ADR 0003 §Consequences states
+"Runner FAIL lines against reference claims are EXPECTED OUTPUT, not
+defects". Root-cause verified by signature match: the runner's stable
+wording "discrepancy recorded for the director" (run-m2-files.sh:445)
+is present in the M2-era evidence (artifacts/m2/m2-files-summary-4.txt)
+AND in the M3-2 suite run (085110 console + snapshot summary) — same
+measurement, same flag.
+
+A suite whose verdict is permanently FAIL carries no regression signal,
+so the leg's expected stable state is "discrepancy flag recorded":
+verdict-mode `discrepancy` (legs.conf, m2-files ONLY) — FAIL + the EXACT
+signature in the summary → PARTIAL (recorded, NOT a pass; same semantics
+as exitbrk's injection UNAVAILABLE; exit-3-on-PARTIAL convention). The
+RAW verdict line is preserved verbatim; a `note:` field in the per-leg
+records explains the downgrade. FAIL-SAFE: the downgrade requires the
+exact signature (grep -qF) — runner wording change → no downgrade →
+leg FAILs → suite notices. Unknown FAIL lines still FAIL (exit 1).
+The runner is UNTOUCHED (read-only); the treatment lives in the suite.
+This is NOT weakening an expectation: the expectation is documented
+(QA#8 F7 + ADR 0003 §Consequences + the director adjudication above).
+
 ## Design (summary)
 
 1. **Orchestrates the existing runners UNMODIFIED** (read-only; QA#8
