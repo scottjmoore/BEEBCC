@@ -3968,3 +3968,18 @@ clone (§12 determinism)**.
   not a pass). Honest gaps: gate rc=139 carryover, EST=0 deferred,
   marker bias uniform, multiset checksums position-blind (recorded).
   Map row 3 -> CLOSED. M6-3b (graphics) dispatched.
+- M6-3b STEP BUDGET EXPIRED (~33/40 steps; session ses_d79c4264effeSHLf1fKzikBCkx)
+  — FILES-FIRST HELD (committed ce61b4d): sprite MODE 2 PASS (6,750.125
+  cyc/frame; CK 52C0 3/3; spread 0; FITS 3,693 B; runner RC pipe-masked —
+  verdict line authoritative, exit 3 per contract; direct capture queued);
+  tile MODE 4 FAIL-REJECT (§10: TILE-CK 0000 vs DBB4, 0/3 deterministic;
+  window 507,999 measured but INVALID until correctness passes; diagnosis
+  hypothesis: &5800/&5A80 geometry assumption vs beebjit video.c MODE 4
+  addressing ~197-217 + VDU 22,4 probe); line + scroll NOT STARTED;
+  report skeleton only. D6 CONFIRMED (director): the brief followed the
+  recorded D6 cadence (bench-only = per-workload smoke; full suite at
+  product-config changes + close) — no deviation, agent's flag answered.
+- M6-3b-2 RE-DISPATCHED (narrower): tile diagnosis+fix FIRST (never
+  weaken the expected CK — if the oracle is wrong, re-derive with
+  justification per §9), then line.c (mode choice recorded), then report
+  fill. M6-3b-3 queued: scroll.c + full report. Map row 4 -> PARTIAL.
