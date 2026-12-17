@@ -3213,3 +3213,29 @@ clone (§12 determinism)**.
   runner), recon cited not re-measured, priority order stated.
 - Running: M5-1 (resumed, Basalt) + M5-4a (Basalt) + M5-RECON
   (Strata). Owner hardware-test close gate active (4e7b36a).
+
+---
+
+## 2026-12-17 — M5-RECON closed via director integration; M5-1 resumed live
+
+- M5-RECON (Strata) hit max steps with sections 1-7 + report UNWRITTEN
+  (investigation complete, evidence in-conversation only). Agent's own
+  recommendation: write the doc from the evidence directly. DONE —
+  docs/hardware/master128-sideways-shadow-recon.md (6,634 B, 8 sections,
+  [D]/[S]/[H]/[F] evidence classes + citations). Text report preserved:
+  /tmp/opencode/beebcc-check/m5-recon-report-text-only-20261217.txt.
+- Key recon conclusions feeding M5-2/3: OSBYTE &44/&45 documented
+  (NAUG:6822-6866); OSWORD &42 + *SRDATA/*SRROM semantics DOCUMENTATION
+  GAP (absent both manuals) -> M5-2 must measure experimentally before
+  API exposure (PLAN §8 note 4); LYNNE/ACCCON bits documented
+  (NAUG:6920-7030; ARM:1136-1190); MOS 3.x shadow = modes 128-135 +
+  &EF flag at &27F (MOS 1.2 always 0 -> MOS detect first); emulator
+  source facts recorded (beebjit -swram/config_apply_master_128_mos320/
+  bbc_set_acccon copy-not-paging HAZEL/E quirk; B-Em model_10/
+  mem_romsetup_master/write_acccon_master); MOS 3.20-vs-1.20 zero-page
+  deltas = measurement item (D1 validation). M5-2/3 NOT unblocked on
+  documentation alone — recon caveat carried into the map.
+- M5-1 RESUME LIVE: worker writing targets/master128/manifest.txt +
+  report skeleton (files-first behavior active); blocker-first ordering
+  per the resume brief.
+- M5-4a still running (own trees: tools/mkadfs.py, tests/m5/adfs/).
