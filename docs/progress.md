@@ -3641,3 +3641,42 @@ clone (§12 determinism)**.
   hardware. Does NOT change m5-sideways PARTIAL or the owner close gate.
 - Recipe + artifacts: /tmp/dfs-bootstrap.ssd + /tmp/adfs-mount.adl
   (MNTTEST, MOUNTED file); proven catalogue output above.
+
+---
+
+## 2026-12-17 — M5-5 budget expiry: demo GREEN + beebjit ADFS GREEN; write blocker SOLVED by director (-writeable)
+
+- M5-5 (Basalt) hit max steps: demo BUILDS GREEN (examples/master128/
+  demo.c, -mtarget=master128 -mmode=2 -mshadow -O2 -> demo.adl 655,360 B
+  L, FITS 5,753/5,888 MODE 2, READ VERDICT OK, 0 warnings); beebjit
+  ADFS catalogue/boot GREEN via owner two-stage recipe (*CAT shows BEEBCC
+  / Drive:1 / !Boot+DEMO; MODE 2 + *RUN DEMO prints <<<BC-START>>>).
+  Report FILE = skeleton (900 B, unfilled — tools disabled at expiry).
+  run-m5-5.sh / legs.conf wiring / suite run / HARDWARE-TEST §3 / map
+  rows 10-11 NOT done. Re-dispatched.
+- BLOCKER SOLVED BY DIRECTOR (worker's "Disc protected" on ADFS OSFILE
+  save): worker hypothesized native .adl never gets a write callback —
+  WRONG. disc.c gives native ADL disc_adl_write_track (disc.c:~236,
+  is_adl branch); beebjit discs are WRITE-PROTECTED BY DEFAULT (help:
+  "by default they are"); `-writeable` lifts it (-mutable = write-back
+  to host file). DIRECTOR-VERIFIED: demo.adl + bootstrap recipe WITHOUT
+  -writeable -> "Disc protected"; WITH -writeable -mutable -> no
+  protection error. FIX: add `-writeable -mutable` to the beebjit leg
+  invocation. (Worker to confirm the demo then runs+saves+checksums
+  fully — director's -writeable test cleared protection but did not
+  capture the full demo stream; re-verify in the runner.)
+- MEASURED FINDINGS (record): -O2+LTO drops write-only globals even with
+  __attribute__((used)) -> volatile demo_sum[8] + demo_end() writes
+  [7]=0xED; clang loop-idiom -> __udivmodqi4 (125 B) -> division-free
+  digit code, helpers noinline; uniform-residue checksum -> block-index
+  trailer byte fixed it. Demo arch: 20 blocks x 1,664 B = 33,280 B
+  (>32 KiB) OSFILE save->load->checksum; KEYBOARD &7D escape-sim; SCREEN
+  raw ACCCON &FE34 X-bit RMW (lib NOT auto-linked by -mshadow); DISK
+  op5/op6. m5-sideways PARTIAL mechanism: suite discrepancy verdict-mode
+  + conditional signature note in run-m5-2.sh section-B (FAILURES=2-
+  gated, fail-safe); runner tests/expectations untouched.
+- Re-dispatch scope (budget order): confirm demo runs+saves with
+  -writeable -> run-m5-5.sh -> run-m5-2.sh discrepancy note -> legs.conf
+  m5 wiring (5 legs; --milestone m5-N NOT in harness case list -> use
+  --legs, record harness gap) -> suite run (expect 4 PASS + m5-sideways
+  PARTIAL, exit 3) -> HARDWARE-TEST §3 + map rows 10/11 + report file.
