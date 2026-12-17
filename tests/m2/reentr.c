@@ -5,7 +5,12 @@
  *     brk_sp probe call inside main (TSX; the probe's jsr push is the
  *     only frame added). LAUNCH2 precedent: 6-byte caller frames at the
  *     transfer point (entry JSR + crt0 jsr main + jsr tramp) — the
- *     headroom methodology. The runner computes headroom = HWSP - &0100.
+ *     headroom methodology. The runner computes headroom = the SP
+ *     INDEX (bytes from the stack top &0100+SP down to the &0100
+ *     floor); the SP is an 8-bit index, NOT an absolute address — the
+ *     old HWSP-&0100 formula was the runner-formula artifact
+ *     adjudicated in docs/hwsp-adjudication.md §5.3 (stack top =
+ *     &0100+&F1 = &01F1, IN RANGE; manifest claim stands).
  *   - Software stack (.noinit 2 KiB, stack.S; manifest stack.ram): SWSP
  *     read from __rc0/__rc1 (&70/&71 — the portable-profile zeropage
  *     slots; the linker keeps the C software stack pointer there) at

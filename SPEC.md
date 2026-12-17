@@ -35,7 +35,7 @@ Toolchain of record: llvm-mos-sdk v23.4.0 (`327de902…`), compiler clang
 | Endianness | Little endian | [M] (LE byte view: (uint8)&(uint16)0x1234 = 0x34; ×3 opt levels) |
 | Plain `char` signedness | **Unsigned** (`-fno-signed-char` in platform config) | [M] |
 | Struct/union/bitfield layout | **PACKED — align 1, no padding**: {u8,u16,u32,u8} size 8 (a@0 b@1 c@3 d@7); {u16,u8} size 3; union size 4 (LE overlap, partial write preserves bytes); bitfields packed (size 3) | [M] (DataLayout `a:8` + measurement ×3 opt levels; `artifacts/m2/abi-promotion-draft.txt` §B; natural alignment REFUTED) |
-| Enums | `-fshort-enums` in effect (16-bit or smaller where possible) | [M] (config) / [P] (layout — not probed; residual) |
+| Enums | `-fshort-enums` in effect — **MEASURED layout (freeze-prep P3)**: default = smallest-type-fits the values (signed-or-unsigned per values; ladder S1=1/S2=1/S3=1/S4=2/S5=2/S9=4 identical at O0/O2/Os — reaches 4 B for enum{0,65536}; RTN={-1,0,1} → FFFF signed underlying, RTU={0,255} → 00FF unsigned-capable); `-fshort-enums` is the compiler default on the mos target (NOT in clang.cfg — the canary matrix is the proof; -fno-short-enums makes small enums 2 B). The earlier "16-bit or smaller where possible" is corrected: the ladder reaches 4 bytes | [M] (config + layout — canary matrix 4/4; negative controls ARE the evidence; `artifacts/m2/m2-enum-summary.txt`) |
 | Floating point | Document actual support + link cost when probed (M2) | [P] (fp size 2 observed indirectly via __call_indir — weak, not promoted) |
 | VLAs / atomics / wider arithmetic | Document actual support + link cost (M2) | [P] (64-bit mul/div correctness measured: 10^10 product; 123456789000/7 = 17636684142 r6 via __udivdi3; link costs NOT measured) |
 
@@ -171,9 +171,13 @@ results, carry, control blocks, Escape, file errors, cleanup.
   BASIC-error residue); run-4's invalid P2/P3 = probes clobbering A
   (op) → MOS received op=&29 (unknown-op path, no input consumed);
   three runner extraction bugs fixed (literal-prefix mismatch,
-  greedy-width echo pickup, tag-prefix sub). Open (recorded, none
-  blocking): true-overlong path UNEXERCISED (A4 boundary-only —
-  fixture fix queued); &7C-after-C=1-exit anomaly (A6POST_CLRX=00
+  greedy-width echo pickup, tag-prefix sub). True-overlong path **EXERCISED (freeze-prep P1, 2026-12-17,
+  run 7)**: A4 OVERLONG-TRUNCATED-8+BEL — a 9-data-char line at max=8
+  stores the first 8 + CR (Y=08, C=00), overflow characters ignored, BEL
+  emitted (window=1, total=3); NAUG §6.2.8 "overlong ignored with BEL"
+  refined per ADR 0003 (the IGNORE applies to the OVERFLOW characters,
+  not the whole line). Open (recorded, none
+  blocking): &7C-after-C=1-exit anomaly (A6POST_CLRX=00
   vs A6FFPOST=80). Evidence: `artifacts/m2/m2-osword-summary{,
   -2..-6}.txt`, `bjj-osword-*` dirs (runs 1-6 preserved),
   `m2-diag-osword-p-trace-excerpt.txt`, dry-parse proof. Fixture

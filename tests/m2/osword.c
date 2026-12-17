@@ -39,13 +39,17 @@
  *       in-place block update through the probe/wrapper pointers.
  *       P3 byte1 = the wrapper's carry conversion — the runner checks
  *       byte1 == byte3 (conversion consistency).
- *   A4  overlong (max=8): "ABCDEFGH"+CR then "XYZ"+CR — characters
- *       after the max line length are ignored and a BEL is output
- *       (NAUG:4276ff). LAST input-consuming phase: residual-queue
- *       safety — only the hedged A6 follows (a fully-rejected first
- *       line is consumed by the second; a truncated-but-accepted first
- *       line leaves "XYZ" pending for A6, whose hedged "SIM" line makes
- *       every A6 outcome derivable anyway).
+ *   A4  true-overlong (max=8): "ABCDEFGHI"+CR (9 data chars — TRULY
+ *       overlong; the freeze-prep revision replaced the old boundary
+ *       feed "ABCDEFGH" = exactly max, which never exercised the
+ *       overlong path — OSWORD2 open question 4) then "XYZ"+CR.
+ *       NAUG §6.2.8 reading (mos-bindings.md §7): "overlong input
+ *       ignored with BEL" — the measured branches (truncate-to-max
+ *       +/- BEL, reject-and-reprompt, full reject) decide the verdict;
+ *       ADR 0003: measurement beats reference, both sides recorded.
+ *       LAST input-consuming phase: residual-queue safety — "XYZ"
+ *       stays pending for A6 (or is consumed by a reprompt); A6's
+ *       hedged "SIM" line makes every A6 outcome derivable anyway.
  *   A6  ESCAPE simulation (OSBYTE &7D — labelled SIMULATION: no key
  *       press, per mos-bindings.md §8 "&7D is the keyboard-free
  *       measurement route"): &7C clear baseline (A6PRE_CLRX, expect 00),
@@ -266,8 +270,10 @@ int main(void)
     putstr(" P3B=");
     dump16(wrd_buf);
 
-    /* --- A4: overlong line, max=8 (t=40s "ABCDEFGH"+CR, t=44s
-     * "XYZ"+CR) — LAST input-consuming phase (residual-queue safety). */
+    /* --- A4: TRUE-OVERLONG line, max=8 (t=40s "ABCDEFGHI"+CR — 9 data
+     * chars, freeze-prep revision; t=44s "XYZ"+CR) — LAST input-consuming
+     * phase (residual-queue safety). The runner's verdict adapts to the
+     * measured overlong handling (ADR 0003: both sides recorded). */
     readline(8, buf, " A4");
 
     /* --- A6: ESCAPE simulation (OSBYTE &7D — SIMULATION, no key

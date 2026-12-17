@@ -63,12 +63,12 @@ text.
 | Y register | **NOT an argument slot** — caller-saved scratch; the compiler uses it as a materialization temporary at call sites; asm writers must never assume Y holds a C argument (C-3) | [M] (§A5) |
 | Software stack pointer | `__rc0/__rc1` (`&70/&71`), loaded from `__stack` by crt0; RS0 = **callee-saved** | [M] |
 | Zp imaginary registers | `__rc0..__rc31` = `&70..&8F`. **Save classes (C-2)**: CALLER-SAVED = A/X/Y/C/N/V/Z + `__rc2`..`__rc19` (RS1–RS9); CALLEE-SAVED = `__rc0/__rc1` (RS0, software SP) + `__rc20`..`__rc31` (RS10–RS15). Code relying on clobbering the full zp range across calls **corrupts the software stack pointer** | [M] (upstream .td §A5 + measurement at -O0/-O2/-Os) |
-| Aggregates | Passed by pointer; returned through an implicit hidden pointer argument (function returns void) | [M] (§A3; exercised indirectly by layout.c P09) — **asm-side** aggregate interop NOT exercised [P follow-up] |
+| Aggregates | **MEASURED convention (freeze-prep P4, 2026-12-17)**: ≤4 B aggregates cross the asm boundary via the **register pool** (scalarized A/X/__rc2/__rc3 — by value AND by return); ≥5 B cross via **pointer** RS1=__rc2/__rc3 (by-value lowered to caller-managed memory; return via implicit hidden sret pointer, callee returns void — §A3). Pointer args take RS1 in both directions; asm reads/writes C struct fields at packed offsets (both directions × both boundaries, I05-I09) | [M] (§A3 + layout.c P09 + interop-asm I05-I09, `artifacts/m2/m2-agg-summary-3.txt`) |
 | Variadic calls | Fixed args per the slots above; the ellipsis list is stack-passed; **variadic functions must be called only if prototyped** (.td — the variadic and regular conventions differ) | [M] (§A4 + layout.c P15 measured ×3 levels; .td) |
 | Callbacks / function pointers | 16-bit pointers; indirect call via `__call_indir` | [M] (layout.c probe, `artifacts/m2/`) |
 | Decimal flag | Startup forces D=0 (CLD, `.init.050`) — REQUIRED by the runtime stack arithmetic (`clc; adc`). **Measured: MOS 1.20 leaves D=0 at entry** (route (a); `.init.040` PHP/PLA probe pre-CLD; `artifacts/m1/decimal-*`) — contract holds regardless of caller state. D is **callee-saved** across C calls (upstream .td §A5) | [M forced + measured] |
 | Flag assumptions / clobbers across MOS calls | Documented per binding as bindings land (M2); **carry is NOT part of the C contract** (caller-saved; inline-asm only — IMPL#3 E-4). **§6 table LANDED (2026-12-17)** — aggregated from the landed bindings' measured verdicts | [M — §6] |
-| Stack direction / alignment | Not yet probed | [P residual] |
+| Stack direction / alignment | Hardware stack **DESCENDING LIFO** (last push at lowest SP+1); addressing **&0100+SP** (SP = 8-bit index; page-1-fixed — the hardware stack never reaches page 0); software stack descends from __stack; both stacks 3.0 B/frame measured (fixture); **no alignment requirement** (packed/align-1 data model); entry headroom = SP-index bytes (fixture-dependent F0/F1 — stack top &01F0/&01F1) | [M] (freeze-prep P2: `artifacts/m2/m2-stack-summary-4.txt` — staged-pointer independent path confirms &0100+SP; docs/hwsp-adjudication.md) |
 
 ## 2. Zero page
 
@@ -104,8 +104,11 @@ text.
 - Inline-assembly clobber documentation: save classes documented in §1
   (C-2); per-binding clobber tables land with the bindings dispatch. [P]
 - Aggregates across the asm boundary (asm reading/writing C struct fields
-  at packed offsets): NOT exercised — C-side struct pass/return covered by
-  layout.c P09 only. Follow-up dispatch. [P]
+  at packed offsets): **RESOLVED (freeze-prep P4, 2026-12-17)** —
+  I05-I09 measured both directions × both boundaries (≤4 B register-pool
+  scalarization; ≥5 B pointer/sret); A-clobber lessons recorded inline
+  in interop-asm.S (bisected with a /tmp debug harness — no artifacts
+  pollution). [M — `artifacts/m2/m2-agg-summary-3.txt`]
 - Hand-written assembly fixtures use the beebasm workflow (PLAN §3);
   instruction-set legality per target manifest (NMOS allowlist for
   model-b). [M — M0 beebasm fixtures + allowlist scan

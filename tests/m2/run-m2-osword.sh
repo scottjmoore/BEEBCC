@@ -35,6 +35,20 @@
 # mmap) is recorded as a FAILED run (kept, never overwritten) and
 # retried into a FRESH run dir. §9: timeout/crash/missing output fail
 # the run; UNAVAILABLE is never counted as a pass.
+#
+# FREEZE-PREP REVISION (2026-12-17; runs 1-6 evidence PRESERVED — this
+# run writes a FRESH summary-N + fresh bjj-osword dirs via fresh_rid):
+#   - A4 true-overlong fix (OSWORD2 open question 4): the old FEED
+#     supplied "ABCDEFGH" = exactly max=8 — a BOUNDARY case; the
+#     overlong ignore+BEL path was never exercised (the run-6 verdict
+#     recorded MAX-8-BOUNDARY with the true-overlong case open). The
+#     FEED now supplies "ABCDEFGHI" (9 data chars, TRULY overlong) at
+#     the same t=40s slot; "XYZ"@44 + "SIM"@48 + EOF@64 unchanged
+#     (pacing preserved). The A4 verdict branches adapt to the
+#     MEASURED handling (ADR 0003 — truncate-to-max +/- BEL /
+#     reject-and-reprompt / full reject); BEL is detected as 0x07
+#     bytes in the P3-block..A4-block window (only A4 can emit BEL
+#     there; total is a sanity cross-check).
 set -u
 LC_ALL=C
 export LC_ALL
@@ -299,7 +313,8 @@ else
 # item 7: queue all invocations in ONE CLI arg).
 #
 # Pacing (wall seconds): HELLO@12, AB/DEL/CDE@16, CTRL-U/XY@20, E/ESC/X@24,
-# PRES@28, PRES@32, PRES@36, ABCDEFGH@40, XYZ@44, SIM@48; EOF at 64.
+# PRES@28, PRES@32, PRES@36, ABCDEFGHI@40 (TRUE-OVERLONG — 9 data chars at
+# max=8; freeze-prep revision), XYZ@44, SIM@48; EOF at 64.
 # Boot-to-call1 ~5-7s (M1/M2 precedent) — every line arrives AFTER its
 # call starts. Budget 200M cycles (~100s wall at 2M cycles/s — covers the
 # 64s paced window even at 2M/s; IMPL#4 measured ~2M/s on this host).
@@ -311,7 +326,7 @@ else
 # fix. Verified in the run-3 stream echo (AB<0F>7CDE) and against the
 # &00 editor trace (m2-diag-osword-p-trace-excerpt.txt window b: the
 # editor tests CMP #$7F per character on the RS423 path).
-FEED='{ sleep 12; printf "HELLO\015"; sleep 4; printf "AB\177CDE\015"; sleep 4; printf "\025XY\015"; sleep 4; printf "E\033X\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "ABCDEFGH\015"; sleep 4; printf "XYZ\015"; sleep 4; printf "SIM\015"; sleep 16; }'
+FEED='{ sleep 12; printf "HELLO\015"; sleep 4; printf "AB\177CDE\015"; sleep 4; printf "\025XY\015"; sleep 4; printf "E\033X\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "PRES\015"; sleep 4; printf "ABCDEFGHI\015"; sleep 4; printf "XYZ\015"; sleep 4; printf "SIM\015"; sleep 16; }'
 
 run_bjj() {   # run_bjj RID DISK TMO CYCLES FEED
     rid=$1; disc=$2; tmo=$3; cyc=$4; feed=$5
@@ -467,6 +482,36 @@ for opt in O0 Os; do
         # Extraction: whole-phase-block regexes with exact hex widths
         # (run-3 repair — see the gblock/phase_fields/p12_fields/p3_fields
         # helpers above; empty => block absent => the FAIL/absent branch).
+
+        # BEL detection (freeze-prep A4 true-overlong): 0x07 bytes in three
+        # windows — BOOT (before OSWORD-BEGIN; measured constant 2 per run:
+        # the reset banner + the MODE 7 response), the A4 window
+        # (P3-block..A4-block — the only phase that can emit BEL there is
+        # A4, the &00 overlong path, NAUG §6.2.8), and TOTAL (consistency:
+        # total != boot + A4-window => BEL recorded elsewhere).
+        bel_out=$(python3 - "$SOA" <<'PYEOF'
+import re, sys
+data = open(sys.argv[1], 'rb').read()
+mb = re.search(rb'OSWORD-BEGIN', data)
+boot_end = mb.start() if mb else 0
+m = re.search(rb'P3B=[0-9A-F]{32}', data)
+start = m.end() if m else 0
+m2 = re.search(rb'A4 c=', data)
+end = m2.start() if m2 else len(data)
+boot = data[:boot_end].count(b'\x07')
+win = data[start:end].count(b'\x07')
+total = data.count(b'\x07')
+print('BEL-BOOT=%d BEL-A4WINDOW=%d BEL-TOTAL=%d' % (boot, win, total))
+PYEOF
+)
+        printf '%s\n' "$bel_out" | sed 's/^/   /' >> "$SUM"
+        belboot=$(printf '%s\n' "$bel_out" | sed -n 's/^BEL-BOOT=\([0-9]*\).*$/\1/p')
+        belw=$(printf '%s\n' "$bel_out" | sed -n 's/.*BEL-A4WINDOW=\([0-9]*\).*$/\1/p')
+        belt=$(printf '%s\n' "$bel_out" | sed -n 's/.*BEL-TOTAL=\([0-9]*\)$/\1/p')
+        belboot=${belboot:-0}
+        belw=${belw:-0}
+        belt=${belt:-0}
+
         inflag0=$(gval "$SOA" 'INFLAG0=[0-9A-F]{2}')
         inflagr=$(gval "$SOA" 'INFLAG_R=[0-9A-F]{2}')
         qa=$(gval "$SOA" 'QA=[0-9A-F]{2}')
@@ -594,24 +639,41 @@ for opt in O0 Os; do
         fi
         note "RECORDED P-table: $opt preservation across &00 (UNDOCUMENTED — feeds ABI §1): P1 raw a=$p1a x=$p1x y=$p1y c=$p1c $p1xt $p1yt; P2 wrapper a=$p2a x=$p2x y=$p2y c=$p2c $p2xt $p2yt; P3 ex-wrapper a=$p3a X(conv)=$p3x y=$p3y c=$p3c $p3yt — the MRM 'preserved registers all' claim (80186) was NOT transferred; entry baseline X/Y = lo/hi(wrd_blk) per the fixture"
 
-        # A4: overlong (max=8): "ABCDEFGH"+CR@40 then "XYZ"+CR@44.
-        # (Run-3's missing A4 token was the P1 crash killing the program
-        # before A4 — NOT pacing contamination; the paced schedule is
-        # unchanged and QA=00-proven. Absent block = FAIL per §9.)
+        # A4: TRUE-OVERLONG (max=8): "ABCDEFGHI" (9 data chars)+CR@40
+        # then "XYZ"+CR@44. (Freeze-prep revision — OSWORD2 open question
+        # 4: the old schedule fed "ABCDEFGH" = exactly max, a BOUNDARY
+        # case that never exercised the overlong path. The paced schedule
+        # slots are unchanged and QA=00-proven; residual-queue safety:
+        # "XYZ" stays pending for A6, or is consumed by a reprompt, and
+        # A6's hedged "SIM" line keeps every A6 outcome derivable.)
+        # NAUG §6.2.8 reading (mos-bindings.md §7): "overlong input
+        # ignored with BEL". Verdict branches adapt to the MEASURED
+        # handling (ADR 0003 — both sides recorded): truncate-to-max
+        # (+/- BEL), truncate-to-7 (max counts the CR slot),
+        # reject-and-reprompt, full reject. Absent block = FAIL per §9.
         set -- $(phase_fields "$SOA" A4)
         a4c=${1-}; a4y=${2-}; a4b=${3-}
         case "$a4b" in
             4142434445464748*)
-                note "PASS III A4: $opt MAX-8-BOUNDARY — 'ABCDEFGH' (8 data chars) accepted at max=8 exactly: B=4142434445464748+CR, Y=$a4y, C=$a4c. MEASURED: max counts DATA chars (CR terminates, is stored, is NOT counted — Y=8 for 8 data chars). The line did NOT exceed max, so the overlong ignore+BEL path was NOT exercised — boundary measurement recorded; a true overlong case (9+ chars, or max<8) remains open for a later fixture revision" ;;
+                if [ "$belw" -gt 0 ]; then
+                    note "PASS III A4: $opt OVERLONG-TRUNCATED-8+BEL — truly-overlong line 'ABCDEFGHI' (9 data chars, max=8): first 8 stored (B=4142434445464748+CR, Y=$a4y, C=$a4c), overflow characters ignored, BEL emitted (window BEL=$belw, total $belt). NAUG §6.2.8 'overlong ignored with BEL': the IGNORE applies to the OVERFLOW characters — the line itself is accepted truncated to max (the whole-line-ignored reading was NOT observed; ADR 0003 both sides recorded)"
+                else
+                    note "RECORDED A4: $opt OVERLONG-TRUNCATED-8-NOBEL — first 8 of 9 chars stored (B=4142434445464748+CR, Y=$a4y, C=$a4c) but NO BEL in the A4 window (window BEL=$belw; boot baseline $belboot, total $belt) — the NAUG BEL half diverges on this stack (ADR 0003 both sides: NAUG §6.2.8 'ignored with BEL' vs measured truncation-without-BEL); finding recorded"
+                fi ;;
             41424344454647*)
-                note "RECORDED A4: $opt OVERLONG-TRUNCATED-7 — line truncated at 7 data chars (B=$a4b, Y=$a4y, C=$a4c) — max appears to count the CR slot; finding recorded" ;;
+                note "RECORDED A4: $opt OVERLONG-TRUNCATED-7 — line truncated at 7 data chars (B=$a4b, Y=$a4y, C=$a4c, BEL window=$belw) — max appears to count the CR slot; finding recorded" ;;
             58595A*)
-                note "RECORDED A4: $opt OVERLONG-REJECTED-REPROMPT — the overlong line was fully discarded and the call re-prompted (second line 'XYZ' = 58595A consumed, C=$a4c Y=$a4y); overlong handling = reject-and-reprompt, finding recorded" ;;
+                note "RECORDED A4: $opt OVERLONG-REJECTED-REPROMPT — the overlong line was fully discarded and the call re-prompted (second line 'XYZ' = 58595A consumed, C=$a4c Y=$a4y, BEL window=$belw); overlong handling = reject-and-reprompt — the whole-line-ignored reading IS observed here; finding recorded" ;;
+            EEEEEEEEEEEEEEEEEEEEEEEEEEEE*)
+                note "RECORDED A4: $opt OVERLONG-FULL-REJECT — buffer untouched (&EE fill), C=$a4c Y=$a4y, BEL window=$belw — line fully rejected WITHOUT reprompt; finding recorded" ;;
             "")
                 note "FAIL III A4: $opt A4 block ABSENT — phase did not complete (§9: missing output fails the run)"; fail=1 ;;
             *)
-                note "FAIL III A4: $opt unexpected B=$a4b c=$a4c y=$a4y (expected 4142434445464748 prefix or 58595A rejection)"; fail=1 ;;
+                note "FAIL III A4: $opt unexpected B=$a4b c=$a4c y=$a4y (expected 4142434445464748 truncation / 41424344454647 CR-slot / 58595A rejection / EEEE full-reject)"; fail=1 ;;
         esac
+        if [ "$belt" -ne $((belboot + belw)) ]; then
+            note "RECORDED A4: $opt BEL-elsewhere — total BEL ($belt) != boot ($belboot) + A4-window ($belw); a BEL source outside both windows recorded (attribution check)"
+        fi
 
         # A6: ESCAPE simulation (OSBYTE &7D — SIMULATION, no key press).
         # (Run-3's SIM-NOFLAG "finding" was derived from EMPTY values —

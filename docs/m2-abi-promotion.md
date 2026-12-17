@@ -43,9 +43,12 @@ compiler-internal, context-dependent, check per-TU listings, shape
 bindings as i8/pointer/return (the stable classes). The .td is
 retained verbatim at `toolchain/refs/MOSCallingConv.td` (QA#6
 retention gap closed; reading rule documented there). QA#6 overall:
-PASS. Residual [P] from IMPL#3/#4 scope: asm-side aggregate interop;
-enum layout; inline-asm per-binding clobber tables; stack
-direction/alignment. Table below kept as the probe→row record:
+PASS. Residual [P] from IMPL#3/#4 scope — **ALL RESOLVED (2026-12-17)**:
+asm-side aggregate interop (freeze-prep P4, I05-I09 → ABI §1:66/§3 [M]);
+enum layout (freeze-prep P3 canary matrix → SPEC §2:38 [M]);
+inline-asm per-binding clobber tables (ABI §6, director aggregation [M]);
+stack direction/alignment (freeze-prep P2 + HWSP adjudication → ABI §1:71
+[M]). Table below kept as the probe→row record:
 
 | Row | Probe/fixture | Notes |
 |---|---|---|
@@ -56,7 +59,7 @@ direction/alignment. Table below kept as the probe→row record:
 | ABI §5 struct/union/bitfield layout probes | same as above | |
 | SPEC §2 `ptrdiff_t` | width/signedness/range probe | size_t already [M] |
 | SPEC §2 endianness | integer-width probe covers | confirm explicitly in the table |
-| SPEC §2 enum layout | `-fshort-enums` layout probe | config already [M] |
+| SPEC §2 enum layout | `-fshort-enums` layout probe | config already [M]; **layout RESOLVED 2026-12-17 (freeze-prep P3)** — smallest-type-fits; ladder reaches 4 B; canary-proven |
 | SPEC §5 (line 123) cross-language call tests | IMPL#3 deliverable 3 | |
 
 ## C. QUEUED — bindings dispatch (OSRDCH-first; RSR#2 reference feeds it)

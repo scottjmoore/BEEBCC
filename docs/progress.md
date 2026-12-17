@@ -2265,3 +2265,59 @@ clone (§12 determinism)**.
   direction/alignment + HWSP formula fix (run-m2-exitbrk.sh:759 +
   reentr.c:8); P3 enum layout; P4 asm-side aggregate interop.
   Basalt idle.
+
+---
+
+## 2026-12-17 — freeze-prep processed: all four probes LANDED; five [P] rows converted [M]; QA#8 dispatched
+
+- **freeze-prep (Strata) COMPLETE — all 4 priorities reached**
+  (step limit hit before the report file; content gathered in the
+  completion message — director transcribed to
+  /tmp/opencode/beebcc-check/freeze-prep-report.txt):
+  - **P1 OSWORD true-overlong PASS** (run 7): A4
+    OVERLONG-TRUNCATED-8+BEL — 9-char line at max=8: first 8 + CR
+    stored (Y=08, C=00), overflow ignored, BEL emitted (window=1,
+    total=3). NAUG §6.2.8 reading refined per ADR 0003 (IGNORE
+    applies to OVERFLOW chars, not the whole line); both sides
+    recorded. `m2-osword-summary-7.txt` (runs 1-6 untouched).
+  - **P2 stack direction/alignment PASS** (`m2-stack-summary-4.txt`):
+    hw DESCENDING-LIFO + &0100+SP CONFIRMED via staged-pointer
+    independent path (page-1-fixed — corroborates the HWSP
+    adjudication); 3.0 B/frame hw+sw; no alignment requirement;
+    entry headroom = SP-index bytes (F0/F1 fixture-dependent).
+  - **P2b S9 formula fix LANDED** (`m2-exitbrk-summary-5.txt`):
+    hw-stack-top=&01F1 + hw-headroom=241 bytes (corrected formula
+    citing docs/hwsp-adjudication.md §5.3); 35 PASS / 0 real FAIL /
+    1 UNAVAILABLE (P5-(a) injection — consistent run-4, not a
+    regression); PARTIAL verdict honest.
+  - **P3 enum layout PASS** (`m2-enum-summary.txt`): canary matrix
+    4/4 (negative controls ARE the evidence); ladder S1-S9 reaches
+    4 B identical O0/O2/Os; smallest-type-fits signed-or-unsigned;
+    -fshort-enums = compiler default on mos target (NOT in clang.cfg
+    — canary is the proof).
+  - **P4 asm-side aggregate interop PASS** (`m2-agg-summary-3.txt`,
+    I01-I09): measured convention — ≤4 B aggregates via REGISTER
+    POOL (scalarized A/X/__rc2/__rc3, by value AND return); ≥5 B
+    via POINTER RS1 (by-value → caller-managed memory; return →
+    hidden sret, callee void); §3:106-108 residual measured both
+    directions × both boundaries. Honest FAIL record preserved
+    (summaries 1-2); A-clobber bugs bisected with /tmp debug
+    harness (no artifacts pollution).
+- **Five row conversions integrated (director)**: ABI §1:66
+  aggregates → [M] measured convention; ABI §1:71 stack → [M]
+  direction/alignment/addressing; ABI §3:106-108 → RESOLVED [M];
+  SPEC §2:38 enum → corrected (ladder reaches 4 B) + [M]; SPEC §7
+  OSWORD item → true-overlong EXERCISED + NAUG refined. Promotion
+  ledger: IMPL#3/#4 residuals ALL RESOLVED; group-F enum row
+  updated. freeze-plan step-2 items → ✅.
+- **The freeze gate now has ZERO open [P] conversions** — remaining
+  freeze inputs: QA#8 audit + the recorded deferrals/limitations
+  (ADR 0004 skeleton). Open questions banked: beebjit reset-SP
+  default unverified (consumption math stated as range — doesn't
+  affect the adjudication); i16/i32 scalar-arg context-dependent row
+  unchanged (measured-negative rule stands); P5-(a) injection
+  stays UNAVAILABLE (needs injection-capable emulator/hardware).
+- Dispatched: **QA#8** (Strata — M2 close audit; brief finalized:
+  /tmp/opencode/beebcc-check/qa8-brief.md; runtime legs reproduce
+  via /tmp overrides ONLY — AUD append-mode constraint). Basalt
+  idle.
