@@ -3477,3 +3477,31 @@ clone (§12 determinism)**.
   report (Part 0 = 3 defects; Part 1 = separation + measured facts;
   Part 2 = rows 7-8; Part 3 = agreement + M5-5 screen handoff).
 - Basalt: M5-2 (sideways) + M5-3 (shadow) = 2 (ceiling, disjoint).
+
+---
+
+## 2026-12-17 — M5-3 COMPLETE: shadow screen GREEN (runner PASS, agreement AGREE); M5-4b dispatching
+
+- M5-3 (Basalt) COMPLETE: RUNNER VERDICT PASS (exit 0), legs 0/A/B/C/D/E
+  green (run m53-dev-20261217T184045Z). Director-verified: report
+  14,700 B; B-Em SHMAIN/SHASM telemetry OK (FAIL:0); files match sizes
+  (shadow.h 6616, bbc-shadow.c 2284, run-m5-3.sh 23051, sh-main.c 8253);
+  agreement diff AGREE (beebjit + B-Em ACCCON baseline both &18).
+- Separation PROVEN on BOTH emulators (PG/DP/XR/VD/RS pass; &3000 CPU-view
+  restores patterns A5^i/5A^i dumped at markers); switching constraint
+  enforced (all symbols < &3000, no TRB/TSB [CMOS-only], zp empty,
+  __rc31=8f); §8:199 MOS-health confirmed (post-restoration verdict via
+  MOS services + beebjit 42-after-exit). Recon §7-5 CLOSED (&EF -> OFF
+  default on MOS 3.20); §7-4 CLOSED at observable level (AGREE; source-
+  level mechanism divergences recorded report PART 3). Defects D1-D7
+  recorded with measurements (placement violation, PHA-leak, restore
+  direction, &70 old=1, marker elision x2, breakpoint collision, dump-
+  filter gap). CRTC pixel-level proof DEFERRED to M5-5 (no headless video
+  dump in either emulator) — recorded, not masked.
+- Acceptance map: rows 7+8 CLOSED. Map now 4/11 CLOSED (1,3,7,8), 2
+  PARTIAL (2,9), 5 OPEN (4,5,6,10,11).
+- Basalt slot freed -> M5-4b (driver ADFS integration) DISPATCHING (brief
+  staged /tmp/opencode/beebcc-check/m5-4b-brief.md; tree driver/ +
+  tools/mkadfs.py + tests/m5/run-m5-4b.sh — disjoint from M5-2's
+  lib-sideways/run-m5-2.sh/sideways/). M5-2 (sideways) still running.
+  Basalt = M5-2 + M5-4b = 2 (ceiling).
