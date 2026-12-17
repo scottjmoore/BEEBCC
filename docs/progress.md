@@ -3528,3 +3528,33 @@ clone (§12 determinism)**.
 - Basalt slot freed but M5-5 (demo+suite) BLOCKED on M5-2 (sideways
   still running — m5-sideways leg needs run-m5-2.sh). Director drafting
   M5-5 brief while M5-2 runs; M5-5 fires when M5-2 lands.
+
+---
+
+## 2026-12-17 — M5-2 3rd budget expiry: library+fixtures filled, W3/X2 open; re-dispatched deliverables-first
+
+- M5-2 (Basalt) 3rd budget expiry. Library FILLED (sideways.h 8073 B /
+  12 bbc_sd_ decls; bbc-sideways.c 7190 B pseudo-first) + fixtures
+  (sd-bound/sd-abs/dbg3-10) on disk. run-m5-2.sh = 99-line STUB; no
+  report; sd-bound FAILURES=2 (W3 first-&0100-read-zeros, X2 &3F3F
+  readback). Re-dispatched DELIVERABLES-FIRST (fill runner + report
+  skeleton + honest end-to-end verdict BEFORE deep W3/X2 debugging).
+- NEW MEASURED FINDINGS (recon §3 updated): v13 pseudo window HARDWIRED
+  to bank 4 (*SRDATA 5/6-only -> Illegal parameter; banks 5-7 EBUSY —
+  sideways pseudo path effectively SINGLE-BANK); DFS 1.04 first-transfer
+  quirk (dbg3-8: after *SRDATA the first pair must be WRITE-then-READ at
+  &0010 else later offsets read ZEROS silently — reserve() primes 1-byte
+  W+R at &0010); mos320.rom slot9 == beebjit dfs.rom BYTE-IDENTICAL
+  (dea28edb), MOS identical (3ddd234b) — B-Em difference isolates
+  emulator hardware not ROM; absolute read fatal "Illegal address"
+  (beebjit; B-Em probe pending). Lib fixed: offset>=MAX wrap, prime
+  ordering, const-correctness, fixture stack collision.
+- RE-DISPATCH SCOPE (worker's next move + deliverables-first): fill
+  run-m5-2.sh (M5-1 pattern) -> run end-to-end (honest verdict incl
+  W3/X2) -> report skeleton -> dbg10 W3/X2 fix -> sd-bound green ->
+  bank-config doc (-swram only ADDs banks; missing/non-contiguous not
+  exercisable under -master; document honestly) -> B-Em absolute-read
+  probe -> report. NEVER weaken/delete a failing test.
+- Basalt: M5-2 (re-dispatched) = 1 live; M5-5 still blocked on M5-2
+  (m5-sideways leg). M5-4b done (eff2021). Slot idle rather than
+  dispatch M5-5 prematurely.

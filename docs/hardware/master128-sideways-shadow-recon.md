@@ -113,6 +113,27 @@ M5-2: build the API PSEUDO-FIRST on the measured &42 layout; absolute
 mode secondary (document write-only-and-risky pending B-Em/hardware);
 runtime testing confirms against the pinned MOS 3.20.
 
+**M5-2 FURTHER MEASURED (3rd-session resume; /tmp/opencode/m52-recon/):**
+- **v13 bank binding: the pseudo window is HARDWIRED to bank 4** —
+  *SRDATA 5-only / 6-only -> "Illegal parameter" at &0010; bank 4
+  allocated -> works (any order). Banks 5-7 => EBUSY in the API. The
+  sideways pseudo data path is effectively SINGLE-BANK (bank 4), window
+  [0x0010, 0x3F40).
+- **DFS 1.04 first-transfer quirk (dbg3-8):** after *SRDATA, the first
+  transfer pair MUST be WRITE then READ at &0010 — write-only, read-only,
+  or first-transfer-at-&0100+ leaves LATER offsets reading ZEROS silently
+  (no MOS error, no self-heal). Library reserve() primes with 1-byte W+R
+  at &0010 (safe: just-allocated bank has no user data; EALLOC guard
+  enforces order).
+- **ROM byte-identity:** B-Em mos320.rom slot 9 == beebjit dfs.rom
+  BYTE-IDENTICAL (dea28edb); MOS bytes identical (3ddd234b) — same ROM
+  set, so a B-Em behaviour difference isolates EMULATOR HARDWARE, not ROM.
+- **Absolute mode (beebjit):** absolute write aw=42 accepted, absolute
+  read -> fatal "Illegal address" (beebjit side confirmed; B-Em probe
+  pending M5-2 resume). *SRREAD/*SRWRITE commands -> "Bad command".
+- Library fixed: offset>=MAX wrap bug (was fatal at MOS), prime ordering,
+  const-correctness; fixture stack collision fixed (buffers -> &5000+).
+
 ## 4. LYNNE / shadow screen (&3000–&7FFF)
 
 [D] ACCCON &FE34 Master bits: D=bit0 (CRTC displays LYNNE), E=bit1
