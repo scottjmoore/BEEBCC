@@ -2117,3 +2117,36 @@ clone (§12 determinism)**.
   expectations) → final evidence run into artifacts/m2 (defaults
   CYC=40M/TMO=90; fresh names only) → 8-part report. Brief:
   /tmp/opencode/beebcc-check/runtime2-brief.md. Basalt idle.
+
+---
+
+## 2026-12-17 — GPU-policy incident: zombie runtime-core session resumed by shell-kill notification; interrupted (owner-reported)
+
+- **Owner observation (Dec 17 ~02:20)**: two sub-agents running on the
+  8 GB GPU (RTX 2070 / Strata) — a hard-rule-2 violation
+  ("never two Strata sub-agents at the same time").
+- **Root cause (director analysis)**: the runtime-core agent hit its
+  step budget and "completed" (report banked, work committed 57e8b48),
+  but its orphaned dev-run shell was still alive. The director
+  killed it with pkill/kill (~22:47 Dec 16) — the harness's
+  background-shell-termination notification then RESUMED the
+  completed session, putting it back on Strata. RUNTIME2 was
+  dispatched afterwards (also Strata — legitimately, the slot was
+  believed free) → two concurrent Strata sessions on the 2070.
+- **Impact**: GPU contention — likely halved inference throughput for
+  both agents; probably explains RUNTIME2's 46-minute quiet period
+  (observed 02:20, reported in the progress report as "being
+  watched") and its slow iteration cadence since dispatch.
+- **Action**: `tools.opencode.session.interrupt(ses_d7f3d1c65ffe…)`
+  — runtime-core session CANCELLED (confirmed by the harness:
+  state=cancelled). RUNTIME2 untouched — sole Strata agent,
+  compliance restored. Its work was fully reported + committed;
+  nothing lost.
+- **Lesson (standing)**: to stop a sub-agent's orphaned background
+  work, use **session.interrupt** (stops the session AND its
+  background commands cleanly) — NEVER pkill the shell directly:
+  the kill-notification wakes the completed session, recreating the
+  zombie. Recorded here + applies framework-wide.
+- RUNTIME2 status after the fix: single-agent throughput; the
+  dev-run2 iteration state (17 PASS / 7 FAIL → rt-mem/runner fixes
+  at 01:18-01:34) continues under it.
