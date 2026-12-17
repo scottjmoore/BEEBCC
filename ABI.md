@@ -194,9 +194,11 @@ text.
   never returns, double-open handler-dependent (assume neither).
   Reentrancy contract scoped: injection probe UNAVAILABLE (beebjit
   0.9.8) — stated from measured non-reentrancy facts; HWSP=&F1 vs
-  stack.hw &0100 floor = ABI-freeze open question (highest
-  priority). SPEC §7.1 = published contract. [M with recorded
-  limitations]
+  stack.hw floor ADJUDICATED (2026-12-17): SP=&F1 is an 8-bit
+  INDEX — stack top &01F1, IN RANGE; "page 0 below floor" was a
+  runner-formula artifact (docs/hwsp-adjudication.md); manifest
+  claim stands, comment refined; formula fix queued to freeze-prep.
+  SPEC §7.1 = published contract. [M with recorded limitations]
 
 ## 5. Data layout
 

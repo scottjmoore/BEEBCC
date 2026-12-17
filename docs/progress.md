@@ -2150,3 +2150,46 @@ clone (§12 determinism)**.
 - RUNTIME2 status after the fix: single-agent throughput; the
   dev-run2 iteration state (17 PASS / 7 FAIL → rt-mem/runner fixes
   at 01:18-01:34) continues under it.
+
+---
+
+## 2026-12-17 — HWSP adjudication: freeze TOP open question CLOSED (manifest claim STANDS; "page 0 below floor" = runner-formula artifact); liveness probe + bridge watcher
+
+- **Owner liveness query** (RUNTIME2 "seems stopped"): host check —
+  dev-run4 shell ALIVE (runner PID 4113122; ev/ actively written;
+  section II RTMEM O0/O2 PASS — the dev-run2 stream-assertion
+  failures fixed). The agent had ended its turn idle-waiting on the
+  dev-run4 completion notification (designed flow). Liveness
+  follow-up sent: agent confirmed ALIVE + re-anchored (safety rule:
+  no edits while the runner is live — sh reads scripts
+  incrementally).
+- **Owner query "no shell running?"**: a ps glance between bursty
+  beebjit legs shows no emulator (host-side build phases between
+  runs); ev/ was updated seconds prior (bjj-RTMEM dirs, summary
+  growing). REAL RISK identified regardless: if harness
+  shell-tracking were lost, the completion notification would never
+  wake RUNTIME2. BRIDGE WATCHER launched (director background shell
+  sh_281eaa43…: waits for 'RUNNER EXIT' in dev-run4/stdout.txt and
+  notifies the director; 60-min cap) — on completion the director
+  bridges results to RUNTIME2 if the native notification path
+  failed. Robust either way.
+- **HWSP adjudication (director work package — freeze TOP open
+  question CLOSED)**: docs/hwsp-adjudication.md. Raw measurement
+  valid (reentr.c TSX at the brk_sp probe: SP=&F1, run-4
+  bjj-rent-O0-4); the 6502 hardware stack is hardwired to page 1
+  (push address = &0100+SP; SP = 8-bit index) — stack top &01F1 IN
+  RANGE; page-0 descent geometrically IMPOSSIBLE. The "15 bytes
+  below floor" line = runner arithmetic (run-m2-exitbrk.sh:759
+  `hw - 0x100` — index treated as an absolute address; formula
+  designed into reentr.c:8's comment). Verdict (ADR 0003 both
+  sides): manifest stack.hw claim STANDS; the RUN-path-assumption
+  hypothesis is 6502-impossible; residual refinement — *RUN entry
+  chain consumes ≈12-14 B before payload (LAUNCH2 precedent),
+  effective JSR/RTS budget ≈241 B at probe, not 256 B.
+- Actions: manifest stack.hw comment refined (index semantics +
+  page-1-only + consumption + effective headroom; check-manifest.sh
+  PASS); SPEC §7.1 stacks line corrected (the published "page 0"
+  claim → adjudicated); ABI §4 row + promotion-ledger group-E row →
+  CLOSED; freeze-plan HWSP row → ADJUDICATED; formula fix + fresh
+  S9 re-derivation QUEUED to the freeze-prep brief (P2, sequencing:
+  after RUNTIME2 completes); ADR 0004 incorporates.

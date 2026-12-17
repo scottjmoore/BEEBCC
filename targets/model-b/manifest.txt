@@ -38,7 +38,7 @@ return            = payload RTSes to the caller; exit status in A (caller ignore
 decimal           = 0 at entry      # startup forces CLD (.init.050); caller state not assumed; MEASURED: MOS 1.20 leaves D=0 at entry, route (a) (artifacts/m1/decimal-*, 2026-12-16)
 zero_page         = 0x70-0x8F       # __rc0..__rc31 portable profile; no spare scratch; ASSERT __rc31 == 0x8F
 stack.ram         = 0x800           # 2 KiB software stack, .noinit (stack.S); provisional budget — manifest fixes it for MODE 7
-stack.hw          = 0x0100-0x01FF   # hardware stack: MOS/interrupt-owned; payload budgets JSR/RTS depth against it (PLAN §6)
+stack.hw          = 0x0100-0x01FF   # hardware stack: MOS/interrupt-owned. SP = 8-bit INDEX (stack top = &0100+SP); page 1 ONLY - hardware push NEVER reaches page 0 (HWSP adjudication: docs/hwsp-adjudication.md). *RUN entry chain consumes ~12-14 B before payload (MEASURED: SP=&F1 -> top &01F1, in range; ~241 B headroom to floor at probe); payload JSR/RTS depth budgets against the REMAINING headroom, not the full 256 B (PLAN §6)
 heap              = disabled        # PLAN §6: begin with the heap disabled
 memory.excl.low   = 0x0000-0x18FF   # below load base: MOS workspace, BASIC, vectors, hardware stack (independent owners)
 memory.excl.high  = 0x7C00-0x7FFF   # MODE 7 display RAM (independent owner)
