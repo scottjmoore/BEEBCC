@@ -3558,3 +3558,32 @@ clone (§12 determinism)**.
 - Basalt: M5-2 (re-dispatched) = 1 live; M5-5 still blocked on M5-2
   (m5-sideways leg). M5-4b done (eff2021). Slot idle rather than
   dispatch M5-5 prematurely.
+
+---
+
+## 2026-12-17 — M5-2 COMPLETE (honest PARTIAL): library+runner+report secured; W3/X2 diagnosed; B-Em absolute-read agreement confirmed
+
+- M5-2 (Basalt, 4th session — deliverables-first worked) COMPLETE:
+  report 7,122 B (Parts 0-3); run-m5-2.sh (15,146 B) ran END-TO-END
+  RC=1 HONEST (guard/ROM/A-builds/C-bank-config/D1-beebjit-absolute/
+  D2-B-Em PASS; leg B FAIL = W3/X2 preserved, 38/40 green). Library
+  sideways.h 8,073 B + bbc-sideways.c 7,862 B pseudo-first (bank-4
+  window [0x0010,0x3F40), reserve primes W+R@&0010, EALLOC/EPRESENT/
+  EOVER/EBUSY, zero-len OK, full pre-validation). Director-verified on
+  disk (sizes match; runner FAIL B records BAD×2 @ 391/1182).
+- **B-Em absolute read REJECTED — AGREES with beebjit** (same ROM bytes
+  dea28edb, no version gap): absolute reads dead on BOTH emulators.
+  Confirms the pseudo-first API scope is correct (absolute secondary).
+- W3/X2 DIAGNOSED (dbg3-11, traces runbd-1/run-dbg10-*/run-dbg11-*):
+  low-memory prime buffer makes first page>=1 read zeros-once; &0100
+  disarm failed to absorb in two-reserve flow (sdb-6==sdb-7==FAILURES=2).
+  No failing test weakened. **Fix required before M5-5** (m5-sideways
+  leg needs green run-m5-2.sh).
+- Acceptance map: row 4 PARTIAL (discovery+occupied done; missing/
+  non-contiguous documented untestable under -master), row 5 PARTIAL
+  (38/40 boundary green; W3/X2 open), row 6 CLOSED (mapping established
+  experimentally). Map now 6/11 CLOSED (1,2,3,6,7,8), 3 PARTIAL (4,5,9),
+  2 OPEN (10,11).
+- NEXT: fix W3/X2 (director — diagnosed + lib idle), re-run run-m5-2.sh
+  green, then dispatch M5-5 (demo+suite). Owner hardware-test gate
+  unchanged.
