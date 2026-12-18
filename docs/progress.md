@@ -4191,3 +4191,33 @@ clone (§12 determinism)**.
   §9 regression test + report finalize. NOTE: div-hw/M5-5 two-stage
   PASS evidence was track-0-only — records valid but narrower than
   they appeared (ceiling note at close).
+- MKADFS TRUNCATION FIX LANDED + DIRECTOR-VERIFIED (2026-12-18,
+  commit dcceca3): attribution = OUR tools/mkadfs.py (NOT beebjit/
+  printf/codegen — ELFs byte-identical across targets): build() wrote
+  each file as one contiguous container slice; the .adl container is
+  track-major/sides-alternating while ADFS logical numbering is
+  side-major -> straddling files' tails landed in the track-0
+  upper-head gap (logical 15 -> adl 3840; logical 16 -> adl 8192),
+  guest read zeros silently, no error. Fix: per-sector write via
+  logical_to_adl_offset(start+i) (+13/-3). Director spot-verify:
+  owner t1.c rebuilt on fixed tree -> digits 0-9 two-stage master128
+  .adl (hex 30 0a 0d ... 39 0a 0d); run-m6-adfs-printf.sh re-run
+  PASS=2/0/0 (straddle oracle PASS-fixed/FAIL-pre-fix + PCT-START
+  42-OK-END token). B-Em cross-check SKIPPED/RECORDED (attribution
+  already decisive; B-Em guest-side ADFS exec broken F1-F3). master128
+  DFS .ssd route UNVERIFIED (Master default FS=ADFS; *CONFIGURE-first
+  recipe needed) — do not promise. Owner: rebuild picks up the fix
+  automatically; pre-existing >8-sector master128 .adl artifacts
+  should be rebuilt. div-hw (3 sectors)/M5 demo (8) UNAFFECTED
+  (track-0). Feature-table printf row updated.
+- OWNER HW FACT (Master &E00, verbatim): "on the master, programs can
+  be loaded and run from E00 unlike the BBC B, the disc uses different
+  memory for its workspace and PAGE starts at E00" — Master relocates
+  the disc workspace: program floor &E00 (vs BBC B), BASIC PAGE starts
+  &E00 there. IMPLICATION: manifests use load.base 0x1900 (both
+  targets) — a Master-only lowering to &E00 would gain ~2.75 KiB
+  contiguous below the program (large-payload headroom, FITS ceiling).
+  DESIGN NOTE M7-era: manifest = contract; all M5/M6 baselines
+  measured at &1900 — lowering needs re-measurement + decision record,
+  not ad hoc mid-M6. Queue for docs/hardware/ at close (researcher
+  tree busy mid-run, D7 active).

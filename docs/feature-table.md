@@ -24,7 +24,7 @@ linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
 |---|---|---|
 | memory (memcpy/memmove/memcmp/memchr/memset) | PRESENT libc-weak; on-target PASS (II) | 173 B memcpy delta (O0-fno-lto); memmove 345, memset 123, memcmp 189, memchr 195 |
 | string (strcpy..strtok family) | PRESENT; **strncat NUL DEVIATION** | 158 B strlen delta; strcpy 177, strcmp 162. strncat appends NO NUL when strlen(src) ≥ n — measured, RECORDED, not a pass (see note 2) |
-| console output (printf family) | PRESENT; on-target PASS (III) on model-b. **master128 ADFS caveat**: payloads crossing track 0 (≥16 logical sectors, ~>2-4 KiB) load truncated (silent zeros) — M6-era investigation, see docs/progress.md | 4927 B printf delta — ~19% of the 25,344 B budget (see note 1) |
+| console output (printf family) | PRESENT; on-target PASS (III) model-b + master128 (2026-12-18: mkadfs multi-track truncation FIXED dcceca3 — master128 ADFS printf verified all sizes; regressions straddle-roundtrip + adfs-printf) | 4927 B printf delta — ~19% of the 25,344 B budget (see note 1) |
 | console output (puts/putchar) | PRESENT (`__putchar`→oswrch, M0) | 305 B puts delta; putchar 177 B |
 | console input (getchar/fgetc/fgets) | **GAP**: stdio.h wraps undefined `__getchar` | libc.a defines no `__getchar` (audit gap-reason) |
 | stdio files (fopen/fclose/fflush) | **UNLINKABLE**: syscall deps absent | audit I.c: `close`/`open`/`write`/`__osmaperrno`/`__sysremove` undefined |
