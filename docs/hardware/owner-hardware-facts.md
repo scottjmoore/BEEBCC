@@ -188,3 +188,10 @@ their kind in the repo; earlier sessions carried none.
 - PENDING for full M7 exit evidence: mandel7 tube run (host-vs-Tube),
   PAGE/HIMEM/OSBYTE probes (0006 hw-confirm), negative Tube-disabled
   test, other CoPro modes (65C102/JIT banners).
+- NEGATIVE TEST PASSED (2026-12-18, owner photo, same hello.ssd,
+  TUBE ABSENT): "Acorn MOS" boot (no TUBE banner), *RUN HELLO ->
+  "BeebCC: no 6502 second processor (Tube absent)" -> clean return.
+  &EA identity probe caught absent Tube, failed LOUDLY via OSWRCH +
+  exit (normal services) — no silent host execution. PLAN §8 M7
+  negative requirement hardware-verified; both probe sides proven
+  (present -> SP run; absent -> loud refusal). m7-plan B7 CLOSED.

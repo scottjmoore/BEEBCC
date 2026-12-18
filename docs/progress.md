@@ -4776,3 +4776,9 @@ clone (§12 determinism)**.
   filing-system load + exec-address encoding (&C000) + console output
   + &EA probe pass + exit via normal services. PENDING: mandel7
   tube run, PAGE/HIMEM/OSBYTE probes, negative test, other modes.
+- M7 NEGATIVE TEST HARDWARE-PASSED (2026-12-18, owner photo): same
+  hello.ssd, Tube absent — "Acorn MOS" boot, *RUN HELLO -> "BeebCC:
+  no 6502 second processor (Tube absent)" -> clean return. &EA probe
+  loud-failure via OSWRCH + exit (normal services), no silent host
+  execution — PLAN §8 M7 negative requirement verified; m7-plan B7
+  CLOSED. Both probe sides hardware-proven.
