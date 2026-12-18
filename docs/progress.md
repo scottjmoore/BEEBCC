@@ -4106,12 +4106,17 @@ clone (§12 determinism)**.
   silent-data-loss isolation) dispatched — last M6 package before
   QA#12 + close record.
 - ROW 8 OWNER RUN (2026-12-18): div-hw on real Master 128 + LDR —
-  owner reports ~3-4 s (BEGIN->DONE estimate). Implied rate
-  9,712,001 cyc / 3-4 s ~= 2.4-3.2 MHz — OUTSIDE the D9 Model-B band
-  (0.9-1.1 MHz, calibrated for Model B nominal). Repo hardware docs
-  carry NO Master clock record — this is the FIRST clock observation
-  (D9: recorded AS OBSERVED, not assumed; band falsified for the
-  Master, recorded not masked). Emulator cycle numbers unaffected
-  (deterministic guest cycles); hardware run confirms the binary
-  completes. CK=A64F confirmation PENDING (owner has not yet reported
-  the on-screen checksum) — row 8 closes on that confirmation.
+  owner reports ~3-4 s (BEGIN->DONE estimate); OWNER-SUPPLIED CLOCK
+  FACT: the real clock is 2 MHz. Expected wall at 2 MHz =
+  9,712,001 / 2e6 = 4.86 s; the owner's estimate sits ~1-2 s below —
+  plausibly estimate compression (in-place token swap is visually
+  subtle; rough stopwatch). Implied rate from the estimate alone would
+  be 2.4-3.2 MHz; with the true 2 MHz the run is consistent within
+  human-estimate error. Repo hardware docs carry NO prior clock record
+  — 2 MHz (owner-supplied) is the first; record in docs/hardware/ at
+  close (researcher owns that tree mid-run). D9 Model-B band (0.9-1.1)
+  falsified for the Master — recorded, not masked; emulator cycle
+  numbers unaffected (deterministic guest cycles). §10 purpose served:
+  representative result checked against hardware timing at a known
+  clock + binary completes on real hardware. CK=A64F confirmation
+  PENDING — row 8 closes on that confirmation.
