@@ -56,7 +56,9 @@ int main(void)
     for (row = 0; row < H; ++row) {
         const char *r = buf + ((row < HALF ? row : H - 1 - row) * W);
         for (col = 0; col < W; ++col) putchar(r[col]);
-        putchar('\r'); putchar('\n');
+        /* MODE 7 teletext AUTO-WRAPS at 40 columns — no \r\n needed (an
+         * explicit \r\n here would advance an EXTRA line -> blank rows).
+         * \r\n is for lines SHORTER than screen width (owner convention). */
     }
     return 0;
 }

@@ -34,6 +34,15 @@ their kind in the repo; earlier sessions carried none.
 - Convention: bench/README.md item 7 (owner directive 2026-12-18) —
   NEW workloads emit `\r\n`; existing keep recorded `\r` emission
   (evidence/baselines preserved; emission change = binary change).
+- MODE 7 teletext AUTO-WRAPS at 40 columns: a full-width (40-char)
+  line needs NO terminator — the VDU advances to the next row by
+  itself. An explicit `\r\n` after a full-width line advances an EXTRA
+  row (blank rows between rendered lines — owner observed on real
+  hardware, 2026-12-18; 20 rows + 20 blanks = 40 > the 32-row screen,
+  so it scrolled). `\r\n` is for lines SHORTER than screen width (CR
+  returns to column 0, LF advances). Owner also reported the same
+  program rendering cleanly in a HIGHER-RESOLUTION mode (different char
+  grid / wrap behaviour) — real-hardware photo, clean set.
 
 ## 3. Master 128 program floor: &E00
 

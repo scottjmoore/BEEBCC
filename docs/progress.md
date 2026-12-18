@@ -4454,3 +4454,15 @@ clone (§12 determinism)**.
   Director self-verify caught a first-draft bug (missing c_re
   increment — all points at x=-2.5, blank screen); fixed before
   handoff.
+- OWNER HARDWARE mandel7: MODE 7 blank rows + higher-res success
+  (2026-12-18): owner ran mandel7 on real Master 128 — MODE 7 showed
+  blank rows between rendered lines (teletext 40-col auto-wrap +
+  explicit \r\n = extra advance; 20+20=40 > 32-row screen -> scrolled;
+  photo). FIX (director): removed per-line \r\n (rely on auto-wrap);
+  beebjit re-verify: 800-byte stream, no internal CR/LF, content
+  IDENTICAL to the verified render. Owner ALSO: "works in a higher
+  resolution mode" (photo: clean set, cardioid + bulb, no blank rows)
+  — higher-res char grid avoids the teletext wrap interaction.
+  Convention nuance recorded (owner-hardware-facts §2). MODE 7 was
+  the original requirement (now fixed); owner's higher-res mode =
+  asked which (for the record).
