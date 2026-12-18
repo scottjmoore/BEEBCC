@@ -34,13 +34,19 @@ merge_libraries(bbc-crt0
 # Platform sources: MOS wrappers (oswrch/osnewl), the software stack, and
 # the M1 startup addition (cld, .init.050 — pulled in deterministically via
 # -Wl,-u,__bbc_crt0_init in clang.cfg).
+# clock.c (pre-M7 SDK surface): clock() = MOS OSWORD &01 system-clock read
+# (NAUG §19.1); pulled on demand from libc.a when a user references clock().
 add_platform_library(bbc-c
   putchar.c
   bbc.S
   stack.S
   crt0.S
+  clock.c
 )
-target_include_directories(bbc-c SYSTEM BEFORE PUBLIC .)
+# include/ on the path so platform sources resolve <bbc/mos.h> and the
+# platform <time.h> (which #include_next-s the common stub) — mirrors the
+# mos-bbc.cfg user-build order (platform include first, common after).
+target_include_directories(bbc-c SYSTEM BEFORE PUBLIC . include)
 
 # Public MOS bindings (PLAN.md §5 program: #include <bbc/mos.h>). The SDK's
 # native mechanism (cf. cpm65's cpm.h) installs platform headers under
@@ -49,3 +55,11 @@ target_include_directories(bbc-c SYSTEM BEFORE PUBLIC .)
 # preserve the source's include/ prefix and double the directory).
 install(FILES include/bbc/mos.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/bbc)
+
+# Platform time.h (pre-M7 SDK surface): top-level header — explicit
+# DESTINATION without a subdirectory (the source's include/ prefix is
+# dropped; CMAKE_INSTALL_INCLUDEDIR = mos-platform/bbc/include, already
+# on -isystem first via mos-bbc.cfg, so it shadows the common stub and
+# #include_next reaches it — rp6502 pattern).
+install(FILES include/time.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

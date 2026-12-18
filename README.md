@@ -15,6 +15,8 @@ platform; optimisation matrix across six flag columns — no driver change
 warranted; QA#12 close audit 6/6 CONFIRMED; srcopy recorded FAIL/REJECT —
 D7 isolated to DFS SRAM directory-state limit, library not masking).
 Owner-hardware verified: div-hw + printf %d on real Master 128 (2 MHz).
+Pre-M7 SDK addition: `time.h` / `clock()` — the 100 Hz system clock via
+MOS OSWORD &01 (`CLOCKS_PER_SEC` 100; elapsed runtime, not wall clock).
 
 ## Installing and setting up after a git clone
 
