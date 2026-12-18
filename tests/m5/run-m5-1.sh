@@ -251,7 +251,7 @@ rep="$RUN/c1/memory-report.json"
 # manifest values keep their declared case (0x3000-0x7FFF) — compare lowered
 if [ "$(jf "$rep" provenance.target)" = "master128" ] \
     && [ "$(jf "$rep" capacity.mode_ceiling)" = "0x7c00" ] \
-    && [ "$(jf "$rep" capacity.capacity_bytes)" = "25344" ] \
+    && [ "$(jf "$rep" capacity.capacity_bytes)" = "28160" ] \
     && [ "$(jf "$rep" declared_memory.private_excluded.total_bytes)" = "12288" ] \
     && [ "$(jf "$rep" declared_memory.lynne_shadow | tr 'A-Z' 'a-z')" = "0x3000-0x7fff" ] \
     && [ "$(jf "$rep" declared_memory.sideways | tr 'A-Z' 'a-z')" = "0x8000-0xbfff" ]; then

@@ -4419,3 +4419,20 @@ clone (§12 determinism)**.
   (F1-F3 gold standard; procedure in report). Baselines: M5
   master128 historical (&1900 valid as history); M6 bench model-b
   (unchanged) — no re-measurement.
+- &E00 SUITE RE-RUN #1 FAIL + D1 FIX + RE-RUN #2 (2026-12-18):
+  suite (artifacts/m3/m3-suite-20261218-063107) = VERDICT FAIL,
+  integrity ALL CLEAN (0/0/0 — clean window confirmed); single FAIL
+  = m5-build D1 (run-m5-1.sh:253 stale capacity literal 25344 —
+  implementer updated the script's load-derivation but did NOT run
+  the leg; suite caught the miss). FIX (director): 25344 -> 28160
+  (contract-driven per ADR 0005 — report derives ceiling-base
+  generically; D1 still pins the declared budget, not weakened).
+  Standalone leg verify = PASS (LEG_RC=0, RUNNER VERDICT PASS: D1 +
+  E1 beebjit &E00 validated + E2 B-Em). LESSONS RECORDED: (a) first
+  standalone attempt invalid — relative M51_RUN path (legs.conf
+  copies it relative; beebjit/B-Em cwd = build/upstream/beebjit ->
+  relative disc path unresolvable; suite passes ABSOLUTE — use
+  M51_RUN=$PWD/... standalone); (b) leg BAIL handler misclassified
+  "couldn't open" as ASLR bail (diagnostic quirk, retry worked as
+  designed — root cause was the path). FULL SUITE RE-RUN #2 in
+  flight (clean window, post-commit).
