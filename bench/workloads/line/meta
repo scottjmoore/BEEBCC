@@ -1,0 +1,26 @@
+# bench/workloads/line/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-3b NOTE: WB_DEFS value QUOTED (M6-2 lesson); comment continuation
+# lines each start with '#'.
+WB_NAME=LINE
+WB_TARGET=model-b
+WB_MODE=2                # MODE 2 = native 640x256 1bpp (leading rec for line
+                         # drawing; geometry &3000/80/256 independently
+                         # VALIDATED by the sprite PASS). Workload SELF-SWITCHES
+                         # via VDU 22,2 (disc !BOOT carries no MODE cmd —
+                         # sprite/tile precedent); boot-default MODE 7, switch
+                         # OUTSIDE window. NOTE: bit order within each byte is
+                         # WORKLOAD-DEFINED; hardware pixel packing / VDU
+                         # rendering NOT claimed (direct RAM writes).
+WB_OPT=-O2               # M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=line.c
+WB_ITER=1                # UNUSED by line.c (runner passes -DWB_ITER
+                         # unconditionally); real input = WB_FRAMES
+WB_DEFS="-DWB_FRAMES=8"
+WB_CKS_EXPECT=BE78 # wrapping uint16 sum over the final 20,480 B framebuffer
+                         # (oracle expected-gen.py; deterministic)
+WB_CK_PREFIX=LINE-CK
+WB_CYCLES_EST=0          # ESTIMATED cost NOT derived for M6-3b (honest
+                         # EST=0; est derivation deferred to M6-4)
+WB_MARK_BEGIN=LINE-BEGIN
+WB_MARK_DONE=LINE-DONE
