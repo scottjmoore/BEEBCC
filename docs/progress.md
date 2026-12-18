@@ -4361,3 +4361,13 @@ clone (§12 determinism)**.
   + memory-report.json, 8 files) — writer unexplained (run #1 era);
   preserved /tmp/opencode/beebcc-check/m6-stray/; runs #2/#3
   contamination CLEAN (not reproduced).
+- SUITE RUN #4 GREEN (2026-12-18, RC=3 convention): 22 PASS /
+  4 PARTIAL (m2-files, m2-exitbrk, m5-sideways, m5-adfs — all
+  recorded states) / 0 FAIL / 0 MISSING; integrity ALL CLEAN
+  (contamination 0 / drift 0 / nowow 0 — the $EV-prune harness fix
+  VERIFIED on default EVID_BASE); evidence
+  artifacts/m3/m3-suite-20261218-053639 +
+  /tmp/opencode/beebcc-check/m6-mkadfs-suite/suite-run4.log.
+  D6 cadence gate SATISFIED post-dcceca3 (mkadfs fix) + harness
+  fix. QA#12 close audit dispatched (Basalt qa); repo tree FROZEN
+  during the audit (no director edits until the report lands).
