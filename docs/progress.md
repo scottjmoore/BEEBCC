@@ -4756,3 +4756,15 @@ clone (§12 determinism)**.
   — director's earlier "boot no-crash" was tube-less (corrected);
   DISPLAY=:1 required (SDL_VIDEODRIVER ignored). Memory-map §4(d)/§7
   filled. Suite rerun in flight.
+- M7 EMULATION-SIDE COMPLETE (2026-12-18): suite rerun (artifacts/
+  m3/m3-suite-20261218-130245) = BASELINE PARITY with 0710 run —
+  m4-build/m5-build/m5-shadow/m5-demo PASS (stale legs fixed),
+  same four pre-existing recorded PARTIALs (m2-files, m2-exitbrk
+  beebjit-injection UNAVAILABLE, m5-sideways beebjit boundary W3/X2,
+  m5-adfs exit 3 — unchanged recorded states, NOT new; §9 recorded
+  never masked). D6 gate satisfied (no WP3 regression; director
+  retest — fixture-only change, suite = independent evidence; qa
+  checks 1-6+8 already PASS). M7 status: WP1-WP3 DONE, WP4-A DONE
+  (qa + B-Em resolved), WP4-B = owner hardware stage (PiTube
+  Direct): probe sequence map doc §4 + m7-plan B1-B7; 0006 flips
+  PROPOSED -> ACCEPTED + OWNER-HARDWARE-VERIFIED at completion.
