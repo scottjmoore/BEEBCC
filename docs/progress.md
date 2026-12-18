@@ -4138,3 +4138,21 @@ clone (§12 determinism)**.
   are VDU cursor commands on the tap), osnewl = JMP $FFE7 (MOS new-line
   service). docs/hardware clock + VDU notes at M6 close (researcher
   tree busy mid-run).
+- OWNER FIRST-PROGRAM BUG FOUND + ISOLATED (2026-12-18, owner-probe):
+  owner's printf test ("no output except 2 newlines") REPRODUCED on
+  master128 .adl two-stage: %d AND %s format specifiers emit NOTHING;
+  literal text passes; level-independent (-O0/-O2 identical); model-b
+  CONTROLS PASS (digits emitted); master128 putchar-only CONTROLS PASS
+  (0123456789 emitted — output path __putchar->oswrch + loop fine);
+  clean exit (BASIC prompt returns, no BRK). Feature-table printf PASS
+  was M2-era MODEL-B only — master128 x printf never tested; owner's
+  first program exposed the intersection. Kit: /tmp/opencode/owner-probe/
+  (t1-t5 sources + builds + outputs + isolation matrix). Implementer
+  (Basalt) dispatched: root-cause (vfprintf specifier codegen on 65C12
+  subset? lib/ utoa/itoa symbol interference? platform-config delta?) +
+  fix-or-upstream-record + §9 regression test.
+- MKSSD --boot SEMANTICS TRAP (director): --boot takes INLINE CONTENT,
+  not a file path (mkssd.py:41) — my div-hw .ssd had the literal path
+  as !Boot; FIXED (rebuilt, sha 2921cfd2..., SHA256SUMS updated; owner
+  used the .adl — unaffected). Owner-probe t1.ssd rebuilt correctly
+  (digits confirmed). Record for all disc-build recipes.
