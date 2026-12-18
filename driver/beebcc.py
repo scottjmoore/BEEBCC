@@ -6,15 +6,18 @@ A small Python 3 driver (§3:54): compile, link, disk packaging and memory
 reporting stay separate steps so each can be diagnosed in isolation.
 
 D2 MUST surface:
-  - Canonical spellings (§3:59-63): -mtarget=model-b|master128 (M5-1:
-    master128 SUPPORTED — the M4-1 leg-C rejection flipped per
-    docs/m5-plan.md D2; tube-6502 -> M7), -mmode=0..7|128..135 (§6
+  - Canonical spellings (§3:59-63): -mtarget=model-b|master128|tube-6502
+    (M5-1: master128 SUPPORTED — the M4-1 leg-C rejection flipped per
+    docs/m5-plan.md D2; M7 WP3: tube-6502 SUPPORTED per decision 0006),
+    -mmode=0..7|128..135 (§6
     ceiling table + Master 128 shadow modes — owner directive
-    2026-12-18; default 7 = the manifest's first configuration),
+    2026-12-18; default 7 = the manifest's first configuration;
+    REJECTED for tube-6502 — the display is host-owned there, 0006),
     -mshadow (Master 128 shadow-screen API selection — D2; requires
     -mtarget=master128; the LYNNE API itself is M5-3; ORTHOGONAL to
     the mode number — -mmode=128..135 selects the MACHINE shadow mode,
-    -mshadow selects the shadow-screen API; the combination is valid),
+    -mshadow selects the shadow-screen API; the combination is valid;
+    REJECTED for tube-6502 — display host-owned),
     -mfs=adfs|dfs (M5-4b D2 decision: filing-system selection for disc
     output; no collision with the M4 reserved flags or -mshadow/-mcpu
     rejection),
@@ -30,9 +33,10 @@ D2 MUST surface:
     without -mfs the extension names the disc kind and the target
     manifest declares the default filing system.
   - CPU derived from the target (§2:39): model-b -> nmos-6502,
-    master128 -> 65c12 NMOS subset (explicit list in the manifest);
-    incompatible CPU overrides are REJECTED with an explanation — no
-    CPU escape hatch.
+    master128 -> 65c12 NMOS subset (explicit list in the manifest),
+    tube-6502 -> nmos-6502 (NMOS subset rule; 65C102/JIT owner
+    variants — 0006); incompatible CPU overrides are REJECTED with an
+    explanation — no CPU escape hatch.
   - Artifact rules (§3:65): disk builds place ELF + listing + raw image +
     disk metadata + memory report alongside the .ssd; .bin builds place
     ELF + listing + raw image + memory report (no disk metadata —
@@ -69,9 +73,11 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=master128 -mmode=2 -mshadow -O2 demo.c -o demo.adl
         beebcc -mtarget=master128 -mmode=7 -O0 demo.c -mfs=dfs -o demo.ssd
         beebcc -mtarget=master128 -mmode=128 -O2 demo.c -o demo.adl
+        beebcc -mtarget=tube-6502 -Os sieve.c -o sieve.ssd
         (-mmode=0..7 | 128..135; MODE 128..135 = Master 128 shadow modes:
         MODE 0..7 with the screen in LYNNE RAM, HIMEM &8000 — MRM
-        'Shadow Screen', owner directive 2026-12-18)
+        'Shadow Screen', owner directive 2026-12-18; -mmode/-mshadow are
+        REJECTED for tube-6502 — the display is host-owned, 0006)
 """
 
 import json
@@ -100,15 +106,20 @@ SHADOW_MODE_MAX = 135
 DEFAULT_MODE = 7          # manifest display.mode = 7 (first configuration)
 TARGET = "model-b"        # documented default (the manifest first configuration)
 # M5-1 (docs/m5-plan.md D2): master128 SUPPORTED — the M4-1 leg-C rejection
-# ("planned for M5") is flipped. CPU is derived from the target (§2:39):
-# model-b -> nmos-6502, master128 -> 65c12 NMOS subset (manifest cpu.list).
-SUPPORTED_TARGETS = ("model-b", "master128")
+# ("planned for M5") is flipped. M7 WP3: tube-6502 SUPPORTED (decision
+# 0006; targets/tube-6502/manifest.txt + tube-crt0.S identity probe).
+# CPU is derived from the target (§2:39): model-b -> nmos-6502,
+# master128 -> 65c12 NMOS subset (manifest cpu.list), tube-6502 ->
+# nmos-6502 (NMOS subset rule; 65C102/JIT owner variants — 0006).
+SUPPORTED_TARGETS = ("model-b", "master128", "tube-6502")
 TARGET_CPU = {
     "model-b": "nmos-6502",
     "master128": "65c12 NMOS subset (explicit list in the manifest)",
+    "tube-6502": "nmos-6502 (NMOS subset rule; 65C102/JIT owner variants — 0006)",
 }
 UNSUPPORTED_TARGET_MILESTONE = {
-    "tube-6502": "M7 (native Tube client, PLAN §8)",
+    # tube-6502 moved here -> SUPPORTED (M7 WP3). Later profiles (Model A,
+    # B+ 64/128, ...) register their milestone here when planned.
 }
 
 # lld overflow report (tests/m1/run-neg.sh precedent):
@@ -166,11 +177,12 @@ def parse_args(argv):
         a = argv[i]
         if a == "--help":
             print(__doc__.strip().split("\n")[0])
-            print("usage: beebcc -mtarget=model-b|master128 [-mmode=0..7|128..135] "
+            print("usage: beebcc -mtarget=model-b|master128|tube-6502 "
+                  "[-mmode=0..7|128..135] "
                   "[-mshadow] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
-                  "docs/m5-plan.md D2/D10).")
+                  "docs/m5-plan.md D2/D10, decision 0006).")
             sys.exit(0)
         elif a.startswith("-mtarget="):
             if target is not None:
@@ -248,14 +260,30 @@ def parse_args(argv):
         where = UNSUPPORTED_TARGET_MILESTONE.get(target)
         why = f" is planned for {where}" if where else " is not a supported target"
         die(f"-mtarget={target}{why}; the supported targets are "
-            f"'model-b' (M4) and 'master128' (M5) (§3:59-63; tube-6502 -> M7)")
+            f"'model-b' (M4), 'master128' (M5) and 'tube-6502' (M7) "
+            f"(§3:59-63; decision 0006)")
+    if target == "tube-6502":
+        # M7 WP3 / decision 0006: the tube-6502 display is HOST-owned —
+        # output reaches the host display via OSWRCH through the Tube;
+        # the program sets the host mode via VDU through Tube if it
+        # wants to. -mmode/-mshadow are client-side display flags and
+        # do not apply: REJECTED with explanation (§3:65).
+        if mode is not None:
+            die(f"-mmode={mode} is rejected for tube-6502: the display is "
+                f"HOST-owned (the client reaches the host display via "
+                f"OSWRCH through the Tube; decision 0006 — the program "
+                f"sets the host mode via VDU through Tube if it wants to)")
+        if shadow:
+            die("-mshadow is rejected for tube-6502: the shadow screen is "
+                "a Master 128 LYNNE feature, and the tube-6502 display is "
+                "HOST-owned (decision 0006)")
     if shadow and target != "master128":
         die("-mshadow requires -mtarget=master128: the shadow screen is a "
             "Master 128 feature (LYNNE 20 KiB overlay, ACCCON D/E/X — "
             "docs/m5-plan.md D5); model-b has no shadow hardware")
-    if mode is None:
+    if mode is None and target != "tube-6502":
         mode = DEFAULT_MODE
-    if mode >= SHADOW_MODE_MIN and target != "master128":
+    if mode is not None and mode >= SHADOW_MODE_MIN and target != "master128":
         die(f"-mmode={mode} (shadow mode) requires -mtarget=master128: the "
             "shadow screen is a Master 128 feature (LYNNE 20 KiB overlay, "
             "ACCCON D/E/X; HIMEM &8000 — MRM 'Shadow Screen'); model-b has "
@@ -373,22 +401,37 @@ def main():
     if not os.path.isfile(manifest):
         die(f"target manifest missing: {manifest_rel}")
 
-    # Manifest-governed geometry (§2:28): the link base comes from the
-    # target manifest, never hardcoded here. filing_system likewise (D2:
-    # master128 = adfs per D10, model-b = dfs — the manifest declares).
+    # Manifest-governed geometry (§2:28): the link base and the exclusive
+    # ceiling come from the target manifest, never hardcoded here.
+    # filing_system likewise (D2: master128 = adfs per D10, model-b = dfs —
+    # the manifest declares). M7 WP3: display.ceiling flows to lld as
+    # --defsym=__bbc_display_ceiling (link.ld ram region); for tube-6502
+    # it is the software stack top &F800 (display host-owned — 0006).
     load_base = None
+    display_ceiling = None
     manifest_fs = None
     with open(manifest, "r", encoding="utf-8") as fh:
         for line in fh:
             mo = re.match(r"^load\.base\s*=\s*(0x[0-9a-fA-F]+)", line)
             if mo:
                 load_base = int(mo.group(1), 16)
+            mc = re.match(r"^display\.ceiling\s*=\s*(0x[0-9a-fA-F]+)", line)
+            if mc:
+                display_ceiling = int(mc.group(1), 16)
             mf = re.match(r"^filing_system\s*=\s*(\S+)", line)
             if mf:
                 manifest_fs = mf.group(1)
         if load_base is None:
             die(f"{manifest_rel}: no load.base key — the manifest governs "
                 f"the link geometry (§2:28)")
+        if display_ceiling is None:
+            die(f"{manifest_rel}: no display.ceiling key — the manifest "
+                f"governs the link ceiling (§2:28; M7 WP3)")
+
+    # M7 WP3: the memory report's --mode is the display-mode knob; the
+    # tube-6502 display is HOST-owned (0006) — mode does not apply there
+    # and the report takes "na" (ceiling from the manifest instead).
+    report_mode = "na" if target == "tube-6502" else str(mode)
 
     # ---- filing-system resolution (M5-4b D2 decision; D10 owner standing
     # directive: master128 disc output DEFAULTS to ADFS, DFS only on
@@ -495,12 +538,22 @@ def main():
                         os.path.join(outdir, "memory-report.json"))
 
     # 1. Compile + link (platform wrapper applies clang.cfg; manifest
-    #    governs geometry: load.base flows to lld as --defsym=__bbc_load_base,
+    #    governs geometry: load.base flows to lld as --defsym=__bbc_load_base
+    #    and display.ceiling as --defsym=__bbc_display_ceiling (M7 WP3),
     #    which the platform link.ld MEMORY ram region consumes — §2:28; the
-    #    link.ld PROVIDE default (&1900, model-b convention) never applies
-    #    on driver links because the defsym is always passed).
+    #    link.ld PROVIDE defaults (&1900 / &7C00, model-b conventions) never
+    #    apply on driver links because the defsyms are always passed).
+    #    tube-6502 (M7 WP3 / 0006): the Tube identity probe startup
+    #    (targets/tube-6502/tube-crt0.S, .init.060) is an explicit link
+    #    input for THIS target only — model-b/master128 never reference it,
+    #    so their builds stay byte-identical (regression gate:
+    #    tests/m7-tube/run-m7-tube.sh section B).
+    if target == "tube-6502":
+        inputs = list(inputs) + [os.path.join(
+            ROOT, "targets", "tube-6502", "tube-crt0.S")]
     cc_cmd = ([cc] + opts + ["-I", lib_include] + inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
+               "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling,
                "-o", stage_img, "-Wl,-Map=" + stage_map])
     rc, _, err = run(cc_cmd, capture=True)
     if rc != 0:
@@ -514,7 +567,7 @@ def main():
                 + (["--shadow"] if shadow else []) +
                 ["--toolchain", tc,
                  "--manifest", manifest_rel,
-                 "--mode", str(mode),
+                 "--mode", report_mode,
                  "--lld-error", stage_lld,
                  "--out", stage_report], capture=False)
             if os.path.isfile(stage_report):
@@ -533,7 +586,14 @@ def main():
     stage_disc = None          # staged disc image for the report's size row
     if ext == ".ssd":
         name = dfs_name(stem)
-        boot = f"*BASIC\rMODE {mode}\r*RUN {name}"
+        if target == "tube-6502":
+            # M7 WP3 / 0006: the display is HOST-owned — no MODE line (the
+            # host's mode is preserved; the program may set it via VDU
+            # through Tube). The host boots this DFS and *RUN transfers the
+            # payload to the client (filing_system = host-provided-via-Tube).
+            boot = f"*BASIC\r*RUN {name}"
+        else:
+            boot = f"*BASIC\rMODE {mode}\r*RUN {name}"
         title = "BEEBCC"
         brc, _, berr = run([sys.executable, mkssd, "build",
                             "-o", stage_ssd, "-t", title,
@@ -621,7 +681,7 @@ def main():
     rep_cmd = [sys.executable, report_tool,
                "--toolchain", tc,
                "--manifest", manifest_rel,
-               "--mode", str(mode),
+               "--mode", report_mode,
                "--flags-json", json.dumps(opts),
                "--inputs-json", inputs_json,
                "--output-name", output_name,

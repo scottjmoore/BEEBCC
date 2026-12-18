@@ -133,12 +133,13 @@ done
 check "manifest records DFS 2.24 / Acorn 1770 DFS id" "DFS 2.24" "$MAN"
 check "manifest records Advanced DFS 1.50 id" "Advanced DFS 1.50" "$MAN"
 
-# --- manifest <-> link.ld (shared platform — flat profile; base manifest-
-# governed via driver --defsym=__bbc_load_base since M6-E00; the link.ld
-# PROVIDE default is the model-b convention for direct clang use) ----------
+# --- manifest <-> link.ld (shared platform — flat profile; base + ceiling
+# manifest-governed via driver --defsym since M6-E00 / M7-WP3; the link.ld
+# PROVIDE defaults are the model-b conventions for direct clang use) -------
 check "link.ld ram ORIGIN == __bbc_load_base (manifest-driven)" "ORIGIN = __bbc_load_base" "$LD"
-check "link.ld ram LENGTH == ceiling-load" "LENGTH = 0x7C00 - __bbc_load_base" "$LD"
+check "link.ld ram LENGTH == ceiling-load (defsym-parameterised, M7 WP3)" "LENGTH = __bbc_display_ceiling - __bbc_load_base" "$LD"
 check "link.ld PROVIDE default __bbc_load_base = 0x1900 (model-b convention)" 'PROVIDE\(__bbc_load_base = 0x1900\)' "$LD"
+check "link.ld PROVIDE default __bbc_display_ceiling = 0x7C00 (model-b MODE 7)" 'PROVIDE\(__bbc_display_ceiling = 0x7C00\)' "$LD"
 check "link.ld __rc0 == zero_page low (0x70)"          "__rc0 = 0x70" "$LD"
 check "link.ld ASSERT __rc31 == zero_page high (0x8F)" "__rc31 == 0x8F" "$LD"
 check "link.ld zp region empty (no spare scratch)"     "LENGTH = 0" "$LD"

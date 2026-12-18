@@ -46,11 +46,13 @@ if [ "$(printf '%s' "$CAP" | tr 'A-F' 'a-f')" != "$calc" ]; then
     fail=1
 fi
 
-# --- manifest <-> link.ld (base manifest-driven via driver --defsym since
-# M6-E00; PROVIDE default = model-b convention &1900 for direct clang use) --
+# --- manifest <-> link.ld (base + ceiling manifest-driven via driver
+# --defsym since M6-E00 / M7-WP3; PROVIDE defaults are the model-b
+# conventions for direct clang use) -----------------------------------------
 check "link.ld ram ORIGIN == __bbc_load_base (manifest-driven)" "ORIGIN = __bbc_load_base" "$LD"
-check "link.ld ram LENGTH == ceiling-load" "LENGTH = 0x7C00 - __bbc_load_base" "$LD"
-check "link.ld PROVIDE default == model-b load.base ($LOAD)" 'PROVIDE\(__bbc_load_base = 0x1900\)' "$LD"
+check "link.ld ram LENGTH == ceiling-load (defsym-parameterised, M7 WP3)" "LENGTH = __bbc_display_ceiling - __bbc_load_base" "$LD"
+check "link.ld PROVIDE default __bbc_load_base == model-b load.base ($LOAD)" 'PROVIDE\(__bbc_load_base = 0x1900\)' "$LD"
+check "link.ld PROVIDE default __bbc_display_ceiling == 0x7C00 (model-b MODE 7)" 'PROVIDE\(__bbc_display_ceiling = 0x7C00\)' "$LD"
 check "link.ld __rc0 == zero_page low (0x70)"          "__rc0 = 0x70" "$LD"
 check "link.ld ASSERT __rc31 == zero_page high (0x8F)" "__rc31 == 0x8F" "$LD"
 check "link.ld zp region empty (no spare scratch)"     "LENGTH = 0" "$LD"

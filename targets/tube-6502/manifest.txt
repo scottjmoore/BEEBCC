@@ -1,0 +1,95 @@
+# ============================================================================
+# BeebCC target manifest — tube-6502 (Acorn 6502 Second Processor client)
+# PLAN.md §2 (target contracts: "One original Acorn 6502 Second Processor
+# with 64 KiB and a recorded host, host software and client ROM. Use the
+# normal client application model. Establish the client memory map
+# independently."), §8 M7 notes (~236-244), §6 (memory rules).
+#
+# Design authority: docs/decisions/0006-tube-client-memory-model.md (WP2,
+# PROPOSED — owner hardware confirmation pending at M7 completion) +
+# docs/hardware/tube-client-memory-map.md (WP1 evidence).
+#
+# Format: "KEY = VALUE" lines; '#' comments (whole-line or after a value).
+# Machine-parseable for the driver (PLAN §3); consistency-checked against
+# the SDK platform files by tests/m7-tube/check-manifest-tube.sh.
+#
+# Scope: this manifest FIXES the first tube-6502 configuration — the normal
+# client application model (std BASIC language ROM resident on the client,
+# host-provided filing system via Tube), code+data &C000, stack window
+# &F000-&F7FF (top &F800), NMOS-subset CPU. The display is HOST-owned:
+# -mmode/-mshadow are REJECTED by the driver for this target (the program
+# sets the host mode via VDU through Tube if it wants to — M7 note).
+# ============================================================================
+
+profile           = tube-6502
+machine           = Original Acorn 6502 Second Processor, 64 KiB all-RAM (SM §5.1). Recorded host: BBC Master 128 (owner hardware); host software: host DFS/Tube interface (DNFS-class); client ROM: 6502Tube.rom v1.10/1.20 extern ("Acorn TUBE 6502 64K" banner). PiTubeDirect variants (65C02 n1=3 MHz / 65C102 n3=4 MHz / 65C02-JIT n24, hoglet67 firmware; NOT bit-identical — discrepancy D2, &F818 patch) recorded as OWNER VARIANTS, not this configuration
+cpu               = nmos-6502
+# NMOS subset rule — same discipline as the model-b manifest (PLAN §2:37:
+# documented NMOS 6502 only; no CMOS instructions; no undocumented opcodes).
+# Owner variants recorded: 65C102 (n3, 4 MHz) and 65C02 JIT (n24) run the
+# SAME NMOS-subset output; CMOS/65C02-only output is qualified SEPARATELY
+# (master128 precedent, §2 table "B+ uses an NMOS 6512A. Never infer CMOS
+# support from shadow RAM" discipline). Scan: tests/m7-tube/run-m7-tube.sh
+# (allowlist pattern from tests/m1/run-m1.sh).
+cpu.rules         = documented NMOS 6502 only; no CMOS instructions, no undocumented opcodes (scan: tests/m7-tube/run-m7-tube.sh, allowlist pattern from tests/m1/run-m1.sh)
+mos               = 1.10/1.20 client boot ROM
+# The client MOS is the 2K Tube boot ROM copied to &F800-&FFFF at
+# power-up/BREAK (SM §3.2/§5.2; WP1 fact table). Same OS design as the
+# host MOS (NAUG §18.2: "OS calls identical from 2nd processor") — the
+# WP3 ROM scan (artifacts/m7-tube/wp3/) confirms the service surface:
+#   OSWRCH &FFEE  -> JMP ($020E) -> Tube write routine ($F962: handshake
+#                    $FEF8 + write $FEF9) — reaches the HOST display.
+#   OSRDCH &FFE0  -> JMP ($0210) -> Tube read routine — host keyboard.
+#   OSBYTE &FFF4  -> JMP ($020A) -> FORWARDED TO HOST (&82/&83/&84 local;
+#                    &EA goes through the generic high path: sent to the
+#                    host, which answers Tube presence X=&FF/0).
+#   OSWORD &FFF1  -> JMP ($020C) -> generic forwarder; &01 (clock):
+#                    param len 0 + result len 5 in the client ROM tables
+#                    (1.10: $FCBC/$FCD0; 1.20: $FCB0/$FCC4) — the HOST's
+#                    100 Hz counter answers (NAUG §19.1). clock() works.
+#   OSCLI         -> command string forwarded to the host (filing system).
+rom.os            = 6502Tube.rom      # client boot ROM v1.10/1.20 (extern); B-Em roms/tube/6502Tube.rom (2048 B, WP1 §6)
+filing_system     = host-provided-via-Tube   # the client has NO local filing system: OSFILE/OSGBPB/OSCLI reach the host's DFS through the Tube (UG ch9; MRM §12). Disc packaging: host DFS .ssd (driver reuses the mkssd path; the HOST boots it and *RUN transfers the payload to the client)
+tube              = enabled (host-side)       # the host's Tube interface carries the session; the client NEVER touches Tube registers &FEF8-&FEFF itself (memory.excl.tube below)
+display.mode      = host-owned                # NOT a client property: output reaches the host display via OSWRCH through the Tube; the host's MODE is whatever the host is in (the program may set it via VDU through Tube — M7 note; driver REJECTS -mmode/-mshadow for this target)
+display.ceiling   = 0xF800            # exclusive ceiling — for tube-6502 this is the SOFTWARE STACK TOP, not a display boundary (display is host-owned): the client MOS copy starts at &F800 (SM §3.2/§5.2). The driver passes it to the linker as __bbc_display_ceiling (link.ld)
+load.base         = 0xC000
+exec.base         = 0xC000            # 0006: code+data &C000-&EFFF under resident std BASIC (UG ch5-6: &C000-&F800 = 14K assembly/data with std BASIC; the 0x3000 code budget + 0x800 stack consume the window down to &F800)
+entry             = Host *RUN over Tube: the host loads the file at load.base and the client enters at exec.base with the return address on the hardware stack (model-b *RUN contract inherited; 0006). Client launch/transfer encoding = owner hardware-confirm item (0006 Consequences)
+return            = payload RTSes to the caller; exit status in A (caller ignores it)
+decimal           = 0 at entry (assumed)      # startup forces CLD (.init.050, inherited); the CLIENT ROM's entry decimal state is an owner hardware-confirm item (0006 Consequences) — CLD makes the contract independent of it
+zero_page         = 0x70-0x8F         # __rc0..__rc31 portable profile (UG ch10: "Page 0 to &EE is available" — no MOS conflict on the client; WP1 fact table). ASSERT __rc31 == 0x8F
+stack.ram         = 0xF000            # 0006 software-stack window &F000-&F7FF (2 KiB .noinit, stack.S), stack top &F800. The linker places the .noinit stack immediately after code/data/BSS within the &C000-&F7FF region: code+data+BSS <= 0x3000 is enforced exactly (region 0x3800 - stack 0x800), so the stack floats at the top of the region — the &F000-&F7FF window is the worst-case position (full 0x3000 payload), always below the &F800 MOS copy and disjoint from the payload by construction. (lld has no linker-script conditionals — tested, artifacts/m7-tube/wp3/ — so an unconditionally pinned &F000 address would break model-b/master128 byte-identity.)
+stack.hw          = 0x0100-0x01FF     # hardware stack: MOS/interrupt-owned, page 1 ONLY (same discipline as the model-b manifest; UG ch10 "Page 1 = stack")
+heap              = disabled          # PLAN §6: begin with the heap disabled
+memory.excl.low   = 0x0000-0xBFFF     # below load base — independent owners (0006 table): page 0 user/scratch to &EE, &70-&8F BeebCC zero page (declared separately), page 1 hardware stack, page 2 MOS indirections (observed vectors &0210-&021C — avoided) + page 3 error messages, &0400-&7FFF resident std BASIC workspace + variables (PAGE=&0800), &8000-&BFFF std BASIC language ROM (reserved)
+memory.excl.high  = 0xF800-0xFFFF     # client MOS copy &F800-&FDFF (reserved; 2K Tube boot ROM) + Tube registers &FEF8-&FEFF (hardware — see memory.excl.tube)
+memory.excl.tube  = 0xFEF8-0xFEFF     # Tube hardware registers — NEVER touch (read-sensitive: reading can crash the system; UG ch9 warning via WP1 fact table). The Tube session is the HOST's; the client payload and its MOS calls never read/write these
+memory.excl.lang  = 0x8000-0xBFFF     # std BASIC language ROM resident on the client (0006: loaded by the host per MRM R4 — rightmost host sideways ROM across the Tube; reserved)
+capacity          = 0x3800            # &F800 - &C000 = 14,336 bytes = 0x3000 code+data (12,288 B, 0006) + 0x800 software stack (2,048 B). mandel7-class payloads (7,881 B owner model-b build) fit the 0x3000 code budget
+capacity.code     = 0x3000            # 0006 code+data budget (12,288 B) — enforced by the linker region minus the fixed 0x800 stack (stack floats after code/data/BSS; see stack.ram note)
+capacity.stack    = 0x800             # software stack budget (2,048 B — stack.S .noinit .fill)
+
+# Launch/return contract (model-b inherited + Tube identity probe — 0006):
+#   Caller:  the HOST's *RUN over Tube loads the file at load.base and the
+#            client enters at exec.base; the caller's return address is
+#            pushed by JSR onto the hardware stack (&0100-&01FF).
+#   Payload: entered at exec.base = _start. Startup (link order):
+#            .init.050 CLD -> .init.060 Tube identity probe (OSBYTE &EA:
+#            X=&FF present -> fall through; absent/disabled -> error
+#            message via OSWRCH + RTS to the caller — loud failure, never
+#            a silent run on the host, PLAN §8 M7) -> .init.100 stack init
+#            (__rc0/__rc1 = __stack, hardware SP save) -> .init.200
+#            copy-data/zero-bss (on demand) -> .call_main JSR main ->
+#            .after_main __exit_return (_fini) -> RTS.
+#   Preserve: hardware stack balance (every JSR matched by RTS; SP restored
+#            to the entry value); zero page &70-&8F is the program's own;
+#            MOS workspace/vectors untouched; Tube registers NEVER touched.
+#   Return:  RTS pops the caller's address; A holds the exit status.
+#   Verify:  the next host command completes after the program returns.
+#
+# Hardware-confirm items pending at M7 completion (0006 Consequences;
+# owner stage): client PAGE/HIMEM/banner probes (WP1 §4), decimal-flag
+# entry state on client ROM 1.10/1.20, exec-address encoding on the load
+# path, OSBYTE &EA behavior on the client (forwarded-to-host semantics —
+# WP3 ROM scan evidence above).

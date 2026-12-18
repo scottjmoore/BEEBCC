@@ -207,13 +207,30 @@ def build_report(args):
         if key not in man:
             die(f"manifest {args.manifest}: missing key {key}")
     load_base = int(man["load.base"], 0)
-    ceiling = MODE_CEILINGS[args.mode]
+    profile = man.get("profile", "")
+    if profile == "tube-6502":
+        # M7 WP3 / decision 0006: the tube-6502 display is HOST-owned —
+        # --mode does not apply ("na"); the exclusive ceiling is the
+        # manifest display.ceiling = &F800, which for this target is the
+        # SOFTWARE STACK TOP (the client MOS copy starts at &F800), not a
+        # display boundary.
+        if args.mode != "na":
+            die("--mode na is required for tube-6502 (display host-owned; "
+                "decision 0006)")
+        if "display.ceiling" not in man:
+            die(f"manifest {args.manifest}: missing key display.ceiling "
+                f"(tube-6502 ceiling = software stack top, 0006)")
+        ceiling = int(man["display.ceiling"], 0)
+    else:
+        if args.mode == "na":
+            die("--mode na is tube-6502 only (display host-owned, 0006); "
+                "this target's display is client-owned")
+        ceiling = MODE_CEILINGS[args.mode]
     capacity = ceiling - load_base
 
     revision, dirty = git_provenance()
     tc = args.toolchain
     prefix_rel = os.path.relpath(tc, ROOT)
-    profile = man.get("profile", "")
 
     report = {
         "schema": 1,
@@ -244,7 +261,7 @@ def build_report(args):
         # M5-1 D2 additive field: -mshadow selection recorded (the LYNNE
         # API itself is M5-3; this is the CLI-selection breadcrumb).
         report["provenance"]["shadow_api"] = True
-    if SHADOW_MODE_MIN <= args.mode <= SHADOW_MODE_MAX:
+    if isinstance(args.mode, int) and SHADOW_MODE_MIN <= args.mode <= SHADOW_MODE_MAX:
         # Shadow-mode additive field (owner directive 2026-12-18): the
         # MACHINE mode number selects shadow display (HIMEM &8000 —
         # MRM 'Shadow Screen'); orthogonal to -mshadow (API selection).
@@ -253,6 +270,27 @@ def build_report(args):
             "MRM 'Shadow Screen' (MODE 128..135: screen RAM separate from "
             "main RAM, HIMEM &8000) — PLAN §6 shadow-mode row pending "
             "director amendment (owner directive 2026-12-18)")
+    if profile == "tube-6502":
+        # M7 WP3 / decision 0006 additive fields: display ownership + the
+        # 0x3000 code+data / 0x800 stack capacity breakdown. The ceiling
+        # (&F800) is the software stack top; the linker places the fixed
+        # 2 KiB .noinit stack after code/data/BSS inside the region, so
+        # the code+data+BSS budget is enforced exactly (region - stack).
+        report["provenance"]["display"] = (
+            "host-owned (Tube client — output reaches the host display "
+            "via OSWRCH through the Tube; -mmode/-mshadow rejected; "
+            "decision 0006)")
+        report["capacity"]["governed_by"].append(
+            "decision 0006 (ceiling = software stack top &F800 — the "
+            "client MOS copy starts there; display host-owned)")
+        report["capacity"]["breakdown"] = {
+            "code_data": man.get("capacity.code"),
+            "stack": man.get("capacity.stack"),
+            "note": ("0006: 0x3000 code+data + 0x800 software stack; the "
+                     ".noinit stack is placed by the linker after "
+                     "code/data/BSS within the region (worst-case position "
+                     "= the 0006 &F000-&F7FF window)"),
+        }
     if profile == "master128":
         # M5-1 D3: master128 declared budgets — DECLARED ONLY, never
         # fabricated (sideways/LYNNE accounting is measured by M5-2/M5-3;
@@ -480,6 +518,13 @@ def human_summary(report):
     if p.get("shadow_mode"):
         print("  shadow mode (MODE 128..135): screen RAM relocated to "
               "LYNNE — HIMEM &8000 (MRM 'Shadow Screen')")
+    if p.get("target") == "tube-6502":
+        print("  tube-6502: display HOST-owned (OSWRCH via Tube; 0006) — "
+              "ceiling = software stack top, not a display boundary")
+        bd = c.get("breakdown")
+        if bd:
+            print(f"  capacity breakdown: code+data {bd['code_data']} + "
+                  f"stack {bd['stack']}")
     print(f"  load base {acorn(int(c['load_base'], 0))}  "
           f"ceiling {acorn(int(c['mode_ceiling'], 0))}  "
           f"capacity {c['capacity_bytes']:,} B")
@@ -533,7 +578,10 @@ def main():
     ap.add_argument("--toolchain", required=True)
     ap.add_argument("--manifest", required=True,
                     help="target manifest, repo-relative")
-    ap.add_argument("--mode", required=True, type=int)
+    ap.add_argument("--mode", required=True,
+                    help="display mode 0..7 or 128..135 (shadow); 'na' "
+                         "for tube-6502 (display host-owned — 0006; the "
+                         "ceiling comes from the manifest instead)")
     ap.add_argument("--elf")
     ap.add_argument("--img")
     ap.add_argument("--ssd")
@@ -548,8 +596,16 @@ def main():
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
-    if args.mode not in MODE_CEILINGS:
-        die(f"mode {args.mode} not in 0..7 or 128..135 (shadow)")
+    # Mode parsing: int 0..7 / 128..135 (shadow), or "na" (tube-6502 only
+    # — validated against the manifest profile in build_report).
+    if args.mode != "na":
+        try:
+            args.mode = int(args.mode)
+        except ValueError:
+            die(f"mode {args.mode!r} invalid: expected 0..7, 128..135 "
+                f"(shadow) or 'na' (tube-6502 only)")
+        if args.mode not in MODE_CEILINGS:
+            die(f"mode {args.mode} not in 0..7 or 128..135 (shadow)")
     if not args.lld_error and not (args.elf and args.img):
         die("--elf and --img required (unless --lld-error)")
 
