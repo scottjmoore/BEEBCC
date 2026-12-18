@@ -301,10 +301,20 @@ def build(out_path, fmt, title, cycle, bootopt, boot_content, gw_out,
     # ---- logical image (track-major sides alternating, zero-filled)
     img = bytearray(total * SECTOR)
 
-    # File data.
+    # File data — PER SECTOR, never one contiguous slice: the .adl
+    # container is track-major sides-alternating, so side-major logical
+    # sectors are NOT contiguous in the container across track boundaries
+    # (logical 15 -> adl 3840; logical 16 -> adl 8192; the 4096..8191 gap
+    # is track 0's UPPER head). A slice write scattered a track-straddling
+    # file's tail into that gap and the guest ADFS read zeros there
+    # (M6-era owner-probe root cause: printf programs >16 sectors
+    # emitted nothing on master128 two-stage ADFS; mkadfs read-back could
+    # not see it — it verifies structure, not file bytes).
     for f in files:
-        off = logical_to_adl_offset(f["start"], fmt)
-        img[off:off + f["length"]] = f["data"]
+        for i in range(f["nsect"]):
+            off = logical_to_adl_offset(f["start"] + i, fmt)
+            chunk = f["data"][i * SECTOR:(i + 1) * SECTOR]
+            img[off:off + len(chunk)] = chunk
 
     # ---- root directory: logical sectors 2-6 (side-major numbering;
     # for L these live on side 0: (t*2+s)*4096 with t=0, s=0).
