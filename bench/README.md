@@ -56,6 +56,15 @@ Required per-workload declarations (§10 / D3):
    must be recorded in the workload's `notes.md`.
 6. **Emulator settings** — fixed and recorded for like-for-like comparability
    (§3 below). Any setting change invalidates cross-comparison.
+7. **Line endings (owner directive 2026-12-18)** — NEW workloads emit
+   CR+LF (`\r\n`, VDU 13 + 10) at end of every emitted line. The BBC
+   VDU treats 13 = cursor-to-column-0 (CR alone overwrites the current
+   line in place — the div-hw token-swap behaviour the owner observed)
+   and 10 = cursor-down-one-line (same column); a true new line needs
+   BOTH. On the RS423 tap both appear as raw characters, so token greps
+   stay safe. EXISTING workloads keep their recorded `\r` emission
+   (evidence + baselines preserved — changing emission changes the
+   binary; no rebuild without a re-run decision).
 
 ## 3. Adapters (emulator settings)
 

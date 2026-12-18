@@ -4120,3 +4120,21 @@ clone (§12 determinism)**.
   representative result checked against hardware timing at a known
   clock + binary completes on real hardware. CK=A64F confirmation
   PENDING — row 8 closes on that confirmation.
+- ROW 8 CLOSED (owner confirmed CK=A64F on-screen, 2026-12-18): full
+  evidence chain — package smoke (beebjit -master two-stage CK=A64F) +
+  owner real-hardware run (completed, CK=A64F confirmed) + clock fact
+  (2 MHz owner-supplied; expected 4.86 s vs ~3-4 s estimate recorded).
+  Map row 8 -> CLOSED.
+- OWNER DIRECTIVE (line endings): future bench workloads emit CR+LF
+  (VDU 13+10) at end of every line — BBC VDU: 13 = CR (column 0; CR
+  alone overwrites in place — the div-hw token-swap behaviour owner
+  observed), 10 = LF (down one line, same column); true new line needs
+  BOTH; RS423 tap shows both as raw chars (token greps safe). Encoded
+  in bench/README.md item 7. Existing workloads keep recorded \r
+  emission (evidence/baselines preserved; emission change = binary
+  change, no rebuild without re-run decision). Repo grounding: M0
+  finding (VDU CR/LF semantics + RS423 tap artifacts, progress:450),
+  ADR 0004 (RS423-tap CR/LF artifacts), fileutil.c (no osnewl — CR/LF
+  are VDU cursor commands on the tap), osnewl = JMP $FFE7 (MOS new-line
+  service). docs/hardware clock + VDU notes at M6 close (researcher
+  tree busy mid-run).
