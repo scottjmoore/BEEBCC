@@ -3983,3 +3983,21 @@ clone (§12 determinism)**.
   weaken the expected CK — if the oracle is wrong, re-derive with
   justification per §9), then line.c (mode choice recorded), then report
   fill. M6-3b-3 queued: scroll.c + full report. Map row 4 -> PARTIAL.
+- M6-3b-2 STEP BUDGET EXPIRED (session ses_d79929145ffeSYkmh10IQwQjT3):
+  TILE FIX VERIFIED (director spot-checked evidence): root cause GUEST
+  bug — tb_base() returned ABSOLUTE &5A80 while scr[] is SCR_BASE-based
+  (&5800) -> double add -> pointer 0xB280 (>= &8000, outside RAM) ->
+  writes lost -> CK=0000; measured in buggy ELF (ldx #$b2 + sta ($74),y
+  through 0xB280). Fix = screen-relative offset; oracle DBB4 UNTOUCHED
+  (§9); verified CK=DBB4 3/3 + 2 bisection runs (evidence
+  m6-bench-ev/m6-tile-1/ — note: ev-root dir, not the m6-3b/ subdir the
+  brief cited; failing run preserved m6-3b/m6-tile-1). Window 507,999
+  spread 0, loaded 748 B. Commits 74de679 (tile) + 91cf475 (line WIP).
+  LINE: files created, NOT VERIFIED — guest infinite-loops line 0
+  (10,10)->(630,250) under -O2 (for(;;) + int16_t + (uint16_t) cast
+  form); agent rewrote line() to while+int but UNTESTED; no LINE-CK
+  ever produced; NO pass claim. M6-3b-3 re-dispatched: line
+  verify/fix ONLY (if rewrite converges -> REPEATS=3 + CK; if still
+  loops -> isolate minimal repro, guest-vs-codegen determination,
+  record — potential compiler-bug candidate, do NOT silently work
+  around). M6-3b-4 queued: scroll + report fill.
