@@ -14,10 +14,13 @@ Schema v1 (versioned for additive M6 extension):
               target profile, mode, flags, inputs, output
               M5-1 additive: provenance.target (all targets);
               provenance.shadow_api (only with driver -mshadow)
+              shadow-mode additive: provenance.shadow_mode (only with
+              -mmode=128..135; Master 128 shadow machine mode)
   capacity    mode exclusive ceiling (PLAN §6 table), capacity_bytes,
               load base — manifest-governed (§6:141 &1900 convention).
               M5-1/D3: master128 mode ceilings are IDENTICAL to model-b
-              (same VDU family) — no master128-specific capacity numbers
+              for MODE 0..7 (same VDU family); shadow modes 128..135 are
+              Master-only with ceiling &8000 (MRM 'Shadow Screen')
   declared_memory  M5-1/D3 (master128 only): HAZEL/ANDY private exclusion
               + LYNNE/sideways declared budgets — DECLARED ONLY, never
               fabricated (owners M5-2/M5-3 measure)
@@ -54,6 +57,20 @@ MODE_CEILINGS = {
     6: 0x6000,
     7: 0x7C00,
 }
+
+# Master 128 shadow modes (MODE 128..135 = MODE 0..7 with the screen RAM
+# separate from main RAM — MRM 'Shadow Screen',
+# references/Master_Reference_Manual.txt:7236: "Use of MODE 128 to 135
+# instead of MODE 0 to 7 results in the use of a section of memory for the
+# screen separate from the main area of RAM"). HIMEM is &8000 regardless
+# of the mode number (MRM:1179: "the BASIC variable HIMEM will always have
+# the value &8000 when LYNNE is used") — exclusive ceiling 0x8000 for ALL
+# of 128..135. Owner directive 2026-12-18; PLAN §6 shadow-mode row pending
+# director amendment. -mshadow (provenance.shadow_api) stays orthogonal.
+SHADOW_MODE_MIN = 128
+SHADOW_MODE_MAX = 135
+MODE_CEILINGS.update({m: 0x8000 for m in range(SHADOW_MODE_MIN,
+                                               SHADOW_MODE_MAX + 1)})
 
 # lld overflow (tests/m1/run-neg.sh precedent), one or more occurrences.
 LDD_OVERFLOW_RE = re.compile(
@@ -227,6 +244,15 @@ def build_report(args):
         # M5-1 D2 additive field: -mshadow selection recorded (the LYNNE
         # API itself is M5-3; this is the CLI-selection breadcrumb).
         report["provenance"]["shadow_api"] = True
+    if SHADOW_MODE_MIN <= args.mode <= SHADOW_MODE_MAX:
+        # Shadow-mode additive field (owner directive 2026-12-18): the
+        # MACHINE mode number selects shadow display (HIMEM &8000 —
+        # MRM 'Shadow Screen'); orthogonal to -mshadow (API selection).
+        report["provenance"]["shadow_mode"] = True
+        report["capacity"]["governed_by"].append(
+            "MRM 'Shadow Screen' (MODE 128..135: screen RAM separate from "
+            "main RAM, HIMEM &8000) — PLAN §6 shadow-mode row pending "
+            "director amendment (owner directive 2026-12-18)")
     if profile == "master128":
         # M5-1 D3: master128 declared budgets — DECLARED ONLY, never
         # fabricated (sideways/LYNNE accounting is measured by M5-2/M5-3;
@@ -451,6 +477,9 @@ def human_summary(report):
     p = report["provenance"]
     print(f"memory report (schema v1): MODE {p['mode']}  target manifest "
           f"{p['target_manifest']['path']}")
+    if p.get("shadow_mode"):
+        print("  shadow mode (MODE 128..135): screen RAM relocated to "
+              "LYNNE — HIMEM &8000 (MRM 'Shadow Screen')")
     print(f"  load base {acorn(int(c['load_base'], 0))}  "
           f"ceiling {acorn(int(c['mode_ceiling'], 0))}  "
           f"capacity {c['capacity_bytes']:,} B")
@@ -520,7 +549,7 @@ def main():
     args = ap.parse_args()
 
     if args.mode not in MODE_CEILINGS:
-        die(f"mode {args.mode} not in 0..7")
+        die(f"mode {args.mode} not in 0..7 or 128..135 (shadow)")
     if not args.lld_error and not (args.elf and args.img):
         die("--elf and --img required (unless --lld-error)")
 

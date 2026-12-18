@@ -74,12 +74,15 @@ by deleting the prefix and re-running `make bootstrap`.
 ### Driver (build interface)
 
 ```
-python3 driver/beebcc.py -mtarget=model-b|master128 [-mmode=0..7] [-mshadow]
+python3 driver/beebcc.py -mtarget=model-b|master128 [-mmode=0..7|128..135] [-mshadow]
                          [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin
 ```
 
 - `-mmode` default 7 (the manifest's first configuration); `-mshadow`
   requires `-mtarget=master128` (shadow-screen API selection).
+  Shadow modes `-mmode=128..135` (master128 only) = MODE 0..7 with the
+  screen in LYNNE, HIMEM `&8000` (ceiling 29,184 B from `&E00`; MRM
+  "Shadow Screen"). `-mshadow` is orthogonal — the combination is valid.
 - Disc defaults: master128 → ADFS `.adl` (L format, 655,360 B) unless a
   `.ssd` extension or `-mfs=dfs` is given; model-b → DFS `.ssd` (`.adl`
   there is rejected). `-mfs=...` selects explicitly; the extension must

@@ -4528,4 +4528,14 @@ clone (§12 determinism)**.
   4:3, TIME ~21100 ms printed (beebjit est. 24 s — hardware
   authoritative). MODE 0 ceiling overflow was reservation-conservative:
   render overwrites compute-phase stack corruption; printf frame depth
-  left rows 0-3 intact. Header note + owner-hardware-facts §2 updated.
+  left rows 0-3 intact. Header note + owner-hardware-facts §2 updated.- -mmode=128..135 SHADOW MODES (2026-12-18, owner directive — hit the
+  -mmode=128 rejection + supplied semantics): driver accepts 0..7|128..135
+  (model-b rejects 128+ — no shadow hardware); memory-report MODE_CEILINGS
+  128..135 -> 0x8000 (HIMEM &8000, MRM:1179/:7236) + provenance.shadow_mode;
+  -mshadow orthogonal (combination valid). tests/m5/run-m5-6-shadowmodes.sh
+  17/17 PASS (run 1 FAIL kept §9 — caught real bug: shadow check before mode
+  defaulting -> TypeError; fixed); regressions m5-1 22P / m4-1 / m1-neg green;
+  beebjit leg: MODE 128 boot chain + MOS acceptance PASS. PLAN §6 shadow row
+  + README -mmode lines amended (director). mandel7 -mmode=128 build VERIFIED:
+  footprint &316f < &8000 ceiling, capacity 29,184 B, FITS (zero-overlap
+  variant for the owner).

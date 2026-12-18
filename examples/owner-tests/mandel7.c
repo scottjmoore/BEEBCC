@@ -11,8 +11,9 @@
  * render writes overwrite any transient overlap — hardware-verified
  * clean. Build with the default (-mmode=7; stream is mode-independent)
  * and set MODE 0 at runtime, OR use -mmode=128 (shadow mode 0 — zero
- * overlap, HIMEM &8000; driver support landing) for a ceiling-clean
- * build.
+ * overlap, HIMEM &8000; driver support LANDED + this build VERIFIED:
+ * footprint &316f < &8000 ceiling, capacity 29,184 B, FITS) for a
+ * ceiling-clean build.
  *
  * Speed techniques (all integer — no soft-float):
  *   - 8.8 fixed-point (int16 components, int32 products), -O2 (cycle-optimal per M6)

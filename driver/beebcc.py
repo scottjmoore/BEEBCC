@@ -8,10 +8,13 @@ reporting stay separate steps so each can be diagnosed in isolation.
 D2 MUST surface:
   - Canonical spellings (§3:59-63): -mtarget=model-b|master128 (M5-1:
     master128 SUPPORTED — the M4-1 leg-C rejection flipped per
-    docs/m5-plan.md D2; tube-6502 -> M7), -mmode=0..7 (§6
-    ceiling table; default 7 = the manifest's first configuration),
+    docs/m5-plan.md D2; tube-6502 -> M7), -mmode=0..7|128..135 (§6
+    ceiling table + Master 128 shadow modes — owner directive
+    2026-12-18; default 7 = the manifest's first configuration),
     -mshadow (Master 128 shadow-screen API selection — D2; requires
-    -mtarget=master128; the LYNNE API itself is M5-3),
+    -mtarget=master128; the LYNNE API itself is M5-3; ORTHOGONAL to
+    the mode number — -mmode=128..135 selects the MACHINE shadow mode,
+    -mshadow selects the shadow-screen API; the combination is valid),
     -mfs=adfs|dfs (M5-4b D2 decision: filing-system selection for disc
     output; no collision with the M4 reserved flags or -mshadow/-mcpu
     rejection),
@@ -65,6 +68,10 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
         beebcc -mtarget=master128 -mmode=2 -mshadow -O2 demo.c -o demo.adl
         beebcc -mtarget=master128 -mmode=7 -O0 demo.c -mfs=dfs -o demo.ssd
+        beebcc -mtarget=master128 -mmode=128 -O2 demo.c -o demo.adl
+        (-mmode=0..7 | 128..135; MODE 128..135 = Master 128 shadow modes:
+        MODE 0..7 with the screen in LYNNE RAM, HIMEM &8000 — MRM
+        'Shadow Screen', owner directive 2026-12-18)
 """
 
 import json
@@ -82,8 +89,14 @@ REPORT_RC_OVERFLOW = 1
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-# -mmode validation is 0..7 (§6 ceiling table lives in tools/memory-report.py,
-# the single consumer of the ceilings — one table, one owner).
+# -mmode validation is 0..7 or 128..135 (shadow). The ceiling table lives in
+# tools/memory-report.py, the single consumer of the ceilings — one table,
+# one owner. Shadow modes: MODE 128..135 = MODE 0..7 with the screen RAM
+# separate from main RAM (LYNNE), HIMEM &8000 (MRM 'Shadow Screen',
+# references/Master_Reference_Manual.txt:7236; owner directive 2026-12-18) —
+# master128 only; -mshadow stays the orthogonal API-selection flag.
+SHADOW_MODE_MIN = 128
+SHADOW_MODE_MAX = 135
 DEFAULT_MODE = 7          # manifest display.mode = 7 (first configuration)
 TARGET = "model-b"        # documented default (the manifest first configuration)
 # M5-1 (docs/m5-plan.md D2): master128 SUPPORTED — the M4-1 leg-C rejection
@@ -108,6 +121,13 @@ LDD_OVERFLOW_RE = re.compile(
 def die(msg, rc=2):
     print(f"beebcc: error: {msg}", file=sys.stderr)
     sys.exit(rc)
+
+
+def valid_mode(m):
+    """-mmode values: 0..7 (PLAN §6 ceiling table) or 128..135 (Master 128
+    shadow modes — MODE 128..135 = MODE 0..7 with the screen in LYNNE RAM,
+    HIMEM &8000; MRM 'Shadow Screen')."""
+    return 0 <= m <= 7 or SHADOW_MODE_MIN <= m <= SHADOW_MODE_MAX
 
 
 def echo(argv):
@@ -146,7 +166,8 @@ def parse_args(argv):
         a = argv[i]
         if a == "--help":
             print(__doc__.strip().split("\n")[0])
-            print("usage: beebcc -mtarget=model-b|master128 [-mmode=N] [-mshadow] "
+            print("usage: beebcc -mtarget=model-b|master128 [-mmode=0..7|128..135] "
+                  "[-mshadow] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
                   "docs/m5-plan.md D2/D10).")
@@ -159,9 +180,11 @@ def parse_args(argv):
             if mode is not None:
                 die("duplicate -mmode= (one canonical spelling per option, §2:39)")
             v = a.split("=", 1)[1]
-            if not re.fullmatch(r"[0-7]", v):
+            if not re.fullmatch(r"\d+", v) or not valid_mode(int(v)):
                 die(f"-mmode={v!r} invalid: MODE must be 0..7 (PLAN §6 ceiling "
-                    f"table); got {v!r}")
+                    f"table) or 128..135 (Master 128 shadow modes: MODE "
+                    f"128..135 = MODE 0..7 with the screen in LYNNE RAM, "
+                    f"HIMEM &8000 — MRM 'Shadow Screen'); got {v!r}")
             mode = int(v)
         elif a == "-mshadow":
             if shadow:
@@ -232,6 +255,11 @@ def parse_args(argv):
             "docs/m5-plan.md D5); model-b has no shadow hardware")
     if mode is None:
         mode = DEFAULT_MODE
+    if mode >= SHADOW_MODE_MIN and target != "master128":
+        die(f"-mmode={mode} (shadow mode) requires -mtarget=master128: the "
+            "shadow screen is a Master 128 feature (LYNNE 20 KiB overlay, "
+            "ACCCON D/E/X; HIMEM &8000 — MRM 'Shadow Screen'); model-b has "
+            "no shadow hardware (same rule as -mshadow, docs/m5-plan.md D5)")
 
     if not inputs:
         die("no input files")
