@@ -4278,7 +4278,11 @@ clone (§12 determinism)**.
   TUBE vs &E00 Master / &1900-class floors on main). Queued for
   docs/hardware/ at close (researcher tree busy mid-D7) with the
   Master clock (2 MHz) + VDU line-ending + &E00 facts. RELEVANCE:
-  current manifests cover model-b + master128 (main CPU) only; TUBE
-  would be a separate future target with its own manifest/contract
-  (PAGE &800, own workspace, own load floor) — no action now; whether
-  TUBE is roadmap material asked of owner.
+  TUBE IS IN THE ORIGINAL PLAN — tube-6502 = third release target
+  (PLAN.md:17,34: "Establish the client memory map independently"),
+  scheduled M7 (docs/m4-plan.md:136: master128->M5, tube-6502->M7);
+  M6 defers Tube transfers (m6-plan.md:32, PLAN §8: repeat M6
+  measurements for the Tube). Owner's PAGE &800 fact = direct input
+  to the M7 tube-6502 client-memory-map work. DIRECTOR CORRECTION:
+  the "is TUBE roadmap material?" question was unnecessary — it is
+  planned; recorded so the correction is not lost.
