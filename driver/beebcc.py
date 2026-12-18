@@ -366,7 +366,14 @@ def main():
     # (.adl -> adfs, .ssd -> dfs) and the target manifest declares the
     # default filing system. .bin is the raw link image (no disc).
     DISC_EXT = {".ssd": "dfs", ".adl": "adfs"}
-    if ext == ".bin":
+    if compile_only:
+        # -S/-c passthrough: no link, no packaging — filing resolution is
+        # not applicable. (M6-4b full-suite finding: the M5-4b ordering
+        # put this block before the compile-only exit, so -S/-c outputs
+        # (ext '.s'/'.o') raised KeyError in DISC_EXT. Regression window
+        # eff2021 -> M6-4b; caught by the first full --milestone m5-5 run.)
+        pass
+    elif ext == ".bin":
         if fs is not None:
             die("-mfs selects a disc filing system; .bin is the raw link "
                 "image (no disc)")
