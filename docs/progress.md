@@ -4086,3 +4086,32 @@ clone (§12 determinism)**.
   command"). Expected ~9.7 s stopwatch (window 9,712,001; notes' ~20 s
   scaled by measured window; per-iter 1000.0->485.6 at trip 20,000).
   Row 8 stays OPEN awaiting the owner run.
+- M6-4c COMPLETE (session ses_d7900a6c5ffeJ1TldcsovjfGLo; committed
+  a41add5): suite gate RC=3 (22 PASS / 4 PARTIAL / 0 FAIL, integrity
+  CLEAN, m4-build PASS = driver fix 54866c3 verified IN-SUITE);
+  extended matrix 40/40 (Oz/O3/O2-nolto/Os-nolto x 10; all CK 1/1, all
+  FITS, 0 rejects). Key: LTO on/off CYCLE-NEUTRAL all 10 (±1 cyc =
+  marker res — D8 platform-isolation executable half delivered); -O3
+  dominated (= -O2 9/10; mandel +213% cyc / +675% B unroll bloat ->
+  backend-review note, no pass proposed); Oz beats -O2 on div (-4%) +
+  copy0 (-7.9%) but flags crc16 +43% / sprite +22.2% / fill0 +7.8%
+  (size-vs-speed, FITS); mul fold caveat REVISED (level-dependent, not
+  LTO-dependent); DEFAULT VERDICT: NO DRIVER CHANGE WARRANTED (all six
+  columns evidenced). Harness incidents preserved (pass-1 mislabel =
+  noise-0 replicate 10/10; pass-2 IFS leak; O3-mandel budget re-run).
+  NOT delivered honestly: raw-clang runtime isolation (not
+  in-harness-runnable; LTO axis partial), EST subset (budget), row 8
+  (owner). Map row 6 -> PARTIAL, row 7 -> CLOSED. README status line
+  updated (rule 6). D7 researcher (dfs.rom state machine + srcopy
+  silent-data-loss isolation) dispatched — last M6 package before
+  QA#12 + close record.
+- ROW 8 OWNER RUN (2026-12-18): div-hw on real Master 128 + LDR —
+  owner reports ~3-4 s (BEGIN->DONE estimate). Implied rate
+  9,712,001 cyc / 3-4 s ~= 2.4-3.2 MHz — OUTSIDE the D9 Model-B band
+  (0.9-1.1 MHz, calibrated for Model B nominal). Repo hardware docs
+  carry NO Master clock record — this is the FIRST clock observation
+  (D9: recorded AS OBSERVED, not assumed; band falsified for the
+  Master, recorded not masked). Emulator cycle numbers unaffected
+  (deterministic guest cycles); hardware run confirms the binary
+  completes. CK=A64F confirmation PENDING (owner has not yet reported
+  the on-screen checksum) — row 8 closes on that confirmation.

@@ -11,8 +11,9 @@ language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
 packaging, memory reports), Master 128 (sideways RAM, shadow screen, ADFS
 disc output, demo — owner-verified on real hardware, D10). M6
 (Performance) in progress: bench/ foundation plus arithmetic,
-data-movement and graphics workloads green; platform workloads and the
-optimisation matrix next.
+data-movement, graphics and platform workloads measured (srcopy
+recorded FAIL/REJECT — D7 investigation queued); optimisation matrix
+complete across six flag columns — no driver change warranted.
 
 ## Installing and setting up after a git clone
 
