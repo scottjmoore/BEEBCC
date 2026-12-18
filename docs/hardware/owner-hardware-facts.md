@@ -79,6 +79,11 @@ their kind in the repo; earlier sessions carried none.
   runtime MODE 0 bypasses the check, not the geometry). FIX: -mmode=128
   shadow (HIMEM &8000, screen in LYNNE, zero overlap — verified FITS +
   beebjit clean: 30x60 render + TIME).
+- MODEL B EXCLUSION (owner directive 2026-12-18): mandel7 v2 (60x30,
+  ~9 KB payload) is **Master/TUBE only** — NOT stock BBC Model B: the
+  payload exceeds MODE 0 capacity (5,888 B from &1900) by 3,183 B,
+  Model B has no shadow mode, and 60-col lines need 80-col geometry.
+  Header updated; bench workload targets master128 only.
 - BeebCC implication: manifests use load.base &1900 (both targets).
   A Master-only lowering to &E00 gains ~2.75 KiB contiguous headroom
   (&7C00 - &E00 = 28,160 B vs &7C00 - &1900 = 25,344 B).

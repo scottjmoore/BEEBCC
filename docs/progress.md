@@ -4560,3 +4560,10 @@ clone (§12 determinism)**.
   baseline = reproducible regression metric; Tube 10400 ms =
   owner-hardware reference (beebjit cannot emulate Tube). Recorded
   owner-hardware-facts §4.
+- mandel7 MODEL B EXCLUSION (2026-12-18, owner directive): "can only be
+  used on Master or TUBE builds ... won't work on stock BBC Model B yet"
+  — ~9 KB payload exceeds MODE 0 capacity (5,888 B from &1900) by
+  3,183 B; no shadow on Model B; 60-col lines need 80-col geometry.
+  mandel7.c header build lines corrected (was showing a misleading
+  Model B -mmode=0 build that the driver rejects); owner-hardware-facts
+  §3 note. Bench workload (performance, running) targets master128 only.

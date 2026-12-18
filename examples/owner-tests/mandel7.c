@@ -1,7 +1,14 @@
 /* mandel7.c — MODE 0 text Mandelbrot, 60x30, with runtime timing.
  *
- * Build (Master 128):  python3 driver/beebcc.py -mtarget=master128 -mmode=0 -O2 mandel7.c -o mandel7.adl
- * Build (Model B):     python3 driver/beebcc.py -mtarget=model-b   -mmode=0 -O2 mandel7.c -o mandel7.ssd
+ * Build (Master 128, shadow — clean fit; the TUBE runs the SAME image):
+ *   python3 driver/beebcc.py -mtarget=master128 -mmode=128 -O2 mandel7.c -o mandel7.adl
+ *   (-mmode=128 = shadow mode 0: 80-col geometry, HIMEM &8000, ~20 KB spare.
+ *    Plain MODE 0 at runtime also works — payload top 361 B > HIMEM &3000,
+ *    stray-glyph risk; see NOTE. TUBE owner-verified: PiTube Direct 65C102.)
+ * NOT stock BBC Model B (owner directive 2026-12-18): the ~9 KB payload
+ *   exceeds MODE 0 capacity (5,888 B from &1900) by 3,183 B, Model B has no
+ *   shadow mode, and 60-col lines need 80-col geometry (MODE 7's 40 cols
+ *   would garble). Master/TUBE builds only for now.
  * NOTE (2026-12-18, OWNER-HARDWARE-VERIFIED): the owner ran this on a
  * real Master 128 in MODE 0 — clean inverted render, correct 15:8
  * aspect, TIME ~21100 ms printed (photo). The driver's MODE-ceiling
