@@ -18,6 +18,8 @@ D7 isolated to DFS SRAM directory-state limit, library not masking).
 Owner-hardware verified: div-hw + printf %d on real Master 128 (2 MHz).
 Pre-M7 SDK addition: `time.h` / `clock()` — the 100 Hz system clock via
 MOS OSWORD &01 (`CLOCKS_PER_SEC` 100; elapsed runtime, not wall clock).
+M7 IN PROGRESS — tube-6502 (0006): build path + identity probe landed
+(WP3); WP4 + owner hardware pending.
 
 ## Installing and setting up after a git clone
 
@@ -75,7 +77,7 @@ by deleting the prefix and re-running `make bootstrap`.
 ### Driver (build interface)
 
 ```
-python3 driver/beebcc.py -mtarget=model-b|master128 [-mmode=0..7|128..135] [-mshadow]
+python3 driver/beebcc.py -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..135] [-mshadow]
                          [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin
 ```
 
@@ -84,6 +86,12 @@ python3 driver/beebcc.py -mtarget=model-b|master128 [-mmode=0..7|128..135] [-msh
   Shadow modes `-mmode=128..135` (master128 only) = MODE 0..7 with the
   screen in LYNNE, HIMEM `&8000` (ceiling 29,184 B from `&E00`; MRM
   "Shadow Screen"). `-mshadow` is orthogonal — the combination is valid.
+- `tube-6502` (Acorn 6502 Second Processor client, decision 0006):
+  display is HOST-owned — the program sets the host mode via VDU through
+  the Tube, so `-mmode`/`-mshadow` are rejected for this target; payload
+  loads/executes at `&C000` (12,288 B code budget + 2 KiB stack, ceiling
+  `&F800`); a Tube identity probe (OSBYTE `&EA`) fails loudly on
+  absent/disabled Tube; host DFS `.ssd`, `*RUN` transfers the payload.
 - Disc defaults: master128 → ADFS `.adl` (L format, 655,360 B) unless a
   `.ssd` extension or `-mfs=dfs` is given; model-b → DFS `.ssd` (`.adl`
   there is rejected). `-mfs=...` selects explicitly; the extension must
@@ -107,6 +115,8 @@ python3 driver/beebcc.py -mtarget=model-b|master128 [-mmode=0..7|128..135] [-msh
 python3 driver/beebcc.py -mtarget=model-b -mmode=7 -O0 examples/fileutil.c -o fileutil.ssd
 # Master 128 MODE 2 shadow demo -> ADFS disc
 python3 driver/beebcc.py -mtarget=master128 -mmode=2 -mshadow -O2 examples/master128/demo.c -o demo.adl
+# Acorn 6502 Second Processor client (host DFS .ssd; no -mmode)
+python3 driver/beebcc.py -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.ssd
 ```
 
 ### Disc builders and support tools

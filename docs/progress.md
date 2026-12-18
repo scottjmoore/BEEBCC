@@ -4710,3 +4710,25 @@ clone (§12 determinism)**.
   README, commit. Build-system note: installed link.ld at
   build/toolchain/llvm-mos/mos-platform/bbc/lib/link.ld — bootstrap
   re-sync required before post-change verification.
+- M7 WP3 COMPLETE (implementer commit 2d1ef9d, 11 files +933/-51;
+  director spot-verified): tube-6502 build path — manifest (0006),
+  link.ld __bbc_display_ceiling defsym, tube-crt0.S &EA identity probe
+  (.init.060, target-gated), driver target (-mmode/-mshadow rejected
+  w/ explanation; boot chain no MODE; --mode na), memory-report tube
+  branch, tests/m7-tube runner. GATES: model-b/master128 BYTE-IDENTICAL
+  vs pre-change baselines (bootstrap re-synced); m7-tube runner PASS;
+  m1 subset + manifest checks PASS; rejections rc=2 verified.
+  DIRECTOR CORRECTIONS (metric hygiene): (1) "mandel7 drift 5,832 B" =
+  RAW-IMAGE size confusion — model-b MODE 4 runtime footprint is
+  7,881 B UNCHANGED (0x1900..0x37c9, director rebuild); tube-6502
+  mandel7 runtime footprint 7,971 B (0xC000..0xDF23) <= 12,288 code
+  budget FITS (raw image 5,922 B — report had quoted the raw metric).
+  (2) B-Em "rc=0 boot" WP1 record was a PIPE ARTIFACT (rc captured
+  head, not b-em); recheck = rc=124 timeout on a still-running
+  emulator (normal — not a crash); implementer's -help display-failure
+  claim unresolved — emulator agent (ses_d7726d52) adjudicating.
+  README applied by director (implementer permission-blocked; hard
+  rule 6): status M7 IN PROGRESS + -mtarget=tube-6502 + tube bullet +
+  example. Risks carried: stack float (lld no .if; 0x3000 enforced),
+  &EA probe passes on Tube-equipped hosts even host-run (owner-confirm
+  item), M4 neg-oversize LTO-fragile (tube leg used used-attr fixture).
