@@ -139,4 +139,10 @@ their kind in the repo; earlier sessions carried none.
   reference. OWNER DIRECTIVE: mark green + promote to the benchmark
   test for future builds (bench promotion — host cycle baseline via
   beebjit is the reproducible regression metric; the Tube 10400 ms is
-  an owner-hardware reference, beebjit cannot emulate Tube).
+  an owner-hardware reference, beebjit cannot emulate Tube).- MODE 4 30×30 HARDWARE RUN (2026-12-18, owner photo): mandel7
+  redesigned build (general progressive, no mirror) renders clean on
+  real hardware — inverted 30×30 (@ field → ramp → blank set), TIME
+  ~18000 ms (beebjit est. 18.6 s), right margin dark (30 < 40 cols
+  expected), no stray glyph/escape. MODE 4 &5800 screen placement keeps
+  the 7,881 B payload clear. Target TBC (Model B = cross-target proof
+  / Master 128).
