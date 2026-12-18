@@ -1,0 +1,22 @@
+# bench/workloads/mosout/meta — M6-4a platform workload declaration.
+# Sourced by bench/run-bench.sh. Fields per bench/README.md §2 + D3.
+WB_NAME=MOSOUT
+WB_TARGET=model-b
+WB_MODE=7                # boot default (no VDU mode switch; disc !BOOT
+                         # carries no MODE cmd — M6-2/M6-3 precedent)
+WB_OPT=-O2               # M6-3 group setting (optimisation matrix = M6-4b)
+WB_SRC=mosout.c
+WB_ITER=1                # UNUSED by mosout.c (runner passes -DWB_ITER
+                         # unconditionally); real input = WB_N via WB_DEFS
+WB_DEFS="-DWB_N=4096"    # N FIXED at 4096 chars via -D (brief)
+WB_CKS_EXPECT=0800       # wrapping uint16 sum of pat(i)=33+((i+(i>>6))&0x3F)
+                         # over i in 0..4095 — oracle expected-gen.py
+                         # AUTHORITATIVE (raw sum 264192; script output).
+                         # M6-4a: first pattern (37i mod 94) NOT width-safe
+                         # (16-bit wrap) — replaced; see notes.md
+WB_CK_PREFIX=MOSOUT-CK
+WB_CYCLES_EST=0          # ESTIMATED cost NOT derived (honest EST=0;
+                         # derivation is M6-4b per D8)
+WB_MARK_SETUP=MOSOUT-SETUP   # entry marker — setup overhead = C(BEGIN)-C(SETUP)
+WB_MARK_BEGIN=MOSOUT-BEGIN
+WB_MARK_DONE=MOSOUT-DONE

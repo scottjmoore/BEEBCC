@@ -88,7 +88,9 @@ run_bjj() {   # run_bjj OUTDIR BUDGET EXTRA_FLAGS
 
 # marker_present RID_DIR MARKER BUDGET -> rc 0 iff marker in captured stdout
 marker_present() {
-    run_bjj "$1/runs/b$3" "$3" ""
+    # M6-4a: WB_BJJ_EXTRA threaded through (e.g. -master for srcopy);
+    # inherited by the bisect_marker command-substitution subshell.
+    run_bjj "$1/runs/b$3" "$3" "${WB_BJJ_EXTRA:-}"
     grep -q "$2" "$1/runs/b$3/stdout.txt" 2>/dev/null
 }
 
@@ -117,9 +119,21 @@ run_workload() {   # run_workload WDIR
     # under set -u); WB_CK_PREFIX generalises the checksum token (probe default).
     # UNSET before sourcing: run_workload vars are global in POSIX sh — a prior
     # workload's WB_DEFS must never leak into the next one.
-    unset WB_DEFS WB_CK_PREFIX
+    # M6-4a additions (platform group): WB_MARK_SETUP (3rd marker — setup
+    # overhead measured OUTSIDE the window, D3), WB_BJJ_EXTRA (extra beebjit
+    # flags, e.g. -master for master128/sideways), WB_EXTRA_SRC (extra C
+    # sources, workload-relative, e.g. lib/src/bbc-sideways.c), WB_DISC_NAME/
+    # WB_DISC_DATA (extra DFS data file on the workload disc, workload-relative
+    # path; LOAD/EXEC = 0,0 — guest OSFILE +2 field specifies the target).
+    unset WB_DEFS WB_CK_PREFIX WB_MARK_SETUP WB_BJJ_EXTRA WB_EXTRA_SRC \
+          WB_DISC_NAME WB_DISC_DATA
     . "$1/meta" || { badl "$wname: meta unreadable"; return; }
     WB_DEFS="${WB_DEFS:-}"
+    WB_MARK_SETUP="${WB_MARK_SETUP:-}"
+    WB_BJJ_EXTRA="${WB_BJJ_EXTRA:-}"
+    WB_EXTRA_SRC="${WB_EXTRA_SRC:-}"
+    WB_DISC_NAME="${WB_DISC_NAME:-}"
+    WB_DISC_DATA="${WB_DISC_DATA:-}"
     ckp="${WB_CK_PREFIX:-PROBE-CK}"
     note "== workload: $wname (target=$WB_TARGET mode=$WB_MODE opt=$WB_OPT iter=$WB_ITER) =="
 
@@ -135,13 +149,18 @@ run_workload() {   # run_workload WDIR
         echo "# setarch: $SETARCH_OK (1=available)"
         echo "# repeats: $REPEATS  timeout_s: $TMO  cycles_hi: $CYCLES_HI"
         echo "# interrupt policy: as MOS leaves them (no bench-generated interrupts; bench/README.md §2.5)"
+        echo "# bjj_extra: ${WB_BJJ_EXTRA:-none} | setup_marker: ${WB_MARK_SETUP:-none} | extra_src: ${WB_EXTRA_SRC:-none} | disc_data: ${WB_DISC_NAME:-} ${WB_DISC_DATA:-none}"
     } > "$evd/meta.txt"
 
     # ---- build (driver; .bin raw image) + DFS package (mkssd !BOOT) ---------
     mkdir -p "$evd/b"
+    # M6-4a: optional extra source (workload-relative; driver adds -I
+    # lib/include itself — M5-2 build precedent: sd-bound.c + bbc-sideways.c).
+    extra_src=""
+    if [ -n "$WB_EXTRA_SRC" ]; then extra_src="$1/$WB_EXTRA_SRC"; fi
     # shellcheck source=/dev/null
     if ! python3 "$DRIVER" -mtarget="$WB_TARGET" -mmode="$WB_MODE" "$WB_OPT" \
-            -DWB_ITER="$WB_ITER" $WB_DEFS "$1/$WB_SRC" -o "$evd/b/$wname.bin" \
+            -DWB_ITER="$WB_ITER" $WB_DEFS "$1/$WB_SRC" $extra_src -o "$evd/b/$wname.bin" \
             > "$evd/b/build.log" 2>&1; then
         badl "$wname: build failed"; sed 's/^/   /' "$evd/b/build.log" | head -5
         return
@@ -155,8 +174,15 @@ run_workload() {   # run_workload WDIR
     # reads the program sectors only), so other workloads' evidence is unaffected.
     ttl="BEEBCC $wname"
     [ "${#ttl}" -gt 12 ] && ttl="$wname"
+    # M6-4a: optional extra DFS data file (workload-relative fixture path;
+    # catalog LOAD/EXEC 0,0 — guest OSFILE +2 specifies the load target,
+    # osfile.c LD0 precedent). Name <=7 chars as-is (pad_name, no case fold).
+    disc_extra=""
+    if [ -n "$WB_DISC_DATA" ]; then
+        disc_extra="${WB_DISC_NAME:-DATA}:-:-:$1/$WB_DISC_DATA"
+    fi
     if ! python3 "$MKSSD" build -o "$evd/b/$wname.ssd" -t "$ttl" \
-            --boot "$boot" "$WB_NAME:0x1900:0x1900:$evd/b/$wname.bin" \
+            --boot "$boot" "$WB_NAME:0x1900:0x1900:$evd/b/$wname.bin" $disc_extra \
             > "$evd/b/mkssd.log" 2>&1; then
         badl "$wname: mkssd package failed"; sed 's/^/   /' "$evd/b/mkssd.log" | head -5
         return
@@ -184,6 +210,7 @@ print('status=' + str(d.get('checks', {}).get('status'))
     note "   measurement: $REPEATS rounds; markers '$WB_MARK_BEGIN' / '$WB_MARK_DONE'"
     r=1
     wb_lo=999999999; wb_hi=0; wd_lo=999999999; wd_hi=0; win_lo=999999999; win_hi=0
+    ws_lo=999999999; ws_hi=0
     cks_ok=0; gated=0; gate_unav=0
     while [ "$r" -le "$REPEATS" ]; do
         # wall measured in the PARENT shell: bisect_marker runs in a command
@@ -203,8 +230,20 @@ print('status=' + str(d.get('checks', {}).get('status'))
         [ "$win" -lt "$win_lo" ] && win_lo=$win
         [ "$win" -gt "$win_hi" ] && win_hi=$win
 
+        # M6-4a: optional third marker — SETUP emitted at program entry;
+        # setup overhead = C(BEGIN) - C(SETUP), measured OUTSIDE the
+        # computation window (D3: startup/setup separate from compute).
+        setup_cyc=""
+        if [ -n "$WB_MARK_SETUP" ]; then
+            cs=$(bisect_marker "$evd" "$WB_MARK_SETUP") || { badl "$wname: setup-marker bisection failed (round $r)"; return; }
+            setup_cyc=$((cb - cs))
+            note "   round $r: C(setup)=$cs setup_cyc=$setup_cyc"
+            [ "$cs" -lt "$ws_lo" ] && ws_lo=$cs
+            [ "$cs" -gt "$ws_hi" ] && ws_hi=$cs
+        fi
+
         # checksum verdict on the final (largest-budget) run of this round
-        run_bjj "$evd/runs/cks$r" "$CYCLES_HI" ""
+        run_bjj "$evd/runs/cks$r" "$CYCLES_HI" "${WB_BJJ_EXTRA:-}"
         if grep -q "$ckp=$WB_CKS_EXPECT" "$evd/runs/cks$r/stdout.txt" 2>/dev/null; then
             cks_ok=$((cks_ok + 1))
         else
@@ -214,7 +253,7 @@ print('status=' + str(d.get('checks', {}).get('status'))
 
         # -test-map completion gate (README §3.2): ONE gated run per workload
         if [ "$gated" = "0" ] && [ "$gate_unav" = "0" ]; then
-            run_bjj "$evd/runs/gate" "$CYCLES_HI" "-test-map -expect 434241"
+            run_bjj "$evd/runs/gate" "$CYCLES_HI" "${WB_BJJ_EXTRA:-} -test-map -expect 434241"
             grc=$BEEB_BJJ_RC
             if [ "$grc" = "0" ] && grep -q "$WB_MARK_DONE" "$evd/runs/gate/stdout.txt" 2>/dev/null; then
                 gated=1
@@ -256,6 +295,10 @@ print('status=' + str(d.get('checks', {}).get('status'))
         echo "c_begin_min=$wb_lo c_begin_max=$wb_hi c_begin_spread=$spread_b"
         echo "c_done_min=$wd_lo c_done_max=$wd_hi c_done_spread=$spread_d"
         echo "window_min=$win_lo window_max=$win_hi window_spread=$spread_w"
+        if [ -n "$WB_MARK_SETUP" ]; then
+            echo "c_setup_min=$ws_lo c_setup_max=$ws_hi c_setup_spread=$((ws_hi - ws_lo))"
+            echo "setup_cyc=C(BEGIN)-C(SETUP) — setup overhead OUTSIDE the computation window (D3)"
+        fi
         echo "checksum_ok=$cks_ok/$REPEATS expected=$WB_CKS_EXPECT"
         echo "cycles_est=$WB_CYCLES_EST (ESTIMATED instruction cost — separate from measured; README §4)"
         echo "gate=$([ "$gated" = "1" ] && echo PASS || echo "UNAVAILABLE/FAIL — see above")"
