@@ -4436,3 +4436,21 @@ clone (§12 determinism)**.
   "couldn't open" as ASLR bail (diagnostic quirk, retry worked as
   designed — root cause was the path). FULL SUITE RE-RUN #2 in
   flight (clean window, post-commit).
+- &E00 SUITE RE-RUN #2 GREEN (2026-12-18, RC=3): 22 PASS /
+  4 PARTIAL (recorded states m2-files/m2-exitbrk/m5-sideways/
+  m5-adfs) / 0 FAIL; integrity ALL CLEAN (0/0/0); evidence
+  artifacts/m3/m3-suite-20261218-071018 + m6-e00-suite-run2.log.
+  D6 gate SATISFIED for the &E00 package; m5-build leg PASS with
+  the D1 fix (28160). &E00 work package COMPLETE (emulator side;
+  owner hardware re-verify outstanding per ADR 0005).
+- OWNER TEST PROGRAM mandel7.c (2026-12-18): MODE 7 text Mandelbrot
+  40x20 "as fast as possible" (owner request). Committed
+  examples/owner-tests/mandel7.c. Speed: 8.8 fixed-point, -O2,
+  early escape, real-axis MIRROR (compute 10 rows / emit 20),
+  incremental coords; MAXIT documented as speed/quality knob.
+  VERIFIED beebjit (master128 two-stage + model-b direct): 20 rows
+  render, set recognizable (cardioid + period-2 bulb '@', density
+  ramp), mirror exact; completes < 32M cycles (<= ~16 s at 2 MHz).
+  Director self-verify caught a first-draft bug (missing c_re
+  increment — all points at x=-2.5, blank screen); fixed before
+  handoff.
