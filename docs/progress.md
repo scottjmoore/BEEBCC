@@ -4487,3 +4487,13 @@ clone (§12 determinism)**.
   binary"); the MOS-routine principle corroborates the SDK design +
   PLAN M7 note "keep host hardware addresses out of client APIs".
   No action now (M7 not started); recorded as M7 input.
+- OWNER TUBE HARDWARE + SCOPE (2026-12-18): PiTube Direct
+  (github.com/hoglet67/PiTubeDirect) = the owner's Master 128 Tube
+  co-processor emulator; wiki lists all supported co-pro CPUs (65C02/
+  65C102/Z80/80286/6809/PDP-11/ARM2/32016/ARM Native/LIB65C02/65C816/
+  OPC/F100-L). OWNER SCOPE: currently = 6502-based only (M7 tube-6502;
+  the 65C02/65C102/65C816-native family); eventually = all of them for
+  Tube builds (aspiration, not a committed milestone — PLAN §13
+  post-1.0 candidate if formalised). Recorded (owner-hardware-facts
+  §4). M7 tube-6502 testable on owner's PiTube Direct (65C02 mode);
+  mandel7 already Tube-portable (owner observation). No action now.

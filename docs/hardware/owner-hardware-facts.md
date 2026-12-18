@@ -89,3 +89,16 @@ their kind in the repo; earlier sessions carried none.
   "verify filing-system load and execution address encoding with a
   small known-good binary"). "All 6502-based" covers the named
   tube-6502 + later Tube-client profiles (PLAN.md:35).
+- Owner's Tube hardware (2026-12-18): **PiTube Direct**
+  (github.com/hoglet67/PiTubeDirect) — Raspberry Pi emulating BBC
+  co-processors on the Master 128's Tube port. Wiki CPU list
+  (`*FX 151,230,n`): n0/1/24 = 65C02 (fast / 3 MHz / JIT), n2/3 =
+  65C102, n4-7 = Z80, n8 = 80286, n9 = MC6809, n11 = PDP-11, n12 =
+  ARM2, n13 = 32016, n15 = ARM Native, n16/17 = LIB65C02 64K / 256K
+  Turbo, n18/19 = 65C816 (Dossy / ReCo), n20-22 = OPC5LS/6/7, n28 =
+  Ferranti F100-L. OWNER SCOPE: **currently = 6502-based only** (the
+  M7 tube-6502 target; the 65C02 / 65C102 / 65C816-native family —
+  PiTube n0/1/2/3/16/17/18/19/24); **eventually = all of the above**
+  for Tube builds (owner aspiration, NOT a committed milestone —
+  candidate for PLAN §13 post-1.0 research if formalised). M7's
+  tube-6502 is testable on the owner's PiTube Direct in 65C02 mode.
