@@ -4677,3 +4677,16 @@ clone (§12 determinism)**.
   host-owned); linker ceiling/stack-top defsym parameterisation.
   Rejected: bare-metal, &8000 code (lang ROM), &0800 stack (BASIC
   vars). WP3 implement next.
+- M7 WP3 DISPATCHED (implementer, Basalt ses_d77277d2): tube-6502
+  manifest + linker ceiling/stack-top parameterisation (model-b/
+  master128 byte-identical regression required) + client startup w/
+  OSBYTE &EA identity probe + driver target (-mmode/-mshadow rejected)
+  + clock() OSWORD &01 client-ROM verification gate + tests (fit,
+  oversized-fails-clearly, negative probe, B-Em boot, beebjit UNAV) +
+  mandel7 cross-build vs 12,288 B + README (hard rule 6).
+- M7 WP4 CHECKLIST recorded (docs/m7-plan.md): A1-A5 emulation-side +
+  B1-B7 owner hardware (probes per map doc §4; M7 exit evidence;
+  0006 PROPOSED->ACCEPTED at hw-verify).
+- B-Em tube execution-evidence attempt DISPATCHED (emulator, Strata
+  ses_d7726d52, non-gating): log/debugger/paste routes for a stdout-
+  capturing tube boot run, or definitive UNAVAILABLE.
