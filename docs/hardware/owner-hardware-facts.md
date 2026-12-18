@@ -149,12 +149,18 @@ their kind in the repo; earlier sessions carried none.
     Master 128 TUBE  3 MHz 6502 .... 11310 ms  (1.59x host; 3/2 clock)
     Master 128 TUBE  4 MHz 65C102 ..  8490 ms  (2.12x host; 4/2 clock;
                                                3→4 MHz = 1.33x = 4/3 EXACT)
-  - Tube-portability CONFIRMED across the 6502-family Tube CPUs (6502
-    + 65C102) — same binary, MOS-routine-only, no host-hardware access.
-    M7-relevant: the same binary runs host + named second processor
-    (PLAN M7 exit criterion); owner's PiTube Direct validates the
-    tube-6502 + 65C102 family (owner M7 scope = 6502-based). The exact
-    4/3 scaling 3→4 MHz confirms a cycle-bound program (no I/O drag).
+    Master 128 TUBE  65C02 JIT .....   360 ms  (~50x host — PiTube n24
+                                    dynarec: 6502 code recompiled to native
+                                    ARM on the Pi; NOT a 6502-clock effect,
+                                    breaks the cycle-bound linear scaling)
+  - Tube-portability CONFIRMED across the owner's whole 6502-based Tube
+    set — 6502 (3 MHz), 65C102 (4 MHz), AND 65C02 JIT (n24): same binary,
+    MOS-routine-only, no host-hardware access. M7-relevant: the same
+    binary runs host + named second processor (PLAN M7 exit criterion);
+    owner's PiTube Direct validates the tube-6502 + 65C102 + 65C02-JIT
+    modes (owner M7 scope = 6502-based). The exact 4/3 scaling 3→4 MHz
+    confirms the 6502/65C102 runs are cycle-bound; the JIT's ~50x is the
+    dynarec regime (native ARM), a separate performance tier.
   - Model B cross-target: build/beebjit-verified (7,881 B < 16,128 B
     cap), hardware-run pending. (The earlier Tube 65C102 10400 ms ref
     was the OLD MODE 0 60×30 build — different render size.)
