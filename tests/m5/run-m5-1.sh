@@ -229,8 +229,8 @@ ccheck "shadow on model-b" "requires -mtarget=master128" \
     -mtarget=model-b -mshadow "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.bin"
 ccheck "duplicate -mshadow" "duplicate" \
     -mtarget=master128 -mshadow -mshadow "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.bin"
-ccheck "target=tube-6502" "M7" \
-    -mtarget=tube-6502 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
+ccheck "target=bogus" "not a supported target" \
+    -mtarget=bogus "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
 ccheck "cpu override -mcpu on master128" "derived from the target" \
     -mtarget=master128 -mcpu=65c02 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
 ccheck "mode=8 inherited validation" "0..7" \

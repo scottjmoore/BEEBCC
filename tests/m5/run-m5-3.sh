@@ -195,7 +195,10 @@ if [ "$brc" -eq 0 ]; then
         fi
         # PLACEMENT CONTRACT (note 2): EVERY symbol below &3000 — code,
         # data, bss, the software-stack reservation (__stack) included.
-        above=$("$NM" "$elf" | awk '$1 >= "00003000" {print $3"@"$1}')
+        # Type-A ABSOLUTE symbols are linker constants (e.g. the WP3
+        # __bbc_display_ceiling defsym at &7C00), NOT placements — excluded;
+        # __stack is type B and still scanned (intent preserved, WP4-A fix).
+        above=$("$NM" "$elf" | awk '$1 >= "00003000" && $2 != "A" {print $3"@"$1}')
         if [ -n "$above" ]; then
             badl "B2: $p symbols >= &3000 (switching constraint): $above"; scan_ok=0
         fi

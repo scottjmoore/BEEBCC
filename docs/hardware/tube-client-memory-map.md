@@ -165,12 +165,29 @@ of bit-identical Acorn ROM behaviour must exclude this.
 - (b) Which `tuberom_6502` variant PiTube loads for each CoPro mode (n1/n3/n24) —
   not yet traced in copro code (see D3).
 - (c) PiTube client PAGE/HIMEM/OSHWM values — to be confirmed by owner probes below.
-- (d) ~~B-Em local 6502-Tube ROM presence + boot test~~ — **RESOLVED 2026-12-18 by
-  director live test**; see §7. ROM presence CLOSED (`roms/tube/6502Tube.rom`,
-  `6502Intern.rom`, `6502Turbo.rom`, 2048 B each, verified by directory listing);
-  boot test PASS-no-crash (rc=0); headless execution-evidence capture OPEN (dummy
-  video driver yields no stdout evidence) — placeholder retained for the director:
-  `[DIRECTOR: fill in once a stdout-capturing tube boot run exists]`.
+- (d) ~~B-Em local 6502-Tube ROM presence + boot test~~ — **RESOLVED
+  2026-12-18 (emulator agent, final; supersedes the director's earlier
+  live-test note)**: AVAILABLE, execution-verifiable headlessly — NOT
+  UNAVAILABLE. The earlier null result was a harness defect: `-tx`
+  never enables a tube in b-em fb059ce (src/main.c:277 numeric-only
+  parse + src/model.c:264-266 `model_check` clobber) — the prior
+  "boot no-crash" runs were TUBE-LESS host boots. Working route:
+  config `tube=6` (isolated HOME), cwd=clone root, `DISPLAY=:1`
+  (SDL_VIDEODRIVER ignored in fb059ce). Decisive runB
+  (artifacts/m7-tube/bem/VERDICT.md + runB.stdout, md5
+  86236ce57a6f6a65d61e08fb95b2e228): tube debugger traps at
+  **PC=&F800** (6502Tube.rom reset vector, tuberom[0x7FC..0x7FD]=
+  `00 f8`), disasm/256-byte dump match the ROM byte-for-byte, step-10
+  advances PC to &F805 (A=D9 X=FE) — **ROM loaded AND executing**;
+  banner "Acorn TUBE 6502 64K" visible at &F863 (cross-validates the
+  §1 banner row / ug.txt:264 and the D6 data-vs-comment split); clean
+  rc=0. Boot-copy now partly visible in the dump: page-2 vector copy
+  `LDX #36 / LDA FF80,X / STA 0200,X` (&FF80-&FFB6 -> &0200-&0236,
+  corroborating the &0210-&021C vector observation); the &FF00,X
+  self-address loop remains open (item (a)). Cosmetic anomaly: no
+  tube-ROM-load log line despite the load working — recorded,
+  non-blocking. Scope: execution-verifiable headlessly; hardware
+  confirmation remains authoritative for M7 exit.
 - (e) `*INF0` vs `*INFO` spelling — the UG prints `*INF0` (ug.txt lines 593, 624–625)
   while other contexts show `*INFO` (ug.txt line 596). Confirm which the client MOS
   actually accepts.
@@ -255,12 +272,13 @@ top-down below &F800. Hi-BASIC variant shifts the free window to &C000–&F7FF�
 
 ## 7. Handoff notes for the director
 
-- Nothing under `docs/decisions/` was written — no design-binding choice has emerged
-  yet; next free decision number is 0006 if WP2's region choice (§5) becomes one.
-- WP2 (linker design) should wait for: (1) owner hardware probes (§4), (2) a
-  stdout-capturing B-Em tube boot (evidence capture), (3) D1/D3 resolution if the
-  MOS/boot-copy semantics matter to the linker story. None of these block using §1/§5
-  as the working map.
+- ~~Nothing under `docs/decisions/` was written~~ — **0006 written**
+  (WP2 region choice; PROPOSED, hw-confirm pending). Next free: 0007.
+- WP2 landed (decision 0006 + docs/m7-plan.md): §5 proposal adopted as
+  the working map (code &C000 0x3000, stack top &F800). Remaining
+  waits from the original note: owner hardware probes (§4) at M7
+  completion; ~~stdout-capturing B-Em tube boot~~ RESOLVED (§4(d)).
 - All scratch material is under `artifacts/m7-tube/` (PDFs, extracted text, rendered
-  figures, `dis6502.py`, `pitubedirect/` sources). No source trees, PLAN.md,
+  figures, `dis6502.py`, `pitubedirect/` sources, `wp3/` ROM scans,
+  `bem/` tube-evidence runs + VERDICT.md). No source trees, PLAN.md,
   AGENTS.md, or `docs/decisions/` were touched.

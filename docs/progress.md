@@ -4732,3 +4732,27 @@ clone (§12 determinism)**.
   example. Risks carried: stack float (lld no .if; 0x3000 enforced),
   &EA probe passes on Tube-equipped hosts even host-run (owner-confirm
   item), M4 neg-oversize LTO-fragile (tube leg used used-attr fixture).
+- M7 WP4-A QA VERDICT + FIX + B-Em RESOLUTION (2026-12-18): qa
+  (ses_d7711d72) independent verification — checks 1-6+8 PASS
+  (m7-tube runner rc=0 all legs; byte-identity 2x match; rejections
+  rc=2 x3; mandel7 tube 5,922 code/7,971 footprint <= 12,288/14,336
+  FITS, stack 0xD722-0xDF22 in-window; probe structure + gating;
+  manifest vs 0006 30/30; honesty audit). #7 FULL SUITE FAIL (D6
+  gate): 4 legs fixture-stale vs new product surface — m4-build/
+  m5-build asserted tube-6502 unknown (now valid), m5-shadow/m5-demo
+  B2 scan tripped the new absolute __bbc_display_ceiling defsym.
+  DIRECTOR FIXES (4 sites, intent preserved): tube-6502 rejection
+  checks -> unknown-target rejection (-mtarget=bogus, "not a
+  supported target"); B2 scans exclude type-A absolute symbols
+  (__stack is type B, still scanned). Individual legs rc=0 x4.
+  FIRST SUITE RERUN FAILED (m5-shadow/m5-demo same B2) — ROOT CAUSE:
+  suite runs git-archive SNAPSHOT of committed HEAD (QA#8 harness);
+  fixes were uncommitted. Committed BEFORE rerun (D6 clean-window
+  discipline). B-Em FINAL (emulator ses_d7726d52, director-verified):
+  tube support EXECUTION-VERIFIABLE headlessly (config tube=6,
+  -debugtube -exec, runB: PC=&F800 trap, ROM byte-match, step-10
+  advances, banner &F863, rc=0; artifacts/m7-tube/bem/VERDICT.md);
+  -tx name-form is dead in fb059ce (main.c:277 + model.c:264 clobber)
+  — director's earlier "boot no-crash" was tube-less (corrected);
+  DISPLAY=:1 required (SDL_VIDEODRIVER ignored). Memory-map §4(d)/§7
+  filled. Suite rerun in flight.

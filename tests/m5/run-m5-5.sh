@@ -189,8 +189,11 @@ if [ -f "$ELF" ]; then
     fi
     grep -qx -e trb -e tsb "$RUN/b.mnemonics" \
         && { badl "B1: demo carries TRB/TSB (CMOS-only, manifest-excluded)"; scan_ok=0; }
-    # PLACEMENT (shadow-switching constraint + MODE 2 window): all < &3000
-    above=$("$NM" "$ELF" | awk '$1 >= "00003000" {print $3"@"$1}')
+    # PLACEMENT (shadow-switching constraint + MODE 2 window): all < &3000.
+    # Type-A ABSOLUTE symbols are linker constants (e.g. the WP3
+    # __bbc_display_ceiling defsym at &7C00), NOT placements — excluded;
+    # __stack is type B and still scanned (intent preserved, WP4-A fix).
+    above=$("$NM" "$ELF" | awk '$1 >= "00003000" && $2 != "A" {print $3"@"$1}')
     if [ -n "$above" ]; then
         badl "B2: symbols >= &3000: $above"; scan_ok=0
     fi

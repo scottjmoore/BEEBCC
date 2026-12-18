@@ -132,7 +132,7 @@ else
     badl "C master128 should be supported post-M5-1"
     sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
 fi
-ccheck "target=tube-6502" "M7" -mtarget=tube-6502 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
+ccheck "target=bogus" "not a supported target" -mtarget=bogus "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
 ccheck "mode=8" "0..7" -mtarget=model-b -mmode=8 "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
 ccheck "extension .elf" "not supported" -mtarget=model-b "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.elf"
 ccheck "cpu override -mcpu" "derived from the target" -mtarget=model-b -mcpu=none "$ROOT/tests/m1/hello.c" -o "$RUN/c/x.ssd"
