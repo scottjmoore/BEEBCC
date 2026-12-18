@@ -4048,3 +4048,30 @@ clone (§12 determinism)**.
   through changed runner PASS; standalone suite leg not run (queued at
   M6-5 close). Map row 5 -> PARTIAL. M6-4b (optimisation matrix)
   dispatched.
+- M6-4b COMPLETE (session ses_d791a44ddffewgh6FcFVGo2GWb; commits
+  54866c3 driver fix + 9e053de bench): suite gate --milestone m5-5
+  --jobs 4 -> RC=1 FAIL, BOTH causes attributed, neither from M6 work:
+  (1) m4-build G1/G2 FAIL = PRE-EXISTING driver defect (compile-only
+  -S/-c KeyError '.s'/'.o' — M5-4b filing block ordered before the
+  compile-only exit; regression window eff2021 -> fix; never caught
+  because prior suites used --legs subsets; FIRST full-scope run caught
+  it) — DIRECTOR FIXED + VERIFIED (54866c3): compile_only bypasses
+  filing resolution; -S/-c both targets rc=0; .ssd/.adl unaffected;
+  -mfs contradiction still dies rc=2; m4-build leg RUNNER VERDICT: PASS
+  (32 lines). (2) integrity VIOLATED = self-inflicted (7 contaminated
+  files = agent's own bench edits during the suite window — precedent
+  M4-3; harness tests git-archive HEAD; no-overwrite INTACT 1330/1330).
+  4 PARTIAL legs match recorded states. Trio matrix 20/20 green; 0
+  rejects; flags recorded (-O0 expected; -Os crc16 +36.7% / sprite
+  +18.5% >5% size-vs-speed, all FIT); mul LTO-fold caveat (O2/Os
+  emit-only, fixture constant-folded; O0 real loop 1390.6 cyc/mul);
+  DEFAULT VERDICT: NO DRIVER CHANGE WARRANTED (reserved decision
+  stands). div-hw variant BUILT (9,712,001 cyc ~9.7 s, CK A64F; owner
+  procedure bench/workloads/div-hw/notes.md — row 8 owner-ready).
+  Extended -Oz/-O3/LTO BLOCKED per §10/D4 ordering — M6-4c dispatches:
+  clean suite re-run (NO concurrent writers: sequence ALL bench edits
+  FIRST, then suite, then matrix — lesson from the M6-4b self-inflicted
+  violation) + extended matrix + report §7 completion. Map rows 6
+  PARTIAL / 7 OPEN (green re-run pending). Director note: map row 6
+  clobbered by a bad edit mid-turn, repaired same turn (10 rows
+  verified).
