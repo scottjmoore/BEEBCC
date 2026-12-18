@@ -46,7 +46,12 @@ for a in "$@"; do
     if [ "$seen_wl" = "1" ]; then
         WORKLOADS="$WORKLOADS $a"
     else
-        VARIANTS="$VARIANTS $a"
+        # NEWLINE-separated (M6-4c fix): a variant's flags may carry multiple
+        # tokens ("O2-nolto=-O2 -fno-lto"); space-joining + re-splitting would
+        # tear the flags apart (M6-4c pass-1 incident: O2-nolto ran plain -O2,
+        # Os-nolto never ran). Iteration below uses IFS=newline.
+        VARIANTS="$VARIANTS
+$a"
     fi
 done
 [ -n "$VARIANTS" ] || { printf 'matrix: no variants given\n' >&2; exit 2; }
@@ -70,7 +75,15 @@ hi_for() {   # per-workload bisection upper budget (cycles)
     esac
 }
 
+M6_IFS=$IFS
+IFS='
+'
 for vspec in $VARIANTS; do
+    # The outer word list was expanded ONCE at loop start (POSIX: `for`
+    # operands expand once), so resetting IFS inside the body is safe — the
+    # inner workload loop below needs DEFAULT splitting (M6-4c fix: the
+    # newline IFS must not leak into `for wl in $WORKLOADS`).
+    IFS=$M6_IFS
     label=${vspec%%=*}
     flags=${vspec#*=}
     [ "$label" != "$vspec" ] || { printf 'matrix: variant %s missing =flags\n' "$vspec" >&2; exit 2; }
@@ -102,4 +115,5 @@ for vspec in $VARIANTS; do
         # keep the evidence, never mask (PLAN §9 / §10 reject rule).
     done
 done
+IFS=$M6_IFS
 printf 'matrix done: %s\n' "$TSV"
