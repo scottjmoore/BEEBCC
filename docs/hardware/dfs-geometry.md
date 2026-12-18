@@ -103,3 +103,25 @@ are flagged PENDING (emulator dispatch).
    fixtures.
 3. model-b DFS pairing remains the `dfs09.rom` (8271 FDC) hypothesis —
    confirm via OSBYTE 0 probe and boot test (emulator dispatch).
+
+## 8. ADFS .adl container layout (M6-era, 2026-12-18 — director, from the mkadfs fix)
+
+- ADFS logical sector numbering is **side-major**; the .adl container is
+  **track-major / sides-alternating**. 16 logical sectors per track
+  (256 B each): logical 15 -> adl offset 3840, logical 16 -> adl offset
+  8192 (gap 4096-8191 = track-0 upper-head region). Note this differs
+  from classic DFS (§1: 10 sectors/track) — ADFS geometry is its own.
+- Defect class (FIXED dcceca3, tools/mkadfs.py): writing a file as one
+  contiguous container slice placed track-straddling file tails into the
+  gap; guest ADFS read zeros **silently** (no error) -> corrupted image
+  execution. Fix: per-sector write via `logical_to_adl_offset(start+i)`.
+- Regression: tests/m5/adfs/straddle-roundtrip.py (host oracle,
+  independently re-implemented guest mapping; FAILS pre-fix at logical
+  sector 16) + tests/m5/run-m6-adfs-printf.sh (19-sector straddler,
+  token PCT-START 42-OK-END).
+- Threshold: two-stage ADFS payloads <= 15 logical sectors (track 0)
+  were unaffected; >= 16 straddled. div-hw (3 sectors) / M5 demo (8)
+  safe; the owner's printf program (20 sectors) was the exposed case
+  (M6-era owner testing, 2026-12-18).
+- beebjit disc_adl.c mapping is consistent with logical_to_adl_offset
+  (implementer source check, D7 round) — no beebjit change needed.

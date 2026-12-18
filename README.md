@@ -6,14 +6,15 @@ pinned LLVM-MOS. The contract is [PLAN.md](PLAN.md); the running log is
 
 ## Status (2026-12-17)
 
-M0–M5 CLOSED — architecture proof, first runnable Model B disc,
+M0–M6 CLOSED — architecture proof, first runnable Model B disc,
 language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
 packaging, memory reports), Master 128 (sideways RAM, shadow screen, ADFS
-disc output, demo — owner-verified on real hardware, D10). M6
-(Performance) in progress: bench/ foundation plus arithmetic,
-data-movement, graphics and platform workloads measured (srcopy
-recorded FAIL/REJECT — D7 investigation queued); optimisation matrix
-complete across six flag columns — no driver change warranted.
+disc output, demo — owner-verified on real hardware, D10), Performance
+(16 bench workloads measured across arithmetic/data-movement/graphics/
+platform; optimisation matrix across six flag columns — no driver change
+warranted; QA#12 close audit 6/6 CONFIRMED; srcopy recorded FAIL/REJECT —
+D7 isolated to DFS SRAM directory-state limit, library not masking).
+Owner-hardware verified: div-hw + printf %d on real Master 128 (2 MHz).
 
 ## Installing and setting up after a git clone
 

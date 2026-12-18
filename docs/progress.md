@@ -4371,3 +4371,29 @@ clone (§12 determinism)**.
   D6 cadence gate SATISFIED post-dcceca3 (mkadfs fix) + harness
   fix. QA#12 close audit dispatched (Basalt qa); repo tree FROZEN
   during the audit (no director edits until the report lands).
+- M6 CLOSE RECORD (2026-12-18): QA#12 close audit verdict: 6/6
+  CONFIRMED, no blocking failures, board HONEST + EVIDENCED (report
+  /tmp/opencode/beebcc-check/m6-qa12-report.txt; evidence m6-qa12/:
+  bench repro div/copy0/sprite exact windows 199,999/404,002/108,002
+  cyc + CK 5807/F000/52C0 + footprints; suite run #4 verified
+  (26 legs 22P/4PART/0F, integrity 0-line deltas 1579=1579 files) +
+  m1-manifest replayed byte-match; mkadfs fix + regressions re-run
+  (straddle RC=0, adfs-printf PASS=2/0/0); harness $EV prune verified;
+  D7 record consistent doc<->report; §9 sweep clean, no fabricated
+  numbers). FINAL BOARD: rows 1-4, 7, 8, 10 CLOSED; rows 5, 6
+  PARTIAL (recorded caveats — srcopy FAIL/REJECT + D7 isolation;
+  raw-clang isolation unavailable in-harness + EST deferred); row 9
+  OPEN (D7 findings recorded; follow-ups post-M6: -test-map
+  residency, buffer-address sweep, owner-assisted real-hardware
+  large-transfer). M6 = CLOSED with honest PARTIALs/OPEN (never
+  masked). Owner-hardware highlights: div-hw CK=A64F + printf %d on
+  real Master 128 ("all green hardware side") + 2 MHz clock fact.
+  docs/hardware/owner-hardware-facts.md recorded (clock / VDU CR+LF /
+  &E00 floor / TUBE PAGE &800). dfs-geometry.md section 8 added
+  (ADFS .adl container layout + mkadfs fix class). POST-M6 QUEUE:
+  (1) &E00 load-base change (owner directive — FIRST; implementer
+  dispatched; NEEDS PLAN §6 amendment + ADR: §6 capacity table
+  assumes &1900 base — master128 capacity becomes 28,160 =
+  &7C00-&E00; director owns both); (2) tool parameter tweaks
+  (owner-deferred until toolchain complete); (3) M7 tube-6502
+  (PLAN.md:17,34; m4-plan:136; owner PAGE &800 input).

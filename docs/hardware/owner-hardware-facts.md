@@ -1,0 +1,66 @@
+# Owner-provided hardware facts — M6 close (director)
+
+Date: 2026-12-18 · Source: owner (real Master 128 + LDR testing,
+2026-12-18 session). Recorded per D9 (recorded AS OBSERVED, not
+assumed) and owner directive. These are the first hardware facts of
+their kind in the repo; earlier sessions carried none.
+
+## 1. Master 128 clock: 2 MHz
+
+- Owner-supplied during the div-hw timing run (M6 row 8). Expected
+  wall at 2 MHz: 9,712,001 cyc / 2e6 = **4.86 s**; owner estimate
+  ~3-4 s (in-place token swap visually subtle; estimate compression
+  plausible — recorded, not masked).
+- First clock record in the repo (docs/hardware carried none before).
+  The D9 Model-B sanity band (0.9-1.1 MHz) is **falsified for the
+  Master** — recorded, not masked; emulator cycle numbers unaffected
+  (deterministic guest cycles).
+- The hardware run confirmed binary completion on real hardware
+  (on-screen CK=A64F owner-confirmed) — §10 purpose served.
+
+## 2. VDU line endings (CR+LF)
+
+- BBC VDU semantics: **CR (VDU 13)** = cursor to column 0 of the
+  CURRENT line (CR alone overwrites in place — the div-hw token-swap
+  behaviour the owner observed); **LF (VDU 10)** = cursor down one
+  line, same column. A true new line needs **BOTH (13, 10)**.
+- MOS `osnewl` (JMP $FFE7) emits the pair; raw `oswrch` streams must
+  emit both themselves.
+- RS423 tap shows both bytes as raw characters (bench token greps
+  safe either way).
+- Repo grounding: M0 finding (progress.md — VDU CR/LF semantics +
+  RS423 tap artifacts), ADR 0004 (RS423-tap CR/LF artifacts),
+  fileutil.c (no osnewl — CR/LF are VDU cursor commands on the tap).
+- Convention: bench/README.md item 7 (owner directive 2026-12-18) —
+  NEW workloads emit `\r\n`; existing keep recorded `\r` emission
+  (evidence/baselines preserved; emission change = binary change).
+
+## 3. Master 128 program floor: &E00
+
+- Owner-supplied: "on the master, programs can be loaded and run from
+  E00 unlike the BBC B, the disc uses different memory for its
+  workspace and PAGE starts at E00".
+- Master relocates the disc workspace: program floor &E00 (vs the BBC
+  B floor); BASIC PAGE starts &E00 there.
+- BeebCC implication: manifests use load.base &1900 (both targets).
+  A Master-only lowering to &E00 gains ~2.75 KiB contiguous headroom
+  (&7C00 - &E00 = 28,160 B vs &7C00 - &1900 = 25,344 B).
+- **OWNER DIRECTIVE (2026-12-18)**: change master128 builds to load+exec
+  from &E00 — queued first post-M6 task. Needs decision record + PLAN
+  §6 amendment (the §6 capacity table assumes &1900 base) + owner
+  hardware re-verify (PAGE=&E00 means the program overwrites the BASIC
+  heap — fine for native *RUN, but the !Boot chain must be re-proven;
+  F1-F3: owner hardware is the gold standard).
+
+## 4. TUBE co-processor PAGE: &800
+
+- Owner-supplied: "when running code on the TUBE co-processor, PAGE is
+  800, not E00 or 1900".
+- The second-processor memory contract differs from both main-CPU
+  targets.
+- BeebCC relevance: tube-6502 = third release target (PLAN.md:17,34 —
+  "Establish the client memory map independently"), scheduled M7
+  (docs/m4-plan.md:136: master128->M5, tube-6502->M7). PAGE &800 is a
+  direct input to the M7 client-memory-map work. M6 defers Tube
+  transfers (m6-plan.md:32; PLAN §8 — repeat M6 measurements for the
+  Tube once M7 works).
