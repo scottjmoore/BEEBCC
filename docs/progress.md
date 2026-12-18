@@ -4580,3 +4580,15 @@ clone (§12 determinism)**.
   (ses_d778b17e). BENCH REDIRECT: performance subagent stood down from
   MODE 0 60×30 (owner: "current MODE 0 is now irrelevant"); MODE 4
   bench re-dispatch after the redesign lands.
+- mandel7 MODE 4 30×30 redesign VERIFIED (2026-12-18, implementer +
+  director spot-check): general progressive renderer (NO mirror — every
+  row computed directly; window X0/Y0/DX/DY #define parameters; aspect
+  15:16 EXACT DX=32/DY=30; inverted ramp + clock() timing + \r\n/line
+  kept). Footprint 7,881 B (-1,184 vs old; buf gone) FITS BOTH:
+  model-b &1900..&37c9 < 16,128 B capacity -> STOCK MODEL B WORKS
+  (cross-target achieved); master128 &e00..&2cc9 < 18,944 B. beebjit
+  both targets PASS (byte-exact vs independent 8.8 oracle, cross-validated
+  vs native gcc; TIME ~18.6 s; first m128 run FAILED+KEPT — harness
+  stem-truncation bug MANDEL7-M1 ≠ *RUN MANDEL7, runner fixed). Expected
+  hardware ~16-19 s host, Tube ~2x faster. Committed. Bench re-dispatched
+  (performance, MODE 4 30×30).
