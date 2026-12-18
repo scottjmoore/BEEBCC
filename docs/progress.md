@@ -4261,3 +4261,14 @@ clone (§12 determinism)**.
   report fill + docs/hardware record BEFORE probes; then P1-P4
   isolation + stall characterization; verdict: library defect
   candidate vs beebjit emulation artifact vs workload misuse).
+- OWNER FEEDBACK (2026-12-18): "from my limited testing so far I'm very
+  impressed with size/speed of the compiled code ... the tool parameters
+  may need some tweaking but that can wait until we have a fully
+  complete toolchain." Owner empirical impression CORROBORATES the M6
+  matrix verdict (-O2 cycle-optimal / -Os size-optimal, NO DRIVER
+  CHANGE WARRANTED — the verdict concerned the default opt level;
+  parameter tweaks are a separate axis). TOOL PARAMETER TWEAKING
+  DEFERRED by owner until toolchain fully complete — queued with the
+  &E00 directive as post-M6 items. No action now; if the owner shares
+  specific size/speed numbers from their own programs, cross-check
+  against the matrix tables on receipt.
