@@ -4782,3 +4782,12 @@ clone (§12 determinism)**.
   loud-failure via OSWRCH + exit (normal services), no silent host
   execution — PLAN §8 M7 negative requirement verified; m7-plan B7
   CLOSED. Both probe sides hardware-proven.
+- mandel7 TUBE RUN FIRST ATTEMPT FAILED (2026-12-18, owner photo,
+  kept §9): "Disc fault 10 at :0 02/06" — host-side DFS read fault
+  (Error 199 format) on a mandel7 data sector during *RUN; Tube path
+  worked (host DFS fault format; hello.ssd small-file path proven);
+  image verified sound director-side (boot marker + dir entry +
+  payload sectors) -> media/write-path suspect. Owner steps:
+  re-copy + retry, different disc, *CAT, Tube-off comparison.
+  Product status unchanged (emulation-side complete); mandel7 tube
+  run PENDING hardware.

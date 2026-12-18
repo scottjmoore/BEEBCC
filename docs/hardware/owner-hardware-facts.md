@@ -195,3 +195,17 @@ their kind in the repo; earlier sessions carried none.
   exit (normal services) — no silent host execution. PLAN §8 M7
   negative requirement hardware-verified; both probe sides proven
   (present -> SP run; absent -> loud refusal). m7-plan B7 CLOSED.
+- mandel7.ssd TUBE+DFS FIRST ATTEMPT FAILED (2026-12-18, owner photo,
+  KEPT per §9): "Disc fault 10 at :0 02/06" during boot-chain
+  *RUN MANDEL7 — HOST-side DFS read fault (drive :0, track 2, sector
+  6; MRM Error 199 format; J.11 fault table not in local extracts).
+  Diagnosis: host FDC read failed on a mandel7 data sector — Tube
+  request path worked (fault message is host DFS format; hello.ssd
+  proved the small-file Tube path). Image verified structurally
+  sound director-side (boot marker !Boot $MANDEL7$, directory entry,
+  payload sectors incl. &EA probe code; same builder as working
+  hello.ssd) -> media/write-path suspect (incomplete write of the
+  larger file, or bad sector). Discriminating steps for owner:
+  (1) re-copy mandel7.ssd to media + retry; (2) different disc;
+  (3) *CAT; (4) Tube-off comparison (rules Tube in/out definitively).
+  NOT a product failure yet; mandel7 tube run PENDING.
