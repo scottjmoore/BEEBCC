@@ -10,8 +10,9 @@ M0–M5 CLOSED — architecture proof, first runnable Model B disc,
 language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
 packaging, memory reports), Master 128 (sideways RAM, shadow screen, ADFS
 disc output, demo — owner-verified on real hardware, D10). M6
-(Performance) in progress: bench/ foundation, arithmetic and
-data-movement workloads green; graphics in flight.
+(Performance) in progress: bench/ foundation plus arithmetic,
+data-movement and graphics workloads green; platform workloads and the
+optimisation matrix next.
 
 ## Installing and setting up after a git clone
 

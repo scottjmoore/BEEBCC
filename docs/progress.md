@@ -4020,3 +4020,14 @@ clone (§12 determinism)**.
   M6-3b-4 dispatched: priority 1 = line authoritative REPEATS=3
   (CYCLES_HI=60000000, direct RC, preserved evidence), then scroll.c,
   then full report fill.
+- M6-3b-4 COMPLETE (session ses_d79548349ffeBiwcsIeJpa6axp; committed
+  f814d67; director evidence spot-check: BE78 x5 + C6E4 x8 preserved,
+  report 114 lines complete, RCs captured direct): LINE AUTHORITATIVE
+  PASS (18,936,000 window, 2,367,000 cyc/frame, spread 0, CK BE78 3/3);
+  SCROLL PASS (268,001 window, 67,000.25 cyc/frame + 16,750.06/scroll,
+  CK C6E4 3/3; 40 B row stride DERIVED from M1 B-Em evidence; row 9-10
+  exclusion MEASURED via chunk probe m6-scroll-probe/); D6 fast-leg
+  tests/m1/run-m1.sh PASS rc=0 post-change. Report complete. Map row 4
+  -> CLOSED (all 4 graphics workloads green; coverage gaps honest).
+  README status line updated (rule 6). M6-4a (platform workloads: MOS
+  char output, DFS block read, sideways copy) dispatched.
