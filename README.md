@@ -4,9 +4,9 @@ A C cross-compiler and SDK for the BBC Micro family (MOS 6502), built on
 pinned LLVM-MOS. The contract is [PLAN.md](PLAN.md); the running log is
 [docs/progress.md](docs/progress.md).
 
-## Status (2026-12-17)
+## Status (2026-12-18)
 
-M0–M6 CLOSED — architecture proof, first runnable Model B disc,
+M0–M7 CLOSED — architecture proof, first runnable Model B disc,
 language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
 packaging, memory reports), Master 128 (sideways RAM, shadow screen, ADFS
 disc output, demo — owner-verified on real hardware, D10), Performance
@@ -18,8 +18,14 @@ D7 isolated to DFS SRAM directory-state limit, library not masking).
 Owner-hardware verified: div-hw + printf %d on real Master 128 (2 MHz).
 Pre-M7 SDK addition: `time.h` / `clock()` — the 100 Hz system clock via
 MOS OSWORD &01 (`CLOCKS_PER_SEC` 100; elapsed runtime, not wall clock).
-M7 IN PROGRESS — tube-6502 (0006): build path + identity probe landed
-(WP3); WP4 + owner hardware pending.
+M7 CLOSED — Native Tube: `tube-6502` client target (client memory map,
+0006 design, build path, `&EA` identity probe, MOS bindings via the
+host). Owner-hardware-verified on Master 128 + PiTube Direct: hello
+identity + Tube-absent negative, and mandel7 MODE 4 render + `TIME
+11320 ms` @ 3 MHz Tube with clean return — same C calculation runs
+locally and on the named second processor. Follow-up: repeat M6
+measurements for the Tube target (wall-clock refs recorded; cycle-
+accurate Tube UNAVAILABLE — emulator limitation).
 
 ## Installing and setting up after a git clone
 

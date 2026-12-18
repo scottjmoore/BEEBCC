@@ -1,8 +1,9 @@
 # 0006 — tube-6502 client memory model: std BASIC resident, code &C000, stack top &F800
 
-Date: 2026-12-18 · Status: PROPOSED (WP2 design; hardware confirmation
-pending — owner PiTube Direct probes at M7 completion, per owner
-sequencing) · Source: docs/hardware/tube-client-memory-map.md (WP1
+Date: 2026-12-18 · Status: ACCEPTED + OWNER-HARDWARE-VERIFIED (2026-12-18,
+owner PiTube Direct: mandel7 MODE 4 render + TIME 11320 ms @ 3 MHz Tube,
+clean return; layout validated by execution; PAGE/HIMEM BASIC probe
+optional residual) · Source: docs/hardware/tube-client-memory-map.md (WP1
 evidence; citations there) + PLAN.md §2 tube-6502 row, §8 M7 notes.
 
 ## Decision

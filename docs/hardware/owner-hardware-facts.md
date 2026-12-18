@@ -282,3 +282,24 @@ their kind in the repo; earlier sessions carried none.
   sound, no OSCLI fallback needed. Fix: recopy current mandel7.ssd
   (sha256 1970aa6d, *INFO length 001732). *INFO = the file-info
   command (resolves map-doc open item (e); UG *INF0 was a typo).
+
+## M7 EXIT EVIDENCE — mandel7 on Tube (2026-12-18, owner photo)
+
+- MODE 4 TUBE 3MHz DFS: mandel7 client-profile build (5,938 B, &C000)
+  rendered the 30x30 inverted Mandelbrot in MODE 4 (self-switch VDU
+  22,4 via OSWRCH-through-Tube worked) and printed **TIME: 11320 ms**.
+- SCALE CHECK: 11,320 ms @ 3 MHz vs the old MODE 4 build's 11,310 ms
+  @ 3 MHz — client profile performs IDENTICALLY (+10 ms = VDU
+  self-switch overhead). Cycle-bound scaling holds across the table
+  (host 2MHz ~18000 / Tube 3MHz 11320 / Tube 4MHz 8490 / JIT 360).
+- PROVES (M7 exit, PLAN §8): same C calculation runs locally (host,
+  prior runs) AND on the named second processor (this run); client
+  identity (hello banner + message); output (MODE 4 render + TIME);
+  return (ran to completion — TIME is the last statement); clock()
+  OSWORD &01 host-forwarder CONFIRMED on hw; exec-address encoding
+  (&C000 entry) CONFIRMED; &EA probe CONFIRMED (pass on Tube host,
+  loud failure Tube-absent).
+- 0006 memory layout VALIDATED BY EXECUTION (code &C000, stack below
+  &F800, no overlap corruption — correct render). PAGE/HIMEM BASIC
+  probe optional residual (not gating). 0006 -> ACCEPTED +
+  OWNER-HARDWARE-VERIFIED.

@@ -4826,3 +4826,21 @@ clone (§12 determinism)**.
   1970aa6d). *INFO confirmed as file-info command (map-doc open item
   (e) resolved — UG *INF0 typo). Awaiting owner recopy + MODE 4 render
   photo -> M7 exit evidence + 0006 ACCEPTED/hw-verified.
+- M7 CLOSED — NATIVE TUBE (2026-12-18, owner hardware exit evidence):
+  mandel7 client-profile build (5,938 B, &C000) on Master 128 + PiTube
+  Direct 3 MHz Tube via host DFS: MODE 4 self-switch (VDU 22,4 via
+  OSWRCH-through-Tube) worked, 30x30 inverted render correct, TIME
+  11320 ms (= old MODE 4 build's 11310 ms @ 3 MHz — client profile
+  performs identically, +10 ms VDU overhead; cycle-bound scaling
+  holds), ran to completion (clean return). M7 exit criterion (PLAN
+  §8) MET: same C calculation local + named second processor; client
+  identity (hello banner+message), output (render+TIME), return
+  verified; clock() OSWORD &01 host-forwarder CONFIRMED on hw; exec
+  encoding (&C000) + &EA probe CONFIRMED. 0006 -> ACCEPTED +
+  OWNER-HARDWARE-VERIFIED (layout validated by execution; PAGE/HIMEM
+  BASIC probe optional residual). README status M0-M7 CLOSED.
+  FOLLOW-UP (PLAN §8): repeat M6 measurements for Tube target —
+  wall-clock refs recorded (host 18000 / 3MHz 11320 / 4MHz 8490 / JIT
+  360); cycle-accurate Tube UNAVAILABLE (emulator limitation).
+  Optional residuals: other CoPro modes (65C102/JIT banners), PAGE/
+  HIMEM probe. M8 (1.0 release) next per PLAN §8/§12.
