@@ -239,3 +239,24 @@ their kind in the repo; earlier sessions carried none.
   RUN MANDEL7 (no MODE — host-owned display, program self-switches).
   mandel7.adl 655,360 B L-format, sha256 5a350975..., 7,987 B FITS,
   read-back passed. README + manifest updated.
+- mandel7.ssd Gotek diagnosis (2026-12-18, owner + director decode):
+  owner reports mandel7.ssd WORKS in B-Em (same USB stick) but FAULTS
+  on the Gotek (:0 02/06); other discs (DFS+ADFS) + mandel7-m128.adl
+  work on the Gotek. Director decoded both images:
+  * mandel7.ssd: MANDEL7 load=0xC000 len=5938 (24 sectors) start
+    sector 2 -> tracks 0-2 (t0 s2-s9, t1 s0-s9, t2 s0-s5); !BOOT at
+    sector 26 = TRACK 2 SECTOR 6. Image VALID + standard (1:1 sector
+    order, no overlap; B-Em runs it) -> NOT a builder/product bug.
+    (The 7,987 B "footprint" includes the 2 KiB .noinit stack, not
+    stored in the file; file len 5,938 B.)
+  * hello.ssd: HELLO 1 sector t0 s2, !BOOT t0 s3 — ALL TRACK 0.
+  DISCRIMINATOR: hello (track 0 only) works; mandel7 faults reading
+  !BOOT at track 2 s6 — the FIRST track-2+ sector the auto-boot
+  touches. => Gotek (USB->Gotek sector emulation) has trouble with
+  track 2+ of this DFS image; track 0/1 proven fine (hello). Caveat:
+  if owner's working "other discs" also reach track 2+, this is
+  mandel7.ssd-specific and needs further digging.
+  WORKAROUND: tube mandel7.adl (sha256 5a350975...) — ADFS geometry,
+  path proven on owner hardware (m128.adl works), sidesteps the DFS
+  track-2 Gotek quirk. DFS layout cannot avoid track 2 by size
+  (24 sectors > 18 on t0+t1) or by reordering (MANDEL7 spans t2).
