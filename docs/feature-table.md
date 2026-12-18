@@ -30,6 +30,7 @@ linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
 | stdio files (fopen/fclose/fflush) | **UNLINKABLE**: syscall deps absent | audit I.c: `close`/`open`/`write`/`__osmaperrno`/`__sysremove` undefined |
 | integer parsing (atoi/strtol family) | PRESENT libc | 395 B atoi delta; strtol 2374 B |
 | integer formatting (lib/ utoa/itoa) | **ADDED gap-fill**; on-target PASS (IV) | libcost probe (`artifacts/m2/m2-libcost-probes.txt` — sources embedded, F1-banked): combined 3903 B; utoa 2397 B, itoa 2775 B, div-infra 876 B |
+| time (clock()/time.h) | **ADDED** (pre-M7 SDK, 2026-12-18, owner directive); on-target PASS both targets | platform clock.c → osword OSWORD &01 (100 Hz system clock, 5-byte LE, low 32 bits); linked delta +111 B (clock.c.obj 3,528 B raw, on-demand archive pull); CLOCKS_PER_SEC 100; wall-clock time() NOT provided (CMOS RTC Master-only); tests/m7-time PASS=5/0/0 (DELTA 104/103 in physically-derived 96..108 band — VIA-T1 handler ~1.2K cyc/tick inside span, rateprobe evidence) |
 | wider arithmetic (64-bit) | PRESENT via compiler helpers; PASS (VI) | img=2995 B, delta=2888 B, helpers `[__divdi3 __muldi3 __udivdi3]` |
 | atomics | **UNAVAILABLE**: backend legalize crash | BUILD-FAIL `G_ATOMICRMW_ADD` on all 4 configs (not a pass) |
 | FP double (soft-float) | PRESENT; large | img=13530 B, delta=13423 B, helpers `[__adddf3 __ashldi3 __fe_getround __lshrdi3 __muldf3 __muldi3]` |

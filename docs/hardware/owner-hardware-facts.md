@@ -48,6 +48,13 @@ their kind in the repo; earlier sessions carried none.
   (blank rows with \r\n), second run MODE 0 (80x32, clean with \r\n,
   set in left half). A hardcoded-W build is mode-dependent — pick the
   mode or adapt W/terminator to it.
+- MODE 0 ASPECT (owner, 2026-12-18): MODE 0 = 640x256 pixel grid, 8x8
+  glyphs (NAUG §13.4), on a **4:3 CRT**. Pixel pitch h:v = (4/3)·(256/640)
+  = 8:15 — glyphs are 1.875x TALLER than wide on screen; undistorted
+  text rendering needs complex-y : complex-x extent per cell = **15:8**
+  (mandel7 MODE 0 60x30 uses DX=16/DY=30 — exact 15:8). The older
+  teletext 40x20 constants (48:23 ≈ 2.087) were ~11% vertically
+  stretched vs this ideal — history, not corrected in place.
 
 ## 3. Master 128 program floor: &E00
 

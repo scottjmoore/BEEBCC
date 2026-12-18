@@ -4497,3 +4497,16 @@ clone (§12 determinism)**.
   post-1.0 candidate if formalised). Recorded (owner-hardware-facts
   §4). M7 tube-6502 testable on owner's PiTube Direct (65C02 mode);
   mandel7 already Tube-portable (owner observation). No action now.
+- SDK time.h / clock() (2026-12-18, owner directive "before moving onto
+  M7"): platform clock.c via osword OSWORD &01 (100 Hz system clock,
+  5-byte LE, low 32 bits; MOS-only = Tube-portable) + rp6502-pattern
+  platform time.h (CLOCKS_PER_SEC 100, clock_t, include_next stub —
+  the SDK stub declares clock() with NO implementation; this fills the
+  gap, links from user source only, +111 B). tests/m7-time runner
+  PASS=5/0/0 both targets (DELTA 104/103 in physically-derived 96..108
+  band — VIA-T1 handler ~1.2K cyc/tick inside span, rateprobe evidence;
+  first failing run KEPT §9). clockdemo.c owner demo (5,054 B / 22
+  sectors @ &E00). README status line updated. Owner hardware run
+  pending. mandel7 follow-up dispatched (invert glyphs + MODE 0 60x30 +
+  TIME ms line; aspect corrected mid-run to 15:8 — owner 4:3 CRT fact,
+  DX=16/DY=30).
