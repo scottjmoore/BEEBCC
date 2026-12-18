@@ -4621,3 +4621,31 @@ clone (§12 determinism)**.
   overflow reject). Owner-hw REFERENCE only (host ~18000 ms / Tube
   3MHz 11310 / 4MHz 8490 / JIT 360 — photos; beebjit cannot emulate
   Tube). README status 16->17 workloads (hard rule 6).
+- M7 WP1 RESEARCH LANDED (2026-12-18, researcher session ses_d7749b66 +
+  director spot-check; doc write-up in progress ses follow-up): evidence
+  collected from Acorn 6502 SP User Guide (408000 Issue 2) + Service
+  Manual (0408,003) full text, MRM §12, NAUG ch18, PiTubeDirect master
+  tree (ROM C-arrays disassembled via artifacts/m7-tube/dis6502.py).
+  Key facts: client MOS 2K boot ROM copied to &F800-&FFFF; Tube
+  registers &FEF8-&FEFF read-sensitive; PAGE=&0800 always + HIMEM=&8000
+  always (UG ch5:369-372 — owner &800 note CONFIRMED); zero page p0-&EE
+  user/p1 stack/p2 vectors(&0210-&021C)/p3 errors/p8-&F7 user; OSBYTE
+  &82/&83/&84 ROM-level confirmed; startup protocol OSWRCH banner+0
+  byte via R1DATA. DISCREPANCIES recorded (5): &F800 copy vs &FEF8 Tube
+  window overlap undocumented; PiTube &F818 F0->E0 patch + &FEE0-FEE7
+  bank-switch (NOT bit-identical); banner strings = later 65C02-era
+  ROMs ("Acorn External 65C02 Second Processor v1.10/1.20" — director
+  string-verified; original 1984 banner "Acorn TUBE 6502 64K" per
+  ug.txt:264 — report row corrected via follow-up); MRM tube location
+  designer's-choice; JGH v1.12 guard string. DIRECTOR B-Em TEST:
+  -tx "6502 External" boots test.ssd WITHOUT crash (rc=0; tube_defaults
+  model.c:95-104; ROMs present 6502Tube/Intern/Turbo.rom) — dummy
+  video driver yields NO stdout execution evidence: SUPPORTS
+  (boot-verified), headless evidence-capture UNestablished, hw-confirm
+  authoritative. beebjit Tube = UNAVAILABLE (recorded). Artifacts:
+  artifacts/m7-tube/ (UG+SM PDFs/text, rendered pages, dis6502.py,
+  PiTubeDirect sources). Open: boot-copy semantics, PiTube per-mode
+  ROM selection, owner PAGE/HIMEM probes, *INF0 spelling.
+- M7 PLAN SKELETON: docs/m7-plan.md (WP1 research -> WP2 design -> WP3
+  implement -> WP4 verify; owner sequencing: emulation-side first,
+  PiTube hardware at completion).
