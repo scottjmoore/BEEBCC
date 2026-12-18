@@ -4311,3 +4311,16 @@ clone (§12 determinism)**.
   row 5 stays PARTIAL with D7 findings attached. D7 follow-up
   candidates queued post-M6: -test-map, buffer sweep, owner-assisted
   real-hardware large-transfer test.
+- MKADFS FIX OWNER-HARDWARE-VERIFIED (2026-12-18): owner ran printf
+  (hello world + %d) on real Master 128 — "all green hardware side."
+  The fix (dcceca3) is now OWNER-HARDWARE-VERIFIED (F1-F3 gold
+  standard), not merely emulator-verified; the %d test was the
+  decisive case (format machinery crossing the track boundary).
+- SUITE RE-RUN (D6 cadence post-dcceca3): run #1 FAILED — timeout
+  at 1800 s (§9: timeout = FAILED, not a pass); 16 legs completed
+  (m1-build..m4-build; PARTIAL m2-files/m2-exitbrk = recorded
+  states; m4-build PASS = driver fix verified in-suite); log
+  preserved /tmp/opencode/beebcc-check/m6-mkadfs-suite/suite.log;
+  no orphan processes (clean). Re-run #2 in flight (2 h budget;
+  log suite-run2.log; D7 done — no beebjit contention). m2-runtime
+  alone took ~889 s in run #1 — full scope needs >1800 s.
