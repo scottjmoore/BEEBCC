@@ -1,7 +1,11 @@
 # 0005 — master128 load/exec base &E00 (was &1900)
 
-Date: 2026-12-18 · Status: ACCEPTED (emulator-verified; owner hardware
-re-verification outstanding — F1-F3 gold standard) · Directive: owner,
+Date: 2026-12-18 · Status: ACCEPTED + OWNER-HARDWARE-VERIFIED
+(2026-12-18, real Master 128 — F1-F3 gold standard). Owner: a program
+loading at &E00 works correctly; the only caveat is that any BASIC
+program loaded at the time is overwritten — EXPECTED (the payload
+deliberately takes the BASIC heap at PAGE=&E00; native *RUN does not
+need the BASIC dynamic area). · Directive: owner,
 2026-12-18 ("future task should be to change Master 128 builds to load
 and execute from E00 not 1900").
 
@@ -47,9 +51,10 @@ consistency check in check-manifest-master128.sh).
 - Runners derive master128 load addresses from the manifest (no
   hard-coded &1900); run-m5-4 golden-sha fixture intentionally left at
   &1900 (synthetic fixture data — changing it breaks GOLD_ADL).
-- Owner real-hardware re-verification required before the change is
-  called qualified (procedure: m6-e00-report.txt — printf, >=19-sector
-  program, !Boot auto-exec on real Master 128).
+- Owner real-hardware re-verification: DONE (2026-12-18, real Master
+  128) — a program loading at &E00 works correctly; any BASIC program
+  loaded at the time is overwritten (expected: payload takes the BASIC
+  heap at PAGE=&E00). The change is hardware-qualified.
 - Full-suite re-run post-commit (D6 cadence) — the change touches
   m5-1/2/3/5 + m6-adfs-printf runners.
 

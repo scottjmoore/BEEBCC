@@ -4465,4 +4465,16 @@ clone (§12 determinism)**.
   — higher-res char grid avoids the teletext wrap interaction.
   Convention nuance recorded (owner-hardware-facts §2). MODE 7 was
   the original requirement (now fixed); owner's higher-res mode =
-  asked which (for the record).
+  asked which (for the record). Owner clarified: first run MODE 7,
+  second run MODE 0 (80x32) — mode-width rule recorded.
+- &E00 OWNER HARDWARE VERIFICATION (2026-12-18, real Master 128 —
+  F1-F3 gold standard): "Running program that loads at E00 on a Master
+  works correctly, only caveat is that any BASIC program loaded at the
+  time will be gone." = the &E00 change WORKS on hardware; the BASIC-
+  heap-overwrite caveat is the DOCUMENTED design behavior (ADR 0005
+  Context: payload deliberately takes the BASIC heap at PAGE=&E00;
+  native *RUN doesn't need the BASIC dynamic area). ADR 0005 status
+  -> ACCEPTED + OWNER-HARDWARE-VERIFIED; change hardware-qualified.
+  Trade-off inherent to the directive: +2,816 B payload headroom at
+  the cost of BASIC state (fine for native test programs; to keep
+  BASIC, load above the heap — that was the &1900 trade).
