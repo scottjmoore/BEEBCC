@@ -65,7 +65,15 @@ static void emit_hex4(uint16_t v)
 
 static uint16_t tb_base(void)
 {
-    return SCR_BASE + (uint16_t) TB_R0 * ROW_STRIDE;
+    /* M6-3b-2 FIX (tile CK=0000 REJECT root cause): scr[] is already based at
+     * SCR_BASE (&5800), so the block origin must be the SCREEN-RELATIVE OFFSET
+     * from it — NOT an absolute address. This previously returned
+     * SCR_BASE + TB_R0*ROW_STRIDE (absolute &5A80); scr[rowbase+c] then
+     * computed &5800 + &5A80 + off = &B280+ (>= &8000, outside RAM) -> writes
+     * lost, checksum reads 0 -> TILE-CK=0000 (§10 REJECT). Offset 640 gives the
+     * intended absolute origin SCR_BASE + 640 = &5A80 (MEASURED in tile.elf:
+     * the buggy build stored via pointer 0xB280 = 0x5800 + 0x5A80). */
+    return (uint16_t) (TB_R0 * ROW_STRIDE);
 }
 
 static void fill_block(uint16_t base)

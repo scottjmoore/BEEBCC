@@ -1,5 +1,33 @@
 # tile — bench notes (M6-3b, PLAN §10 graphics group)
 
+## Root cause: CK=0000 REJECT -> FIX (M6-3b-2, 2026-12-18)
+Symptom: first repeat-3 run (evidence m6-3b/m6-tile-1, 2026-12-17T23:49Z)
+reported TILE-CK=0000 vs expected DBB4, checksum_ok=0/3 -> §10 REJECT
+(incorrect results). Root cause found at the assembly level, NOT guessed:
+
+- Guest bug: `tb_base()` returned an ABSOLUTE address
+  `SCR_BASE + TB_R0*ROW_STRIDE` = &5800 + 640 = &5A80. But `scr[]` is
+  already based at SCR_BASE (&5800), so `scr[rowbase+c]` computed
+  &5800 + &5A80 + off = **&B280+** (>= &8000, outside RAM). Writes were
+  lost (ROM/unused address space); checksum reads returned 0 -> CK=0000.
+- MEASURED evidence (buggy b/tile.elf disassembly): pointer setup
+  `ldx #$80` / `ldx #$b2` -> store pointer 0xB280; blit/checksum via
+  `sta ($74),y` indirect through 0xB280. 0xB280 = 0x5800 + 0x5A80, i.e.
+  SCR_BASE double-added.
+- Oracle is CORRECT (not weakened): expected-gen.py models the intended
+  geometry (single base add, absolute origin &5A80) and emits DBB4. The
+  guest, not the oracle, was wrong. §9 honoured — checksum NOT changed to
+  pass; the guest geometry was fixed instead.
+- FIX: `tb_base()` now returns the SCREEN-RELATIVE OFFSET
+  `TB_R0*ROW_STRIDE` (640). `scr[640+c]` -> &5800+640 = &5A80 (intended
+  origin). MEASURED (fixed b/tile.elf): `ldx #$5a` -> pointer 0x5A80.
+- Post-fix: TILE-CK=DBB4, checksum_ok=3/3, window 507,999 cyc (spread 0).
+  Window unchanged vs the buggy run — expected: the bug altered the pointer
+  VALUE, not the loop structure/cycle count (same indirect-store addressing).
+- Evidence preserved (§9): failing run at m6-3b/m6-tile-1 (CK=0000, 0/3)
+  left untouched; passing run in a fresh dir m6-tile-1 (CK=DBB4, 3/3). No
+  overwrite (runner fresh_rid created a distinct path under EV_ROOT).
+
 ## What is measured
 MODE 4 tile-map fill + scroll-lite: a 32x40-byte block (5x4 tiles of an
 8x8-byte pattern) is filled each frame, then shifted up one row (31 row
