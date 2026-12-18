@@ -4272,3 +4272,13 @@ clone (§12 determinism)**.
   &E00 directive as post-M6 items. No action now; if the owner shares
   specific size/speed numbers from their own programs, cross-check
   against the matrix tables on receipt.
+- OWNER HW FACT (TUBE, verbatim): "when running code on the TUBE
+  co-processor, PAGE is 800, not E00 or 1900" — second-processor
+  memory contract differs from both main-CPU targets (PAGE &800 on
+  TUBE vs &E00 Master / &1900-class floors on main). Queued for
+  docs/hardware/ at close (researcher tree busy mid-D7) with the
+  Master clock (2 MHz) + VDU line-ending + &E00 facts. RELEVANCE:
+  current manifests cover model-b + master128 (main CPU) only; TUBE
+  would be a separate future target with its own manifest/contract
+  (PAGE &800, own workspace, own load floor) — no action now; whether
+  TUBE is roadmap material asked of owner.
