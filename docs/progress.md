@@ -4031,3 +4031,20 @@ clone (§12 determinism)**.
   -> CLOSED (all 4 graphics workloads green; coverage gaps honest).
   README status line updated (rule 6). M6-4a (platform workloads: MOS
   char output, DFS block read, sideways copy) dispatched.
+- M6-4a COMPLETE (session ses_d79403d0affeCVOTnX6FxqUEhV; committed
+  41f41e9; director evidence spot-check: srcopy failing runs 1/2/3
+  preserved, 13 CK evidence hits, report 236 lines): mosout PASS
+  (4,011.7 cyc/char; width-explicit pattern fix — 16-bit wrap lesson
+  recorded, failing run preserved; RS423 fidelity 4096/4096); dfsread
+  PASS (99,999.75 cyc/block; disc wait states REAL cycles; setup 112,002
+  separate). SRCOPY FAIL/REJECT (§10): 4,096 B pseudo-transfer at
+  >=&5000 under -master -> SILENT DATA LOSS (rc=0, all-zero readback,
+  CK=0000); chunked-256 stalls in bbc_sd_copy (absent at 16M AND 40M
+  probes). EXTENDS M5-2c W3/X2 beyond the documented <&5000 boundary —
+  contradicts "buffers >=&5000 pass" scope -> D7 researcher
+  investigation PROMOTED (after M6-4b; library READ-ONLY untouched;
+  real-hardware owner harness reported sideways OK -> beebjit -master
+  model vs library copy path interaction to isolate). D6: fill0 smoke
+  through changed runner PASS; standalone suite leg not run (queued at
+  M6-5 close). Map row 5 -> PARTIAL. M6-4b (optimisation matrix)
+  dispatched.
