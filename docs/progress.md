@@ -4809,3 +4809,13 @@ clone (§12 determinism)**.
   passed. README + manifest updated. Bad-sector evidence recorded
   (same fault position :0 02/06 across two images = physical media;
   owner switching to ADF media).
+- mandel7 TUBE RUN ACHIEVED + DIAGNOSIS CORRECTED (2026-12-18,
+  owner): the Gotek "track-2 quirk" diagnosis was WRONG — owner
+  power-cycled the drive unit (no fix), toggled the Gotek drive number
+  (0/2<->1/3) -> drive 1 worked, drive 0 worked after toggle-back,
+  mandel7.ssd RAN. Root cause = drive-unit/Gotek state (drive-0
+  channel glitch, reset by toggle) — image always valid. Record
+  corrected (owner-hardware-facts supersession entry). Lesson: owner
+  hw = ground truth; don't over-theorize from layout (hello-vs-mandel7
+  track correlation was coincidence). mandel7 render/TIME capture
+  pending -> M7 exit evidence.

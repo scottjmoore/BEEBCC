@@ -260,3 +260,16 @@ their kind in the repo; earlier sessions carried none.
   path proven on owner hardware (m128.adl works), sidesteps the DFS
   track-2 Gotek quirk. DFS layout cannot avoid track 2 by size
   (24 sectors > 18 on t0+t1) or by reordering (MANDEL7 spans t2).
+- CORRECTION — mandel7.ssd Gotek diagnosis SUPERSEDED (2026-12-18,
+  owner hardware): the track-2/+ image theory above was WRONG. Owner
+  power-cycled the external drive unit (no fix), other .ssd DFS discs
+  also failed, then TOGGLED the Gotek drive number (0/2 <-> 1/3):
+  drive 1 worked, toggled back to drive 0 it worked again, and
+  mandel7.ssd RAN. Root cause = Gotek/drive-unit STATE (drive-0
+  channel glitch, reset by drive-number toggle) — NOT the image, NOT
+  track 2, NOT a builder/product issue. The image was always valid
+  (B-Em + the now-working hardware run agree). Lesson: owner hardware
+  is ground truth; do not over-theorize from image layout alone — the
+  hello-vs-mandel7 track correlation was coincidence, not cause.
+  mandel7 TUBE RUN: ACHIEVED (owner: "it ran") — render/TIME capture
+  pending for the M7 exit-evidence record.
