@@ -4800,3 +4800,12 @@ clone (§12 determinism)**.
   instability = media/drive (intermittent, size-dependent; first post-
   re-copy run loaded+ran -> load path exonerated pending clean-disc
   repro). Owner advised: different disc / head clean / *CAT.
+- mandel7 tube ADF (2026-12-18, owner request): driver tube+.adl
+  guard was manifest-governed rejection (filing_system != adfs) —
+  fixed with tube EXCEPTION (client has no local FS; host provides;
+  *RUN transfer FS-agnostic; Master ADFS-native D10 hw-verified);
+  boot chain *ADFS*BASIC*RUN (no MODE — 0006 host-owned display).
+  mandel7.adl 655,360 B sha256 5a350975 FITS 7,987 B, read-back
+  passed. README + manifest updated. Bad-sector evidence recorded
+  (same fault position :0 02/06 across two images = physical media;
+  owner switching to ADF media).

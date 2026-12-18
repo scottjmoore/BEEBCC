@@ -224,3 +224,18 @@ their kind in the repo; earlier sessions carried none.
   — first successful run proved the load path; owner advised:
   different disc / head clean / *CAT; product load path exonerated
   pending a clean-disc repro.
+- TUBE+DFS bad-sector evidence (2026-12-18, owner photo): catalog
+  reads clean (!Boot + MANDEL7 listed — track 0 fine), TYPE !BOOT
+  faults "Disc fault 10 at :0 02/06" — SAME fault position with the
+  NEW image -> physical bad sector on the .ssd media (not the write
+  path, not the product). hello.ssd (~10 sectors) avoids it;
+  mandel7 (~32 sectors) hits it. Owner switching to ADF media.
+- mandel7 tube ADF built (owner request 2026-12-18): driver tube-6502
+  + .adl was REJECTED (manifest-governed guard: filing_system !=
+  adfs). Fix: tube EXCEPTION — the client has NO local filing system;
+  the HOST provides it and the *RUN Tube transfer is
+  filing-system-agnostic (host ADFS serves the client as DFS does;
+  Master 128 ADFS-native, D10 hw-verified). Boot chain *ADFS*BASIC*
+  RUN MANDEL7 (no MODE — host-owned display, program self-switches).
+  mandel7.adl 655,360 B L-format, sha256 5a350975..., 7,987 B FITS,
+  read-back passed. README + manifest updated.

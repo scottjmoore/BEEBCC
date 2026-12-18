@@ -91,7 +91,9 @@ python3 driver/beebcc.py -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..
   the Tube, so `-mmode`/`-mshadow` are rejected for this target; payload
   loads/executes at `&C000` (12,288 B code budget + 2 KiB stack, ceiling
   `&F800`); a Tube identity probe (OSBYTE `&EA`) fails loudly on
-  absent/disabled Tube; host DFS `.ssd`, `*RUN` transfers the payload.
+  absent/disabled Tube; host DFS `.ssd` or ADFS `.adl` (the `*RUN` Tube
+  transfer is filing-system-agnostic; boot chain carries no MODE — the
+  program self-switches), `*RUN` transfers the payload.
 - Disc defaults: master128 → ADFS `.adl` (L format, 655,360 B) unless a
   `.ssd` extension or `-mfs=dfs` is given; model-b → DFS `.ssd` (`.adl`
   there is rejected). `-mfs=...` selects explicitly; the extension must

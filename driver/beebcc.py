@@ -467,7 +467,13 @@ def main():
         # governed, §2:28): model-b manifest filing_system=dfs -> rejected;
         # master128 manifest filing_system=adfs (D10 default; DFS remains
         # selectable per D1 — only the adfs side is capability-checked).
-        if fs == "adfs" and manifest_fs != "adfs":
+        # tube-6502 EXCEPTION (0006/owner 2026-12-18): the client has NO
+        # local filing system — the HOST provides it, and the *RUN Tube
+        # transfer is filing-system-agnostic, so a host ADFS disc serves
+        # the client exactly as a host DFS disc does (Master 128 is
+        # ADFS-native, D10 hardware-verified). The boot chain carries no
+        # MODE (host-owned display — the program self-switches, 0006).
+        if fs == "adfs" and manifest_fs != "adfs" and target != "tube-6502":
             die(f"{target} cannot package ADFS: its manifest declares "
                 f"filing_system={manifest_fs}; ADFS disc output is the "
                 f"Master 128 default (D10) — use -mtarget=master128")
@@ -636,6 +642,11 @@ def main():
         # *FX pair is NOT driver-owned (RS423 capture is the test
         # harness's route, added by the runners to their scratch discs).
         boot = f"*ADFS\r*BASIC\rMODE {mode}\r*RUN {name}"
+        if target == "tube-6502":
+            # M7 / 0006: the tube display is HOST-owned — no MODE line
+            # (the program self-switches via VDU 22,4 through Tube);
+            # same rule as the .ssd tube branch above.
+            boot = f"*ADFS\r*BASIC\r*RUN {name}"
         title = "BEEBCC"
         brc, _, berr = run([sys.executable, mkadfs, "build",
                             "-o", stage_adl, "-f", "L", "-t", title,
