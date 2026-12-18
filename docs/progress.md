@@ -4548,3 +4548,15 @@ clone (§12 determinism)**.
   overwrite (owner: irrelevant, expected ADR 0005). FIX: -mmode=128
   shadow (HIMEM &8000, zero overlap) — beebjit verified: 30x60 render +
   TIME 23930 ms, FITS &316f < &8000. Recorded owner-hardware-facts §3.
+- mandel7 TUBE 65C102 RUN + BENCH PROMOTION (2026-12-18, owner photo +
+  directive): owner ran mandel7 v2 on TUBE 65C102 (PiTube Direct) —
+  "all good on host and tube". Clean inverted 60x30 render, TIME
+  10400 ms (~2x faster than 21100 ms host 6502), no stray glyph/escape.
+  Confirms Tube-portability prediction (MOS-routine-only runs as-is on
+  Tube client) + real-hw Tube performance reference. OWNER DIRECTIVE:
+  mark green + promote to benchmark test for future builds. Bench
+  promotion dispatched (performance/Strata): bench/workloads/mandel7/
+  (bench-protocol variant, master128 MODE 0), host beebjit cycle
+  baseline = reproducible regression metric; Tube 10400 ms =
+  owner-hardware reference (beebjit cannot emulate Tube). Recorded
+  owner-hardware-facts §4.

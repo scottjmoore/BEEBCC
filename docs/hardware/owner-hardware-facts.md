@@ -125,3 +125,13 @@ their kind in the repo; earlier sessions carried none.
   for Tube builds (owner aspiration, NOT a committed milestone —
   candidate for PLAN §13 post-1.0 research if formalised). M7's
   tube-6502 is testable on the owner's PiTube Direct in 65C02 mode.
+- OWNER TUBE RUN (2026-12-18, photo): mandel7 v2 on **TUBE 65C102**
+  (PiTube Direct) — "all good on host and tube". Clean inverted 60x30
+  render, TIME 10400 ms (~2x faster than the 21100 ms host 6502 run —
+  65C102/PiTube speedup), no stray glyph, no escape symptoms. Confirms
+  the Tube-portability prediction (MOS-routine-only program runs as-is
+  on the Tube client) + gives a real-hardware Tube performance
+  reference. OWNER DIRECTIVE: mark green + promote to the benchmark
+  test for future builds (bench promotion — host cycle baseline via
+  beebjit is the reproducible regression metric; the Tube 10400 ms is
+  an owner-hardware reference, beebjit cannot emulate Tube).
