@@ -4858,3 +4858,14 @@ clone (§12 determinism)**.
   safe). README disc-defaults bullet updated (hard rule 6). Verified:
   model-b+.adl builds+note, master128+.ssd builds+explicit-DFS note,
   -mfs mismatch still rejected.
+- 0007 REFACTOR VERIFIED + CLOSED (2026-12-18): first post-refactor
+  suite FAIL was a FLAKY B-Em leg (m5-build E2 display-token capture,
+  Hello=0 QUAL_OK=0 FAIL=0) — m5-build standalone rerun PASS (E2 tokens
+  correct); $DISC = m51.ssd (master128, untouched by refactor). Full
+  suite rerun (artifacts/m3/m3-suite-20261218-225722) = BASELINE
+  PARITY: m5-build PASS, same four recorded PARTIALs (m2-files,
+  m2-exitbrk, m5-sideways, m5-adfs), no FAILs, rc=3 PARTIAL. 0007
+  (disc format target-independent) closed: driver + tests + README +
+  PLAN §3 + decision 0007 committed/pushed; targeted m5-4b + manifest
+  checks green. B-Em display-token leg noted environment-sensitive
+  (flake, not regression).
