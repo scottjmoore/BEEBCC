@@ -4234,3 +4234,30 @@ clone (§12 determinism)**.
   rule: owner hardware is the gold standard). model-b manifest stays
   &1900 (BBC B floor differs — owner: "unlike the BBC B"). M6
   unaffected (bench mostly model-b; div-hw package model-b).
+- D7 RESEARCHER STEP LIMIT (ses_d78dc6a47ffeNheDJ6vA9LFkpk): reading
+  phase DONE, writing/probe phase NOT reached. Verified facts: ROM
+  identity (roms/mos3.20/dfs.rom sha dea28edb..., 16,384 B; header
+  "DFS\0 2.24\0" (C)1985 Acorn; banner @0x2A65 "SRAM 1.04" + SR*
+  command set SRDATA/SRLOAD/SRREAD/SRROM/SRSAVE/SRWRITE — DISCREPANCY
+  D-A: name/version/banner/project-name all differ); four $FE30 latch
+  sites $3107-$315F (A: single-byte poke via $BA pointer; B: 15-byte
+  copy from table $0DF0[$F4]; D: page copier with bank restore —
+  directory ops are bank-paged copies through the &8000 window,
+  consistent with M5-2c window/bank flip); beebjit address model
+  (ROMSEL=9 -> guest = file offset + $8000; banks 4-7 preset RAM;
+  copy-based paging bbc_sideways_select; Master 1:1 ROM map). OPEN:
+  residency paradox D-B (DFS executes bank-switching while its own
+  code pages out — candidates: self-paging trampoline / permanently-
+  visible callers / disassembly desync / beebjit paging quirk); D-C
+  lda $B107,Y reads code-as-data (suspected desync); D-E homegrown
+  disassembler unverified; D-F B-Em vs beebjit sd-bound divergence.
+  NOT DONE: probes P1-P4 (srcopy isolation — the actual deliverable),
+  docs/hardware record, report fill. DIRECTOR SPOT-CHECK: srcopy bench
+  ran DFS .ssd (mkssd, disc_data none) — mkadfs truncation fix
+  (dcceca3) does NOT touch the srcopy premise; D7 question stands.
+  Discrepancy register D-A..D-F recorded here (never silently
+  dropped); D-A documentation decision queued for M6 close.
+  Re-dispatch (same session, narrower scope, files-first MANDATED:
+  report fill + docs/hardware record BEFORE probes; then P1-P4
+  isolation + stall characterization; verdict: library defect
+  candidate vs beebjit emulation artifact vs workload misuse).
