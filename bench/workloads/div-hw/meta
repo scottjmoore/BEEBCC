@@ -1,0 +1,22 @@
+# bench/workloads/div-hw/meta — M6-4b D9 SCALED hardware-timing variant.
+# div x100 (WB_ITER 200 -> 20000): bracketed window ~20M cycles
+# (~20 s at the nominal 1 MHz) — docs/m6-plan.md D9 row 8.
+# Sourced by bench/run-bench.sh. Fields per bench/README.md §2 + D3.
+WB_NAME=DIVHW
+WB_TARGET=model-b
+WB_MODE=7                # boot default; no VDU mode switch (trio precedent)
+WB_OPT=-O2               # matrix default baseline for this variant
+WB_SRC=div-hw.c
+WB_ITER=20000            # div x100 (D9 scaled); runner passes -DWB_ITER
+WB_DEFS=                 # no extra -D params
+WB_CKS_EXPECT=A64F       # wrapping uint16 sum of q+r over 20000 iterations
+                         # (oracle expected-gen.py mirrors the guest loop
+                         # exactly; NOTE: b = i+1 exceeds 255 for i >= 255 —
+                         # the 16-bit-divisor path is exercised, recorded)
+WB_CK_PREFIX=DIVHW-CK
+WB_CYCLES_EST=0          # honest EST=0; measured surface = -cycles bisection
+WB_MARK_BEGIN=DIVHW-BEGIN
+WB_MARK_DONE=DIVHW-DONE
+# Bisection budget: matrix.sh sets BEEBCC_BENCH_CYCLES_HI=24000000 for
+# div-hw (window ~20.0M + boot ~1.9M + margin). Direct run-bench.sh usage:
+#   BEEBCC_BENCH_CYCLES_HI=24000000 sh bench/run-bench.sh div-hw

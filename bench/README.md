@@ -216,3 +216,13 @@ bench/
 See `/tmp/opencode/beebcc-check/m6-1-report.txt` for the M6-1 run record:
 per-deliverable verdicts, exact commands + RCs, measured vs expected probe
 cycles, noise-floor spread, and what M6-2/M6-3 must know.
+## Optimisation-matrix knob (M6-4b, docs/m6-plan.md D8)
+
+`bench/run-bench.sh` accepts `BEEBCC_BENCH_BUILD_FLAGS` — it REPLACES the
+meta `WB_OPT` token for the driver invocation (multi-token allowed, e.g.
+`-Oz` or `-O2 -fno-lto`). Default (unset) = the meta value; the meta
+defaults are unchanged. `bench/matrix.sh` drives the flag x workload loop
+(REPEATS=1 — noise floor 0 measured at M6-1b; B-Em skipped by knob —
+UNAVAILABLE recorded, not a pass; per-workload CYCLES_HI, with
+`BEEBCC_MATRIX_HI_OVERRIDE` for slow -O0 re-runs) and emits a TSV of
+window cycles, checksum verdict, loaded bytes and runner rc per cell.

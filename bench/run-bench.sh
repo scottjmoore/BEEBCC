@@ -10,6 +10,10 @@
 #         BEEBCC_BEEBJIT         beebjit dir (default build/upstream/beebjit)
 #         BEEBCC_BEM_ROOT / BEEBCC_BEM_HOME  B-Em secondary adapter (launcher conventions)
 #         BEEBCC_BENCH_NO_BEM    1 = skip the B-Em adapter entirely (recorded UNAVAILABLE-skipped)
+#         BEEBCC_BENCH_BUILD_FLAGS  M6-4b (D8): replaces the meta WB_OPT token
+#                                    with the given optimisation flags (multi-token
+#                                    allowed, e.g. "-Oz" or "-O2 -fno-lto"). Default
+#                                    (unset) = meta WB_OPT — the meta default stays.
 #
 # Exit codes: 0 = pass | 1 = fail | 3 = partial (PARTIAL/UNAVAILABLE rows, nothing failed)
 # §9 discipline: timeout/crash/missing output = FAILED; skipped != pass;
@@ -30,6 +34,10 @@ CYCLES_HI="${BEEBCC_BENCH_CYCLES_HI:-4000000}"
 BEM_ROOT="${BEEBCC_BEM_ROOT:-/home/scottmoore/Workspace/github/stardot/b-em}"
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 NO_BEM="${BEEBCC_BENCH_NO_BEM:-0}"
+# M6-4b (D8): optimisation-matrix override knob. Unset = meta WB_OPT (default
+# unchanged); set = replaces WB_OPT for the driver invocation (word-splitting
+# intentional — the flags may be multiple tokens, e.g. "-O2 -fno-lto").
+BUILD_FLAGS="${BEEBCC_BENCH_BUILD_FLAGS:-}"
 
 # beebjit fast trio (D1; tests/m2/run-m2-stack.sh:42-52): -fast alone drops
 # accurate mode (wall-clocked VIAs); cycles-per-run=4000 keeps RS423 ticks.
@@ -135,7 +143,10 @@ run_workload() {   # run_workload WDIR
     WB_DISC_NAME="${WB_DISC_NAME:-}"
     WB_DISC_DATA="${WB_DISC_DATA:-}"
     ckp="${WB_CK_PREFIX:-PROBE-CK}"
-    note "== workload: $wname (target=$WB_TARGET mode=$WB_MODE opt=$WB_OPT iter=$WB_ITER) =="
+    # M6-4b: effective optimisation flags — BUILD_FLAGS override replaces the
+    # meta WB_OPT token; the meta default stays when the knob is unset.
+    if [ -n "$BUILD_FLAGS" ]; then opt_used="$BUILD_FLAGS"; else opt_used="$WB_OPT"; fi
+    note "== workload: $wname (target=$WB_TARGET mode=$WB_MODE opt=$opt_used iter=$WB_ITER) =="
 
     rid=$(fresh_rid "m6-$wname")
     evd="$EV_ROOT/$rid"
@@ -148,6 +159,7 @@ run_workload() {   # run_workload WDIR
         echo "# compiler: $("$TC/bin/mos-bbc-clang" --version 2>/dev/null | head -1)"
         echo "# setarch: $SETARCH_OK (1=available)"
         echo "# repeats: $REPEATS  timeout_s: $TMO  cycles_hi: $CYCLES_HI"
+        echo "# build_flags: $opt_used (meta WB_OPT=$WB_OPT; override=${BUILD_FLAGS:-none})"
         echo "# interrupt policy: as MOS leaves them (no bench-generated interrupts; bench/README.md §2.5)"
         echo "# bjj_extra: ${WB_BJJ_EXTRA:-none} | setup_marker: ${WB_MARK_SETUP:-none} | extra_src: ${WB_EXTRA_SRC:-none} | disc_data: ${WB_DISC_NAME:-} ${WB_DISC_DATA:-none}"
     } > "$evd/meta.txt"
@@ -159,7 +171,9 @@ run_workload() {   # run_workload WDIR
     extra_src=""
     if [ -n "$WB_EXTRA_SRC" ]; then extra_src="$1/$WB_EXTRA_SRC"; fi
     # shellcheck source=/dev/null
-    if ! python3 "$DRIVER" -mtarget="$WB_TARGET" -mmode="$WB_MODE" "$WB_OPT" \
+    # M6-4b: $opt_used UNQUOTED on purpose — the override may carry multiple
+    # tokens ("-O2 -fno-lto"); word-splitting is the intended mechanism.
+    if ! python3 "$DRIVER" -mtarget="$WB_TARGET" -mmode="$WB_MODE" $opt_used \
             -DWB_ITER="$WB_ITER" $WB_DEFS "$1/$WB_SRC" $extra_src -o "$evd/b/$wname.bin" \
             > "$evd/b/build.log" 2>&1; then
         badl "$wname: build failed"; sed 's/^/   /' "$evd/b/build.log" | head -5
