@@ -19,13 +19,18 @@
  * 2*err <= 1278 fits int16); uint8 framebuffer bytes; explicit casts, no
  * host-width promotion.
  *
- * CHECKSUM (D3): wrapping uint16 sum over the FINAL 20,480-byte framebuffer
- * (row-major), walked AFTER the bracket (outside the window). The framebuffer
- * is cleared at startup (outside the window) so the final state is the OR of
- * the drawn lines — deterministic. OR is idempotent: re-drawing the fixed
- * line set each frame leaves the same final bytes, but the WORK (Bresenham
- * stepping + bit-set) is genuinely repeated per frame — that is what the
- * window measures. Broken/no-op drawing -> REJECT (§10 incorrect results).
+ * CHECKSUM (D3): wrapping uint16 sum over the framebuffer region the fixed
+ * line set can write — offsets 400..20479 (rows 5..255), walked AFTER the
+ * bracket (outside the window). Rows 0..4 hold the MODE-2 marker-glyph zone
+ * (MEASURED: the VDU pipeline renders oswrch characters as screen glyphs from
+ * offset 0) and are excluded — sprite precedent: sum the DRAWN addresses only.
+ * The oracle's framebuffer has those rows zero, so the restricted walk gives
+ * the identical sum (BE78). The framebuffer is cleared at startup (outside
+ * the window; VDU 22,2 also zeroes it — measured) so the final state is the
+ * OR of the drawn lines — deterministic. OR is idempotent: re-drawing the
+ * fixed line set each frame leaves the same final bytes, but the WORK
+ * (Bresenham stepping + bit-set) is genuinely repeated per frame — that is
+ * what the window measures. Broken/no-op drawing -> REJECT (§10 incorrect).
  *
  * TIMING BOUNDARIES (D3): LINE-BEGIN immediately before the frame loop,
  * LINE-DONE immediately after; window excludes boot, disc I/O, the VDU mode
@@ -50,9 +55,11 @@
 #define scr ((volatile uint8_t *)SCR_BASE)
 
 /* Fixed line set — endpoints (x0,y0,x1,y1) in the 640x256 pixel grid.
- * All y >= 1 so no line touches screen-byte offsets 0..50 (the marker-output
- * cursor write zone; sprite/tile robustness precedent). Covers both major
- * axes, both slope signs, and the diagonal edge cases. */
+ * All y >= 5 (min 5 -> screen offset >= 400) so no line touches rows 0..4:
+ * the MODE-2 marker-glyph zone (MEASURED M6-3b-3: oswrch glyphs occupy
+ * offsets 0..~175 for the 22-char marker traffic; rows 0..4 excluded from
+ * the checksum walk with margin). Covers both major axes, both slope signs,
+ * and the diagonal edge cases. */
 static const uint16_t LINES[][4] = {
     { 10,  10, 630, 250 },  /* shallow positive (dx major) */
     { 630, 10,  10, 250 },  /* shallow negative (dx major) */
@@ -89,11 +96,17 @@ static void plot(uint16_t x, uint16_t y)
     scr[addr] = (uint8_t) (scr[addr] | (uint8_t) (1u << (x & 7u)));
 }
 
-/* Integer Bresenham, all octants (classic error-term form). Uses int (16-bit
- * signed on this target) for the stepping variables and a plain while loop —
- * a M6-3b-2 robustness fix: an earlier for(;;)+int16_t+(uint16_t)step-cast
- * form infinite-looped under -O2 codegen on line 0 even though the identical
- * logic converges off-target (verified: python oracle 620 steps for line 0).
+/* Integer Bresenham, all octants (classic error-term form). ORACLE-EXACT
+ * structure (M6-3b-3 FIX): plot -> endpoint check -> step, matching
+ * expected-gen.py exactly. The M6-3b-2 rewrite used while((x!=x1)||(y!=y1)),
+ * which checks the condition BEFORE the plot and therefore SKIPPED each
+ * line's endpoint pixel (MEASURED: that form checksums BDD8 = BE78 minus the
+ * 10 endpoint bits; guest-form python simulation reproduces BDD8 exactly).
+ * for(;;)+int converges on all 10 lines at -O2 AND -O0 (verified M6-3b-3) —
+ * the M6-3b-2 "for(;;) infinite-loops under -O2 codegen" claim was never
+ * reproducible: the original source was never committed (git history holds
+ * only this rewrite), and the observed DC47 mismatch is fully explained by
+ * the endpoint-skip + MODE-2 marker-glyph writes (see notes.md), not codegen.
  * Bounded: |err| <= max(|dx|,|dy|) <= 639, so 2*err <= 1278 fits int — no
  * 16-bit overflow. x/y stay in the 640x256 grid (no wrap). */
 static void line(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
@@ -107,8 +120,9 @@ static void line(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
     int err = dx - dy;
     int x = (int) x0;
     int y = (int) y0;
-    while ((x != (int) x1) || (y != (int) y1)) {
+    for (;;) {
         plot((uint16_t) x, (uint16_t) y);
+        if ((x == (int) x1) && (y == (int) y1)) { break; }
         int e2 = 2 * err;
         if (e2 > -dy) { err -= dy; x += sx; }
         if (e2 <  dx) { err += dx; y += sy; }
@@ -140,9 +154,21 @@ int main(void)
 
     emit("LINE-DONE\r");
 
-    /* Checksum OUTSIDE the bracket (D3): walk the final framebuffer. */
+    /* Checksum OUTSIDE the bracket (D3): walk the framebuffer region the
+     * fixed line set CAN write — rows 5..255, offsets 400..20479 (min line
+     * y = 5 -> offset >= 5*80 = 400). Rows 0..4 (offsets 0..399) are NEVER
+     * drawn by the fixed line set, and they hold the MODE-2 marker-glyph
+     * zone: the VDU pipeline renders oswrch characters as screen glyphs
+     * from offset 0 (MEASURED M6-3b-3, dbg2 probe: 22 marker chars leave
+     * offsets 0..~175 dirty, whole-screen delta 0x1E6F; VDU 22,2 itself
+     * zeroes the screen, CKSW=0000). Walking only the drawn region follows
+     * the sprite precedent ("sum over the blitted screen addresses",
+     * robust-by-construction) and keeps the checksum oracle-matchable:
+     * expected-gen.py's framebuffer has mem[0..399] = 0 (no line touches
+     * those rows), so summing 400..20479 gives the SAME total as 0..20479 —
+     * WB_CKS_EXPECT unchanged. Broken/no-op drawing -> sum 0 -> REJECT. */
     uint16_t sum = 0;
-    for (i = 0; i < SCREEN_B; ++i) {
+    for (i = 400; i < SCREEN_B; ++i) {
         sum = (uint16_t) (sum + scr[i]);
     }
     emit("LINE-CK=");
