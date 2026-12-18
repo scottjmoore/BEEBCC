@@ -162,5 +162,12 @@ their kind in the repo; earlier sessions carried none.
     confirms the 6502/65C102 runs are cycle-bound; the JIT's ~50x is the
     dynarec regime (native ARM), a separate performance tier.
   - Model B cross-target: build/beebjit-verified (7,881 B < 16,128 B
-    cap), hardware-run pending. (The earlier Tube 65C102 10400 ms ref
-    was the OLD MODE 0 60×30 build — different render size.)
+    cap). **HARDWARE RUN OWNER-IMPOSSIBLE** — owner has no Model B
+    hardware (2026-12-18); deferred to post-release / community. The
+    emulator (beebjit) leg + build-fit IS the verification baseline;
+    real-hw Model B is a post-release item (§9: unavailable ≠ pass —
+    recorded honestly, not masked). Release posture note: Model B is
+    emulator-qualified; a future support matrix may mark real-hw
+    Model B verification as community/pending. (The earlier Tube 65C102
+    10400 ms ref was the OLD MODE 0 60×30 build — different render
+    size.)

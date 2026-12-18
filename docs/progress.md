@@ -4592,3 +4592,12 @@ clone (§12 determinism)**.
   stem-truncation bug MANDEL7-M1 ≠ *RUN MANDEL7, runner fixed). Expected
   hardware ~16-19 s host, Tube ~2x faster. Committed. Bench re-dispatched
   (performance, MODE 4 30×30).
+- MODEL B HARDWARE TEST DEFERRED (2026-12-18, owner): owner has no
+  Model B hardware — real-hw Model B run owner-impossible, deferred to
+  post-release / community. Verification baseline stands: build-fit
+  (7,881 B < 16,128 B MODE 4 cap) + beebjit leg PASS (§9: unavailable ≠
+  pass — recorded honestly). Hardware-verified targets = Master 128 host
+  + Tube 6502/65C102/65C02-JIT (owner photos); Model B = emulator-
+  qualified. Release-posture note recorded (owner-hardware-facts §2/§4):
+  a future support matrix may mark real-hw Model B verification as
+  community/pending. No code impact (bench master128 target unchanged).
