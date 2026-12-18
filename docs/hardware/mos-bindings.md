@@ -467,6 +467,18 @@ handle hygiene for repeated execution (close with A=0 before exit).
 | Return | parameters returned **in memory at the same block address**; register/flag preservation not documented → measure | `[NAUG:4508–4509; MRM:5674–5681 "Flags undefined, preserved registers all" (80186)]` |
 | Unknown calls | &E0–&FF → USERV (&200); other unknown → paged-ROM service call with A=&08, entry A/X/Y stored at &EF/&F0/&F1 | `[NAUG:4511–4515]` |
 | DFS 0.90 quirk | DFS 0.90 (model B only) intercepts unknown OSWORDs > &80 as OSBYTE &7F | `[NAUG:4517–4521]` |
+| Clock family | &01 read / &02 write **system clock**; &03/&04 interval timer; &0E/&0F CMOS RTC (Master series) — all XY-block, 5-byte values LSB-first at XY+0 | `[NAUG §19.1–19.4, 16046–16160; Appendix B, 20003–20040]` |
+
+**System clock (&01/&02)** — the 100 Hz (centisecond) tick counter behind
+BASIC's TIME; starts 0 at power-up, writable via *TIME / &02 (so a
+clock() wrapper reflects those writes). The ROM keeps TWO copies,
+incremented alternately (§19.3: dual-clock at &28D, state flag toggles
+5/10) — OSWORD &01 reads the current copy safely; never poke &28D
+directly. 5 bytes little-endian, +0 = least significant. All Acorn-BBC
+models have it (`[NAUG:16046–16063, 16065–16085, 5345–5360]`). This is
+the call BeebCC's `clock()` (targets/platform/bbc/clock.c, CLOCKS_PER_SEC
+= 100) wraps via the osword() binding — MOS-routine-only, Tube-portable
+(owner principle 2026-12-18).
 
 OSWORD &00 (read line) is the one worth documenting now — it is the only
 input call with explicit Escape semantics: block = +0,+1 buffer address,
