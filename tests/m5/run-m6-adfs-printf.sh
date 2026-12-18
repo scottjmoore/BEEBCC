@@ -29,6 +29,8 @@ BJJ="$ROOT/build/upstream/beebjit"
 MKSSD="$ROOT/tools/mkssd.py"
 STREAMCHECK="$ROOT/tools/streamcheck.py"
 MANIFEST="$ROOT/targets/master128/manifest.txt"
+# M6-E00: payload base from the manifest (owner directive 2026-12-18: &E00)
+M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' "$MANIFEST" | head -1)
 CYCLES=20000000
 RUN=/tmp/opencode/beebcc-check/m6-adfs-printf-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$RUN"
@@ -78,7 +80,7 @@ else
     printf 'dummy\n' > "$RUN/boot-dummy.img"
     if ! python3 "$MKSSD" build -o "$BOOT_SSD" -t "M6PCTBOOT" \
             --boot "$(printf '*FX2,1\r*FX3,5\r')" \
-            "X:0x1900:0x1900:$RUN/boot-dummy.img" > "$RUN/mkssd.txt" 2>&1; then
+            "X:$M128LOAD:$M128LOAD:$RUN/boot-dummy.img" > "$RUN/mkssd.txt" 2>&1; then
         badl "B: bootstrap disc build failed — see $RUN/mkssd.txt"
     fi
     BJJ_OUT="$RUN/bjj"

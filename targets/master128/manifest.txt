@@ -10,7 +10,11 @@
 # SDK platform files by tests/m5/check-manifest-master128.sh.
 #
 # Scope: this manifest FIXES the first master128 configuration — NMOS-subset
-# flat Model-B-compatible code, MOS 3.20, load/exec &1900, MODE 7 first.
+# flat Model-B-compatible code, MOS 3.20, load/exec &E00 (owner directive
+# 2026-12-18 — "change Master 128 builds to load and execute from E00 not
+# 1900"; Master relocates the disc workspace and BASIC PAGE starts at &E00
+# there — docs/hardware/owner-hardware-facts.md §3; model-b STAYS &1900,
+# "unlike the BBC B"), MODE 7 first.
 # CMOS 65C12 output is qualified SEPARATELY (§2 table; D8); MOS 3.50 is a
 # separate test row, NOT in this configuration. Shadow screen (M5-3),
 # sideways RAM API (M5-2) and ADFS packaging (M5-4) are declared here as
@@ -61,20 +65,24 @@ filing_system     = adfs               # D10 default; DFS selectable (DFS 2.24 =
 tube              = disabled
 display.mode      = 7                  # same VDU family as model-b (§2 table); first configuration
 display.ceiling   = 0x7C00             # exclusive ceiling, PLAN §6 table (MODE 7 row) — identical to model-b (D3: same VDU)
-load.base         = 0x1900
-exec.base         = 0x1900
-# Flat Model-B-compatible profile (D1/notes 1): &1900 base VALIDATED against
-# MOS 3.20 in M5-1 (runtime: DFS *RUN loads+executes at &1900; MOS healthy
-# after). MOS 3.x differences flagged where stated (NAUG precedent): see
+load.base         = 0xE00
+exec.base         = 0xE00
+# Flat Model-B-compatible profile (D1/notes 1). BASE HISTORY: &1900 was
+# VALIDATED against MOS 3.20 in M5-1 (runtime: DFS *RUN loads+executes at
+# &1900; MOS healthy after). &E00 is the M6-E00 owner directive (2026-12-18)
+# and NEEDS FRESH VALIDATION — M5-1's &1900 evidence is historical only;
+# emulator two-stage + owner real-hardware re-verification recorded in
+# /tmp/opencode/beebcc-check/m6-e00-report.txt + docs/progress.md.
+# MOS 3.x differences flagged where stated (NAUG precedent): see
 # zero_page validation note below.
-entry             = MOS boot: DFS route "*BASIC / MODE n / *RUN <name>" (M5-1 qualification); ADFS !Boot root-directory route = M5-4 (D10b)
+entry             = MOS boot: DFS route "*BASIC / MODE n / *RUN <name>" (route qualified at &1900 in M5-1; &E00 re-qualification = M6-E00); ADFS !Boot root-directory route = M5-4 (D10b)
 return            = payload RTSes to the caller; exit status in A (caller ignores it)
 decimal           = 0 at entry         # startup forces CLD (.init.050); caller state not assumed. MOS 3.20 entry decimal state: M5-1 runtime fixture records the observed value (model-b precedent: MOS 1.20 measured D=0, artifacts/m1/decimal-*)
 zero_page         = 0x70-0x8F          # __rc0..__rc31 portable profile; no spare scratch; ASSERT __rc31 == 0x8F. VALIDATED on MOS 3.20 in M5-1 (runtime: flat code uses &70-&8F; MOS + filing system healthy after exit; next command completes). MOS 3.x differences (NAUG precedent): MOS 3 workspace uses more of page one than MOS 1.20 — the &70-&8F interval is the declared contract; any MOS 3.20 overlap would surface as post-exit MOS corruption in the M5-1 fixture.
 stack.ram         = 0x800              # 2 KiB software stack, .noinit (stack.S); same budget as model-b (flat profile reuses targets/platform/bbc/)
 stack.hw          = 0x0100-0x01FF      # hardware stack: MOS/interrupt-owned; page 1 ONLY (HWSP adjudication: docs/hwsp-adjudication.md)
 heap              = disabled           # PLAN §6: begin with the heap disabled
-memory.excl.low   = 0x0000-0x18FF      # below load base: MOS 3.20 workspace, BASIC 4, vectors, hardware stack (independent owners)
+memory.excl.low   = 0x0000-0xDFF       # below load base (&E00): MOS 3.20 workspace, BASIC 4 (PAGE starts &E00 on Master — the payload deliberately takes the BASIC heap), vectors, hardware stack (independent owners)
 memory.excl.high  = 0x7C00-0x7FFF      # MODE 7 display RAM (independent owner)
 # Private 12 KiB — EXCLUDED from the application allocator (D1; PLAN §8:208
 # "The last two areas together form the 12 KiB private allocation. Exclude
@@ -82,7 +90,7 @@ memory.excl.high  = 0x7C00-0x7FFF      # MODE 7 display RAM (independent owner)
 # Manual) addresses: HAZEL overlays the MOS VDU drivers at &C000-&DFFF
 # (ACCCON bit Y; no MOS VDU calls while set); ANDY is the &8000-&8FFF ROMSEL.RAM
 # segment (setter must clear RAM after access). Both live OUTSIDE the
-# &1900-&7C00 application interval; declared here so the allocator contract
+# &E00-&7C00 application interval; declared here so the allocator contract
 # is explicit and the 12 KiB is never counted as available.
 memory.excl.hazel = 0xC000-0xDFFF      # 8 KiB private (ACCCON.Y overlay; MOS VDU drivers own &C000-&DFFF when clear)
 memory.excl.andy  = 0x8000-0x8FFF      # 4 KiB private (ROMSEL.RAM segment; transient — clear RAM bit after access)
@@ -90,7 +98,7 @@ memory.excl.andy  = 0x8000-0x8FFF      # 4 KiB private (ROMSEL.RAM segment; tran
 # only, never fabricated"):
 memory.decl.lynne     = 0x3000-0x7FFF  # 20 KiB LYNNE shadow overlay (ACCCON D/E/X) — M5-3 owner; display-shadow, never app data in this profile
 memory.decl.sideways  = 0x8000-0xBFFF  # 64 KiB sideways RAM, 4 x 16 KiB banks — M5-2 owner; banks discovered at runtime via OSBYTE &44/&45, NEVER assumed disposable (notes 3)
-capacity          = 0x6300             # &7C00 - &1900 = 25,344 bytes (PLAN §6 table, MODE 7 row; identical to model-b — same VDU, D3)
+capacity          = 0x6E00             # &7C00 - &E00 = 28,160 bytes. DIVERGENCE: the PLAN §6 MODE 7 table assumes the &1900 convention (25,344 B); the master128 &E00 base (owner directive 2026-12-18) makes MODE 7 capacity 28,160 B — PLAN §6 table to be amended by the director + ADR (docs/decisions/), manifest is the governing contract (§2:28). model-b stays 0x6300/&1900.
 
 # Launch/return contract (model-b precedent, flat profile):
 #   Caller:  MOS boot chain (DFS: *BASIC/MODE n/*RUN <name> typed or !Boot;

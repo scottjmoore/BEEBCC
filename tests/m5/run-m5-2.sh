@@ -48,6 +48,9 @@ SD="$ROOT/tests/m5/sideways"
 SDLIB="$ROOT/lib/src/bbc-sideways.c"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M52_RUN:-/tmp/opencode/beebcc-check/m52-dev-$STAMP}"
+# M6-E00: payload base from the manifest (owner directive 2026-12-18: &E00)
+M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' \
+    "$ROOT/targets/master128/manifest.txt" | head -1)
 SUM="$RUN/summary.txt"
 mkdir -p "$RUN"
 : > "$SUM"
@@ -138,7 +141,7 @@ BOOT_B=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN SDB')
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "B: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"
 elif ! python3 "$ROOT/tools/mkssd.py" build -o "$DISC_B" -t "SDB" --boot "$BOOT_B" \
-        "SDB:0x1900:0x1900:$RUN/a/sdbound.bin" > "$RUN/mkssd-b.txt" 2>&1; then
+        "SDB:$M128LOAD:$M128LOAD:$RUN/a/sdbound.bin" > "$RUN/mkssd-b.txt" 2>&1; then
     badl "B: disc build failed"; sed 's/^/   /' "$RUN/mkssd-b.txt" >> "$SUM"
 else
     brc=0
@@ -204,7 +207,7 @@ BOOT_A=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN SDA')
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "D1: beebjit not found — run not performed (not a pass)"
 elif ! python3 "$ROOT/tools/mkssd.py" build -o "$DISC_A" -t "SDA" --boot "$BOOT_A" \
-        "SDA:0x1900:0x1900:$RUN/a/sdabs.bin" > "$RUN/mkssd-a.txt" 2>&1; then
+        "SDA:$M128LOAD:$M128LOAD:$RUN/a/sdabs.bin" > "$RUN/mkssd-a.txt" 2>&1; then
     badl "D1: disc build failed"; sed 's/^/   /' "$RUN/mkssd-a.txt" >> "$SUM"
 else
     M0RUN_EXPECTED="M5-2 absolute probe: ABS W aw=42 (write accepted) + fatal Illegal address (read rejected) + no SD-ABS END" \

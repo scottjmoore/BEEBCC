@@ -148,6 +148,12 @@ These examples assume a compatible load base of `&1900` and a conventional non-s
 | 6 | `&6000` | 18,176 | 17.75 |
 | 7 | `&7C00` | 25,344 | 24.75 |
 
+**master128 exception (ADR 0005, owner directive 2026-12-18):** the
+Master relocates the disc workspace, so its flat-profile payloads load
+and execute from `&E00` — MODE 7 capacity is `&7C00 - &E00` = 28,160 B
+and MODE 2 is `&3000 - &E00` = 8,704 B (+2,816 B over the table); the
+table above stays correct for model-b (`&1900`).
+
 **Before loading**, a launcher outside the payload range must check the actual OS high-water mark and screen boundary using documented MOS calls, including OSBYTE `&83` and `&84` where applicable. Set the intended mode before final validation. Prove that loading cannot overwrite the active launcher, its return path or live workspace. If a raw image relies on a preconfigured machine, publish those preconditions. An entry-point check alone comes too late to protect the load.
 
 At link time, assert non-overlap of all live sections and reservations. Report file size separately from runtime footprint. Count each byte once within each address space, including alignment and any simultaneous data copies. Print the failing interval, excess bytes and largest contributors on overflow. Reject a mode change that would overlap live memory through the SDK's checked mode API. Document the risks of bypassing it through direct VDU output.

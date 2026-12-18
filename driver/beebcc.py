@@ -45,7 +45,10 @@ D2 MUST surface:
   - Platform wrapping: the pinned clang wrapper (mos-bbc-clang, which
     applies targets/platform/bbc/clang.cfg through the installed platform
     config — never bypassed, never modified) + the target manifest
-    (load base, zero page, stack, capacity) governs the link.
+    (load base, zero page, stack, capacity) governs the link. The load
+    base flows to lld as -Wl,--defsym=__bbc_load_base (consumed by the
+    platform link.ld MEMORY ram region; M6-E00 owner directive — the
+    &1900 literal is gone).
 
 PASSTHROUGH (D2 tested-cheap set): -S, -c (the driver adds -fno-lto
 automatically — platform configs default to -flto, so bare -S/-c would
@@ -464,9 +467,13 @@ def main():
                         os.path.join(outdir, "memory-report.json"))
 
     # 1. Compile + link (platform wrapper applies clang.cfg; manifest
-    #    governs geometry via the platform link.ld).
+    #    governs geometry: load.base flows to lld as --defsym=__bbc_load_base,
+    #    which the platform link.ld MEMORY ram region consumes — §2:28; the
+    #    link.ld PROVIDE default (&1900, model-b convention) never applies
+    #    on driver links because the defsym is always passed).
     cc_cmd = ([cc] + opts + ["-I", lib_include] + inputs +
-              ["-o", stage_img, "-Wl,-Map=" + stage_map])
+              ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
+               "-o", stage_img, "-Wl,-Map=" + stage_map])
     rc, _, err = run(cc_cmd, capture=True)
     if rc != 0:
         m = LDD_OVERFLOW_RE.search(err or "")

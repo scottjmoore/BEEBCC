@@ -4397,3 +4397,25 @@ clone (§12 determinism)**.
   &7C00-&E00; director owns both); (2) tool parameter tweaks
   (owner-deferred until toolchain complete); (3) M7 tube-6502
   (PLAN.md:17,34; m4-plan:136; owner PAGE &800 input).
+- &E00 LOAD-BASE CHANGE (owner directive, FIRST post-M6 package;
+  implementer ses_d7834ae42ffecoC2CMqccZ2m6a; report
+  /tmp/opencode/beebcc-check/m6-e00-report.txt): master128 load/exec
+  &1900 -> &E00 (manifest; capacity 0x6300->0x6E00 = 28,160 B MODE 7 /
+  8,704 MODE 2, +2,816; memory.excl.low 0x0000-0xDFF ends below base);
+  link base manifest-governed (link.ld PROVIDE(__bbc_load_base=0x1900)
+  + driver --defsym per link; no literal base in link path; model-b
+  UNCHANGED); 13 files (+119/-56): manifest, link.ld, driver, 8 test
+  files (check-manifest x2, runners x5, straddle, run-bench WB_LOAD),
+  demo.c comment. DIRECTOR SPOT-VERIFY: m5/m1 manifest checks rc=0,
+  straddle rc=0, owner t1.c printf @ &E00 two-stage = digits 0-9 +
+  MOS healthy post-return (bytes 30 0a 0d ... 39 0a 0d, meta load/exec
+  0xe00, 20 sectors). Runners: m6-adfs-printf PASS=2/0, m5-4b PASS,
+  m5-3 PASS, m5-5 rerun rc=0 (runner derives capacity; demo_sum
+  byte-identical), m5-2 rc=1 = RECORDED inherent W3/X2 signature
+  (by design, suite PARTIAL; base-independent A/B-proven). run-m5-4
+  golden fixture intentionally &1900 (synthetic, GOLD_ADL). ADR 0005
+  + PLAN §6 amendment (master128 exception note). FULL SUITE re-run
+  post-commit (D6) in flight. Owner hardware re-verify OUTSTANDING
+  (F1-F3 gold standard; procedure in report). Baselines: M5
+  master128 historical (&1900 valid as history); M6 bench model-b
+  (unchanged) — no re-measurement.

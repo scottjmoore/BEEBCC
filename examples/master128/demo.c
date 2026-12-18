@@ -28,7 +28,8 @@
  * absence, close hygiene).
  *
  * MEMORY (MODE 2 profile, manifest + memory-report): app interval
- * &1900-&2FFF (ceiling &3000, 5,888 B). Code + .bss staging (1,664 B) +
+ * &E00-&2FFF (ceiling &3000, 8,704 B — M6-E00 owner directive: master128
+ * base &E00; was &1900-&2FFF/5,888 B). Code + .bss staging (1,664 B) +
  * 2 KiB reserved stack fit the window; everything lives below &3000 —
  * the shadow-switching constraint (shadow.h) holds by geometry. Size
  * notes (measured M5-5): helpers noinline (-O2 inlines at ~30 call sites

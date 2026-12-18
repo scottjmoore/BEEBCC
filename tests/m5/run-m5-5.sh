@@ -59,6 +59,8 @@ else
     BJJFAST=""
 fi
 MANIFEST="$ROOT/targets/master128/manifest.txt"
+# M6-E00: payload base from the manifest (owner directive 2026-12-18: &E00)
+M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' "$MANIFEST" | head -1)
 DEMO="$ROOT/examples/master128/demo.c"
 GEN="$ROOT/examples/master128/expected-gen.py"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
@@ -147,12 +149,16 @@ if bc -mtarget=master128 -mmode=2 -mshadow -O2 "$DEMO" -o "$RUN/a/demo.adl"; the
         || { ok=0; badl "A2: report provenance.mode != 2"; }
     [ "$(jf "$RUN/a/memory-report.json" provenance.shadow_api)" = "True" ] \
         || { ok=0; badl "A2: report provenance.shadow_api != true"; }
-    [ "$(jf "$RUN/a/memory-report.json" capacity.capacity_bytes)" = "5888" ] \
-        || { ok=0; badl "A2: MODE 2 capacity != 5,888 B"; }
+    # M6-E00: expected MODE 2 capacity = &3000 ceiling - manifest load base
+    # (owner directive 2026-12-18: master128 base &E00 -> 8,704 B; was the
+    # &1900-convention literal 5,888). Derived, never hard-coded.
+    cap_exp=$(( 0x3000 - M128LOAD ))
+    [ "$(jf "$RUN/a/memory-report.json" capacity.capacity_bytes)" = "$cap_exp" ] \
+        || { ok=0; badl "A2: MODE 2 capacity != $cap_exp B (&3000 - manifest base $M128LOAD)"; }
     fend=$(jf "$RUN/a/memory-report.json" checks.mode_ceiling.footprint_end)
     [ -n "$fend" ] && [ "$((fend))" -lt "$((0x3000))" ] 2>/dev/null \
         || { ok=0; badl "A2: footprint_end $fend outside MODE 2 window"; }
-    [ "$ok" -eq 1 ] && pass "A1/A2: MODE 2 form builds — .adl 655,360 B L + gw byte-identical + *ADFS/MODE 2 boot chain + report rows (mode=2, shadow_api=true, capacity 5,888, footprint below &3000)"
+    [ "$ok" -eq 1 ] && pass "A1/A2: MODE 2 form builds — .adl 655,360 B L + gw byte-identical + *ADFS/MODE 2 boot chain + report rows (mode=2, shadow_api=true, capacity $cap_exp, footprint below &3000)"
 else
     badl "A1: MODE 2 form build failed"; sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
 fi
@@ -218,7 +224,7 @@ else
     # bootstrap disc: !Boot = *FX2,1 + *FX3,5 ONLY (RS423 stdio enable)
     if python3 "$ROOT/tools/mkssd.py" build -o "$BOOT_SSD" -t "M55BOOT" \
             --boot "$(printf '*FX2,1\r*FX3,5\r')" \
-            "X:0x1900:0x1900:$RUN/a/demo.img" > "$RUN/mkssd-boot.txt" 2>&1; then
+            "X:$M128LOAD:$M128LOAD:$RUN/a/demo.img" > "$RUN/mkssd-boot.txt" 2>&1; then
         pass "C0: bootstrap disc built (!Boot = *FX2,1 + *FX3,5)"
     else
         badl "C0: bootstrap disc build failed"; sed 's/^/   /' "$RUN/mkssd-boot.txt" >> "$SUM"

@@ -37,11 +37,12 @@ mval() { # manifest value for KEY (ignores '#' comments after value)
 }
 
 # --- manifest-declared values -------------------------------------------------
-LOAD=$(mval load.base)          # expect 0x1900
+LOAD=$(mval load.base)          # expect 0xE00 (owner directive 2026-12-18; model-b stays 0x1900)
 CEIL=$(mval display.ceiling)    # expect 0x7C00
 ZP0=$(mval zero_page)           # expect 0x70-0x8F (first token)
 STKR=$(mval stack.ram)          # expect 0x800
-CAP=$(mval capacity)            # expect 0x6300
+CAP=$(mval capacity)            # expect 0x6E00 (&7C00 - &E00 = 28,160 B)
+EXCLLO=$(mval memory.excl.low)  # expect 0x0000-0xDFF (below load base)
 CPULIST=$(sed -n "s/^cpu\.list *= *\(.*\)/\1/p" "$MAN" | head -1)   # multi-word value: whole line
 HAZEL=$(mval memory.excl.hazel) # expect 0xC000-0xDFFF
 ANDY=$(mval memory.excl.andy)   # expect 0x8000-0x8FFF
@@ -53,14 +54,22 @@ if [ "${ZP0%%-*}" != "0x70" ] || [ "${ZP0##*-}" != "0x8F" ]; then
     echo "FAIL: manifest zero_page $ZP0 != 0x70-0x8F (portable profile §6:163)"
     fail=1
 fi
-if [ "$LOAD" != "0x1900" ] || [ "$CEIL" != "0x7C00" ]; then
-    echo "FAIL: manifest load.base/display.ceiling changed from &1900/&7C00 — re-derive capacity"
+if [ "$LOAD" != "0xE00" ] || [ "$CEIL" != "0x7C00" ]; then
+    echo "FAIL: manifest load.base/display.ceiling changed from &E00/&7C00 — re-derive capacity (owner directive 2026-12-18: master128 = &E00)"
     fail=1
 fi
 calc=$(printf '0x%x\n' $(( CEIL - LOAD )))
-if [ "$calc" != "$CAP" ]; then
+if [ "$(printf '%s' "$CAP" | tr 'A-F' 'a-f')" != "$calc" ]; then
     echo "FAIL: manifest capacity $CAP != ceiling-load $calc"
     fail=1
+fi
+# memory.excl.low must end exactly below the load base (no gap, no overlap)
+excl_hi=$(printf '%s' "${EXCLLO##*-}" | tr 'A-F' 'a-f')
+if [ "$excl_hi" != "$(printf '0x%x' $((LOAD - 1)))" ]; then
+    echo "FAIL: manifest memory.excl.low $EXCLLO does not end below load.base $LOAD"
+    fail=1
+else
+    echo "OK  : memory.excl.low ends below load.base ($EXCLLO < $LOAD)"
 fi
 
 # HAZEL + ANDY = 12 KiB private exclusion (PLAN §8:208; ARM memory map)
@@ -124,9 +133,12 @@ done
 check "manifest records DFS 2.24 / Acorn 1770 DFS id" "DFS 2.24" "$MAN"
 check "manifest records Advanced DFS 1.50 id" "Advanced DFS 1.50" "$MAN"
 
-# --- manifest <-> link.ld (shared platform — flat profile) ---------------------
-check "link.ld ram ORIGIN == load.base ($LOAD)"        "ORIGIN = 0x1900" "$LD"
-check "link.ld ram LENGTH == ceiling-load ($CEIL-$LOAD)" "LENGTH = 0x7C00 - 0x1900" "$LD"
+# --- manifest <-> link.ld (shared platform — flat profile; base manifest-
+# governed via driver --defsym=__bbc_load_base since M6-E00; the link.ld
+# PROVIDE default is the model-b convention for direct clang use) ----------
+check "link.ld ram ORIGIN == __bbc_load_base (manifest-driven)" "ORIGIN = __bbc_load_base" "$LD"
+check "link.ld ram LENGTH == ceiling-load" "LENGTH = 0x7C00 - __bbc_load_base" "$LD"
+check "link.ld PROVIDE default __bbc_load_base = 0x1900 (model-b convention)" 'PROVIDE\(__bbc_load_base = 0x1900\)' "$LD"
 check "link.ld __rc0 == zero_page low (0x70)"          "__rc0 = 0x70" "$LD"
 check "link.ld ASSERT __rc31 == zero_page high (0x8F)" "__rc31 == 0x8F" "$LD"
 check "link.ld zp region empty (no spare scratch)"     "LENGTH = 0" "$LD"

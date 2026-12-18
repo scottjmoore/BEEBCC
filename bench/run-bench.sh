@@ -136,6 +136,12 @@ run_workload() {   # run_workload WDIR
     unset WB_DEFS WB_CK_PREFIX WB_MARK_SETUP WB_BJJ_EXTRA WB_EXTRA_SRC \
           WB_DISC_NAME WB_DISC_DATA
     . "$1/meta" || { badl "$wname: meta unreadable"; return; }
+    # M6-E00: DFS spec load/exec base flows from the workload target's
+    # manifest (model-b &1900; master128 &E00 — owner directive 2026-12-18),
+    # never hard-coded: the driver links the .bin at the manifest base.
+    WB_LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' \
+        "$ROOT/targets/$WB_TARGET/manifest.txt" | head -1)
+    [ -n "$WB_LOAD" ] || { badl "$wname: no load.base in targets/$WB_TARGET/manifest.txt"; return; }
     WB_DEFS="${WB_DEFS:-}"
     WB_MARK_SETUP="${WB_MARK_SETUP:-}"
     WB_BJJ_EXTRA="${WB_BJJ_EXTRA:-}"
@@ -196,7 +202,7 @@ run_workload() {   # run_workload WDIR
         disc_extra="${WB_DISC_NAME:-DATA}:-:-:$1/$WB_DISC_DATA"
     fi
     if ! python3 "$MKSSD" build -o "$evd/b/$wname.ssd" -t "$ttl" \
-            --boot "$boot" "$WB_NAME:0x1900:0x1900:$evd/b/$wname.bin" $disc_extra \
+            --boot "$boot" "$WB_NAME:$WB_LOAD:$WB_LOAD:$evd/b/$wname.bin" $disc_extra \
             > "$evd/b/mkssd.log" 2>&1; then
         badl "$wname: mkssd package failed"; sed 's/^/   /' "$evd/b/mkssd.log" | head -5
         return

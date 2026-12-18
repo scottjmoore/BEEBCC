@@ -74,6 +74,8 @@ else
     BJJFAST=""
 fi
 MANIFEST="$ROOT/targets/master128/manifest.txt"
+# M6-E00: payload base from the manifest (owner directive 2026-12-18: &E00)
+M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' "$MANIFEST" | head -1)
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M53_RUN:-/tmp/opencode/beebcc-check/m53-dev-$STAMP}"
 SUM="$RUN/summary.txt"
@@ -218,8 +220,8 @@ note "== C. beebjit -master RUN (RS423 via *FX2,1/*FX3,5 boot chain) =="
 DISC="$RUN/m53.ssd"
 BOOT=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN SHMAIN\r*RUN SHASM\rPRINT 6*7')
 if python3 "$ROOT/tools/mkssd.py" build -o "$DISC" -t "M53" --boot "$BOOT" \
-        "SHMAIN:0x1900:0x1900:$RUN/b/shmain.bin" \
-        "SHASM:0x1900:0x1900:$RUN/b/shasm.bin" > "$RUN/mkssd.txt" 2>&1 \
+        "SHMAIN:$M128LOAD:$M128LOAD:$RUN/b/shmain.bin" \
+        "SHASM:$M128LOAD:$M128LOAD:$RUN/b/shasm.bin" > "$RUN/mkssd.txt" 2>&1 \
     && python3 "$ROOT/tools/mkssd.py" read "$DISC" >> "$RUN/mkssd.txt" 2>&1; then
     pass "C0: scratch disc built + mkssd read-back"
 else
@@ -284,8 +286,10 @@ else
 fi
 
 # ---- D. B-Em model_10 RUN -------------------------------------------------------------
-# TWO separate disc runs (D1 SHMAIN, D2 SHASM): both fixtures load at
-# &1900, so a combined-disc run desynchronises — measured 2026-12-17:
+# TWO separate disc runs (D1 SHMAIN, D2 SHASM): both fixtures load at the
+# manifest base (&1900 at measurement time 2026-12-17; &E00 since the M6-E00
+# owner directive), so a combined-disc run desynchronises — measured
+# 2026-12-17:
 # SHMAIN's __zero_bss startup loop passes PC=&1954 = SHASM's asm_done
 # breakpoint address, firing it during SHMAIN's boot (first-run evidence:
 # "Break at 1954" BEFORE "Break at 191B"). Separate discs + per-run
@@ -351,7 +355,7 @@ PYEOF
             D="$RUN/m53-$name.ssd"
             python3 "$ROOT/tools/mkssd.py" build -o "$D" -t "M53$name" \
                 --boot "$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN %s' "$name")" \
-                "$name:0x1900:0x1900:$bin" > "$RUN/mkssd-$name.txt" 2>&1 || {
+                "$name:$M128LOAD:$M128LOAD:$bin" > "$RUN/mkssd-$name.txt" 2>&1 || {
                 badl "D-$lab: disc build failed"; return; }
             CMDS="$RUN/bem-cmds-$name.txt"
             {

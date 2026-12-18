@@ -65,7 +65,9 @@ def main():
     open(sp, "wb").write(straddler)
     open(cp, "wb").write(ctrl)
     mkadfs.build(out, "L", "BEEBCC", 1, 3, None, None,
-                 [f"STR:0x1900:0x1900:{sp}", f"CTRL:0x1900:0x1900:{cp}"])
+                 # M6-E00: master128 contract base (manifest load.base;
+                 # synthetic payloads never execute — metadata only).
+                 [f"STR:0xE00:0xE00:{sp}", f"CTRL:0xE00:0xE00:{cp}"])
     img = open(out, "rb").read()
 
     # Allocation order: STR first (sect 7..26), then CTRL (sect 27..30).

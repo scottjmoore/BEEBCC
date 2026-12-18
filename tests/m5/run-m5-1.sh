@@ -29,7 +29,8 @@
 #      marker). Tokens: "Hello from BeebCC!" x1 (PLAN §5 verbatim program,
 #      read-only reuse), "M5-1 QUAL OK" x1, "M5-1 QUAL FAIL" x0. beebjit
 #      additionally proves "the next command completes" (PRINT 6*7 -> 42) =
-#      MOS 3.20 health after exit = the &70-&8F + &1900 zero-page/load
+#      MOS 3.20 health after exit = the &70-&8F + manifest-load-base
+#      (&E00 since M6-E00; &1900 at M5-1 measurement) zero-page/load
 #      validation on MOS 3.20 (manifest zero_page/load.base notes).
 #      ASYMMETRY (recorded): B-Em breaks at qual_done BEFORE *RUN returns,
 #      so the 42 check is beebjit-only.
@@ -57,6 +58,9 @@ else
     BJJFAST=""
 fi
 MANIFEST="$ROOT/targets/master128/manifest.txt"
+# M6-E00: payload load/exec base flows from the manifest (owner directive
+# 2026-12-18: &E00; was &1900) — scratch-disc specs must track it.
+M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' "$MANIFEST" | head -1)
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M51_RUN:-/tmp/opencode/beebcc-check/m51-dev-$STAMP}"
 SUM="$RUN/summary.txt"
@@ -297,8 +301,8 @@ note "== E. dual-emulator RUN: beebjit -master (RS423 via *FX boot chain) + B-Em
 DISC="$RUN/m51.ssd"
 BOOT=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN HELLO\r*RUN QUAL\rPRINT 6*7')
 if python3 "$ROOT/tools/mkssd.py" build -o "$DISC" -t "M51" --boot "$BOOT" \
-        "HELLO:0x1900:0x1900:$RUN/b/hello.bin" \
-        "QUAL:0x1900:0x1900:$RUN/b/qual.bin" > "$RUN/mkssd.txt" 2>&1 \
+        "HELLO:$M128LOAD:$M128LOAD:$RUN/b/hello.bin" \
+        "QUAL:$M128LOAD:$M128LOAD:$RUN/b/qual.bin" > "$RUN/mkssd.txt" 2>&1 \
     && python3 "$ROOT/tools/mkssd.py" read "$DISC" >> "$RUN/mkssd.txt" 2>&1; then
     pass "E0: scratch disc built + mkssd read-back (boot chain: *FX2,1 *FX3,5 *BASIC MODE 7 *RUN HELLO *RUN QUAL PRINT 6*7)"
 else
@@ -342,7 +346,7 @@ else
             'Hello from BeebCC!:1' 'M5-1 QUAL OK:1' 'M5-1 QUAL FAIL:0' '42:1' \
             > "$RUNDIR/m1check.txt" 2>&1
         if [ $? -eq 0 ]; then
-            pass "E1: beebjit -master RUN — Hello x1, QUAL OK x1, FAIL x0, 42 x1 (next command completes = MOS 3.20 + &70-&8F + &1900 validated)"
+            pass "E1: beebjit -master RUN — Hello x1, QUAL OK x1, FAIL x0, 42 x1 (next command completes = MOS 3.20 + &70-&8F + payload base $M128LOAD validated)"
         else
             badl "E1: beebjit -master stream assertions:"
             sed 's/^/   /' "$RUNDIR/m1check.txt" >> "$SUM"

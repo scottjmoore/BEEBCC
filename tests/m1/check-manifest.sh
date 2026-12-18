@@ -41,14 +41,16 @@ if [ "$LOAD" != "0x1900" ] || [ "$CEIL" != "0x7C00" ]; then
     fail=1
 fi
 calc=$(printf '0x%x\n' $(( CEIL - LOAD )))
-if [ "$calc" != "$CAP" ]; then
+if [ "$(printf '%s' "$CAP" | tr 'A-F' 'a-f')" != "$calc" ]; then
     echo "FAIL: manifest capacity $CAP != ceiling-load $calc"
     fail=1
 fi
 
-# --- manifest <-> link.ld ------------------------------------------------------
-check "link.ld ram ORIGIN == load.base ($LOAD)"        "ORIGIN = 0x1900" "$LD"
-check "link.ld ram LENGTH == ceiling-load ($CEIL-$LOAD)" "LENGTH = 0x7C00 - 0x1900" "$LD"
+# --- manifest <-> link.ld (base manifest-driven via driver --defsym since
+# M6-E00; PROVIDE default = model-b convention &1900 for direct clang use) --
+check "link.ld ram ORIGIN == __bbc_load_base (manifest-driven)" "ORIGIN = __bbc_load_base" "$LD"
+check "link.ld ram LENGTH == ceiling-load" "LENGTH = 0x7C00 - __bbc_load_base" "$LD"
+check "link.ld PROVIDE default == model-b load.base ($LOAD)" 'PROVIDE\(__bbc_load_base = 0x1900\)' "$LD"
 check "link.ld __rc0 == zero_page low (0x70)"          "__rc0 = 0x70" "$LD"
 check "link.ld ASSERT __rc31 == zero_page high (0x8F)" "__rc31 == 0x8F" "$LD"
 check "link.ld zp region empty (no spare scratch)"     "LENGTH = 0" "$LD"
