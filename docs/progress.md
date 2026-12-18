@@ -4510,3 +4510,15 @@ clone (§12 determinism)**.
   pending. mandel7 follow-up dispatched (invert glyphs + MODE 0 60x30 +
   TIME ms line; aspect corrected mid-run to 15:8 — owner 4:3 CRT fact,
   DX=16/DY=30).
+- mandel7 v2 (2026-12-18, owner directives): inverted glyphs + MODE 0
+  60x30 + clock() timing — beebjit both targets PASS (stream byte-exact
+  vs independently-validated oracle; TIME ~24 s = 2404/2393 ticks).
+  Aspect: DX=16/DY=30 exact 15:8 (640x256 + 8x8 glyphs + 4:3 CRT —
+  pitch 8:15; owner-hardware-facts §2). **MODE 0 CEILING OVERFLOW**:
+  -mmode=0 REJECTED by driver (master128 +361 B — stack reserve reaches
+  &3171 into MODE 0 screen rows 0-2; model-b +3,183 B); NOT bypassed
+  (implementer honest record). RESOLUTION = owner's -mmode=128 instinct:
+  MODE 128 = shadow mode 0 (80-col geometry, screen RAM in LYNNE, HIMEM
+  &8000 -> ceiling 29,184 B from &E00; payload 9,065 B fits) —
+  -mmode=128..135 driver support in progress (second implementer).
+  Rebuild mandel7 -mmode=128 + owner hardware run after it lands.
