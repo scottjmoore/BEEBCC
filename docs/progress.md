@@ -4567,3 +4567,16 @@ clone (§12 determinism)**.
   mandel7.c header build lines corrected (was showing a misleading
   Model B -mmode=0 build that the driver rejects); owner-hardware-facts
   §3 note. Bench workload (performance, running) targets master128 only.
+- mandel7 REDESIGN → MODE 4 30×30 GENERAL PROGRESSIVE (2026-12-18,
+  owner directives): owner pivoted the test — MODE 4 (40×32 text grid,
+  screen &5800, capacity 16,128 B from &1900 → fits stock Model B =
+  cross-target), 30×30, **general renderer** (owner: "mirroring seems
+  like a bit of a cheat, what if we want to render a different part of
+  the set" — mirror-symmetry only valid for y=0-symmetric windows;
+  DROPPED), **render-as-calculated** (progressive row-by-row, no
+  buffer), **window as #define parameter** (any region). Aspect retuned
+  to ~15:16 (MODE 4 cell 8×8, 4:3 pixel pitch 16:15). Keep inverted
+  ramp + clock() timing + \r\\n/line. Implementer dispatched
+  (ses_d778b17e). BENCH REDIRECT: performance subagent stood down from
+  MODE 0 60×30 (owner: "current MODE 0 is now irrelevant"); MODE 4
+  bench re-dispatch after the redesign lands.
