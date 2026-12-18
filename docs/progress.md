@@ -4768,3 +4768,11 @@ clone (§12 determinism)**.
   (qa + B-Em resolved), WP4-B = owner hardware stage (PiTube
   Direct): probe sequence map doc §4 + m7-plan B1-B7; 0006 flips
   PROPOSED -> ACCEPTED + OWNER-HARDWARE-VERIFIED at completion.
+- M7 WP4-B FIRST HARDWARE RUN (2026-12-18, owner photo): tube-hello
+  on Master 128 + PiTube TUBE+DFS — banner "Acorn TUBE 6502 64K"
+  (extern variant — open item (b) settled for this mode), "Acorn 1770
+  DFS" (host filing system via Tube), *RUN HELLO -> "Hello from the
+  6502 second processor!" -> clean return. PROVES client identity +
+  filing-system load + exec-address encoding (&C000) + console output
+  + &EA probe pass + exit via normal services. PENDING: mandel7
+  tube run, PAGE/HIMEM/OSBYTE probes, negative test, other modes.

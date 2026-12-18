@@ -171,3 +171,20 @@ their kind in the repo; earlier sessions carried none.
     Model B verification as community/pending. (The earlier Tube 65C102
     10400 ms ref was the OLD MODE 0 60×30 build — different render
     size.)
+
+## M7 tube-6502 first hardware run (2026-12-18, owner photo)
+
+- hello.ssd (tube-6502 -Os, 2,265 B, &C000; sha256 ac3d5a29...) on
+  Master 128 + PiTube Direct, TUBE mode + DFS: boot chain shows
+  "Acorn TUBE 6502 64K" (original extern banner — cross-validates ROM
+  data string / B-Em dump &F863 / ug.txt:264; settles open item (b)
+  for this mode = external 6502 variant), "Acorn 1770 DFS" (host
+  filing system via Tube), *BASIC then *RUN HELLO ->
+  "Hello from the 6502 second processor!" -> clean return to > prompt.
+- PROVES: client identity (banner + message), filing-system load
+  (host DFS *RUN transfer), execution address encoding (&C000 entry),
+  console output (OSWRCH via Tube), &EA identity probe pass (silent,
+  Tube-equipped host), exit via normal services.
+- PENDING for full M7 exit evidence: mandel7 tube run (host-vs-Tube),
+  PAGE/HIMEM/OSBYTE probes (0006 hw-confirm), negative Tube-disabled
+  test, other CoPro modes (65C102/JIT banners).
