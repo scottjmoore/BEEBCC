@@ -135,11 +135,45 @@ python3 driver/beebcc.py -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.
 ### Disc builders and support tools
 
 - `tools/mkssd.py` — classic DFS SSD builder (+ independent read
-  validator). `tools/mkadfs.py` — ADFS `.adl` (S/M/L) + gw companion.
+  validator; `--tracks N` for 80-track, default 40). `tools/mkadfs.py`
+  — ADFS `.adl` (S/M/L) + gw companion.
 - `tools/memory-report.py` — footprint/stack/capacity report.
 - `tools/streamcheck.py` — asserted-stream checking
   (`<<<BC-START>>>/<<<BC-END>>>` markers).
 - `tools/m0run.sh` — emulator run wrapper (output capture, retries).
+- `tools/beebdisc.py` — standalone disc package/management tool
+  (decision 0008; see below).
+
+### beebdisc — disc package/management tool (decision 0008)
+
+Standalone DFS/ADFS disc assembly for build systems: multi-file
+programs + binary assets + a user `!BOOT`, driven by per-file `.inf`
+sidecars. Separate from the compiler driver — the driver owns
+single-program compile→disc; beebdisc owns multi-file disc assembly.
+Disc kinds: DFS SSD/DSD (40- and 80-track) and ADFS S/M/L; no MMB.
+Drives mkssd/mkadfs and read-back-verifies every write.
+
+```sh
+python3 tools/beebdisc.py blank -o prog.ssd -t PROG             # DFS SSD 40-track
+python3 tools/beebdisc.py blank -o prog.ssd --tracks 80 -t PROG
+python3 tools/beebdisc.py blank -o prog.dsd -t PROG             # DFS DSD (side 0)
+python3 tools/beebdisc.py blank -o prog.adl -f L -t PROG        # ADFS L
+python3 tools/beebdisc.py package prog.ssd main data assets/spr.bin
+python3 tools/beebdisc.py info prog.ssd                         # effective *INFO
+python3 tools/beebdisc.py list prog.ssd $.MAIN                  # list a BASIC program
+python3 tools/beebdisc.py title prog.ssd NEWTITLE
+python3 tools/beebdisc.py opt4 prog.ssd 4
+```
+
+Per-file metadata is a `<name>.inf` sidecar beside each file (mmb_utils
+format), one line: `FILENAME LLLLLLLL EEEEEEEE [Locked] CRC=####` —
+32-bit hex load/exec (top 16 bits must be zero on 6502 discs; legacy
+4-digit lines zero-extend). A file with no `.inf` defaults to
+load/exec 0. A file named `!BOOT` in the package list becomes the disc
+boot file (boot option set accordingly). DSD images are track-major
+side-interleaved (beebjit layout); operations act on side 0, side 1 is
+preserved. Tests: `sh tests/beebdisc/run-beebdisc.sh` (suite leg
+`beebdisc`).
 
 ### Tests and benchmarks
 

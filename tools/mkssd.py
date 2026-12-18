@@ -38,22 +38,36 @@ Catalogue layout (offsets within the 512-byte catalogue, NAUG 16.3.3):
   file after the previous file's sectors) and then sorts entries descending.
 
 Usage:
-  mkssd.py build -o OUT.ssd -t TITLE [-c CYCLE] [-opt N] [--boot CONTENT]
-                 NAME:LOAD:EXEC:PATH [NAME:LOAD:EXEC:PATH ...]
-  mkssd.py read  IMAGE.ssd          (independent structural read-back check)
+  mkssd.py build -o OUT.ssd -t TITLE [-c CYCLE] [-opt N] [--tracks N]
+                 [--boot CONTENT | --boot-file PATH]
+                 NAME:LOAD:EXEC:PATH[:L] [NAME:LOAD:EXEC:PATH[:L] ...]
+  mkssd.py read  IMAGE.ssd [--tracks N] (independent structural read-back)
 
 LOAD/EXEC are hex (0x-prefixed) or "-" for 0. --boot adds a "!Boot" file
 whose content is CONTENT plus CR, and forces the disc boot option to 3
 (*OPT 4,3 — EXEC on Shift+Break boot, as beebasm -boot does).
+--boot-file (beebdisc, decision 0008) is the binary-safe sibling: content
+taken verbatim from PATH (no CR appended), same "!Boot" entry convention
+and same forced boot option 3.
+
+File-spec extensions (additive; beebdisc 0008 — the 4-field classic form
+is unchanged):
+  - NAME may carry a directory prefix "X.NAME" (DFS catalogue stores a
+    separate directory byte; '$' default — mmb_utils model). Without a
+    dot the directory is '$'.
+  - Optional 5th field "L" marks the file locked (catalogue bit 7).
+
+--tracks N selects the geometry: 40 (default, 102,400 B — classic Model B,
+docs/hardware/dfs-geometry.md §1) or 80 (204,800 B — mmb_utils' SSD).
+read derives the expected sector count from the catalogue unless --tracks
+is given.
 """
 
 import sys
 
 SECTOR = 256
 SECTORS_PER_TRACK = 10
-TRACKS = 40
-TOTAL_SECTORS = TRACKS * SECTORS_PER_TRACK          # 400
-IMAGE_SIZE = TOTAL_SECTORS * SECTOR                  # 102,400
+DEFAULT_TRACKS = 40
 MAX_FILES = 31
 
 
@@ -65,9 +79,25 @@ def pad_name(name):
 
 def parse_file_spec(spec):
     parts = spec.split(":")
-    if len(parts) != 4:
-        raise SystemExit(f"error: file spec '{spec}' must be NAME:LOAD:EXEC:PATH")
-    name, load_s, exec_s, path = parts
+    if len(parts) not in (4, 5):
+        raise SystemExit(
+            f"error: file spec '{spec}' must be NAME:LOAD:EXEC:PATH[:L]")
+    name, load_s, exec_s, path = parts[0], parts[1], parts[2], parts[3]
+    locked = False
+    if len(parts) == 5:
+        if parts[4].upper() != "L":
+            raise SystemExit(
+                f"error: file spec '{spec}' 5th field must be 'L' (locked)")
+        locked = True
+    # Directory prefix "X.NAME": DFS catalogue keeps the directory byte
+    # separate from the 7-char filename; '$' default (mmb_utils model).
+    directory = "$"
+    if "." in name:
+        directory, _, name = name.partition(".")
+        if len(directory) != 1 or not 0x20 <= ord(directory) <= 0x7E:
+            raise SystemExit(
+                f"error: file spec '{spec}' directory prefix '{directory}' "
+                f"must be exactly one printable character")
     def addr(s):
         if s == "-":
             return 0
@@ -75,29 +105,40 @@ def parse_file_spec(spec):
             return int(s, 0)
         except ValueError:
             raise SystemExit(f"error: bad address '{s}' in '{spec}'")
-    return name, addr(load_s), addr(exec_s), path
+    return name, directory, locked, addr(load_s), addr(exec_s), path
 
 
-def build(out_path, title, cycle, opt, boot_content, file_specs):
+def build(out_path, title, cycle, opt, boot_content, file_specs,
+          tracks=DEFAULT_TRACKS, boot_file=None):
     if len(title) > 12:
         raise SystemExit("error: title exceeds 12 characters")
+    if not 1 <= tracks <= 204:
+        raise SystemExit(
+            f"error: track count {tracks} out of range (1..204 — the "
+            f"catalogue sector-count field is 11 bits)")
+    if boot_content is not None and boot_file is not None:
+        raise SystemExit("error: --boot and --boot-file are mutually exclusive")
+    total_sectors = tracks * SECTORS_PER_TRACK
+    image_size = total_sectors * SECTOR
 
     # Assign sectors in add order: first file at sector 2 (after the two
     # catalogue sectors), each subsequent file after the previous one.
     files = []
     next_sector = 2
     for spec in file_specs:
-        name, load, exec_addr, path = parse_file_spec(spec)
+        name, directory, locked, load, exec_addr, path = parse_file_spec(spec)
         with open(path, "rb") as f:
             data = f.read()
         length = len(data)
         nsect = (length + SECTOR - 1) // SECTOR
-        if next_sector + nsect > TOTAL_SECTORS:
+        if next_sector + nsect > total_sectors:
             raise SystemExit(
                 f"error: disc full — file '{name}' needs sectors "
-                f"{next_sector}..{next_sector + nsect - 1} (max {TOTAL_SECTORS - 1})")
+                f"{next_sector}..{next_sector + nsect - 1} "
+                f"(max {total_sectors - 1}; {tracks}-track geometry)")
         files.append({
-            "name": name, "load": load, "exec": exec_addr,
+            "name": name, "dir": directory, "locked": locked,
+            "load": load, "exec": exec_addr,
             "length": length, "start": next_sector, "nsect": nsect, "data": data,
         })
         next_sector += nsect
@@ -105,12 +146,28 @@ def build(out_path, title, cycle, opt, boot_content, file_specs):
     if boot_content is not None:
         content = (boot_content + "\r").encode("ascii")
         nsect = (len(content) + SECTOR - 1) // SECTOR
-        if next_sector + nsect > TOTAL_SECTORS:
+        if next_sector + nsect > total_sectors:
             raise SystemExit("error: disc full — !Boot does not fit")
         # beebasm -boot convention: load 0, exec marker 0xFFFFFF (low 16 bits
         # 0xFFFF, top bits 3 in the MSB byte bits 6-7).
         files.append({
-            "name": "!Boot", "load": 0, "exec": 0xFFFFFF,
+            "name": "!Boot", "dir": "$", "locked": False,
+            "load": 0, "exec": 0xFFFFFF,
+            "length": len(content), "start": next_sector, "nsect": nsect,
+            "data": content,
+        })
+        opt = 3  # *OPT 4,3 — EXEC
+
+    if boot_file is not None:
+        with open(boot_file, "rb") as f:
+            content = f.read()
+        nsect = (len(content) + SECTOR - 1) // SECTOR
+        if next_sector + nsect > total_sectors:
+            raise SystemExit("error: disc full — !Boot does not fit")
+        # Same entry convention as --boot; content verbatim (binary-safe).
+        files.append({
+            "name": "!Boot", "dir": "$", "locked": False,
+            "load": 0, "exec": 0xFFFFFF,
             "length": len(content), "start": next_sector, "nsect": nsect,
             "data": content,
         })
@@ -123,16 +180,16 @@ def build(out_path, title, cycle, opt, boot_content, file_specs):
     # validated by B-Em's sdf parser).
     entries = sorted(files, key=lambda f: f["start"], reverse=True)
 
-    sects_total = TOTAL_SECTORS  # full-geometry image: all 400 sectors exist
+    sects_total = total_sectors  # full-geometry image: all sectors exist
 
-    img = bytearray(IMAGE_SIZE)
+    img = bytearray(image_size)
 
     # --- Sector 0 ---
     img[0:8] = title[:8].encode("ascii").ljust(8, b" ")
     for i, f in enumerate(entries):
         base = 8 + 8 * i
         img[base:base + 7] = pad_name(f["name"])
-        img[base + 7] = ord("$")  # directory '$'; bit 7 = locked (we never lock)
+        img[base + 7] = ord(f["dir"]) | (0x80 if f["locked"] else 0)
 
     # --- Sector 1 ---
     img[0x100:0x104] = title[8:12].encode("ascii").ljust(4, b" ")
@@ -165,29 +222,40 @@ def build(out_path, title, cycle, opt, boot_content, file_specs):
     with open(out_path, "wb") as fh:
         fh.write(img)
 
-    print(f"wrote {out_path}: {IMAGE_SIZE} bytes, {len(entries)} catalogue entries, "
+    print(f"wrote {out_path}: {image_size} bytes ({tracks}-track), "
+          f"{len(entries)} catalogue entries, "
           f"boot option {opt}, total sectors {sects_total}")
     for f in entries:
         print(f"  {f['name']:<8} load=0x{f['load']:04X} exec=0x{f['exec']:06X} "
               f"len={f['length']} start=sect {f['start']} ({f['nsect']} sectors)")
 
 
-def read_image(path):
+def read_image(path, tracks=None):
     """Independent structural read-back of the catalogue (verification side).
 
     Deliberately written as a straight parse of the on-disk bytes with the
-    NAUG rules applied, separate from the build path above."""
+    NAUG rules applied, separate from the build path above. The expected
+    sector count is derived from the catalogue itself; --tracks additionally
+    cross-checks it against the requested geometry."""
     with open(path, "rb") as fh:
         img = fh.read()
 
-    if len(img) != IMAGE_SIZE:
-        print(f"WARNING: image size {len(img)} != classic {IMAGE_SIZE} bytes")
+    sects = ((img[0x106] & 0x07) << 8) | img[0x107]
+    expected = sects * SECTOR
+    if len(img) != expected:
+        print(f"WARNING: image size {len(img)} != {expected} bytes "
+              f"(catalogue sector count {sects})")
+    if tracks is not None:
+        exp_sects = tracks * SECTORS_PER_TRACK
+        if sects != exp_sects:
+            print(f"FAIL: total sector count {sects} != {exp_sects} "
+                  f"(--tracks {tracks})")
+            return 1
 
     title = img[0:8].decode("ascii", "replace") + img[0x100:0x104].decode("ascii", "replace")
     cycle = img[0x104]
     dirsize = img[0x105]
     opt = (img[0x106] >> 4) & 3
-    sects = ((img[0x106] & 0x07) << 8) | img[0x107]
 
     if dirsize & 0x07 or dirsize > MAX_FILES * 8:
         print(f"FAIL: catalogue entry count byte 0x{dirsize:02X} invalid")
@@ -195,9 +263,7 @@ def read_image(path):
     count = dirsize // 8
 
     print(f"title={title!r} cycle=0x{cycle:02X} entries={count} opt={opt} "
-          f"total_sectors={sects} (expect {TOTAL_SECTORS})")
-    if sects != TOTAL_SECTORS:
-        print(f"FAIL: total sector count {sects} != {TOTAL_SECTORS}")
+          f"total_sectors={sects}")
 
     problems = 0
     prev_start = None
@@ -232,7 +298,7 @@ def read_image(path):
         for s in range(start, start + nsect):
             if s in used:
                 flags.append(f"sector {s} overlaps another file")
-            if s >= TOTAL_SECTORS:
+            if s >= sects:
                 flags.append(f"sector {s} beyond disc end")
         used.extend(range(start, start + nsect))
 
@@ -256,15 +322,31 @@ def main():
         return 2
     cmd = sys.argv[1]
     if cmd == "read":
-        if len(sys.argv) != 3:
-            raise SystemExit("usage: mkssd.py read IMAGE.ssd")
-        return read_image(sys.argv[2])
+        tracks = None
+        args = sys.argv[2:]
+        image = None
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a == "--tracks":
+                tracks = int(args[i + 1], 0); i += 2
+            elif a.startswith("-"):
+                raise SystemExit(f"error: unknown option '{a}'")
+            elif image is None:
+                image = a; i += 1
+            else:
+                raise SystemExit("error: one image argument expected")
+        if image is None:
+            raise SystemExit("usage: mkssd.py read IMAGE.ssd [--tracks N]")
+        return read_image(image, tracks)
     if cmd == "build":
         out = None
         title = "BEEBCC"
         cycle = 1
         opt = 0
         boot = None
+        boot_file = None
+        tracks = DEFAULT_TRACKS
         rest = []
         args = sys.argv[2:]
         i = 0
@@ -278,13 +360,18 @@ def main():
                 cycle = int(args[i + 1], 0); i += 2
             elif a == "-opt":
                 opt = int(args[i + 1], 0); i += 2
+            elif a == "--tracks":
+                tracks = int(args[i + 1], 0); i += 2
             elif a == "--boot":
                 boot = args[i + 1]; i += 2
+            elif a == "--boot-file":
+                boot_file = args[i + 1]; i += 2
             else:
                 rest.append(a); i += 1
         if out is None:
             raise SystemExit("error: -o OUT.ssd required")
-        build(out, title, cycle, opt, boot, rest)
+        build(out, title, cycle, opt, boot, rest,
+              tracks=tracks, boot_file=boot_file)
         return 0
     print(__doc__)
     return 2

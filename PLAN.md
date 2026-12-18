@@ -47,7 +47,7 @@ Use one canonical spelling per option. Initially derive CPU selection from the t
 | `toolchain/` | Pinned LLVM-MOS compiler and SDK revisions, checksums, bootstrap and any small patches |
 | `driver/`, `targets/` | Driver, validated manifests, SDK platform files and linker scripts |
 | `crt/`, `include/bbc/`, `lib/` | Startup and exit, public headers, MOS bindings and platform services |
-| `tools/` | Disk builder, map validator, execution adapters and report generator |
+| `tools/` | Disk builder, standalone disc packaging tool (`beebdisc`, decision 0008), map validator, execution adapters and report generator |
 | `examples/`, `tests/`, `bench/` | User programs, automated correctness fixtures and performance workloads |
 | `build/`, `artifacts/` | Ignored local build products, logs, maps, traces and release evidence |
 

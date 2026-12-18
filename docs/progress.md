@@ -4869,3 +4869,29 @@ clone (§12 determinism)**.
   PLAN §3 + decision 0007 committed/pushed; targeted m5-4b + manifest
   checks green. B-Em display-token leg noted environment-sensitive
   (flake, not regression).
+- BEEBDISC PHASE 1 (decision 0008) IMPLEMENTED + VERIFIED (2026-12-18,
+  owner directive): tools/beebdisc.py standalone DFS/ADFS disc package/
+  management tool — blank/package/putfile/info/list/title/opt4; per-file
+  .inf sidecars (mmb_utils format; 32-bit hex addresses, top-16-zero
+  validation for 6502, legacy 4-digit zero-extend, Locked/CRC format-
+  checked); !BOOT boot file (boot option 3); DFS SSD/DSD 40/80-track +
+  ADFS S/M/L; NO MMB (owner: never used). Drives additive mkssd
+  (--tracks, --boot-file, lock/dir specs) + mkadfs (--boot-file,
+  blank-catalogue read); default builder bytes unchanged (golden
+  sha256 I1/I4 match + byte-identity vs HEAD). Director spot-verified:
+  run-beebdisc.sh 23/23 PASS rc=0; run-m5-4b 15/15 PASS rc=0; m3 leg
+  registered (legs.conf scope m5-5). README beebdisc section + PLAN
+  tools row added (implementer permission-blocked on README; director
+  wrote). Emulator boot verification NOT performed (recorded
+  UNAVAILABLE, m1-build precedent). Risks recorded: list BASIC header
+  heuristic (strict validation, fails loudly); ADFS Lck column always
+  L (mkadfs R+L convention); DSD 40-track exceeds beebjit 80-track
+  loader assumption (emulator-side limitation, recorded not tested).
+- TOOLCHAIN FACT (empirically verified 2026-12-18): llvm-mos INLINE
+  ASSEMBLY SUPPORTED — pinned clang 24.0.0git (llvm-mos a40207a371b6,
+  target mos-bbc): no-operand __asm__ OK; memory operands (=m/:m) OK;
+  +=m in-out + i input OK; =r OK; =a OK with 8-bit char, rejected for
+  16-bit int (A is 8-bit); o unsupported. Driver end-to-end (hello +
+  inline asm via beebcc) builds FITS. Upstream documents it (llvm-mos
+  wiki "C Inline Assembly"; Cloudflare-blocked from here). Evidence
+  /tmp/opencode/asmtest/ (t.c-t4.c, hello_ia.bin).

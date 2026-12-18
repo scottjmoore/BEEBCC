@@ -80,13 +80,19 @@ LOGICAL and carry no gaps/CRC):
 
 Usage:
   mkadfs.py build -o OUT.adl [-f S|M|L] [-t TITLE] [-c CYCLE]
-                  [--bootopt N] [--boot CONTENT] [--gw-out PATH]
+                  [--bootopt N] [--boot CONTENT | --boot-file PATH]
+                  [--gw-out PATH]
                   NAME:LOAD:EXEC:PATH [NAME:LOAD:EXEC:PATH ...]
   mkadfs.py read  IMAGE [-f S|M|L]        (independent structural check)
   mkadfs.py phys  IMAGE --track N [--side S] [--skew N]
                                           (ARM physical track bytes)
 
 LOAD/EXEC are hex (0x-prefixed) or "-" for 0, as in mkssd.py.
+--boot-file (beebdisc, decision 0008) is the binary-safe sibling of
+--boot: "!Boot" content taken verbatim from PATH (no CR appended), same
+entry convention (first entry, load 0, exec 0xFFFFFFFF, attrs R+L).
+read accepts a 0-entry catalogue (a blank *FORMAT disc is valid); all
+other structural checks are unchanged.
 """
 
 import hashlib
@@ -234,14 +240,24 @@ def logical_to_adl_offset(n, fmt):
 
 
 def build(out_path, fmt, title, cycle, bootopt, boot_content, gw_out,
-          file_specs):
+          file_specs, boot_file=None):
     if len(title) > MAX_TITLE:
         die(f"title exceeds {MAX_TITLE} characters")
     for ch in title:
         if not 0x20 <= ord(ch) <= 0x7E:
             die(f"title contains out-of-range character {ord(ch):#04x}")
+    if boot_content is not None and boot_file is not None:
+        die("--boot and --boot-file are mutually exclusive")
 
     files = []
+    if boot_file is not None:
+        # Binary-safe boot content (beebdisc 0008): verbatim file bytes,
+        # same !Boot entry convention as --boot.
+        with open(boot_file, "rb") as f:
+            content = f.read()
+        files.append({"name": "!Boot", "attrs": (1, 0, 1, 0, 0),  # R, L
+                      "load": 0, "exec": 0xFFFFFFFF,
+                      "length": len(content), "data": content})
     if boot_content is not None:
         content = (boot_content + "\r").encode("ascii")
         files.append({"name": "!Boot", "attrs": (1, 0, 1, 0, 0),  # R, L
@@ -467,7 +483,10 @@ def read_image(path, fmt):
                     fail(f"entry {n} '{name}': sector {s} in free list")
                 used.add(s)
     if nfiles == 0:
-        fail("no catalogue entries")
+        # A blank *FORMAT disc legitimately has an empty catalogue
+        # (beebdisc 0008 blank discs); every other structural check above
+        # still applies.
+        print("  note: 0 catalogue entries — blank disc")
     if problems:
         print(f"READ VERDICT: FAIL ({problems} problems)")
         return 1
@@ -543,6 +562,7 @@ def main():
         cycle = 1
         bootopt = 3
         boot = None
+        boot_file = None
         gw_out = None
         rest = []
         args = sys.argv[2:]
@@ -561,6 +581,8 @@ def main():
                 bootopt = int(args[i + 1], 0); i += 2
             elif a == "--boot":
                 boot = args[i + 1]; i += 2
+            elif a == "--boot-file":
+                boot_file = args[i + 1]; i += 2
             elif a == "--gw-out":
                 gw_out = args[i + 1]; i += 2
             elif a.startswith("-"):
@@ -571,7 +593,8 @@ def main():
             die(f"format '{fmt}' not one of S/M/L")
         if out is None:
             die("-o OUT.adl required")
-        return build(out, fmt, title, cycle, bootopt, boot, gw_out, rest)
+        return build(out, fmt, title, cycle, bootopt, boot, gw_out, rest,
+                     boot_file=boot_file)
     if cmd == "read":
         if len(sys.argv) != 5 or sys.argv[3] != "-f":
             raise SystemExit("usage: mkadfs.py read IMAGE -f S|M|L")
