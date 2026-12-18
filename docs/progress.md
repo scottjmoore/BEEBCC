@@ -4649,3 +4649,16 @@ clone (§12 determinism)**.
 - M7 PLAN SKELETON: docs/m7-plan.md (WP1 research -> WP2 design -> WP3
   implement -> WP4 verify; owner sequencing: emulation-side first,
   PiTube hardware at completion).
+- M7 WP1 DELIVERABLE WRITTEN (2026-12-18): docs/hardware/tube-client-
+  memory-map.md (265 lines; fact table 20 rows orig-vs-PiTube + citations
+  + hw-confirm flags; D1-D6 discrepancies; owner probe commands; linker
+  region PROPOSAL; emulator verdict; handoff notes). D6 ADJUDICATION
+  (director): writer CORRECT — banner strings "Acorn TUBE 6502 64K" /
+  "65C102 TUBE 1.x" exist in ROM DATA (director byte-scan confirms:
+  found at 0x64/0x864/0x21c/0x123c of concatenated arrays); "65C02
+  Second Processor (Version X)" strings exist only as PiTubeDirect
+  SOURCE COMMENTS (lines 1/145/431/572 = provenance labels). Director's
+  correction #1 was a grep artifact (plain-text grep cannot see 0x byte
+  arrays); doc records both sets with provenance — stands as written,
+  no edit. Researcher evidence-based pushback = protocol working as
+  designed. WP1 COMPLETE; WP2 design next (director).
