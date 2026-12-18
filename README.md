@@ -10,8 +10,9 @@ M0–M6 CLOSED — architecture proof, first runnable Model B disc,
 language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
 packaging, memory reports), Master 128 (sideways RAM, shadow screen, ADFS
 disc output, demo — owner-verified on real hardware, D10), Performance
-(16 bench workloads measured across arithmetic/data-movement/graphics/
-platform; optimisation matrix across six flag columns — no driver change
+(17 bench workloads measured across arithmetic/data-movement/graphics/
+platform — incl. mandel7 promoted from the owner MODE 4 30×30 test;
+optimisation matrix across six flag columns — no driver change
 warranted; QA#12 close audit 6/6 CONFIRMED; srcopy recorded FAIL/REJECT —
 D7 isolated to DFS SRAM directory-state limit, library not masking).
 Owner-hardware verified: div-hw + printf %d on real Master 128 (2 MHz).

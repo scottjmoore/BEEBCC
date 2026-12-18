@@ -4601,3 +4601,23 @@ clone (§12 determinism)**.
   qualified. Release-posture note recorded (owner-hardware-facts §2/§4):
   a future support matrix may mark real-hw Model B verification as
   community/pending. No code impact (bench master128 target unchanged).
+- mandel7 BENCH PROMOTED + BASELINE ESTABLISHED (2026-12-18, performance
+  agent commit 3ba5196; director spot-verified + 1x rerun): bench/
+  workloads/mandel7/ = MODE 4 30x30 from owner source (read-only),
+  master128 &E00 base (payload &E00..&1AAB below screen &3000, zero
+  overlap), -O2, checksum B255 three-way agreed (oracle == native host
+  build == guest beebjit). Baseline: window 37,292,000 cyc, C(begin)
+  4,276,000 / C(done) 41,568,000, setup 127,999 outside window (D3),
+  spread 0 deterministic, loaded 1,198 B, footprint 3,247 B / cap
+  18,944 B FITS. WB_CYCLES_HI=50M (window ~41.3-42.5M; 4M default would
+  fail bisection) + matrix hi_for mirrored. Gate rc=139 PARTIAL (D1
+  beebjit 0.9.8 &FEE2 exit-path), B-Em UNAVAILABLE (MEASURED: DFS-0.9
+  ROM boot-line buffer &1200 collides with &E00 payload — adapter
+  limitation, not workload FAIL; gated on primary-verified so real
+  failures still fail). mandel regression through modified runner:
+  window 1,496,002 unchanged, checksum 5/5 (runner changes safe).
+  Director 1x rerun confirms (window 37,292,000, checksum 1/1). §10:
+  first baseline, threshold armed (>5% cycle/byte flag; checksum/
+  overflow reject). Owner-hw REFERENCE only (host ~18000 ms / Tube
+  3MHz 11310 / 4MHz 8490 / JIT 360 — photos; beebjit cannot emulate
+  Tube). README status 16->17 workloads (hard rule 6).
