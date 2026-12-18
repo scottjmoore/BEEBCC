@@ -4221,3 +4221,16 @@ clone (§12 determinism)**.
   measured at &1900 — lowering needs re-measurement + decision record,
   not ad hoc mid-M6. Queue for docs/hardware/ at close (researcher
   tree busy mid-run, D7 active).
+- OWNER DIRECTIVE (2026-12-18, supersedes the design-note framing):
+  master128 builds MUST load+exec from &E00 (not &1900) — QUEUED
+  TASK, first post-M6 item. Scope (director-read): manifest
+  load.base/exec.base (targets/master128/manifest.txt:64-65) +
+  capacity derivation (:93, 0x6300 -> 0x6E00 = 28,160 B, +2,816) +
+  manifest rationale comments (:13, :66-67 M5-1 validation text) +
+  regression updates (check-manifest-master128.sh consistency) +
+  decision record (docs/decisions/) + owner hardware re-verify
+  (Master PAGE=&E00: program overwrites BASIC heap — fine for native
+  *RUN, but the !Boot *BASIC/MODE/*RUN chain must be re-proven; F1-F3
+  rule: owner hardware is the gold standard). model-b manifest stays
+  &1900 (BBC B floor differs — owner: "unlike the BBC B"). M6
+  unaffected (bench mostly model-b; div-hw package model-b).
