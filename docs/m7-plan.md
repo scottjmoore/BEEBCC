@@ -78,6 +78,44 @@ separately. Deliverable: `docs/hardware/tube-client-memory-map.md`.
   works") — REFERENCE surface only (emulator cannot measure Tube
   cycles); owner hardware wall-clock refs.
 
+#### WP4 verification checklist (concrete, for the completion stage)
+
+**A. Emulation-side (before owner hardware):**
+1. Build/fit: tube-6502 fixtures build; oversized build fails clearly;
+   mandel7 tube-6502 footprint vs 12,288 B capacity (implementer
+   evidence, director re-check).
+2. Identity-probe negative test: OSBYTE &EA=0 path → loud failure,
+   no silent run (implementer test + qa independent replay).
+3. B-Em tube boot: `-tx "6502 External"` boot-no-crash evidence
+   (WP1 §6/§7); stdout-capturing run = OPEN placeholder (emulator
+   agent, if it lands — not gating).
+4. beebjit Tube = UNAVAILABLE recorded (never a pass).
+5. Suite: full correctness suite green on product changes + close
+   (D6 cadence, clean window).
+
+**B. Owner hardware sequence (Master 128 + PiTube Direct; from
+memory-map doc §4 — exact commands there):**
+1. CoPro mode banners: `*FX151,230,1` / `,3` / `,24` → BREAK → record
+   SP banner per mode (open item (b): which tuberom variant per mode).
+2. `*INFO` address prefixes (open item (e): *INF0 vs *INFO).
+3. `*GO 8000` / `*GO F800` / `*FRED` / `*BASIC` language cycling.
+4. SP OSBYTE probes: &82 (X=0,Y=0), &83 (X=0,Y=&08 → OSHWM=&0800),
+   &84 (exec addr &8000/&B800), &B4 (host OSHWM +&600 class), &EA
+   (X=&FF present).
+5. `PRINT ~PAGE` = &0800, `PRINT ~HIMEM` = &8000 (std BASIC) —
+   closes 0006 hw-confirm + open item (c).
+6. **M7 exit evidence on hardware** (PLAN §8 M7 row): same C
+   calculation (mandel7 tube-6502 build) runs locally (host) and on
+   the named second processor; client identity (banner/OSBYTE
+   evidence), memory use (probe values vs 0006 map), output (render
+   + TIME), return (clean exit to `*`/BASIC, Escape handling).
+7. Negative hardware test: Tube disabled/absent → the tube-6502
+   binary fails loudly (identity probe), host does not silently run it.
+
+**Exit**: A1-A5 + B1-B7 recorded with evidence; 0006 PROPOSED →
+ACCEPTED + OWNER-HARDWARE-VERIFIED (0005 precedent); M7 row checked
+off in PLAN §8 only with the recorded evidence.
+
 ## Exit evidence (PLAN §8 M7 row)
 Same C calculation runs locally and on the named second processor;
 client identity, memory use, output and return verified.
