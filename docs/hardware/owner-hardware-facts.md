@@ -143,15 +143,18 @@ their kind in the repo; earlier sessions carried none.
   redesigned build (general progressive, no mirror) renders clean —
   inverted 30×30 (@ field → ramp → blank set), right margin dark
   (30 < 40 cols expected), no stray glyph/escape. MODE 4 &5800 screen
-  placement keeps the 7,881 B payload clear.
-  - **Master 128 HOST (2 MHz 6502): TIME ~18000 ms** (beebjit est.
-    18.6 s) — owner-confirmed.
-  - **Master 128 + TUBE 6502 3MHz: TIME 11310 ms** (~1.6x faster than
-    host — 3 MHz vs 2 MHz) — owner-confirmed. Confirms the MODE 4
-    redesign is Tube-portable (MOS-routine-only, no host-hardware
-    access); M7-relevant — the same binary runs host + named second
-    processor (PLAN M7 exit criterion), pre-figuring the tube-6502
-    target on the owner's PiTube Direct.
+  placement keeps the 7,881 B payload clear. PERFORMANCE (owner real
+  hw — cycle-bound, scales with clock):
+    Master 128 HOST  2 MHz 6502 .... ~18000 ms (beebjit est. 18.6 s)
+    Master 128 TUBE  3 MHz 6502 .... 11310 ms  (1.59x host; 3/2 clock)
+    Master 128 TUBE  4 MHz 65C102 ..  8490 ms  (2.12x host; 4/2 clock;
+                                               3→4 MHz = 1.33x = 4/3 EXACT)
+  - Tube-portability CONFIRMED across the 6502-family Tube CPUs (6502
+    + 65C102) — same binary, MOS-routine-only, no host-hardware access.
+    M7-relevant: the same binary runs host + named second processor
+    (PLAN M7 exit criterion); owner's PiTube Direct validates the
+    tube-6502 + 65C102 family (owner M7 scope = 6502-based). The exact
+    4/3 scaling 3→4 MHz confirms a cycle-bound program (no I/O drag).
   - Model B cross-target: build/beebjit-verified (7,881 B < 16,128 B
     cap), hardware-run pending. (The earlier Tube 65C102 10400 ms ref
-    was the OLD MODE 0 build.)
+    was the OLD MODE 0 60×30 build — different render size.)
