@@ -4075,3 +4075,14 @@ clone (§12 determinism)**.
   PARTIAL / 7 OPEN (green re-run pending). Director note: map row 6
   clobbered by a bad edit mid-turn, repaired same turn (10 rows
   verified).
+- div-hw OWNER PACKAGE (director, row 8): artifacts/m6/div-hw/ —
+  div-hw.adl (L, sha 514819b1…) + byte-identical .gw + div-hw.ssd
+  (b0a8cec1…) + div-hw.bin (170873f4…, 702 B, &1900) + README +
+  SHA256SUMS. Built from the measured model-b -O2 WB_ITER=20000 config;
+  mkadfs readback rc=0; beebjit -master two-stage smoke PASSED
+  (DIVHW-BEGIN/DONE + CK=A64F — packaging verified; !Boot auto-exec =
+  owner side per F1-F3). Lesson recorded: beebjit .adl legs REQUIRE
+  -master (model-b-style invocation has no ADFS ROM -> *FADFS "Bad
+  command"). Expected ~9.7 s stopwatch (window 9,712,001; notes' ~20 s
+  scaled by measured window; per-iter 1000.0->485.6 at trip 20,000).
+  Row 8 stays OPEN awaiting the owner run.
