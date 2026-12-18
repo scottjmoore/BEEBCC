@@ -1,8 +1,9 @@
 # M7 plan — Native Tube (Acorn 6502 Second Processor)
 
-Status: SKELETON — drafted by director 2026-12-18 while work package 1
-(memory map research) runs. Memory-map-dependent sections are
-placeholders pending `docs/hardware/tube-client-memory-map.md`.
+Status: WP1 COMPLETE (memory map: docs/hardware/tube-client-memory-map.md)
+· WP2 COMPLETE (design: decision 0006 + WP2 section below) · WP3/WP4
+pending. Drafted by director 2026-12-18. Memory-map-dependent sections
+filled from WP1 evidence.
 
 Contract: PLAN.md §2 (`tube-6502` row), §8 M7 notes (~236–244), §9
 (evidence discipline), §12 (release criteria). Owner sequencing (2026-12-18):
@@ -19,19 +20,40 @@ identifiers, filing system + load path, I/O model, client identity,
 absent/disabled Tube. Original Acorn vs PiTube Direct recorded
 separately. Deliverable: `docs/hardware/tube-client-memory-map.md`.
 
-### WP2 — Design (this doc, completed after WP1)
-- Disjoint linker regions for the client configuration (from WP1 map).
-- Client startup profile (distinct from model-b/master128; common source).
-- MOS service bindings: console I/O, file access, Escape, exit through
-  normal services; NO host hardware addresses in client APIs; no shared
-  RAM assumption, no Tube register takeover, no service-protocol
-  replacement (PLAN §8 M7).
-- Driver `-mtarget=tube-6502` + manifest fields per PLAN §2 intro
-  (machine, legal CPU instructions, MOS, filing system, ROM ids, Tube
-  state, entry method, display, load/exec addresses, zero-page
-  ownership, stack budget, memory exclusions).
-- Negative tests: absent/disabled Tube; incompatible program must not
-  silently run on host.
+### WP2 — Design (COMPLETE 2026-12-18, director; decision 0006)
+- **Memory model (0006)**: std BASIC resident client model (PLAN §2
+  normal client application model; UG ch5). Code+data &C000-&EFFF
+  (0x3000 = 12,288 B), stack &F000-&F7FF (top &F800), MOS copy
+  &F800-&FDFF reserved, Tube registers &FEF8-&FEFF never touched,
+  __rc0..__rc31 &70-&8F (p0 user — no MOS conflict), HW stack page 1.
+  Alternatives rejected: bare-metal (departs from normal model),
+  &8000 code (language ROM), &0800 stack (BASIC vars).
+- **Startup**: model-b contract inherited (entry JSR, return on hw
+  stack, RTS to caller, `.init.*` ordering, cld decimal-defensive,
+  hw-SP save/restore). Client addition: Tube identity probe at
+  startup (OSBYTE &EA; optional banner check) → loud failure on
+  absent/disabled Tube (PLAN §8 M7 negative requirement).
+- **MOS bindings**: reuse bbc platform bindings (putchar→OSWRCH,
+  clock→OSWORD &01 — clock.c already documented Tube-portable);
+  client MOS = same design (2K boot ROM). WP3 verification gates:
+  clock() OSWORD &01 on client ROM 1.10/1.20 (mandel7 dependency),
+  decimal-flag entry state, OSGBPB/OSFILE via host-provided I/O,
+  Escape/exit via normal services.
+- **Driver**: `-mtarget=tube-6502`; `-mmode`/`-mshadow` REJECTED
+  (display host-owned; program sets host mode via VDU through Tube);
+  linker parameterisation: `__bbc_display_ceiling` + stack-top
+  defsyms (WP3).
+- **Manifest fields (PLAN §2 intro)**: machine (original Acorn 6502 SP
+  64K + recorded host Master 128 / host software / client ROM
+  6502Tube.rom v1.10/1.20 + PiTubeDirect variants), cpu nmos-6502
+  (65C102/JIT recorded as owner variants), mos 1.10/1.20 client boot
+  ROM, tube enabled (host), filing_system host-provided via Tube,
+  load/exec &C000, capacity 0x3000+0x800 stack, zero_page 0x70-0x8F,
+  stack.ram 0xF000, stack.hw page 1, heap disabled, memory exclusions
+  per 0006 table.
+- **Negative tests**: Tube absent (*FX151 / no Pi) → &EA=0 → startup
+  probe fails loudly; incompatible-program-on-host prevention via the
+  identity probe.
 
 ### WP3 — Implement (implementer, after WP2)
 - `targets/tube-6502/manifest.txt` (model-b template).

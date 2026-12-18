@@ -4662,3 +4662,18 @@ clone (§12 determinism)**.
   arrays); doc records both sets with provenance — stands as written,
   no edit. Researcher evidence-based pushback = protocol working as
   designed. WP1 COMPLETE; WP2 design next (director).
+- M7 WP2 DESIGN COMPLETE (2026-12-18, director): decision
+  0006-tube-client-memory-model.md (PROPOSED — hw-confirm pending) +
+  docs/m7-plan.md WP2 section filled. Model: std BASIC resident client
+  (PLAN §2 normal client application model; UG ch5 — PAGE=&0800/HIMEM=
+  &8000 verified); code+data &C000-&EFFF (0x3000=12,288 B), stack
+  &F000-&F7FF top &F800, MOS copy &F800-&FDFF reserved, Tube regs
+  &FEF8-&FEFF never touched, __rc &70-&8F (p0 user). Startup =
+  model-b contract inherited + Tube identity probe (OSBYTE &EA) for
+  the absent/disabled-Tube negative requirement. Bindings: reuse bbc
+  platform (client MOS = same design); WP3 gates: clock() OSWORD &01
+  on client ROM (mandel7 dep), decimal entry state, file I/O via host.
+  Driver: -mtarget=tube-6502; -mmode/-mshadow REJECTED (display
+  host-owned); linker ceiling/stack-top defsym parameterisation.
+  Rejected: bare-metal, &8000 code (lang ROM), &0800 stack (BASIC
+  vars). WP3 implement next.
