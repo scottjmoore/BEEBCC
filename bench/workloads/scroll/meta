@@ -1,0 +1,28 @@
+# bench/workloads/scroll/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-3b NOTE: WB_DEFS value QUOTED (M6-2 lesson); comment continuation
+# lines each start with '#'.
+WB_NAME=SCROLL
+WB_TARGET=model-b
+WB_MODE=7                # MODE 7 = boot default (manifest display.mode 7);
+                         # NO VDU mode switch (M1/M6-2 precedent — the boot
+                         # chain leaves MODE 7). Page at &7C00 (manifest
+                         # display.ceiling; beebjit video.c:199).
+WB_OPT=-O2               # M6-3 group setting (optimisation matrix = M6-4)
+WB_SRC=scroll.c
+WB_ITER=1                # UNUSED by scroll.c (runner passes -DWB_ITER
+                         # unconditionally); real inputs = WB_FRAMES/WB_SCROLLS
+WB_DEFS="-DWB_FRAMES=4 -DWB_SCROLLS=4"   # N FIXED in meta: 4 scrolls/frame
+                         # x 4 frames = 16 total scrolls (T=16 < 25 rows:
+                         # final state mixes pattern rows 16..24 (rows 0..8)
+                         # with fill (rows 9..24) — checksum is scroll-
+                         # count-sensitive, not degenerate all-fill)
+WB_CKS_EXPECT=C6E4 # wrapping uint16 sum over rows 0..8 + 11..24 of the
+                         # final scrolled page (oracle expected-gen.py;
+                         # rows 9..10 excluded — MEASURED marker-glyph
+                         # zone, m6-scroll-probe chunk evidence)
+WB_CK_PREFIX=SCROLL-CK
+WB_CYCLES_EST=0          # ESTIMATED cost NOT derived for M6-3b (honest
+                         # EST=0; est derivation deferred to M6-4)
+WB_MARK_BEGIN=SCROLL-BEGIN
+WB_MARK_DONE=SCROLL-DONE

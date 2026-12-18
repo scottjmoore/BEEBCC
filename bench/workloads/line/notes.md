@@ -75,9 +75,37 @@ no host-width promotion.
 - WB_CYCLES_EST=0 — not derived (honest; deferred to M6-4). Estimated vs
   measured never mixed.
 
+## Measured results — AUTHORITATIVE run (M6-3b-4, 2026-12-18)
+
+Command (direct RC capture, no pipe masking):
+  BEEBCC_BENCH_REPEATS=3 BEEBCC_BENCH_NO_BEM=1 BEEBCC_BENCH_CYCLES_HI=60000000 \
+  BEEBCC_BENCH_EV=/tmp/opencode/beebcc-check/m6-bench-ev/m6-3b \
+  sh bench/run-bench.sh line
+Runner log: m6-bench-ev/m6-3b/runner-line.log (RC=3 captured directly).
+Evidence: m6-bench-ev/m6-3b/m6-line-1/ (build, runs, report.txt, meta.txt).
+
+- Checksum: LINE-CK=BE78 3/3 (oracle expected-gen.py match; §10 correctness).
+- Window (LINE-BEGIN -> LINE-DONE): C(begin)=2,644,000; C(done)=21,580,000;
+  window = 18,936,000 cycles — IDENTICAL in all 3 rounds (spread 0 on begin,
+  done, and window; beebjit deterministic-cycle expectation met).
+- Per-frame: 18,936,000 / 8 frames = 2,367,000 cyc/frame; per line:
+  2,367,000 / 10 = 236,700 cyc/line.
+- Load: 1,534 B image (FITS; footprint 3,583 B; stack reserved 2,048 B,
+  heap disabled). M6-3b-3 agent estimate said 1,389 B — SUPERSEDED by this
+  measured run (1,534 B); earlier window/begin/done estimates (18,936,000 /
+  2.644M / 21.58M) are CONFIRMED by this run's preserved evidence.
+- Verdict: rc=3 PARTIAL — fail=0; partial=1 from (a) gate rc=139 &FEE2 exit
+  segfault under -test-map (D1 carryover, beebjit 0.9.8, core dumped —
+  marker-based validation carries) and (b) B-Em UNAVAILABLE-skipped by knob.
+  CYCLES_HI=60,000,000 required (default 4M insufficient — done marker at
+  21.58M). Wall ms per bisect round 2.8-3.7 s (host, NOT a guest metric).
+- Noise floor: spread 0 over 3 rounds (D5 threshold pre-calibration unchanged).
+
 ## Baseline comparison
-New workload — baseline = first repeat-3 run (deterministic; spread recorded).
-No competitor available (B-Em UNAVAILABLE per M6-2; never fabricated).
+New workload — baseline = this authoritative run (deterministic; spread 0
+recorded above). No competitor available (B-Em UNAVAILABLE per M6-2; never
+fabricated). §10 policy: no baseline to regress against yet; this run is the
+baseline for M6-4 optimization comparisons.
 
 ## Adapters
 - beebjit (primary): cycle surface AVAILABLE (marker bisection). Gate run
