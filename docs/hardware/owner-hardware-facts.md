@@ -66,6 +66,19 @@ their kind in the repo; earlier sessions carried none.
   workspace and PAGE starts at E00".
 - Master relocates the disc workspace: program floor &E00 (vs the BBC
   B floor); BASIC PAGE starts &E00 there.
+- OWNER-SYMPTOM (2026-12-18): *RUNning an &E00-loaded program from
+  BASIC ends with "Escape" + "Bad program" on exit/Escape — the payload
+  overwrites BASIC's program space at &E00 (the documented ADR 0005
+  trade-off: "any BASIC program loaded at the time will be gone").
+  Expected, NOT a defect.
+- MODE 0 OVERFLOW (2026-12-18, mandel7 photo): running the 9,065 B
+  payload with MODE 0 + HIMEM &3000 puts its top 361 B (footprint to
+  &316f, stack-reserve top) into SCREEN memory -> stray glyph in a cell
+  the render never overwrites (e.g. row 30 col ~65 margin). This is the
+  +361 B the driver's -mmode=0 rejection flags (building -mmode=7 +
+  runtime MODE 0 bypasses the check, not the geometry). FIX: -mmode=128
+  shadow (HIMEM &8000, screen in LYNNE, zero overlap — verified FITS +
+  beebjit clean: 30x60 render + TIME).
 - BeebCC implication: manifests use load.base &1900 (both targets).
   A Master-only lowering to &E00 gains ~2.75 KiB contiguous headroom
   (&7C00 - &E00 = 28,160 B vs &7C00 - &1900 = 25,344 B).

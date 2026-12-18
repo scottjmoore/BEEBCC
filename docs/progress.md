@@ -4539,3 +4539,12 @@ clone (§12 determinism)**.
   + README -mmode lines amended (director). mandel7 -mmode=128 build VERIFIED:
   footprint &316f < &8000 ceiling, capacity 29,184 B, FITS (zero-overlap
   variant for the owner).
+- mandel7 MODE 0 stray-glyph diagnosis (2026-12-18, owner photo +
+  config): owner ran MODE 0 + HIMEM &3000 — payload footprint &316f
+  exceeds HIMEM by 361 B into SCREEN memory -> stray glyph in a cell
+  the render never overwrites (row 30 col ~65 margin). = the +361 B the
+  driver's -mmode=0 rejection flags (built -mmode=7 + runtime MODE 0
+  bypasses the check, not the geometry). Escape/Bad program = &E00 BASIC
+  overwrite (owner: irrelevant, expected ADR 0005). FIX: -mmode=128
+  shadow (HIMEM &8000, zero overlap) — beebjit verified: 30x60 render +
+  TIME 23930 ms, FITS &316f < &8000. Recorded owner-hardware-facts §3.
