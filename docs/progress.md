@@ -4690,3 +4690,23 @@ clone (§12 determinism)**.
 - B-Em tube execution-evidence attempt DISPATCHED (emulator, Strata
   ses_d7726d52, non-gating): log/debugger/paste routes for a stdout-
   capturing tube boot run, or definitive UNAVAILABLE.
+- M7 WP3 PARTIAL->RE-DISPATCHED (implementer ses_d77277d2, step budget;
+  continuation ses same): DONE = ROM evidence scan CONCLUSIVE (OSWRCH
+  &FFEE->Tube write $F962 BIT $FEF8 handshake; OSRDCH &FFE0->Tube read;
+  OSBYTE &EA host-forwarded X=&FF; OSCLI host-forwarded; **clock()
+  OSWORD &01 WORKS on client — generic host-forwarder, &01 param-len 0
+  result-len 5 in BOTH extern 1.10 ($FCBC/$FCD0) + 1.20 ($FCB0/$FCC4);
+  host &01 already hw-verified via mandel7 TIME; director byte-window
+  spot-check consistent**; evidence artifacts/m7-tube/wp3/). lld: no
+  .if conditionals (tested) -> stack placement = flexible .noinit in
+  0xC000-0xF800 (enforces code+data+BSS <= 0x3000 + fixed 0x800 stack;
+  deviation from literal 0006 pinning documented). Baseline hashes
+  captured (/tmp/opencode/m7wp3/baseline/). manifest.txt COMPLETE;
+  link.ld parameterised (__bbc_display_ceiling PROVIDE 0x7C00);
+  tube-crt0.S COMPLETE (.init.060 &EA probe, driver-only linkage).
+  REMAINING (re-dispatched): driver edits (6 items), memory-report
+  tube branch (APPROVED in scope), manifest-check updates, tests/
+  m7-tube/, bootstrap re-sync + byte-identity gate, suite subsets,
+  README, commit. Build-system note: installed link.ld at
+  build/toolchain/llvm-mos/mos-platform/bbc/lib/link.ld — bootstrap
+  re-sync required before post-change verification.
