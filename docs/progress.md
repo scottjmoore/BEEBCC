@@ -4339,3 +4339,25 @@ clone (§12 determinism)**.
   ~35-60 min; no sub-agents active). Evidence:
   artifacts/m3/m3-suite-<stamp>/ + /tmp/opencode/beebcc-check/
   m6-mkadfs-suite/suite-run3.log.
+- SUITE RUN #3 RESULT + HARNESS FIX + RUN #4 (2026-12-18): run #3
+  legs GREEN (22 PASS / 4 PARTIAL / 0 FAIL — M6-4c states; no mkadfs
+  regression); integrity: contamination CLEAN + drift CLEAN + nowow
+  VIOLATED = FALSE POSITIVE (harness bug): all 84 delta entries were
+  ADDITIONS inside the run's OWN evidence dir (045935); ZERO changes
+  to prior/frozen evidence (verified: 0 non-own-dir entries). Root
+  cause: nowow_list() scans all artifacts/ (prunes m4 +
+  preserved-tmp only) WITHOUT pruning $EV — with default EVID_BASE
+  ($REPO/artifacts/m3) the run's own console/verdict files are
+  pre/post additions -> non-empty delta -> VIOLATED. Contamination
+  prunes $EVID_BASE (EV_PRUNE); nowow did not — asymmetry oversight.
+  M6-4b/c escaped (EVID_BASE /tmp, outside scan). FIX (director,
+  tests/m3/run-m3-suite.sh): nowow_list prunes $EV (mirrors EV_PRUNE;
+  prior dirs stay protected — verified own-dir 0 / prior m3 215 /
+  syntax OK). Run #4 in flight (clean window, default base).
+  ANOMALIES RECORDED (unresolved, non-blocking): (a) run #2 nowow
+  delta showed run #1 (035151) verdicts as additions DURING run #2
+  window — hypothesis: SIGTERM-surviving leg children wrote late;
+  run #3 showed no such churn; (b) 04:20 repo-root strays (test.*
+  + memory-report.json, 8 files) — writer unexplained (run #1 era);
+  preserved /tmp/opencode/beebcc-check/m6-stray/; runs #2/#3
+  contamination CLEAN (not reproduced).

@@ -694,8 +694,13 @@ nowow_list()
 {
     # artifacts/preserved-tmp EXCLUDED (external tmpfs-rescue evidence
     # mirror, director 2026-12-17): not suite-managed, grows independently.
+    # $EV EXCLUDED (director 2026-12-18, run-#3 false positive): the
+    # current run's own console/verdict files are expected churn, not
+    # overwrite violations — mirrors the contamination check's EV_PRUNE;
+    # prior run dirs under artifacts/ stay protected.
     find "$REPO/artifacts" -path "$REPO/artifacts/m4" -prune \
-        -o -path "$REPO/artifacts/preserved-tmp" -prune -o -type f -print \
+        -o -path "$REPO/artifacts/preserved-tmp" -prune \
+        -o -path "$EV" -prune -o -type f -print \
         | LC_ALL=C sort
 }
 nowow_list > "$EV/integrity/nowow-files-pre.txt"
