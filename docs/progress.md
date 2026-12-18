@@ -4166,3 +4166,28 @@ clone (§12 determinism)**.
   implementer has the confirmed boundary. Owner's format `\n\r`
   (LF-then-CR) displays one-per-line correctly (LF down + CR to column
   0) — convention stays \r\n for new work.
+- IMPLEMENTER REPORT (printf bug, ses_d78c9a906ffeBJtKYVUqE3y5hX, step
+  budget reached; report saved /tmp/opencode/beebcc-check/m6-printf-
+  bug-report.txt): root cause NARROWED — NOT printf codegen/lib/
+  platform-config (model-b vs master128 ELF payloads BYTE-IDENTICAL,
+  cmp rc=0; printf = SDK mos-platform printf.cc compiled identically;
+  lib/ utoa/itoa unreferenced by printf). Real defect: ADFS LOAD PATH
+  TRUNCATES MULTI-SECTOR FILES — guest reads track-0 sectors correctly,
+  sectors >=16 (track 1) return ZEROS SILENTLY (CHK sector-sum probe:
+  S00-S05 match host, S06+ zero; no error reported; program executes
+  into zeroed tail). Threshold: ALL working two-stage cases <=15
+  logical sectors (t3=1, div-hw=3, M5-5 demo=8); ALL failures >=16
+  (t2/t1m/t4/probe=19-20). BLAST RADIUS BROADER THAN PRINTF: any
+  master128 ADFS payload crossing track 0 (~>2-4 KiB) at risk —
+  graphics/sprite demos included. Cylinder-major monkeypatch variant
+  ALSO failed -> attribution open: beebjit disc_adl/FDC track-1 read
+  bug vs mkadfs layout bug neither variant caught. Decisive experiment
+  queued (payload entirely on track 1 + B-Em cross-check + beebjit
+  disc_adl.c source read). Interim owner guidance: model-b target
+  (owner-hardware-verified) or master128 ADFS payloads <2 KiB
+  (itoa/putchar); DFS .ssd route UNVERIFIED on real Master (flag
+  honestly). Feature-table printf row qualified accordingly.
+  Follow-up dispatched (same session): attribution + fix-or-record +
+  §9 regression test + report finalize. NOTE: div-hw/M5-5 two-stage
+  PASS evidence was track-0-only — records valid but narrower than
+  they appeared (ceiling note at close).
