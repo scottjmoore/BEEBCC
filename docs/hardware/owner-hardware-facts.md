@@ -144,5 +144,7 @@ their kind in the repo; earlier sessions carried none.
   real hardware — inverted 30×30 (@ field → ramp → blank set), TIME
   ~18000 ms (beebjit est. 18.6 s), right margin dark (30 < 40 cols
   expected), no stray glyph/escape. MODE 4 &5800 screen placement keeps
-  the 7,881 B payload clear. Target TBC (Model B = cross-target proof
-  / Master 128).
+  the 7,881 B payload clear. **Target: Master 128, HOST only (no Tube)**
+  — owner-confirmed 2026-12-18. The Model B cross-target is
+  build/beebjit-verified (7,881 B < 16,128 B cap) but not yet
+  hardware-run; the Tube 65C102 reference (10400 ms) was the OLD build.
