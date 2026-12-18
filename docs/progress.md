@@ -4156,3 +4156,13 @@ clone (§12 determinism)**.
   as !Boot; FIXED (rebuilt, sha 2921cfd2..., SHA256SUMS updated; owner
   used the .adl — unaffected). Owner-probe t1.ssd rebuilt correctly
   (digits confirmed). Record for all disc-build recipes.
+- OWNER MODEL-B CONFIRMATION (2026-12-18): owner ran the model-b .ssd
+  build of their printf loop on real hardware — "0-9 each on a newline
+  correctly". Third real-hardware verification (M5 demo, div-hw CK
+  A64F, this). Repro-kit control matrix now FULLY owner-confirmed on
+  both targets: model-b printf PASS (owner hardware) + master128
+  putchar PASS (emulator) vs master128 printf FAIL (emulator + owner
+  symptom). Bug is master128-target-specific, level-independent —
+  implementer has the confirmed boundary. Owner's format `\n\r`
+  (LF-then-CR) displays one-per-line correctly (LF down + CR to column
+  0) — convention stays \r\n for new work.
