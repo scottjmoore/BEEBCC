@@ -4286,3 +4286,28 @@ clone (§12 determinism)**.
   to the M7 tube-6502 client-memory-map work. DIRECTOR CORRECTION:
   the "is TUBE roadmap material?" question was unnecessary — it is
   planned; recorded so the correction is not lost.
+- D7 ROUND 2 COMPLETE (ses_d78dc6a47ffeNheDJ6vA9LFkpk; files-first
+  honored — both docs written BEFORE probes): report filled
+  (23,065 B); docs/hardware/dfs-sram-directory-state-machine.md
+  (11,993 B, committed). ISOLATION VERDICT: PRIMARY = silent data
+  loss LENGTH-INDEPENDENT (all N tested: 256/512/4096 -> rc=0, CK=0000)
+  — W3/X2 / DFS SRAM 1.04 directory-state limitation reached through
+  the library's LOW scratch/prime buffers; library reports the ROM's
+  success verbatim (NOT masking a detectable failure); NOT workload
+  misuse (contract-following). SECONDARY = crash LENGTH-DEPENDENT
+  (N>=1024; threshold between 512 and 1024) — PC corruption, invalid
+  opcode $08, beebjit bails/returns to CLI (corroborates residency
+  paradox D-B). ATTRIBUTION: library logic defect = NO (hardening
+  candidate exists, report-only, lib/ untouched); beebjit-artifact =
+  partially supported, NOT confirmed (bail-on-$08 presentation is
+  beebjit-specific; real-hardware large-transfer behavior untested —
+  D-D load-bearing caveat); workload misuse = REJECTED. P3: crash/
+  control-return, not infinite loop. Evidence: P1-P4 index in report;
+  P4 scratch preserved /tmp/opencode/beebcc-check/m6-d7/p4/. OPEN
+  items (NOT milestone-blocking; M6 close does not depend on D7):
+  real-hw/B-Em crash-PC confirmation, seed-write vs copy leg isolation,
+  buffer-address sweep across &5000, -test-map residency check.
+  Row 9 stays OPEN (PLAN.md row 9 NOT checked off on this basis);
+  row 5 stays PARTIAL with D7 findings attached. D7 follow-up
+  candidates queued post-M6: -test-map, buffer sweep, owner-assisted
+  real-hardware large-transfer test.
