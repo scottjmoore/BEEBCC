@@ -4478,3 +4478,12 @@ clone (§12 determinism)**.
   Trade-off inherent to the directive: +2,816 B payload headroom at
   the cost of BASIC state (fine for native test programs; to keep
   BASIC, load above the heap — that was the &1900 trade).
+- OWNER TUBE OBSERVATION (2026-12-18): mandel7 runs on ALL 6502-based
+  TUBE co-processors as-is; portability principle = programs using
+  correct MOS routines (not direct host-hardware access) work on Tube.
+  Recorded (owner-hardware-facts §4). M7 relevance: mandel7 =
+  known-good Tube-candidate binary (PLAN M7 "same C calculation runs
+  locally and on the named second processor" + "small known-good
+  binary"); the MOS-routine principle corroborates the SDK design +
+  PLAN M7 note "keep host hardware addresses out of client APIs".
+  No action now (M7 not started); recorded as M7 input.

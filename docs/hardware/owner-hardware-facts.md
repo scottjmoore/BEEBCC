@@ -78,3 +78,14 @@ their kind in the repo; earlier sessions carried none.
   direct input to the M7 client-memory-map work. M6 defers Tube
   transfers (m6-plan.md:32; PLAN §8 — repeat M6 measurements for the
   Tube once M7 works).
+- Owner observation (2026-12-18): mandel7 runs ON ALL 6502-based TUBE
+  co-processors AS IS. Portability principle: programs that use the
+  correct MOS routines (oswrch/osnewl/etc.) and do NOT access host-side
+  hardware directly will work on the Tube client. Corroborates the
+  PLAN M7 note ("keep host hardware addresses out of client APIs") and
+  the BeebCC SDK design (feature-table maps libc to MOS routines).
+  mandel7 = a known-good Tube-candidate binary for M7 (PLAN M7 exit:
+  "same C calculation runs locally and on the named second processor";
+  "verify filing-system load and execution address encoding with a
+  small known-good binary"). "All 6502-based" covers the named
+  tube-6502 + later Tube-client profiles (PLAN.md:35).
