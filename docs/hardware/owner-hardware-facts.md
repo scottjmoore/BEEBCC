@@ -139,12 +139,19 @@ their kind in the repo; earlier sessions carried none.
   reference. OWNER DIRECTIVE: mark green + promote to the benchmark
   test for future builds (bench promotion — host cycle baseline via
   beebjit is the reproducible regression metric; the Tube 10400 ms is
-  an owner-hardware reference, beebjit cannot emulate Tube).- MODE 4 30×30 HARDWARE RUN (2026-12-18, owner photo): mandel7
-  redesigned build (general progressive, no mirror) renders clean on
-  real hardware — inverted 30×30 (@ field → ramp → blank set), TIME
-  ~18000 ms (beebjit est. 18.6 s), right margin dark (30 < 40 cols
-  expected), no stray glyph/escape. MODE 4 &5800 screen placement keeps
-  the 7,881 B payload clear. **Target: Master 128, HOST only (no Tube)**
-  — owner-confirmed 2026-12-18. The Model B cross-target is
-  build/beebjit-verified (7,881 B < 16,128 B cap) but not yet
-  hardware-run; the Tube 65C102 reference (10400 ms) was the OLD build.
+  an owner-hardware reference, beebjit cannot emulate Tube).- MODE 4 30×30 HARDWARE RUNS (2026-12-18, owner photos): mandel7
+  redesigned build (general progressive, no mirror) renders clean —
+  inverted 30×30 (@ field → ramp → blank set), right margin dark
+  (30 < 40 cols expected), no stray glyph/escape. MODE 4 &5800 screen
+  placement keeps the 7,881 B payload clear.
+  - **Master 128 HOST (2 MHz 6502): TIME ~18000 ms** (beebjit est.
+    18.6 s) — owner-confirmed.
+  - **Master 128 + TUBE 6502 3MHz: TIME 11310 ms** (~1.6x faster than
+    host — 3 MHz vs 2 MHz) — owner-confirmed. Confirms the MODE 4
+    redesign is Tube-portable (MOS-routine-only, no host-hardware
+    access); M7-relevant — the same binary runs host + named second
+    processor (PLAN M7 exit criterion), pre-figuring the tube-6502
+    target on the owner's PiTube Direct.
+  - Model B cross-target: build/beebjit-verified (7,881 B < 16,128 B
+    cap), hardware-run pending. (The earlier Tube 65C102 10400 ms ref
+    was the OLD MODE 0 build.)
