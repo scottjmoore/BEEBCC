@@ -40,9 +40,14 @@ their kind in the repo; earlier sessions carried none.
   row (blank rows between rendered lines — owner observed on real
   hardware, 2026-12-18; 20 rows + 20 blanks = 40 > the 32-row screen,
   so it scrolled). `\r\n` is for lines SHORTER than screen width (CR
-  returns to column 0, LF advances). Owner also reported the same
-  program rendering cleanly in a HIGHER-RESOLUTION mode (different char
-  grid / wrap behaviour) — real-hardware photo, clean set.
+  returns to column 0, LF advances).
+- MODE-WIDTH RULE (owner hardware, 2026-12-18, mandel7): terminator
+  needed when W < screen width; auto-wrap handles it when W == screen
+  width. MODE 7 = 40 cols (W=40 auto-wraps -> NO terminator); MODE 0 =
+  80x32 (W=40 is half-width -> \r\n NEEDED). Owner: first run MODE 7
+  (blank rows with \r\n), second run MODE 0 (80x32, clean with \r\n,
+  set in left half). A hardcoded-W build is mode-dependent — pick the
+  mode or adapt W/terminator to it.
 
 ## 3. Master 128 program floor: &E00
 
