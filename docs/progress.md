@@ -4324,3 +4324,18 @@ clone (§12 determinism)**.
   no orphan processes (clean). Re-run #2 in flight (2 h budget;
   log suite-run2.log; D7 done — no beebjit contention). m2-runtime
   alone took ~889 s in run #1 — full scope needs >1800 s.
+- SUITE RUN #2 RESULT + RUN #3 (2026-12-18): run #2 RC=1 = integrity
+  VIOLATED — SELF-INFLICTED (M6-4b precedent, docs-level variant):
+  director committed docs/feature-table.md + docs/progress.md DURING
+  the run window (contamination.txt = exactly those 2 files; drift
+  delta confirms). Legs GREEN: 22 PASS / 4 PARTIAL / 0 FAIL —
+  identical to M6-4c recorded states (m2-files, m2-exitbrk,
+  m5-sideways, m5-adfs); m4-build PASS = driver fix verified
+  in-suite; NO product regression from mkadfs fix. nowow delta =
+  suite-internal evidence churn (run #1/#2 verdict dirs), no
+  fixture overwrite. Run #1: FAILED (timeout budget — recorded).
+  RUN #3 IN FLIGHT (2 h budget): ZERO in-window commits/edits
+  (director discipline — record committed BEFORE launch; window
+  ~35-60 min; no sub-agents active). Evidence:
+  artifacts/m3/m3-suite-<stamp>/ + /tmp/opencode/beebcc-check/
+  m6-mkadfs-suite/suite-run3.log.
