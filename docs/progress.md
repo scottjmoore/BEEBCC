@@ -4001,3 +4001,22 @@ clone (§12 determinism)**.
   loops -> isolate minimal repro, guest-vs-codegen determination,
   record — potential compiler-bug candidate, do NOT silently work
   around). M6-3b-4 queued: scroll + report fill.
+- M6-3b-3 STEP BUDGET EXPIRED (session ses_d796c9b45ffeGN4lXlzfCtWzEc):
+  line root cause DECISIVE, guest-side (NOT codegen): (1) the 3b-2
+  rewrite's while-form checks the condition BEFORE plotting -> skips
+  each line's endpoint (10 bits; faithful sim BDD8 = BE78 - 0xA0);
+  (2) checksum walk covered offsets 0..20479 INCLUDING the MODE-2
+  marker-glyph zone (VDU renders oswrch chars as glyphs from offset 0;
+  22 marker chars add 0x1E6F; BDD8 + 0x1E6F = DC47 = observed — exact).
+  The "for(;;) infinite-loops under -O2" claim RETRACTED (never
+  reproducible; original source never committed). Fix: oracle-exact
+  plot->endpoint-check->step form + walk restricted to 400..20479
+  (rows 5..255; sprite precedent); oracle BE78 UNTOUCHED. Agent
+  reported -O2/-O0 1/1 BE78 + window 18,936,000 (begin 2.644M / done
+  21.58M; default CYCLES_HI=4M insufficient — 60M needed). DIRECTOR
+  EVIDENCE CHECK: BE78 runs have NO preserved output (only stale hang
+  run.txt under m6-line-dbg/) -> claims UNSUPPORTED; committed f98db57
+  as "fix APPLIED, verification pending authoritative re-run".
+  M6-3b-4 dispatched: priority 1 = line authoritative REPEATS=3
+  (CYCLES_HI=60000000, direct RC, preserved evidence), then scroll.c,
+  then full report fill.
