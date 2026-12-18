@@ -14,7 +14,9 @@
 #               rc=3 partial, never a pass); the matrix is beebjit-only.
 #   CYCLES_HI — per-workload bisection upper budget: default 4,000,000;
 #               mosout 20,000,000 (M6-4a established); div-hw 24,000,000
-#               (window ~20.0M + boot ~1.9M; D9 scaled variant).
+#               (window ~20.0M + boot ~1.9M; D9 scaled variant); mandel7
+#               50,000,000 (M6-7; window ~41.3-42.5M measured). run-bench.sh
+#               ALSO honours a meta WB_CYCLES_HI field per workload (env wins).
 #   Interrupt policy / emulator settings: inherited from run-bench.sh (D1 trio
 #   under setarch -R; D3 fields in each cell's meta.txt).
 #
@@ -71,6 +73,11 @@ hi_for() {   # per-workload bisection upper budget (cycles)
     case "$1" in
         mosout) printf '20000000' ;;   # M6-4a established (window 16.4M + boot)
         div-hw) printf '24000000' ;;   # D9 scaled: window ~20.0M + boot ~1.9M
+        mandel7) printf '50000000' ;;  # M6-7: MODE 4 30x30 progressive renderer,
+                                      # window MEASURED ~41.3-42.5M cycles (DONE
+                                      # present 42.5M / absent 41.25M); 50M headroom.
+                                      # (The old "TIME ~23.9 s" anchor is wall-ish —
+                                      # -fast drops cycle-accurate VIAs; superseded.)
         *)      printf '4000000' ;;    # M6-1 default (covers every trio/ext workload)
     esac
 }

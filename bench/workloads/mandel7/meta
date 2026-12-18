@@ -1,0 +1,33 @@
+# bench/workloads/mandel7/meta — workload declaration (bench/README.md §2).
+# Sourced by bench/run-bench.sh. All fields required per D3.
+# M6-7 NOTE: WB_DEFS value QUOTED (M6-2 lesson); comment continuation
+# lines each start with '#'. Derived from examples/owner-tests/mandel7.c
+# (READ-ONLY owner reference — MODE 4 30x30 general progressive renderer).
+WB_NAME=MANDEL7
+WB_TARGET=master128
+WB_MODE=4                # MODE 4 (NAUG §13.4 "Text 40 x 32"; ceiling &5800,
+                         # capacity 18,944 B from &E00). Workload SELF-SWITCHES
+                         # via VDU 22,4 OUTSIDE the window (line.c precedent).
+                         # master128 &E00 base: payload &E00..&1AAB BELOW the
+                         # MODE 4 screen &3000 — zero runtime overlap.
+WB_OPT=-O2               # owner-verified setting (same as the owner-test build)
+WB_SRC=mandel7.c
+WB_ITER=1                # UNUSED by mandel7.c (runner passes -DWB_ITER
+                         # unconditionally); real inputs are the WB_DEFS window
+WB_DEFS="-DWB_W=30 -DWB_H=30 -DWB_MAXIT=30 -DWB_S=256 -DWB_X0=-672 -DWB_DX=32 -DWB_Y0=-450 -DWB_DY=30"
+WB_CKS_EXPECT=B255       # wrapping uint16 sum over the 900 rendered chars
+                         # (oracle expected-gen.py; three-way agreement: oracle
+                         # == native host build of the same source == guest
+                         # beebjit RS423 token; 0 mismatches)
+WB_CK_PREFIX=MANDEL7-CK
+WB_CYCLES_EST=0          # ESTIMATED cost NOT derived (honest EST=0; measured
+                         # cycles are the surface, README §4)
+WB_MARK_SETUP=MANDEL7-SETUP  # entry marker: setup overhead (VDU 22,4 switch)
+                             # measured OUTSIDE the window (D3)
+WB_MARK_BEGIN=MANDEL7-BEGIN
+WB_MARK_DONE=MANDEL7-DONE
+WB_BJJ_EXTRA=-master     # master128 target (srcopy precedent)
+WB_CYCLES_HI=50000000    # M6-7: window MEASURED ~41.3-42.5M cycles (manual
+                         # probes: DONE present 42.5M, absent 41.25M); 50M =
+                         # bisection headroom. Precedence: env knob > this
+                         # field > 4,000,000 default. matrix.sh hi_for mirrors.

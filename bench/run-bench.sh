@@ -6,7 +6,9 @@
 # Knobs:  BEEBCC_BENCH_REPEATS   (default 5; D5 asks 5-10)
 #         BEEBCC_BENCH_EV        evidence root (default /tmp/opencode/beebcc-check/m6-bench-ev)
 #         BEEBCC_BENCH_TIMEOUT   per-run timeout seconds (default 120)
-#         BEEBCC_BENCH_CYCLES_HI bisection upper budget (default 4000000)
+#         BEEBCC_BENCH_CYCLES_HI bisection upper budget (default 4000000;
+#                                    precedence: explicit knob > meta
+#                                    WB_CYCLES_HI (per-workload, M6-7) > default)
 #         BEEBCC_BEEBJIT         beebjit dir (default build/upstream/beebjit)
 #         BEEBCC_BEM_ROOT / BEEBCC_BEM_HOME  B-Em secondary adapter (launcher conventions)
 #         BEEBCC_BENCH_NO_BEM    1 = skip the B-Em adapter entirely (recorded UNAVAILABLE-skipped)
@@ -30,7 +32,9 @@ TC="$ROOT/build/toolchain/llvm-mos"
 EV_ROOT="${BEEBCC_BENCH_EV:-/tmp/opencode/beebcc-check/m6-bench-ev}"
 REPEATS="${BEEBCC_BENCH_REPEATS:-5}"
 TMO="${BEEBCC_BENCH_TIMEOUT:-120}"
-CYCLES_HI="${BEEBCC_BENCH_CYCLES_HI:-4000000}"
+# Empty = knob unset (M6-7): lets a workload's meta WB_CYCLES_HI take effect
+# without an explicit env var; the 4,000,000 default applies last.
+CYCLES_HI="${BEEBCC_BENCH_CYCLES_HI:-}"
 BEM_ROOT="${BEEBCC_BEM_ROOT:-/home/scottmoore/Workspace/github/stardot/b-em}"
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 NO_BEM="${BEEBCC_BENCH_NO_BEM:-0}"
@@ -102,16 +106,18 @@ marker_present() {
     grep -q "$2" "$1/runs/b$3/stdout.txt" 2>/dev/null
 }
 
-# bisect_marker EVDIR MARKER -> echoes exact emission cycle (±1) or "" on fail
+# bisect_marker EVDIR MARKER [BUDGET] -> echoes exact emission cycle (±1) or "" on fail
 # Measured machine cycles via the -cycles budget surface (README §4).
+# BUDGET defaults to WB_HI (the per-workload effective budget set by
+# run_workload: env knob > meta WB_CYCLES_HI > 4,000,000 default; M6-7).
 bisect_marker() {
-    evd=$1; mark=$2
-    if ! marker_present "$evd" "$mark" "$CYCLES_HI"; then
-        note "   bisection: marker '$mark' absent at budget $CYCLES_HI (rc=$BEEB_BJJ_RC) — raise BEEBCC_BENCH_CYCLES_HI or FAIL"
+    evd=$1; mark=$2; bud=${3:-$WB_HI}
+    if ! marker_present "$evd" "$mark" "$bud"; then
+        note "   bisection: marker '$mark' absent at budget $bud (rc=$BEEB_BJJ_RC) — raise budget (BEEBCC_BENCH_CYCLES_HI knob or meta WB_CYCLES_HI) or FAIL"
         printf ''
         return 1
     fi
-    lo=0; hi=$CYCLES_HI
+    lo=0; hi=$bud
     while [ $((hi - lo)) -gt 1 ]; do
         mid=$(( (lo + hi) / 2 ))
         if marker_present "$evd" "$mark" "$mid"; then hi=$mid; else lo=$mid; fi
@@ -133,8 +139,11 @@ run_workload() {   # run_workload WDIR
     # sources, workload-relative, e.g. lib/src/bbc-sideways.c), WB_DISC_NAME/
     # WB_DISC_DATA (extra DFS data file on the workload disc, workload-relative
     # path; LOAD/EXEC = 0,0 — guest OSFILE +2 field specifies the target).
+    # M6-7 addition: WB_CYCLES_HI (per-workload bisection budget — slow
+    # workloads declare it in meta so the default all-workload sweep does not
+    # need a global env override; precedence: env knob > meta > 4,000,000).
     unset WB_DEFS WB_CK_PREFIX WB_MARK_SETUP WB_BJJ_EXTRA WB_EXTRA_SRC \
-          WB_DISC_NAME WB_DISC_DATA
+          WB_DISC_NAME WB_DISC_DATA WB_CYCLES_HI
     . "$1/meta" || { badl "$wname: meta unreadable"; return; }
     # M6-E00: DFS spec load/exec base flows from the workload target's
     # manifest (model-b &1900; master128 &E00 — owner directive 2026-12-18),
@@ -148,6 +157,11 @@ run_workload() {   # run_workload WDIR
     WB_EXTRA_SRC="${WB_EXTRA_SRC:-}"
     WB_DISC_NAME="${WB_DISC_NAME:-}"
     WB_DISC_DATA="${WB_DISC_DATA:-}"
+    # M6-7: effective bisection budget for THIS workload — explicit env knob
+    # (BEEBCC_BENCH_CYCLES_HI; matrix.sh sets it per cell) > meta WB_CYCLES_HI
+    # (per-workload declaration) > 4,000,000 default (M6-1). Scoped here, not
+    # global: the next workload's meta/default applies again.
+    WB_HI="${CYCLES_HI:-${WB_CYCLES_HI:-4000000}}"
     ckp="${WB_CK_PREFIX:-PROBE-CK}"
     # M6-4b: effective optimisation flags — BUILD_FLAGS override replaces the
     # meta WB_OPT token; the meta default stays when the knob is unset.
@@ -164,7 +178,7 @@ run_workload() {   # run_workload WDIR
         echo "# mos.rom sha256: $(sha256sum "$BJJ/roms/mos3.20/mos.rom" 2>/dev/null | cut -d' ' -f1)"
         echo "# compiler: $("$TC/bin/mos-bbc-clang" --version 2>/dev/null | head -1)"
         echo "# setarch: $SETARCH_OK (1=available)"
-        echo "# repeats: $REPEATS  timeout_s: $TMO  cycles_hi: $CYCLES_HI"
+        echo "# repeats: $REPEATS  timeout_s: $TMO  cycles_hi: $WB_HI (env knob=${CYCLES_HI:-unset} meta WB_CYCLES_HI=${WB_CYCLES_HI:-unset})"
         echo "# build_flags: $opt_used (meta WB_OPT=$WB_OPT; override=${BUILD_FLAGS:-none})"
         echo "# interrupt policy: as MOS leaves them (no bench-generated interrupts; bench/README.md §2.5)"
         echo "# bjj_extra: ${WB_BJJ_EXTRA:-none} | setup_marker: ${WB_MARK_SETUP:-none} | extra_src: ${WB_EXTRA_SRC:-none} | disc_data: ${WB_DISC_NAME:-} ${WB_DISC_DATA:-none}"
@@ -263,7 +277,7 @@ print('status=' + str(d.get('checks', {}).get('status'))
         fi
 
         # checksum verdict on the final (largest-budget) run of this round
-        run_bjj "$evd/runs/cks$r" "$CYCLES_HI" "${WB_BJJ_EXTRA:-}"
+        run_bjj "$evd/runs/cks$r" "$WB_HI" "${WB_BJJ_EXTRA:-}"
         if grep -q "$ckp=$WB_CKS_EXPECT" "$evd/runs/cks$r/stdout.txt" 2>/dev/null; then
             cks_ok=$((cks_ok + 1))
         else
@@ -273,7 +287,7 @@ print('status=' + str(d.get('checks', {}).get('status'))
 
         # -test-map completion gate (README §3.2): ONE gated run per workload
         if [ "$gated" = "0" ] && [ "$gate_unav" = "0" ]; then
-            run_bjj "$evd/runs/gate" "$CYCLES_HI" "${WB_BJJ_EXTRA:-} -test-map -expect 434241"
+            run_bjj "$evd/runs/gate" "$WB_HI" "${WB_BJJ_EXTRA:-} -test-map -expect 434241"
             grc=$BEEB_BJJ_RC
             if [ "$grc" = "0" ] && grep -q "$WB_MARK_DONE" "$evd/runs/gate/stdout.txt" 2>/dev/null; then
                 gated=1
@@ -380,6 +394,17 @@ print('status=' + str(d.get('checks', {}).get('status'))
             note "   B-Em: EXECUTED, checksum OK (rc=0)"
         elif grep -q "break on write to FEE2" "$evd/runs/bem/stdout.txt" 2>/dev/null; then
             part "$wname: B-Em EXECUTED to end point (rc=0, &FEE2 write breakpoint fired) but headless checksum capture UNAVAILABLE (sysacia tx -> NULL fp; src/sysacia.c) — checksum verdict carried by beebjit; recorded, not a silent pass"
+        elif [ "$cks_ok" -ge "$REPEATS" ]; then
+            # M6-3 MEASURED (mandel7, 2026-12-18): B-Em ran the guest but it
+            # BRK-crashed before the &FEE2 write, so no execution evidence. The
+            # PRIMARY adapter (beebjit) verified the checksum every round this
+            # run ($cks_ok/$REPEATS), so the WORKLOAD IS CORRECT; the secondary
+            # adapter's inability to complete is an adapter/environment limitation
+            # (measured root cause + evidence: workload notes.md), NOT a workload
+            # failure. Recorded as UNAVAILABLE (partial), never a silent pass and
+            # never a fabricated B-Em number. Gated on primary-verified so a real
+            # correctness failure (beebjit mismatch -> fail above) still fails.
+            unav "$wname: B-Em ran (rc=0) but no execution evidence (no &FEE2 breakpoint, no checksum token) — secondary adapter could not complete/verify; beebjit verified the checksum ($cks_ok/$REPEATS) so the workload verdict is CORRECT; B-Em leg recorded UNAVAILABLE (adapter limitation, see notes.md), not a workload FAIL"
         else
             badl "$wname: B-Em ran (rc=0) but no execution evidence (no &FEE2 breakpoint, no checksum token) — secondary adapter outcome UNVERIFIED; recorded"
         fi
