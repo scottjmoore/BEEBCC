@@ -188,9 +188,12 @@ of bit-identical Acorn ROM behaviour must exclude this.
   tube-ROM-load log line despite the load working — recorded,
   non-blocking. Scope: execution-verifiable headlessly; hardware
   confirmation remains authoritative for M7 exit.
-- (e) `*INF0` vs `*INFO` spelling — the UG prints `*INF0` (ug.txt lines 593, 624–625)
-  while other contexts show `*INFO` (ug.txt line 596). Confirm which the client MOS
-  actually accepts.
+- (e) ~~`*INF0` vs `*INFO` spelling~~ — **RESOLVED 2026-12-18 (owner
+  hardware)**: `*INFO` is the correct command — owner ran `*INFO
+  MANDEL7` on the Master 128 + Tube, which displayed the file info
+  (load/exec/length/start-sector). The UG's `*INF0` (ug.txt lines
+  593, 624-625) is a typo/OCR artefact; `*INFO` (ug.txt line 596) is
+  right. Also the owner's diagnostic idiom for file length (vs *CAT).
 
 **Owner hardware probe commands** (Master 128 + PiTube Direct; run AFTER
 emulation-side work, per owner sequencing):

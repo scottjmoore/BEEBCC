@@ -273,3 +273,12 @@ their kind in the repo; earlier sessions carried none.
   hello-vs-mandel7 track correlation was coincidence, not cause.
   mandel7 TUBE RUN: ACHIEVED (owner: "it ran") — render/TIME capture
   pending for the M7 exit-evidence record.
+- mandel7 mode-no-change ROOT CAUSE (2026-12-18, owner *INFO): owner
+  ran *INFO MANDEL7 -> "00c000 00c000 001722 002" = length 0x1722 =
+  5,922 B = the OLD image (NO self-switch; current = 5,938 B =
+  0x1732). The stick held the pre-switch build -> stayed in mode 128
+  (no VDU 22,4 in that copy). VDU 22,4 via Tube CONFIRMED working by
+  owner ("changes to mode 4" on real hw + tube active) — mechanism
+  sound, no OSCLI fallback needed. Fix: recopy current mandel7.ssd
+  (sha256 1970aa6d, *INFO length 001732). *INFO = the file-info
+  command (resolves map-doc open item (e); UG *INF0 was a typo).

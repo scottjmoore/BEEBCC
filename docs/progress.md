@@ -4819,3 +4819,10 @@ clone (§12 determinism)**.
   hw = ground truth; don't over-theorize from layout (hello-vs-mandel7
   track correlation was coincidence). mandel7 render/TIME capture
   pending -> M7 exit evidence.
+- mandel7 mode-no-change RESOLVED (2026-12-18, owner *INFO): owner's
+  mandel7.ssd = 5,922 B (0x1722) = OLD image, no self-switch -> mode
+  unchanged. VDU 22,4 via Tube owner-confirmed working (mechanism
+  sound). Fix = recopy current image (5,938 B / 0x1732 / sha256
+  1970aa6d). *INFO confirmed as file-info command (map-doc open item
+  (e) resolved — UG *INF0 typo). Awaiting owner recopy + MODE 4 render
+  photo -> M7 exit evidence + 0006 ACCEPTED/hw-verified.
