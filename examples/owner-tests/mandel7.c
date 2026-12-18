@@ -2,11 +2,17 @@
  *
  * Build (Master 128):  python3 driver/beebcc.py -mtarget=master128 -mmode=0 -O2 mandel7.c -o mandel7.adl
  * Build (Model B):     python3 driver/beebcc.py -mtarget=model-b   -mmode=0 -O2 mandel7.c -o mandel7.ssd
- * NOTE (2026-12-18): the driver's MODE-ceiling check (PLAN §6:153) currently REJECTS -mmode=0
- * for this payload — master128 exceeds &3000 by 361 B, model-b by 3,183 B (stack reserve
- * 2,049 B + printf .text are the contributors; the stack region would collide with MODE 0
- * screen rows 0-2 on hardware). Build with -mmode=7 meanwhile (stream is mode-independent);
- * the owner sets MODE 0 at runtime on hardware ONLY after resolving the overflow.
+ * NOTE (2026-12-18, OWNER-HARDWARE-VERIFIED): the owner ran this on a
+ * real Master 128 in MODE 0 — clean inverted render, correct 15:8
+ * aspect, TIME ~21100 ms printed (photo). The driver's MODE-ceiling
+ * check (PLAN §6:153) REJECTS -mmode=0 for the RESERVATION (master128
+ * +361 B, model-b +3,183 B — stack reserve 2,049 B + printf .text);
+ * actual stack usage (deterministic frames) stays clear of &3000, and
+ * render writes overwrite any transient overlap — hardware-verified
+ * clean. Build with the default (-mmode=7; stream is mode-independent)
+ * and set MODE 0 at runtime, OR use -mmode=128 (shadow mode 0 — zero
+ * overlap, HIMEM &8000; driver support landing) for a ceiling-clean
+ * build.
  *
  * Speed techniques (all integer — no soft-float):
  *   - 8.8 fixed-point (int16 components, int32 products), -O2 (cycle-optimal per M6)

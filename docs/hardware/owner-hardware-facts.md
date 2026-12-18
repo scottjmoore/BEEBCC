@@ -55,6 +55,9 @@ their kind in the repo; earlier sessions carried none.
   (mandel7 MODE 0 60x30 uses DX=16/DY=30 — exact 15:8). The older
   teletext 40x20 constants (48:23 ≈ 2.087) were ~11% vertically
   stretched vs this ideal — history, not corrected in place.
+  HARDWARE-VERIFIED (owner photo 2026-12-18): mandel7 v2 MODE 0 60x30
+  on real Master 128 + RGB monitor — set undistorted (15:8 holds),
+  inverted glyphs clean (@ field / blank set), TIME ~21100 ms printed.
 
 ## 3. Master 128 program floor: &E00
 

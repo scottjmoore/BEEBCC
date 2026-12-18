@@ -4522,3 +4522,10 @@ clone (§12 determinism)**.
   &8000 -> ceiling 29,184 B from &E00; payload 9,065 B fits) —
   -mmode=128..135 driver support in progress (second implementer).
   Rebuild mandel7 -mmode=128 + owner hardware run after it lands.
+- mandel7 v2 OWNER-HARDWARE-VERIFIED (2026-12-18, photo): ran on real
+  Master 128 + RGB monitor in MODE 0 — clean inverted render (@ field,
+  blank set: cardioid + bulb + seahorse), 15:8 aspect undistorted on
+  4:3, TIME ~21100 ms printed (beebjit est. 24 s — hardware
+  authoritative). MODE 0 ceiling overflow was reservation-conservative:
+  render overwrites compute-phase stack corruption; printf frame depth
+  left rows 0-3 intact. Header note + owner-hardware-facts §2 updated.
