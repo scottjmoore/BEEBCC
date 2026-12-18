@@ -4844,3 +4844,17 @@ clone (§12 determinism)**.
   360); cycle-accurate Tube UNAVAILABLE (emulator limitation).
   Optional residuals: other CoPro modes (65C102/JIT banners), PAGE/
   HIMEM probe. M8 (1.0 release) next per PLAN §8/§12.
+- REFACTOR 0007 — DISC FORMAT TARGET-INDEPENDENT (2026-12-18, owner
+  directive): "the machine target shouldn't limit the disc format the
+  user can select" — ADFS/DFS not strictly Master/ADFS + BBC/DFS (Master
+  uses both; fitted Model B can too). Decision 0007 + PLAN §3 amended.
+  Driver: REMOVED the manifest-gated "cannot package ADFS" rejection
+  (model-b .adl now valid); manifest filing_system = native/default
+  descriptor, not a gate; model-b + .adl carries a non-native note
+  (ADFS ROM + 1770 required). Boot chains format-driven (.adl => *ADFS);
+  load/exec addresses stay target-driven (orthogonal). Tests:
+  run-m5-4b.sh model-b+.adl rejection -> positive build+note (PASS x2),
+  .ssd unchanged (PASS); manifest checks m1/m5/tube rc=0 (comment edits
+  safe). README disc-defaults bullet updated (hard rule 6). Verified:
+  model-b+.adl builds+note, master128+.ssd builds+explicit-DFS note,
+  -mfs mismatch still rejected.

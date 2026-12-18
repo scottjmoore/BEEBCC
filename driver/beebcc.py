@@ -463,20 +463,20 @@ def main():
             if target == "master128" and ext == ".ssd":
                 print("beebcc: note: master128 disc output defaults to "
                       "ADFS (.adl, D10); -o FILE.ssd = explicit DFS request")
-        # ADFS requires a target whose manifest declares it (manifest-
-        # governed, §2:28): model-b manifest filing_system=dfs -> rejected;
-        # master128 manifest filing_system=adfs (D10 default; DFS remains
-        # selectable per D1 — only the adfs side is capability-checked).
-        # tube-6502 EXCEPTION (0006/owner 2026-12-18): the client has NO
-        # local filing system — the HOST provides it, and the *RUN Tube
-        # transfer is filing-system-agnostic, so a host ADFS disc serves
-        # the client exactly as a host DFS disc does (Master 128 is
-        # ADFS-native, D10 hardware-verified). The boot chain carries no
-        # MODE (host-owned display — the program self-switches, 0006).
-        if fs == "adfs" and manifest_fs != "adfs" and target != "tube-6502":
-            die(f"{target} cannot package ADFS: its manifest declares "
-                f"filing_system={manifest_fs}; ADFS disc output is the "
-                f"Master 128 default (D10) — use -mtarget=master128")
+        # Disc format is USER-SELECTABLE, independent of machine target
+        # (decision 0007, owner 2026-12-18): the manifest filing_system is
+        # the NATIVE/DEFAULT descriptor (drives the note above), NOT a
+        # restriction gate. ADFS/DFS are not strictly Master/ADFS and BBC/
+        # DFS — the Master uses both, and a Model B with the right ROMs +
+        # 1770 controller can too. Non-native combos are noted, not
+        # rejected. tube-6502: host-provided FS; the *RUN Tube transfer is
+        # filing-system-agnostic (0006), so a host ADFS disc serves the
+        # client as a host DFS disc does; its .adl boot chain carries no
+        # MODE (host-owned display — program self-switches, 0006).
+        if target == "model-b" and fs == "adfs":
+            print("beebcc: note: ADFS disc (.adl) on model-b is non-native "
+                  "— requires an ADFS ROM + 1770 disc controller fitted "
+                  "(decision 0007; DFS .ssd is the Model B native format)")
 
     outdir = os.path.abspath(os.path.dirname(out)) or "."
     os.makedirs(outdir, exist_ok=True)

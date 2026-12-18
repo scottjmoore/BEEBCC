@@ -27,7 +27,7 @@ mos               = 1.20
 rom.os            = os12.rom        # "OS 1.20" at file offset 0x2825; runtime-verified M0 (bjj-p3b)
 rom.dfs           = dfs09.rom       # "DFS 0.90"; runtime-verified M0 (*HELP DFS)
 rom.basic         = basic2.rom      # language for the !Boot chain
-filing_system     = dfs             # 8271 FDC; classic 40 tracks x 10 sectors x 256 B = 102,400 B .ssd (docs/hardware/dfs-geometry.md)
+filing_system     = dfs             # NATIVE/default FS (8271 FDC; classic 40 tracks x 10 sectors x 256 B = 102,400 B .ssd, docs/hardware/dfs-geometry.md). NOT a gate (0007): ADFS .adl is also selectable — requires an ADFS ROM + 1770 controller fitted (non-native for Model B; driver notes it). Disc format is user-selectable, target-independent.
 tube              = disabled
 display.mode      = 7               # SAA5050 teletext; first configuration per PLAN §2
 display.ceiling   = 0x7C00          # exclusive ceiling, PLAN §6 table (MODE 7 row)

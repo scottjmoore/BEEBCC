@@ -100,10 +100,15 @@ python3 driver/beebcc.py -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..
   absent/disabled Tube; host DFS `.ssd` or ADFS `.adl` (the `*RUN` Tube
   transfer is filing-system-agnostic; boot chain carries no MODE — the
   program self-switches), `*RUN` transfers the payload.
-- Disc defaults: master128 → ADFS `.adl` (L format, 655,360 B) unless a
-  `.ssd` extension or `-mfs=dfs` is given; model-b → DFS `.ssd` (`.adl`
-  there is rejected). `-mfs=...` selects explicitly; the extension must
-  agree.
+- Disc format is **user-selectable, independent of the machine target**
+  (decision 0007): DFS `.ssd` and ADFS `.adl` are available for every
+  target via `-mfs=dfs|adfs` + the matching extension (which must
+  agree). The manifest names each target's native/default FS: master128
+  → ADFS `.adl` (L format, 655,360 B; `.ssd` = explicit DFS), model-b →
+  DFS `.ssd` (`.adl` = non-native, requires an ADFS ROM + 1770
+  controller — noted, not rejected). ADFS/DFS aren't strictly
+  Master/ADFS and BBC/DFS — the Master uses both, and a fitted Model B
+  can too.
 - CPU is derived from the target (model-b → NMOS 6502; master128 → 65C12
   NMOS subset per the manifest) — incompatible overrides are rejected,
   no CPU escape hatch.

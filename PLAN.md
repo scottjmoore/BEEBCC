@@ -64,6 +64,8 @@ beebcc -mtarget=tube-6502 -Os sieve.c -o sieve.ssd
 
 Support separate compilation, `-S`, `-c`, include paths, defines, dependency files, warnings, `-Werror`, verbose commands and linker maps. Keep the linked symbol-bearing artifact, listing, raw image, disk metadata and machine-readable memory report alongside a disk build. Explain unsupported options and exit nonzero. Never leave a stale output looking like a successful build.
 
+**Disc format is user-selectable, independent of the machine target** (decision 0007): DFS (`.ssd`) and ADFS (`.adl`) are available for every target via `-mfs=dfs|adfs` and the matching extension. The target manifest's `filing_system` names the native/default filing system (driver default + note), not a restriction. ADFS and DFS are not strictly Master/ADFS and BBC/DFS — the Master uses both, and a Model B with the correct ROMs and 1770 controller can use both; the driver notes the hardware requirement for a non-native combination rather than rejecting it. Boot chains are format-driven (`.adl` ⇒ `*ADFS` prefix); load/exec addresses stay target-driven (memory map is orthogonal to disc format).
+
 ### Proposed repository commands
 
 ```sh

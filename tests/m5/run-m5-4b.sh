@@ -143,7 +143,7 @@ fi
 
 # ---- D. negatives -------------------------------------------------------------------
 note
-note "== D. negatives: -mfs spelling + mismatches + model-b ADFS rejection =="
+note "== D. negatives: -mfs spelling + mismatches + model-b ADFS non-native (0007) =="
 mkdir -p "$RUN/d"
 ccheck() { # <label> <expect-substring> <args...> — nonzero + explained
     lab=$1; exp=$2; shift 2
@@ -160,10 +160,23 @@ ccheck "-mfs=adfs with .ssd" "contradicts" \
     -mtarget=master128 -mmode=7 -O0 -mfs=adfs "$HELLO" -o "$RUN/d/x.ssd"
 ccheck "-mfs=dfs with .adl" "contradicts" \
     -mtarget=master128 -mmode=7 -O0 -mfs=dfs "$HELLO" -o "$RUN/d/x.adl"
-ccheck "model-b + .adl" "cannot package ADFS" \
-    -mtarget=model-b -mmode=7 -O0 "$HELLO" -o "$RUN/d/x.adl"
-ccheck "model-b + -mfs=adfs" "cannot package ADFS" \
-    -mtarget=model-b -mmode=7 -O0 -mfs=adfs "$HELLO" -o "$RUN/d/x.adl"
+# 0007 (owner 2026-12-18): model-b + .adl is now VALID — the old
+# "cannot package ADFS" rejection is GONE (disc format is
+# target-independent). Builds + carries the non-native note on stdout.
+if bc -mtarget=model-b -mmode=7 -O0 "$HELLO" -o "$RUN/d/x.adl"; then
+    grep -q "non-native" "$RUN/.last-stdout.txt" \
+        && pass "D model-b + .adl: builds + non-native note (0007)" \
+        || { badl "D model-b + .adl: built but no non-native note"; sed 's/^/   /' "$RUN/.last-stdout.txt" >> "$SUM"; }
+else
+    badl "D model-b + .adl: build failed (0007: should succeed)"; sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
+fi
+if bc -mtarget=model-b -mmode=7 -O0 -mfs=adfs "$HELLO" -o "$RUN/d/x.adl"; then
+    grep -q "non-native" "$RUN/.last-stdout.txt" \
+        && pass "D model-b + -mfs=adfs: builds + non-native note (0007)" \
+        || { badl "D model-b + -mfs=adfs: no non-native note"; sed 's/^/   /' "$RUN/.last-stdout.txt" >> "$SUM"; }
+else
+    badl "D model-b + -mfs=adfs: build failed (0007: should succeed)"; sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
+fi
 ccheck "-mfs=bogus" "must be 'adfs' or 'dfs'" \
     -mtarget=master128 -mmode=7 -O0 -mfs=bogus "$HELLO" -o "$RUN/d/x.adl"
 ccheck "-mfs without =" "canonical spelling" \
