@@ -209,3 +209,18 @@ their kind in the repo; earlier sessions carried none.
   (1) re-copy mandel7.ssd to media + retry; (2) different disc;
   (3) *CAT; (4) Tube-off comparison (rules Tube in/out definitively).
   NOT a product failure yet; mandel7 tube run PENDING.
+- mandel7 TUBE follow-ups (2026-12-18, owner): (1) re-copy same disc
+  fault; first run after re-copy LOADED+RAN but did NOT change mode;
+  now disc fault again (intermittent). (2) MODE GAP FOUND + FIXED:
+  owner mandel7.c had NO self mode-switch — model-b/master128 boot
+  chains carry MODE 4, tube boot chain deliberately has NONE
+  (host-owned display, -mmode rejected, 0006) -> tube run rendered in
+  the host's current mode. FIX: mandel7.c now self-switches VDU 22,4
+  (putchar(22); putchar(4)) before t0=clock() — same pattern as the
+  bench variant; idempotent on model-b/master128. Rebuilds: tube
+  7,987 B FITS (sha256 1970aa6d...), model-b/master128 7,897 B FITS.
+  (3) Disc-fault instability (intermittent, size-dependent: hello
+  small=consistent, mandel7 larger=faults) = drive/media marginality
+  — first successful run proved the load path; owner advised:
+  different disc / head clean / *CAT; product load path exonerated
+  pending a clean-disc repro.

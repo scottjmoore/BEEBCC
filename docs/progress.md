@@ -4791,3 +4791,12 @@ clone (§12 determinism)**.
   re-copy + retry, different disc, *CAT, Tube-off comparison.
   Product status unchanged (emulation-side complete); mandel7 tube
   run PENDING hardware.
+- mandel7 MODE SELF-SWITCH FIX (2026-12-18, director): owner mandel7.c
+  lacked a self mode-switch — tube boot chain has NO MODE (host-owned
+  display) -> owner's tube run rendered in host mode ("didn't change
+  mode"). FIX: putchar(22); putchar(4) (VDU 22,4) before clock() —
+  bench-variant pattern; idempotent model-b/master128. Rebuilds all
+  FIT (tube 7,987 B sha256 1970aa6d; mb/m128 7,897 B). Disc-fault
+  instability = media/drive (intermittent, size-dependent; first post-
+  re-copy run loaded+ran -> load path exonerated pending clean-disc
+  repro). Owner advised: different disc / head clean / *CAT.

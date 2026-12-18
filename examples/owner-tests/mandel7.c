@@ -104,6 +104,14 @@ int main(void)
     long t0, t1;
     unsigned long e, ms;
 
+    /* MODE 4 self-switch (VDU 22,4) — the tube-6502 boot chain has NO
+     * MODE (host-owned display; -mmode rejected, 0006), so the program
+     * must set the host mode itself. model-b/master128 boot chains
+     * already carry MODE 4 — idempotent here. Same pattern as the
+     * bench variant (setup, outside the measured window). */
+    putchar(22);
+    putchar(4);
+
     t0 = clock();
 
     /* Progressive: compute each row, emit it immediately, top -> bottom.
