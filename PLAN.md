@@ -1,8 +1,8 @@
 # BeebCC — C cross-compiler and SDK for the BBC Micro family
 
-**Revision 2 · 15 December 2026 · Proposed implementation plan**
+**Revision 3 · 19 December 2026 · Implementation plan — M0–M7 CLOSED**
 
-BeebCC is a working name. Development starts at M0. All checkboxes below are open. Commands describe the intended interface. No compiler build, hardware result or benchmark is claimed by this plan.
+BeebCC is a working name. M0–M7 are CLOSED with recorded evidence (docs/progress.md; decisions 0001–0008); the next milestone is M8 (1.0 release — docs/m8-plan.md, awaiting owner go-ahead). The §5/§7 checklists are checked off (milestone evidence recorded); §12 release criteria remain open until M8. Commands describe the implemented interface — README.md is authoritative for usage.
 
 ## 1. Product and first decision
 
@@ -21,7 +21,7 @@ The highest-risk early question is whether a useful C program can coexist with M
 
 Ship Model B previews as soon as they are useful. If a later profile cannot qualify, publish the narrower support matrix with that profile marked experimental. Record the scope change in the release decision.
 
-**Deferred work** includes a new frontend or general optimiser, a second object format, automatic code banking, general C interrupt handlers, dynamic Tube loading, custom RPC, a hosted C library, self-hosting and C++ qualification.
+**Deferred work** includes a new frontend or general optimiser, a second object format, automatic code banking, general C interrupt handlers, dynamic Tube loading, custom RPC, a hosted C library, self-hosting, C++ qualification and a size-optimised soft-float runtime (§13.1).
 
 ## 2. Target contracts
 
@@ -125,14 +125,14 @@ int main(void)
 
 ### Acceptance checklist
 
-- [ ] All six emulator and optimisation combinations complete at `-O0`, `-O2` and `-Os`.
-- [ ] Exact message and MOS newline observed once per invocation. The next command completes.
-- [ ] Startup fixtures verify initial values, BSS clearing and a clean second invocation.
-- [ ] Executed instructions and decoded executable sections obey the NMOS allowlist. Embedded data is excluded from instruction decoding.
-- [ ] Application zero-page writes stay within the declared range. Attribute normal MOS writes separately.
-- [ ] Linker rejects deliberate zero-page and main-memory overflow fixtures.
-- [ ] An incompatible memory configuration is refused before the payload can overwrite live memory.
-- [ ] A clean checkout can reproduce the disk and test report using documented dependencies.
+- [x] All six emulator and optimisation combinations complete at `-O0`, `-O2` and `-Os`.
+- [x] Exact message and MOS newline observed once per invocation. The next command completes.
+- [x] Startup fixtures verify initial values, BSS clearing and a clean second invocation.
+- [x] Executed instructions and decoded executable sections obey the NMOS allowlist. Embedded data is excluded from instruction decoding.
+- [x] Application zero-page writes stay within the declared range. Attribute normal MOS writes separately.
+- [x] Linker rejects deliberate zero-page and main-memory overflow fixtures.
+- [x] An incompatible memory configuration is refused before the payload can overwrite live memory.
+- [x] A clean checkout can reproduce the disk and test report using documented dependencies.
 
 ## 6. Memory and loading rules
 
@@ -200,12 +200,12 @@ Publish a feature table distinguishing frontend acceptance, available runtime he
 
 ### ABI and runtime deliverables
 
-- [ ] Document argument and return locations, saved state, stack direction, alignment, software stack pointer, decimal mode, flag assumptions, structures, variadic calls, callbacks and inline assembly clobbers.
-- [ ] Exercise C calling assembly and assembly calling C across separately compiled files and mixed optimisation levels. Catch incompatible ABI or target metadata at link time.
-- [ ] Test signed and unsigned conversions, shifts, division, array indexing, pointer differences, unions, structure layout, bit fields, function pointers, static locals and multiple translation units.
-- [ ] Implement OSRDCH, OSBYTE, OSWORD, OSCLI, OSFILE and OSGBPB incrementally. Document register results, carry, control blocks, Escape, file errors and cleanup.
-- [ ] Reuse tested memory and string routines. Add small console I/O, integer formatting and a minimal file example. Keep optional features removable and measure their linked cost.
-- [ ] Define normal exit, failed initialisation and MOS BRK paths. Restore any claimed vectors and workspace. Test missing files, disk-full conditions, Escape and repeated execution.
+- [x] Document argument and return locations, saved state, stack direction, alignment, software stack pointer, decimal mode, flag assumptions, structures, variadic calls, callbacks and inline assembly clobbers.
+- [x] Exercise C calling assembly and assembly calling C across separately compiled files and mixed optimisation levels. Catch incompatible ABI or target metadata at link time.
+- [x] Test signed and unsigned conversions, shifts, division, array indexing, pointer differences, unions, structure layout, bit fields, function pointers, static locals and multiple translation units.
+- [x] Implement OSRDCH, OSBYTE, OSWORD, OSCLI, OSFILE and OSGBPB incrementally. Document register results, carry, control blocks, Escape, file errors and cleanup.
+- [x] Reuse tested memory and string routines. Add small console I/O, integer formatting and a minimal file example. Keep optional features removable and measure their linked cost.
+- [x] Define normal exit, failed initialisation and MOS BRK paths. Restore any claimed vectors and workspace. Test missing files, disk-full conditions, Escape and repeated execution.
 
 Start with assembly wrappers for interrupt-sensitive code. Calling ordinary C asynchronously requires a proven reentrancy contract covering imaginary registers, compiler static storage, both stacks, MOS restrictions and restoration of any changed bank.
 
@@ -295,7 +295,7 @@ Prioritise unused-library removal, zero-page pressure, addressing modes, call ov
 6. If using the optional single QA subagent, give it the public contract and reproduction steps. Have it test independently and report failures. The primary implementer owns fixes and retesting.
 7. Update `docs/progress.md` with the milestone, changed files, exact commands, passing, failing and unavailable cases, memory and cycle deltas, remaining risks and next action. Check off work only when its evidence exists.
 
-**First implementation task** — run M0. Produce the inventory, independent DFS control, smallest LLVM-MOS probe and measured zero-page allocation before adding higher-level libraries. Continue to M1 when the decision rule passes.
+**Current implementation task** — M8 (1.0 release): docs/m8-plan.md (WP1–WP5 + §12 mapping + open owner decisions). M0–M7 are CLOSED (docs/progress.md); the M0 decision rule passed (decision 0001). Post-1.0 queue (owner go-ahead required): §13.1 soft-float runtime, §13.2 Tube IPC, §13.3 16KB ROM images.
 
 ## 12. Release criteria
 
@@ -312,10 +312,425 @@ Prioritise unused-library removal, zero-page pressure, addressing modes, call ov
 |---|---|---|
 | 1 | Linker-managed banked data | Explicit handles prevent stale pointers. Placement reports and boundary tests cover all allocations. |
 | 2 | Banked executable code | Resident trampolines survive nested calls, callbacks, interrupts and errors. Unsupported pointer escapes are diagnosed. |
-| 3 | Static Tube RPC | Build paired images with registered functions, bounded copied buffers, timeouts and reset recovery. Demonstrate a workload faster than local execution including transfer costs. |
+| 3 | Static Tube RPC — extended design in §13.2 (client→host launch + concurrent-program IPC) | Build paired images with registered functions, bounded copied buffers, timeouts and reset recovery. Demonstrate a workload faster than local execution including transfer costs. |
 | 4 | Dynamic function loading | Prove dependency closure, relocation, ABI versioning, code and data bounds, client recovery and coexistence with MOS services. |
+| 5 | Soft-float runtime — 32-bit `float` + 64-bit `double` (§13.1) | Phase 0 probe evidence: full libcall enumeration, ABI slot measurement, per-helper baseline cost. |
+| 6 | 16KB ROM image support (§13.3) | Phase 0 evidence: the ROM image format from documentation (NAUG/UG/MRM), emulator ROM loaders, owner hardware configuration. |
 
 Treat the standard Tube as a communications link. Ordinary pointers have meaning only in their originating address space. Do not assume a client fault can be trapped and returned as an error. Model a hung client and failed transfer explicitly. Keep RPC optional even if it succeeds.
+
+### 13.1 Soft floating point — phased implementation plan (float/double)
+
+Owner directive 2026-12-18. Goal: 32-bit `float` and 64-bit `double`
+support via a standalone, modular, fast-path soft-float runtime. No
+implementation code yet — this section is the contract for future work.
+The pinned toolchain already links a full-IEEE soft-float set (evidence
+below); this plan replaces/augments it with routines sized for the BBC.
+
+**Hard constraints (owner).** (1) No BBC BASIC ROM calls — standalone
+runtime library. (2) Strict, fixed scratchpad budget that collides
+neither with the `__rc0`–`__rc31` imaginary registers nor with MOS
+zero-page usage. (3) Small footprint + modularity — every libcall in
+its own assembly unit/section so the linker dead-strips unused
+routines: a `float`-only program pays zero bytes for `double`, and a
+program using only `+`/`-`/`*` must not link division. (4) LLVM
+compatibility — standard IEEE-754 `binary32`/`binary64` bit layouts in
+memory so APFloat constant folding and the Clang frontend work without
+patching LLVM. (5) Fast-path optimisation — flush subnormals to zero,
+simplified NaN/Inf handling (optional fast-math mode), fast
+unpack/repack into byte-aligned working registers (no repeated
+cross-byte bit-shifting), optional 65C02 paths (Master) with clean
+NMOS 6502 compatibility (Model B). (6) A compiler switch enforcing
+float-only and disallowing double — owner directive 2026-12-18,
+designed in §6 below.
+
+**Evidence baseline (measured 2026-12-18).**
+
+- Emitted libcalls (probe TU, `-O0 -fno-lto`): `__addsf3 __mulsf3
+  __divsf3 __floatsisf __fixsfsi __adddf3 __muldf3`. Full enumeration
+  (all operators/conversions, `-O0/-O2/-Os`, volatile inputs) =
+  Phase 0.
+- APFloat folding works out of the box: `1.5f + 2.5f` → 0 calls at
+  `-O1` — constraint (4) holds with no LLVM patch (platform runtime
+  only, per §1).
+- Helpers live in `mos-platform/common/lib/libcrt.a` +
+  `libclang_rt.builtins.a` (bbc `libc.a` has no FP symbols): the full
+  IEEE set — sf3/df3 arithmetic, sf2/df2 comparisons (`__cmpsf2`
+  form), all int↔float conversions, `__extendsfdf2`, half-float
+  extends, `__fe_getround`/`__fe_raise_inexact` exception machinery,
+  di helpers. Existing cost: **13,423 B** delta double-only (Os
+  12,962 B; `docs/feature-table.md`); wider-arith di helpers 2,888 B.
+- Zero-page ownership: the portable profile owns exactly `&70–&8F` =
+  `__rc0`–`__rc31` (link.ld zp region LENGTH=0; `-mlto-zp=0`;
+  `ASSERT __rc31 == 0x8F`; §6: "no spare space for independent
+  scratch").
+- NAUG §2.10 (verbatim, `references/New_Advanced_User_Guide.txt`):
+  `&70–&8F` is BASIC's user reservation ("the only zero page locations
+  that a user program … should use"); **`&0–&6F` is BASIC's zero-page
+  workspace, "available to the machine code program if BASIC is not
+  required while the code is running"** — the NAUG-sanctioned basis for
+  the optional ZP scratch mode below (matches the §6 standalone-host
+  row: verified language replacement or preservation contract).
+
+#### 1. Architecture and ABI integration
+
+Float/double need **no ABI change** — they fit the measured CC_MOS
+rules (ABI §1); Phase 0 confirms each by measurement:
+
+| Surface | Mapping (ABI §1 rules) |
+|---|---|
+| `float` (4 B) arg/return | ≤4 B aggregate rule → register-pool scalarization (A/X/`__rc2`/`__rc3`) by value and by return |
+| `double` (8 B) arg/return | ≥5 B rule → pointer RS1 (`__rc2`/`__rc3`) by value (caller-managed memory); return via hidden sret pointer (callee returns void) at the C↔asm boundary |
+| Internal libcalls | Signatures/return shapes fixed by CC_MOS — the runtime must match exactly what clang emits (call-site listings; uint64-shaped returns may use the A/X/`__rc2`..`__rc7` register form — Phase 0 measures which form clang expects) |
+| Soft stack | Overflow only — FP signatures fit the pool; no new stack machinery |
+| Flags | D=0 contract (crt0 CLD; D callee-saved) — FP code uses `clc`/`adc` chains, never sets D; Y is not an argument slot (ABI C-3) |
+| Structs with FP fields | Packed layout (SPEC §5); asm access at packed offsets |
+
+#### 2. Scratchpad — two placement modes, one logical layout
+
+Constraint (2) excludes `__rc0`–`__rc31` and MOS ZP; the portable
+profile has zero spare ZP — so the **default mode is RAM**, with an
+**optional ZP mode** for profiles that never run a language:
+
+- **Mode RAM (portable / BASIC-compatible — default).** Fixed
+  `__fp_scratch` window in `.bss` inside the manifest ram region
+  (budget ceiling 48 B, linker-enforced; memory-report row; §9
+  placement sentinels). Access: absolute indexed (`LDA $xx,X`, 4
+  cycles/3 bytes).
+- **Mode ZP (standalone/native option — owner directive 2026-12-18).**
+  When BASIC or any other language ROM is not required while the code
+  runs, NAUG §2.10 makes `&0–&6F` (112 B, BASIC's workspace) available
+  — real ZP scratch (3 cycles/2-byte addressing) for the unpacked
+  working registers. Gating: the §6 standalone-host language contract,
+  declared in the manifest `zero_page` row; driver spelling
+  `-mfp-scratch=ram|zp` (one canonical form; `zp` rejected when the
+  manifest does not declare the contract). The exact safe subset of
+  `&0–&6F` (NAUG ch.12 memory usage + language-disabled emulator
+  probes) is Phase 0 evidence, not assumed.
+- **Tube client:** distinct ZP contract (decision 0006 +
+  `docs/hardware/tube-client-memory-map.md` §1 zero-page list) —
+  evaluated separately, never assumed from the host profiles.
+- **Rejected alternative:** the caller-saved rc pool (`__rc2`..`__rc19`,
+  14 B, ABI-legal callee scratch) — excluded by constraint (2) and
+  fragile (incoming pointer arguments occupy RS slots; LTO
+  interaction). Recorded, not used.
+
+Shared logical layout (byte-aligned unpacked fields — mantissa as one
+byte per 8-bit digit, so arithmetic loops run on byte boundaries
+without cross-byte shifts; `float` and `double` share the window by
+time-multiplexing; identical assembly, placement and addressing mode
+differ per profile):
+
+| Offset | Size | Field |
+|---|---|---|
+| +0 | 1 | `sign_a` — operand A sign |
+| +1..+2 | 2 | `exp_a` — A exponent (u16; float uses the low byte) |
+| +3..+10 | 8 | `mant_a` — A mantissa digit bytes, LE (float 3–4, double 7–8) |
+| +11 | 1 | `sign_b` |
+| +12..+13 | 2 | `exp_b` |
+| +14..+21 | 8 | `mant_b` |
+| +22 | 1 | `sign_r` — result accumulator |
+| +23..+24 | 2 | `exp_r` |
+| +25..+32 | 8 | `mant_r` — 8 bytes (64 bits): clean carry-out / remainder headroom for 53-bit `double` mul/div (owner refinement 2026-12-19) |
+| +33 | 1 | `shift_n` — shift/iteration counter |
+| +34 | 1 | `round_f` — guard/round/sticky bits + mode |
+| +35..+36 | 2 | `tmp1`/`tmp2` |
+
+Total 37 B (well within the 48 B ceiling). Unpack/pack converts IEEE
+`binary32`/`binary64` (LE, in RAM/software stack) ↔ scratch window —
+memory layout stays standard (constraint 4). Layout is provisional
+until Phase 1 measurement.
+
+**Non-reentrancy:** `__fp_scratch` is strictly non-reentrant — FP
+operations inside IRQs/event routines are forbidden unless the handler
+explicitly saves and restores the scratchpad window (the ABI §4
+reentrancy contract; the §13.2 no-OS-calls-in-event-routines rule
+applies a fortiori).
+
+#### 3. Runtime library breakdown
+
+`lib/src/fp/` — one assembly unit per libcall; each routine in its own
+section and archive member, so existing `--gc-sections` + on-demand
+archive extraction dead-strip it (§3 caveat about silently-dropped zp
+sections does not apply — FP routines claim no zp section). Zero-cost
+fixtures prove constraint (3) per phase.
+
+| Priority | Routines |
+|---|---|
+| P1 float arithmetic | `__addsf3 __subsf3 __mulsf3 __divsf3` |
+| P1 float comparisons | `__eqsf2 __nesf2 __ltsf2 __lesf2 __gtsf2 __gesf2` + unordered (`__cmpsf2` form — exact emitted names Phase 0) |
+| P1 float↔int | `__floatsisf __fixsfsi __floatunsisf __fixunsfsi` (target `int` is 16-bit — measured emission uses 32-bit modes + truncate; Phase 0 confirms shapes) |
+| P2 double arithmetic | `__adddf3 __subdf3 __muldf3 __divdf3` + comparison set (X=d) |
+| P2 double↔int | `__floatsidf __fixdfsi __floatunsidf __fixunsdfsi` (+ di modes `__floatdidf __fixdfdi __floatundidf __fixunsdfdi` if emitted) |
+| P2 conversions | `__extendsfdf2` (float→double), `__truncdfsf2` (double→float) |
+| Shared helpers | normalization, byte-shift loop, rounding/sticky — own sections, linked only when referenced |
+| Out of scope initially | half-float extends (libcrt has them), sqrt/libm, `fe_*` exception machinery (fast path drops it — declared semantic delta) |
+
+**Relationship to the existing runtime:** our definitions override
+`libcrt.a` members by archive precedence (a defined symbol is never
+extracted from an archive — Phase 0 verifies by measurement); libcrt
+stays the fallback for symbols we do not provide. **LTO caveat (Phase
+0 must resolve):** the platform config enables `-flto` by default
+(mos-common.cfg; SPEC §4 compilation-inspection rule) — under LTO,
+LLVM may synthesise libcall references *after* archive scanning, so
+archive precedence alone may not reliably pick `libfp.a` over
+`libcrt.a`/`libclang_rt.builtins.a`. Phase 0 verifies the override
+under `-flto` **and** `-fno-lto`; if precedence fails, decide linker
+ordering (`libfp.a` first) or symbol retention (`-Wl,-u` /
+`--whole-archive` for libfp) — recorded in the Phase 0 decision. The **declared
+semantic delta** vs the existing IEEE runtime (subnormal flush to
+zero, simplified NaN/Inf, no exception flags) is a contract change:
+SPEC feature-table row + ABI amendment per phase, differential
+harness encodes it (Phase 4).
+
+#### 4. Phased roadmap
+
+| Phase | Deliverable | Exit evidence |
+|---|---|---|
+| 0 — Evidence & freeze (no runtime code) | Full libcall enumeration (probe TU, all operators/conversions, `-O0/-O2/-Os`, volatile inputs); ABI slot measurement (float/double args/returns at the C↔asm boundary; libcall return shapes); override-precedence verification **under `-flto` (platform default) and `-fno-lto`** — §3 LTO caveat; per-helper baseline cost (feature-table method); safe-subset determination for Mode ZP (NAUG ch.12 + language-disabled emulator probes); scratch size freeze | Frozen libcall list; ABI rows [M]; per-phase cost baseline; decision record |
+| 1 — float core | P1 set + Mode RAM scratch + linker enforcement + sentinels + zero-cost fixtures (float-only image: zero double bytes; `+`/`-`/`*`-only image: no div section — nm + map + memory-report) + `-mfp=float-only` switch + its positive/negative fixtures (§6) + differential-harness skeleton (host IEEE reference generator + 6502 runner, §9 target-width oracle) | float-only runtime ≤ 2,048 B (initial target, Phase 0-calibrated); differential PASS on normal range; switch rejects double with named symbols |
+| 2 — double + conversions | P2 set + shared helpers + di-helper reuse decision (reuse the measured 2,888 B wider-arith helpers vs inline — size/speed measured) | float+double ≤ 5,120 B; differential PASS incl. `__extendsfdf2`/`__truncdfsf2` |
+| 3 — Size/speed pass | Table-assisted multiplication; Karatsuba/quarter-square for `double` (optional — complexity/size measured); 65C02 fast paths **gated on a master128 manifest `cpu.rules` extension (owner decision — the current manifest rejects CMOS instructions; model-b stays pure NMOS; CPU is target-derived per §2)** | §10 5% policy honoured; per-routine cycle/byte report |
+| 4 — Verification harness | Full differential testing vs host C/IEEE-754: normal ranges + edge cases encoding the declared fast-path semantics (subnormal flush, NaN/Inf policy), rounding contract (nearest-even default), seeded random vectors, emulator matrix (beebjit + B-Em × model-b/master128/tube-6502), representative hardware timing (§10/§12) | Regression fixtures banked; feature-table float row + costs; owner-hardware spot check |
+
+#### 5. Budgets and metrics
+
+- **Size (initial targets, Phase 0-calibrated):** float-only runtime
+  ≤ 2,048 B; float+double ≤ 5,120 B; per-routine float add/sub ≤ 256
+  B, mul ≤ 384 B, div ≤ 512 B, comparison ≤ 96 B, conversion ≤ 160 B;
+  double ≈ 2× float per routine. Existing baseline 13,423 B (double
+  only) → target ≥ 60% reduction from modularity + corner-case removal.
+- **Cycles:** `bench/` arithmetic-group workloads (fixed input vectors,
+  volatile, §9 discipline): float add/mul/div + double add/mul/div
+  cycle counts on beebjit; like-for-like vs the existing libcrt
+  baseline; §10 5% regression threshold; owner-hardware spot checks on
+  representative vectors (§10/§12).
+- **Reports:** memory-report + map per phase; feature-table FP rows
+  updated per phase; `docs/progress.md` per §11.7.
+
+#### 6. Float-only enforcement switch (`-mfp=float-only`)
+
+Owner directive 2026-12-18. Canonical spelling `-mfp=float-only`
+(the `-mfp=` namespace is reserved for the future fast-math value of
+constraint 5). Stock Clang has no disallow-double switch for C and
+constraint (4) forbids LLVM patches — so enforcement lives at the
+driver level, per the repo's link-time-rejection pattern (`-mfs`
+mismatch, zp overflow):
+
+- **Symbol verification = the guarantee.** After link, the driver scans
+  the final symbol table/map for the double libcall set (`__adddf3`
+  `__subdf3` `__muldf3` `__divdf3`, df comparisons, df conversions,
+  `__extendsfdf2`/`__truncdfsf2`, df di-mode helpers if emitted). Any
+  hit = rejection with the exact offending symbols + nonzero exit
+  (never leave a stale output looking successful).
+- **Source lint = the diagnostic layer (best effort).** A pre-compile
+  pass warns on `double` keywords and double literals (`1.0` without
+  `f` — C's default literal type). Lint is advisory; the symbol check
+  is the contract. Documented limitation: constant-folded double use
+  (`double x = 1.5;`) may leave no libcall symbol — lint covers that
+  gap heuristically; the symbol scan catches everything that reaches
+  codegen.
+- **libcrt fallback interaction:** under the switch, libcrt's df
+  members would silently satisfy a stray `__adddf3` reference — the
+  symbol scan catches it either way; Phase 1 measures whether an
+  explicit link-level exclusion (keeping libcrt df members out) is
+  cleaner than scan-only.
+- **Fixtures (Phase 1):** positive — float-only program under the
+  switch: zero double bytes (nm/map) + zero double symbols; negative —
+  `double` use rejected with the named-symbol diagnostic; lint warning
+  fixture for the `1.0` literal case.
+- **Variadic-promotion caveat:** C's default argument promotions
+  auto-promote `float` → `double` in variadic calls (`printf("%f", x)`
+  passes a `double`) — that emits `__extendsfdf2` and triggers the
+  symbol-scan rejection **by design** (the float-only contract).
+  Formatting floats under `-mfp=float-only` must use a dedicated
+  non-variadic helper (e.g. `bbc_fmt_f32` — a lib/ gap-fill candidate,
+  Phase 1+); the lint layer should flag `%f`/`%e`/`%g` format strings
+  under the switch.
+- **Target-independent:** same switch for every target (incl.
+  tube-6502 — the FP runtime is target-independent).
+- **Budget interaction:** the switch is what makes the float-only
+  size budget (§5) a guaranteed shape rather than an incidental
+  gc-sections outcome.
+
+#### Constraint compliance
+
+| Constraint | Mechanism | Verification |
+|---|---|---|
+| 1. No BASIC ROM calls | Pure-software runtime; no MOS vectors in FP code | Symbol audit per routine |
+| 2. Strict scratch budget | Mode RAM default (linker-enforced 48 B ceiling); Mode ZP only under the §6 language contract; no rc usage | Linker asserts + sentinels + memory-report |
+| 3. Dead-strip modularity | One section + one archive member per libcall; existing gc-sections/extraction | Zero-cost fixtures (nm + map) per phase |
+| 4. LLVM compatibility | IEEE LE in memory; APFloat folding measured; no LLVM patch | Folding probe (done: 0 calls) + per-phase |
+| 5. Fast paths | Subnormal flush + NaN/Inf simplification + byte-aligned scratch + 65C02 phase-3 manifest gate | Differential harness (declared semantics) + §10 metrics |
+| 6. Float-only switch | `-mfp=float-only`: post-link double-symbol scan (contract) + source lint (diagnostic) + libcrt df-member handling (Phase 1 measurement) | Positive/negative fixtures (zero double bytes + named-symbol rejection) |
+
+### 13.2 Tube IPC — client→host launch + concurrent-program communication
+
+Owner directive 2026-12-19. Post-1.0 (§1 defers custom RPC). Extends
+M7's host→client offload to **bidirectional RPC** (the Tube client
+launches code on the I/O host side) and **IPC between two concurrent
+programs** (a host BeebCC program ↔ a Tube client program) over the
+Tube interface. No implementation yet — this section is the contract
+for future work.
+
+**Evidence base (MRM §12 + NAUG §18.7/§18.8 + decision 0006 + M7;
+recorded 2026-12-19):**
+
+- Register sets: host `&FEE0–&FEE7`, client `&FEF8–&FEFF` (R1–R4
+  STATUS/DATA); four independent bi-directional byte channels with
+  one-byte buffering (MRM "Register Locations").
+- Channel roles (MRM §12): **R1** = MOS OSWRCH parameters P°H (24-byte
+  FIFO) + ESCAPE + parasite-IRQ source (I bit); **R2** = MOS call /
+  command data (P°H task request, H°P return); **R3+R4** = filing-
+  system fast transfer, *"may be used for high-speed protocols by
+  claiming the Tube"* — R3DATA bi-directional fast data (host-
+  programmable two-byte mode; DA3/NF3; parasite NMI via M bit), R4DATA
+  control (H°P: host writes an action byte → parasite IRQ, reading
+  clears it; P°H: control channel requesting R3 block transfers;
+  DA4/NF4; parasite IRQ via J bit).
+- Host ownership: MOS claim/release at `&0406` — claim = `&C0|ID`,
+  relinquish = `&80|ID`; IDs `&0`/`&1`/`&2–&3` cassette/disc/Econet,
+  TFS=5, VFS=7, SRM=8, Z80=9, **`&F` = independent manufacturer**
+  (NAUG §18.8 + MRM §12) — the documented route for third-party
+  high-speed protocols.
+- Host operation = **polling** (MRM: the host "will normally poll
+  R1STATUS"; the chip's host-IRQ facility, Q bit, is "not used") —
+  polling is the documented default; IRQ-driven host service is an
+  undocumented experiment.
+- Host with Tube active: OSHWM varies (interrogate via OSBYTE `&B4` —
+  never assume); host Tube software occupies language workspace; DNFS
+  copies Tube software to host pages 4–7 (NAUG §18.7;
+  `docs/hardware/tube-client-memory-map.md`).
+- Client-side discipline: 0006's "&FEF8–&FEFF NEVER touch" applies to
+  MOS-managed BeebCC client programs; the MRM parasite protocol itself
+  operates these registers (client startup: wait for data in R2DATA;
+  byte `&80` → execute from the R4 type-4 transfer address). An IPC
+  client layer is a **separate contract** following the parasite
+  protocol — a new decision record is required before implementation.
+- Recovery: R1STATUS P bit = parasite reset (active low) — the
+  host-side hung-client recovery mechanism (§13: "Model a hung client
+  and failed transfer explicitly").
+
+**Design:**
+
+- Two libraries: `tube-host` + `tube-client` (new `lib/tube/` or
+  `targets/platform/bbc/` + client-side counterpart for tube-6502):
+  - **Host**: claim/release the Tube (`&0406`, ID `&F`); poll R3/R4;
+    registration/dispatch table (`fn_id` → host C function); bounded
+    copy buffers; send/recv.
+  - **Client**: `tube_call(fn_id, args…)` RPC stub (client→host
+    launch — the owner's first ask); `tube_send`/`tube_recv`;
+    parasite-side R3/R4 discipline; optional NMI/IRQ-driven receive
+    (documented M/J bits) — with the UG ch10 rule: no OS calls inside
+    event routines on the SP, so IPC receive inside NMI/IRQ must not
+    call MOS.
+- Channel selection: IPC = **R3 (data) + R4 (control/IRQ)**; **R1/R2
+  stay MOS-owned** (OSWRCH params/ESCAPE + MOS commands) — the
+  collision-avoidance rule. Host→client action via R4DATA H°P
+  (documented); client→host request via R3 P°H + R4 P°H control.
+- Concurrency model: host = polling server loop (documented mode),
+  co-operative with MOS. Default half-duplex request/response (avoids
+  R3 bi-directional collision); full-duplex = separate R3/R4
+  directions with sequencing rules (extension).
+- Semantics (the §13 principles hold): data copied through bounded
+  buffers — pointers have meaning only in their originating address
+  space; timeouts + P-bit parasite reset for hung clients; failed
+  transfers modelled explicitly; RPC optional — both sides detect
+  absence (client: 0006 OSBYTE `&EA` identity probe; host: claim
+  failure / no client).
+- Contract changes required before implementation: (a) new decision
+  record for the IPC client register-access contract (vs 0006
+  never-touch); (b) host claim discipline — interaction with MOS Tube
+  sessions (a co-processor language session owns R1/R2 + session
+  state; claim/release coordinates ownership; the MOS error-string
+  path uses R4 H°P + R2 — collision analysis needed).
+
+**Open items (Phase 0 evidence):**
+
+1. Full MRM parasite-protocol extraction (from "Parasite Protocols",
+   MRM ~line 4388) — exact R3/R4 handshake sequences for a claimed
+   high-speed protocol.
+2. 65tube/PiTube Direct R3/R4 behaviour (two-byte mode? NMI/IRQ
+   generation on the Pi core?) — M7 verified client startup on
+   PiTube; high-speed protocol behaviour is unverified.
+3. MOS claim interaction: Tube session state when a co-processor
+   language session is active; error-string path collision during an
+   IPC session.
+4. Host workspace/OSHWM interaction for a Tube-active host program
+   (`&B4` interrogation; DNFS pages 4–7).
+5. Client NMI/IRQ discipline under the 0006 memory model (event-
+   routine restrictions above).
+
+**Phases (post-1.0):** P0 evidence extraction (MRM parasite protocol +
+PiTube docs + emulator probes) → P1 `tube-host` (claim + poll +
+dispatch + echo RPC; beebjit + B-Em tube=6) → P2 `tube-client`
+(`tube_call` + send/recv; client→host launch demo) → P3 concurrency
+(full-duplex, timeouts, P-bit reset recovery, hung-client fixtures) →
+P4 hardware qualification (PiTube Direct + the §12 real-machine run).
+
+### 13.3 16KB ROM image support
+
+Owner directive 2026-12-19: compile correctly formatted 16KB ROM
+images for the system. Post-1.0 (§13). No implementation yet — this
+section is the contract for future work.
+
+**Uses (owner):** (a) adding the runtime to sideways RAM where
+available, or to an EEPROM; (b) writing our own languages with the C
+compiler. Adjacent, recorded: service-ROM-style images; client-ROM
+questions are distinct (the 0006 `&F800` MOS copy is a separate
+mechanism — out of initial scope).
+
+**Evidence base (Phase 0 extraction — §14 discipline: no byte layout
+transcribed from memory until checked against the documentation and
+the running configuration):**
+
+- ROM image format: NAUG (ROM-system/image chapter — the header at
+  the top of the image: title bytes, init/entry vectors, status
+  bytes; exact offsets per the documentation), UG ch11 (sideways
+  ROMs), MRM (Master ROM sockets, banking, sideways RAM).
+- Emulator ROM loaders: B-Em ROM configuration + beebjit `roms/`
+  directory (README: `build/upstream/beebjit/roms/DFS-0.9.rom`) —
+  how a test ROM is selected and run headlessly.
+- beebasm ROM-image conventions (the PLAN §3 assembly-fixture
+  workflow) as the independent reference.
+- Owner hardware configuration: Master sideways RAM (available — M5
+  API: OSBYTE `&44`/`&45`, `lib/src/bbc-sideways.c`), ROM sockets,
+  EEPROM programmer — which deployment targets are real for the owner.
+
+**Design sketch (Phase 0 freezes it):**
+
+- `tools/mkrom.py` — builder + independent read-back verification
+  (the mkssd/mkadfs pattern: build + read; a malformed ROM never
+  passes silently).
+- Driver output mode: `-o FILE.rom` (or a `-mrom` flag — canonical
+  spelling a Phase 0 decision, §2:39 one-canonical-spelling rule) +
+  a ROM-profile linker configuration (load base + header emission;
+  the current link.ld produces the disc raw image at
+  `__bbc_load_base` — the ROM profile is a sibling configuration,
+  target-independent like the disc format per 0007).
+- A ROM program runs from its paged location (`&8000–&BFFF` when
+  selected — per the evidence); the init/entry contract follows the
+  image format. Runtime-in-ROM deployment is a design decision
+  (runtime-as-ROM-service API vs program+runtime bundle) — Phase 1
+  scope: the generic correctly formatted image first.
+- Sideways-RAM deployment recipe: load the image through the existing
+  sideways API (M5) + banking contract; EEPROM = image-level only
+  (burning is owner hardware tooling).
+- Language ROM in C (Phase 2+, owner call): the MOS language contract
+  — language vectors, `*language`, edit/run/escape hooks (MRM
+  language-processor sections) — scoped separately before commitment;
+  this is the ambitious sub-project of the three uses.
+
+**Phases:** P0 evidence extraction (format + emulator loaders + owner
+configuration) → P1 `mkrom.py` + driver mode + a test ROM verified in
+beebjit/B-Em (minimal ROM running OSWRCH when selected) → P2
+deployment recipes (sideways-RAM load via the M5 API; owner hardware:
+Master sockets/EEPROM) → P3 language-ROM contract (separate scoping).
+
+**Verification:** emulator ROM load + run (beebjit `roms/` + B-Em);
+owner-hardware spot check (§12 discipline); read-back gate on every
+build; NMOS/CMOS instruction legality per target manifest (a ROM
+image is code — the §5 allowlist scans apply).
 
 ## 14. Reference register
 

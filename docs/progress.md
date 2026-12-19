@@ -4895,3 +4895,98 @@ clone (§12 determinism)**.
   inline asm via beebcc) builds FITS. Upstream documents it (llvm-mos
   wiki "C Inline Assembly"; Cloudflare-blocked from here). Evidence
   /tmp/opencode/asmtest/ (t.c-t4.c, hello_ia.bin).
+- LIB INVENTORY REPORT (2026-12-19, owner request): docs/lib-inventory.md
+  — standard-library availability map: llvm-nm inventory of the pinned
+  archives (libc-bbc 472 / libcrt0-bbc 15 / libcrt-common 138 /
+  builtins 88 symbols) + header surface + BeebCC-provided layer;
+  cross-ref M2 runtime audit (87 routines) + feature-table costs.
+  USABLE: mem/str (strncat deviation recorded), printf family (4,927 B),
+  integer parsing (atoi/atol/atoll/strtol family; atof/strtod ABSENT),
+  utoa/itoa gap-fill, ctype, wider-arith (2,888 B), FP IEEE baseline
+  (13,423 B — §13.1 modular runtime replaces), VLA, clock(), MOS
+  bindings (ABI §6), setjmp/signal/qsort/rand (present, UNVERIFIED).
+  GAPS: __getchar console input (HIGH — platform getchar.c gap-fill
+  candidate), stdio file syscalls (UNLINKABLE; MOS osfile/osgbp
+  bindings exist — adaptation candidate), FP parsing (FP-coupled),
+  libm math (math.h declares fmin/fmax only), wall-clock time()
+  (Master RTC), wchar/locale (headers only), atomics (backend
+  UNAVAILABLE), heap (by design). Commit pending suite verdict (D6).
+- PLAN §13.2 TUBE IPC (2026-12-19, owner directive): client→host
+  launch + concurrent-program IPC over the Tube. Evidence recorded
+  (MRM §12): host regs &FEE0-&FEE7 / client &FEF8-&FEFF; R3+R4 =
+  "high-speed protocols by claiming the Tube" (R3DATA bi-directional
+  + host two-byte mode, R4DATA control: H°P action byte → parasite
+  IRQ / P°H block-transfer control; M/J bits = parasite NMI/IRQ);
+  R1/R2 remain MOS-owned (OSWRCH param FIFO + ESCAPE / MOS command
+  data); host claim/release &0406 (&C0|ID / &80|ID; &F = independent
+  manufacturer, NAUG §18.8); host = polling (Q-bit host IRQ "not
+  used"); P bit = parasite reset (hung-client recovery); 0006
+  never-touch applies to MOS-managed clients — IPC client layer =
+  separate contract, new decision record required pre-implementation.
+  Design: tube-host + tube-client libs; half-duplex request/response
+  default (full-duplex extension); bounded buffers, timeouts,
+  absence detection (OSBYTE &EA / claim failure). 5 open items
+  (MRM parasite-protocol extraction, 65tube R3/R4 behaviour, MOS
+  claim/session interaction, host OSHWM/workspace, client NMI/IRQ
+  discipline under 0006). Phases P0-P4 (post-1.0). §13 row 3
+  cross-ref added. Commit pending suite verdict (D6).
+- M8 PREP SKELETON (2026-12-19, owner: "get as much ready as you can
+  while waiting"): docs/m8-plan.md — WP1-WP5 (support matrix +
+  labelling / ABI-SPEC freeze gate / versioning+distribution / release
+  evidence / docs+ceremony) + §12 criteria mapping + current-state
+  inventory. Evidence found while prepping: 0004-m2-abi-freeze.md
+  EXISTS -> ABI.md DRAFT/PRE-FREEZE header stale (WP2 update); live
+  [P] row = SPEC §2:51 page-one stack budget (M6 deferral — verify
+  stack reports landed); Makefile bench+release-check deferred
+  (wire in WP3/WP4); NO git tags; NO LICENSE file (§12 gap — owner
+  decision); install.sh offline-ready (M4). 6 open owner decisions
+  listed in the plan (model-b labelling, version/tag, distribution
+  format, PARTIAL disposition, LICENSE, tube variants). No release
+  work started; awaiting go-ahead.
+- PLAN §13.3 16KB ROM IMAGE SUPPORT (2026-12-19, owner directive):
+  compile correctly formatted 16KB ROM images — uses: runtime to
+  sideways RAM/EEPROM, own languages in C. Design sketch:
+  tools/mkrom.py (builder + read-back gate, mkssd/mkadfs pattern) +
+  driver output mode (-o FILE.rom or -mrom — Phase 0 canonical
+  spelling, §2:39) + ROM-profile linker config (sibling of link.ld,
+  target-independent per 0007). Phase 0 evidence (§14 discipline — no
+  byte layout from memory): NAUG/UG ch11/MRM image format (header
+  offsets: title/init-entry/status bytes), emulator ROM loaders
+  (beebjit roms/, B-Em config), beebasm conventions, owner hardware
+  config (Master sideways RAM = M5 API OSBYTE &44/&45 +
+  bbc-sideways.c; sockets; EEPROM). Sideways-RAM recipe via existing
+  M5 API; EEPROM = image-level only. Language ROM in C = Phase 3
+  (ambitious sub-project, separate scoping; MRM language contract).
+  Phases P0-P3. §13 row 6 added. Commit pending suite verdict (D6).
+- PLAN OWNER REFINEMENTS (2026-12-19, 5 items, no implementation code):
+  (1) §13.1.3/§13.1.4 Phase 0 LTO override probe — -flto explicit
+  (platform default); risk documented: LTO may synthesise libcall
+  refs after archive scanning -> Phase 0 verifies libfp.a override
+  under -flto AND -fno-lto, else linker ordering / symbol retention.
+  (2) §13.1.2 mant_r 7->8 B (carry-out/remainder headroom for 53-bit
+  double mul/div); offsets shift_n +33/round_f +34/tmp +35..+36; total
+  36->37 B (48 B ceiling holds). (3) §13.1.2 non-reentrancy contract:
+  __fp_scratch strictly non-reentrant; FP in IRQ/event routines
+  forbidden unless handler saves/restores the window. (4) §13.1.6
+  variadic promotion caveat: printf("%f", float) promotes ->
+  __extendsfdf2 -> symbol-scan rejection BY DESIGN; float formatting
+  under -mfp=float-only needs non-variadic helper (bbc_fmt_f32,
+  Phase 1+ candidate) + lint flag. (5) Milestone status sync: top
+  line -> Revision 3 / M0-M7 CLOSED / M8 next; §5 M1 checklist x8 +
+  §7 M2 deliverables x6 checked off (evidence recorded); §12 stays
+  open (M8); §11 first-task -> current task M8 + post-1.0 queue
+  (§13.1-§13.3). Commit pending suite verdict (D6).
+- SUITE m3-suite-20261218-234837: LEGS CLEAN (27/27: PASS 23, PARTIAL
+  4 = recorded baseline m2-files/m2-exitbrk/m5-sideways/m5-adfs, FAIL
+  0; beebdisc leg PASS 6.4s FIRST RUN) BUT **INTEGRITY VIOLATED ->
+  VERDICT FAIL (rc=1)**: mid-run contamination — director doc edits
+  (PLAN.md/progress/lib-inventory/m8-plan) + implementer getchar work
+  (getchar.c/CMakeLists/rt-in fixtures + artifacts/m2/m2-rtin
+  summaries) + bootstrap re-run (build/sdk-bbc libc.a/libcrt0.a) all
+  landed DURING the D6 window. Leg verdicts trustworthy (snapshot
+  legs; getchar additive, pulled only when referenced) but the run is
+  INVALID per §9 honest record — the integrity check exists to catch
+  exactly this. m2-runtime 865s vs 797s baseline (mid-run contention;
+  PASS). CORRECTIVE PATH: commit staged work -> getchar emulator
+  round (implementer, cleared now) -> clean-window suite rerun (NO
+  edits/commits/bootstrap during the run).
