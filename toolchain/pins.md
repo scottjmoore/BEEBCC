@@ -119,11 +119,22 @@ dependencies (PLAN §3/§12):
   **adopt as the standard beebjit invocation for the M6 benchmark
   harness** (M2: the retry convention suffices). Full evidence:
   `docs/hardware/beebjit-aslr.md`.
-- **B-Em (secondary)** — LOCAL prerequisite: `github.com/stardot/b-em`
-  rev `fb059ceb5f054e863d3e2f554572e3a8e6bc7f5f` — a LOCAL unpushed
-  commit (caveat in 0001): cannot be pinned to a public fetch. Headless
-  recipe: `docs/hardware/bem-headless.md`. ROMs (os12/dfs09/basic2)
-  never bundled; hashes in `docs/hardware/m0-inventory.md`.
+- **B-Em (secondary)** — IN-PROJECT pinned-source build (owner directive
+  2026-12-19 — supersedes the ~/Workspace local convention; "pull the
+  repo into this project like the other emulators and build it there"):
+  repo `github.com/stardot/b-em`, pin
+  `a76c3655140a9fc3c70ecef25660932e0890b1e5` (public HEAD at acquisition
+  2026-12-19), via `tools/bootstrap-emulators.sh` (autotools; SDL2 dev
+  prerequisite). The old M0-inventoried rev `fb059ce…` was a LOCAL
+  unpushed commit (caveat in 0001) — confirmed NOT publicly fetchable
+  (git cat-file miss on the public clone); the in-project pin replaces
+  it, delta recorded honestly. ROMs SHIPPED IN THE REPO (roms/general +
+  roms/os); required hashes verified against `m0-inventory.md` at
+  acquisition (dfs09 `ea8230cf0e93bd87…`, basic2 `45bd55dc0f6f0f8f…`,
+  os12 `2d9fea690178…`); never bundled/distributed with BeebCC (0001).
+  Runner convention: `export BEEBCC_BEM=build/upstream/b-em` (tree root).
+  Headless recipe: `docs/hardware/bem-headless.md`. `--check` verifies
+  both emulator trees.
 - **beebasm** — LOCAL prerequisite: `github.com/stardot/beebasm` rev
   `92fff61ef1a2db3b804e2e53fbbc7f49c9ef0b3f` (M0 asm fixtures only;
   M1+ runners do not use it).

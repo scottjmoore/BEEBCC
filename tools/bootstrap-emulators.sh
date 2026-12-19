@@ -18,23 +18,37 @@
 #            is the upstream script EXACTLY minus those two flags; upstream
 #            sources are untouched.
 #
-# B-Em / beebasm (SECONDARY) — LOCAL prerequisites, revisions recorded,
-# NOT fetched here:
-#   B-Em:   https://github.com/stardot/b-em
-#           rev fb059ceb5f054e863d3e2f554572e3a8e6bc7f5f — a LOCAL
-#           unpushed commit (caveat in 0001): cannot be pinned to a public
-#           fetch. Convention location: ~/Workspace/github/stardot/b-em.
-#           ROMs required: os12.rom, dfs09.rom, basic2.rom (never bundled;
-#           hashes in docs/hardware/m0-inventory.md).
-#   beebasm: https://github.com/stardot/beebasm
-#           rev 92fff61ef1a2db3b804e2e53fbbc7f49c9ef0b3f — needed only for
-#           M0 asm fixtures; M1+ runners do not use it.
+# B-Em (SECONDARY) — IN-PROJECT pinned-source build (owner directive
+# 2026-12-19: "pull the repo into this project like the other emulators
+# and build it there; don't reference anything in my home folder outside
+# this project" — supersedes the old ~/Workspace convention):
+#   Repo:    https://github.com/stardot/b-em
+#   Pin:     a76c3655140a9fc3c70ecef25660932e0890b1e5 (public HEAD at
+#            acquisition 2026-12-19). History: the M0-inventoried rev
+#            fb059ceb5f054e863d3e2f554572e3a8e6bc7f5f was a LOCAL
+#            unpushed commit (caveat in 0001) — confirmed NOT publicly
+#            fetchable (git cat-file miss on the public clone); the
+#            in-project pin replaces it, delta recorded honestly.
+#   Build:   autotools (autogen.sh + configure + make); prerequisite:
+#            SDL2 dev (pkg-config sdl2). Binary: $DEST/b-em.
+#   ROMs:    SHIPPED IN THE REPO (roms/general + roms/os + roms/tube);
+#            required hashes verified against docs/hardware/m0-inventory.md
+#            at acquisition: dfs09.rom ea8230cf0e93bd87…, basic2.rom
+#            45bd55dc0f6f0f8f…, os12.rom 2d9fea690178…. Never bundled or
+#            distributed with BeebCC (0001); build/upstream/ is gitignored.
+#   Runner convention: export BEEBCC_BEM=build/upstream/b-em (tree root;
+#            runners take $BEM/b-em + $BEM/roms/...).
+# beebasm (SECONDARY) — LOCAL prerequisite, revision recorded, NOT
+# fetched here (M0 asm fixtures only; M1+ runners do not use it):
+#   https://github.com/stardot/beebasm
+#   rev 92fff61ef1a2db3b804e2e53fbbc7f49c9ef0b3f.
 #
 # Usage:
-#   tools/bootstrap-emulators.sh           clone+build beebjit (DEST or
-#                                          build/upstream/beebjit)
-#   tools/bootstrap-emulators.sh --check   verify an existing build
-#                                          (source pin + reference sha)
+#   tools/bootstrap-emulators.sh           clone+build beebjit AND b-em
+#                                          (DEST or build/upstream/beebjit,
+#                                          BEM_DEST or build/upstream/b-em)
+#   tools/bootstrap-emulators.sh --check   verify both existing builds
+#                                          (source pins + reference sha)
 set -eu
 
 REPO=https://github.com/scarybeasts/beebjit
@@ -42,6 +56,9 @@ TAG=v0.9.8
 COMMIT=0921edac44e45a35b04324c7c00d83bf26864da3
 REF_SHA=12ddf575b880779fbd6082446ba6acfb0218165b6f7a0c3f232c14e19037d29a
 DEST=${BEEBJIT_DEST:-build/upstream/beebjit}
+BEM_REPO=https://github.com/stardot/b-em
+BEM_COMMIT=a76c3655140a9fc3c70ecef25660932e0890b1e5
+BEM_DEST=${BEM_DEST:-build/upstream/b-em}
 
 check_source_pin() {
     got=$(git -C "$DEST" rev-parse HEAD 2>/dev/null || echo missing)
@@ -58,14 +75,30 @@ if [ "${1-}" = "--check" ]; then
     fi
     check_source_pin
     bsha=$(sha256sum "$DEST/beebjit" 2>/dev/null | cut -d' ' -f1)
-    echo "source pin:    OK ($COMMIT @ $TAG)"
+    echo "beebjit source pin: OK ($COMMIT @ $TAG)"
     if [ "$bsha" = "$REF_SHA" ]; then
-        echo "binary sha256: OK (matches the reference build on this host)"
+        echo "beebjit binary sha256: OK (matches the reference build on this host)"
     else
-        echo "binary sha256: DIFFERS from reference ($bsha)"
+        echo "beebjit binary sha256: DIFFERS from reference ($bsha)"
         echo "               informational — the source pin is authoritative;"
         echo "               binary bytes can vary with the host toolchain."
     fi
+    # B-Em (--check verifies both trees; owner directive 2026-12-19)
+    if [ ! -d "$BEM_DEST" ]; then
+        echo "bootstrap-emulators: --check: $BEM_DEST missing (run without --check to build)" >&2
+        exit 1
+    fi
+    gema=$(git -C "$BEM_DEST" rev-parse HEAD 2>/dev/null || echo missing)
+    if [ "$gema" != "$BEM_COMMIT" ]; then
+        echo "bootstrap-emulators: FAIL b-em source pin: expected $BEM_COMMIT, got $gema" >&2
+        exit 1
+    fi
+    if [ ! -x "$BEM_DEST/b-em" ]; then
+        echo "bootstrap-emulators: FAIL b-em binary missing ($BEM_DEST/b-em)" >&2
+        exit 1
+    fi
+    echo "b-em source pin:  OK ($BEM_COMMIT; repo-shipped ROMs, hashes per m0-inventory.md)"
+    echo "b-em binary:      OK ($BEM_DEST/b-em)"
     echo "EMULATOR CHECK: PASS"
     exit 0
 fi
@@ -104,4 +137,20 @@ gcc -Wall -W \
 
 echo "bootstrap-emulators: built $DEST/beebjit"
 sha256sum beebjit
-echo "bootstrap-emulators: DONE (source pin $COMMIT @ $TAG)"
+echo "bootstrap-emulators: beebjit DONE (source pin $COMMIT @ $TAG)"
+
+# --- B-Em (secondary): clone at the pin + autotools build (SDL2 dev required) ---
+if [ ! -d "$BEM_DEST/.git" ]; then
+    git clone --quiet "$BEM_REPO" "$BEM_DEST"
+fi
+got=$(git -C "$BEM_DEST" rev-parse HEAD 2>/dev/null || echo missing)
+if [ "$got" != "$BEM_COMMIT" ]; then
+    git -C "$BEM_DEST" checkout --quiet "$BEM_COMMIT"
+fi
+cd "$BEM_DEST"
+[ -f configure ] || sh autogen.sh
+./configure
+make -j4
+test -x ./b-em
+echo "bootstrap-emulators: built $BEM_DEST/b-em"
+echo "bootstrap-emulators: b-em DONE (source pin $BEM_COMMIT; repo-shipped ROMs)"

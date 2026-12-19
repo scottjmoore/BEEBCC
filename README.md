@@ -87,13 +87,16 @@ sh tools/bootstrap-emulators.sh
 #    beebjit: build/upstream/beebjit/roms/mos3.20/mos.rom and
 #             build/upstream/beebjit/roms/DFS-0.9.rom (paths are
 #             cwd-relative — always run beebjit from build/upstream/beebjit)
-#    B-Em (secondary emulator, LOCAL prerequisite — not fetched by the
-#    script): clone https://github.com/stardot/b-em (rev fb059ce...
-#    recorded, a local unpushed commit — see docs/decisions/0001) and
-#    export BEEBCC_BEM=<tree> (review 2026-12-19: runners take the tree
-#    from this env — no hardcoded home; unset => B-Em sections report
-#    explicit UNAVAILABLE, recorded not passed); ROMs os12.rom,
-#    dfs09.rom, basic2.rom (required hashes: docs/hardware/m0-inventory.md)
+#    B-Em (secondary emulator) — IN-PROJECT pinned build (owner
+#    directive 2026-12-19): tools/bootstrap-emulators.sh clones +
+#    builds github.com/stardot/b-em @ a76c365... into
+#    build/upstream/b-em (autotools; SDL2 dev; repo ships the ROMs —
+#    hashes verified per m0-inventory.md). Then export
+#    BEEBCC_BEM=build/upstream/b-em (runners take the tree from this
+#    env — no hardcoded home; unset => B-Em sections report explicit
+#    UNAVAILABLE, recorded not passed). History: the old local rev
+#    fb059ce... was unpushed (0001 caveat) — superseded by the
+#    in-project pin; see toolchain/pins.md.
 #    beebasm (only for assembly fixtures): stardot/beebasm @ 92fff61...
 
 # 5. Environment check — explicit OK / FAIL / UNAVAILABLE per item
