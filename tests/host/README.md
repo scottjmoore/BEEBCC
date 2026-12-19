@@ -57,6 +57,14 @@ run. This discipline caught **6 fixture bugs in runtime-core** (M2 log,
      The fixture's embedded expected strings are the hand-verified
      constants (fixture header + runner IV note). Expected:
      `FMT-OK` stream, byte-exact.
+  7. `fmtx` (lib/, review wave 3) — `host-fmtx-stub.c` (single
+     self-contained file, passed as both stub and fixture) #includes the
+     ACTUAL `lib/src/bbc-lib.c` (division-free utoa/itoa) and
+     cross-checks it against an INDEPENDENT reference (host-native 64-bit
+     division): bases 2..36 x boundaries + deterministic LCG fuzz,
+     itoa boundaries incl. INT32_MIN + fuzz, invalid-base contract
+     (return 0, write nothing), length/NUL contract. Expected:
+     `FMTX-OK`, byte-exact.
   Deferred candidates (recorded, NOT wired this cycle):
   - `rt-printf` D matrix — the D1 literals ARE host-computable, but the
     fixture's printf route differs host-vs-target (host: glibc printf

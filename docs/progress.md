@@ -5555,10 +5555,38 @@ code BEFORE fixing; evidence below).
   -test-map; B-Em UNAVAILABLE) — TRUE ROOT CAUSE MEASURED: CROSS-OFFSET
   (src!=dst) copy silently fails in EVERY shape (11 rounds; whole-
   bounce can't fit MODE 7: 3x4096=12,288 > 11,264 B) — D7 follow-up,
-  FAIL lineage PRESERVED. run-m5-2 PARTIAL rc=3 (BEEBCC_BEM unset).
+  FAIL lineage PRESERVED (evidence: /tmp/opencode/beebcc-check/
+  m6-bench-ev/m6-srcopy-4 — director-verified: window 1,627,998
+  spread 0, checksum_ok=0/3 expected=F800). run-m5-2 PARTIAL rc=3 (BEEBCC_BEM unset).
   D7 FOLLOW-UPS (7): dst-chunk-zero-before-read flip (NEW), chunk-0
   library-path flip (NEW), prime-rdst modification rule, directory
   state machine, cross-offset failure, Illegal-address death,
   main-RAM zeroing side effect. OWNER REAL-HW VALIDATION REQUIRED
   before any support-matrix change (D-D beebjit-only; D10/§12).
   m1 legs PASS post-change (director).
+
+- **3.3 utoa/itoa division elimination — COMPLETE (implementer +
+  director verified; WAVE 3 ITEM 4/4)**: lib/src/bbc-lib.c rewritten —
+  base 2/16 mask+shift specials; EVERY other base (incl. 10) via one
+  shared division-free `divmod_small` (shift-subtract, 32 fixed
+  iterations, r < 73 domain); itoa = unsigned magnitude (INT32_MIN-
+  safe) + shared decimal loop. No %// anywhere in lib. DEVIATIONS
+  (evidence-based, recorded in file header): (1) general-base fallback
+  NOT dead-strippable (base = runtime arg, single TU) → division-free
+  fallback mandatory (experiment: special-case+fallback probe still
+  referenced __udivsi3); (2) base 10 via shared divmod, not a
+  powers-of-10 table (table larger at shipping Os; one mechanism).
+  SIZES (Os shipping config): dec −216 B (−12.2%), hex-only −349 B
+  (−29.9%); __udivsi3/__umodsi3/__udivmodsi4 ABSENT from every probe
+  (director re-verified: nm = 0). O0 grows +19-35% — STRUCTURAL
+  (backend O0 verbosity; old O0 div infra only ~715 B), flagged §10,
+  recorded honestly. DECIMAL SLOWER per digit (~320 divmod iterations
+  vs old divide-helper path) — no bench workload measures utoa/itoa;
+  trade-off documented. VERIFICATION: host exhaustive cross-check
+  (bases 2..36 × 18 boundaries + 200 LCG/base; itoa boundaries + 500
+  fuzz; invalid-base contract; ~8,300 comparisons) FMTX-OK; on-target
+  beebjit rt-fmt FMT-OK (ROM sha ea8230cf; build/wp3-fmt/bjj-rtfmt/);
+  host oracles 7/7 (director re-ran: 7/7 PASS); rt-fmt byte-exact
+  unchanged; NMOS clean; m2 methodology reproduced (BEEBCC_BEM legs
+  untouched). Files: bbc-lib.c, tests/host/fixtures/host-fmtx-stub.c
+  + fmtx.expected, run-host-oracles.sh case 7, tests/host/README.md.

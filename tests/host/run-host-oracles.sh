@@ -97,12 +97,24 @@ ho_case_bytes rt-fmt \
     "$ROOT/tests/host/fixtures/rt-fmt.expected" \
     -I "$ROOT/targets/platform/bbc/include" -I "$ROOT/lib/include" || fail=1
 
+# 7. fmtx oracle (lib/, review wave 3) — exhaustive cross-check of the
+#    ACTUAL lib/src/bbc-lib.c (division-free utoa/itoa) vs an independent
+#    reference (host-native 64-bit division): bases 2..36 x boundaries +
+#    deterministic LCG fuzz + invalid-base contract. Single self-contained
+#    file: the stub is passed as both STUB and FIXTURE (the fixture arg
+#    only locates the include dir).
+ho_case_bytes fmtx \
+    "$ROOT/tests/host/fixtures/host-fmtx-stub.c" \
+    "$ROOT/tests/host/fixtures/host-fmtx-stub.c" \
+    "$ROOT/tests/host/fixtures/fmtx.expected" \
+    -I "$ROOT/lib/include" || fail=1
+
 total=$((HO_PASS + HO_FAIL))
 {
     echo ""
     echo "# cases: $total (PASS=$HO_PASS FAIL=$HO_FAIL)"
     if [ "$fail" -eq 0 ]; then
-        echo "HOST ORACLE VERDICT: PASS — $HO_PASS/$total host oracles match expected (enum ladder -fshort-enums; packed-layout hand-arithmetic == gcc-packed; oswrch-stub console byte-exact; rt-mem/rt-str/rt-fmt fixtures wired read-only, byte-exact — strncat DEV is target-only, host glibc conformant)."
+        echo "HOST ORACLE VERDICT: PASS — $HO_PASS/$total host oracles match expected (enum ladder -fshort-enums; packed-layout hand-arithmetic == gcc-packed; oswrch-stub console byte-exact; rt-mem/rt-str/rt-fmt fixtures wired read-only, byte-exact; fmtx utoa/itoa exhaustive cross-check vs independent reference; strncat DEV is target-only, host glibc conformant)."
     else
         echo "HOST ORACLE VERDICT: FAIL — see HOST-CASE lines above."
     fi
