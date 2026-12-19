@@ -5209,3 +5209,13 @@ clone (§12 determinism)**.
   EEPROM programmer / status-byte concept resolved / language-ROM
   scope). Director holding pending owner direction (release publication
   gated; FP Phase 0 scope; §13.3 [Q-OWNER]).
+- §13.3 UNBLOCKED (owner, 2026-12-19): banking config supplied —
+  Master 128 = 4 sideways RAM (banks 4-7) + 4 banked ROM via 2
+  cartridge slots (banks 0-3) = 8 banks. Requirement: build a valid
+  BANK-AGNOSTIC 16K image placeable in ANY bank via *SRLOAD (bank =
+  build/run-time choice). Recorded (owner-hardware-facts §13.3 +
+  rom-image-format [Q-OWNER] #1/#2 resolved). Decision 0012 ACCEPTED
+  (§13.3 Phase 1 scope: bank-agnostic image, *SRLOAD/absolute deploy,
+  -o FILE.rom spelling, ROM-profile linker config &8000+header,
+  generic-image-first, beebjit/B-Em + read-back verification). Phase 1
+  DISPATCHED (implementer). Phase 3 language-ROM scope stays open.

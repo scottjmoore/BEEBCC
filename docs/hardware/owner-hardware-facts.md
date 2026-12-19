@@ -303,3 +303,32 @@ their kind in the repo; earlier sessions carried none.
   &F800, no overlap corruption — correct render). PAGE/HIMEM BASIC
   probe optional residual (not gating). 0006 -> ACCEPTED +
   OWNER-HARDWARE-VERIFIED.
+
+## §13.3 ROM / banking configuration (owner, 2026-12-19)
+
+- **Owner-supplied banking layout** (Master 128): **4 sideways RAM
+  banks (banks 4-7)** + **4 banked ROMs available via 2 cartridge
+  slots (banks 0-3)** = **8 addressable banks**. This is the §13.3
+  deployment surface — "enough to start."
+- **Owner requirement (verbatim intent)**: "We need to be able to
+  build a valid 16K image which could then be placed in any available
+  bank with *SRLOAD." The **bank used is decided by the user building
+  with the tools, or at run time by the program checking what's
+  available** — i.e. the image is **bank-agnostic** (no hard-coded
+  bank; a flat 16K &8000-layout image), and the bank is a load-time /
+  run-time choice.
+- **Answers the §13.3 [Q-OWNER] list** (rom-image-format.md §8):
+  - #1 (which bank/socket): **banks 4-7 = sideways RAM (*SRLOAD
+    path); banks 0-3 = banked ROM via 2 cartridge slots** (physical
+    ROM, owner tooling). IC27/IC41/IC37 specifics superseded by this
+    8-bank statement.
+  - #2 (deployment route): **sideways RAM via *SRLOAD** is the P1
+    path (`*SRLOAD <file> 8000 <rom-id>`, rom-id 4-7 = W/X/Y/Z).
+    EPROM burning = image-level only (owner hardware tooling, prior
+    directive) — not a P1 blocker.
+  - Addressing: the *SRLOAD recipe is **absolute** (&8000-&BFFF); the
+    bbc-sideways.c OSWORD &42 pseudo-mode API is a separate route
+    (bank 4 window) — P1 targets *SRLOAD/absolute per the owner.
+- **Still open** (not P1 blockers): EEPROM programmer availability
+  (only if physical ROM burning is ever wanted); Phase 3 language-ROM
+  -in-C scope (separate scoping per PLAN §13.3).

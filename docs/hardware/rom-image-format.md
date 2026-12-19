@@ -151,15 +151,25 @@ non-blocking for Phase 1 (a 6502-code ROM uses value 2, agreed by both).
   Manual for the BBC Master 128" (Watford Electronics); NAUG = "The
   New Advanced User Guide" (Holmes & Dickens).
 
-## 8. [Q-OWNER] list
+## 8. [Q-OWNER] list — RESOLVED 2026-12-19 (owner banking config)
 
-1. Master 128 ROM sockets: which are free (IC27 vacant 16K socket;
-   IC41/IC37 currently sideways RAM)? docs/hardware/owner-hardware-
-   facts.md has NO ROM-socket/EEPROM facts — nothing to cross-answer.
-2. EEPROM programmer available? Which EPROM type (27128 assumed for
-   16K)?
-3. Phase 3 language-ROM-in-C scope confirmation (ambitious
-   sub-project per PLAN §13.3).
+Owner supplied the banking layout (owner-hardware-facts.md
+"§13.3 ROM / banking configuration"):
+
+1. **RESOLVED** — banks: **4 sideways RAM (4-7)** + **4 banked ROM via
+   2 cartridge slots (0-3)** = 8 addressable banks. P1 deployment =
+   **sideways RAM via *SRLOAD** (`*SRLOAD <file> 8000 <rom-id>`,
+   rom-id 4-7). The image is **bank-agnostic** (bank chosen at build
+   / run time — owner requirement).
+2. **PARTIALLY RESOLVED** — deployment route = *SRLOAD/sideways RAM
+   (P1). EPROM burning = image-level only (owner tooling); programmer
+   availability moot for P1.
+3. **OPEN** — Phase 3 language-ROM-in-C scope (separate scoping per
+   PLAN §13.3; not a P1 blocker).
+
+Addressing: *SRLOAD recipe = **absolute** (&8000-&BFFF) — P1 target.
+The bbc-sideways.c OSWORD &42 pseudo-mode API (bank 4 window) is a
+separate route, not the P1 path.
 
 ## 9. Gaps (explicit)
 
