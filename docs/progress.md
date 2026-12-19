@@ -5102,3 +5102,14 @@ clone (§12 determinism)**.
   publication gate recorded (repo PRIVATE until owner permission).
   README status line updated (hard rule 6). Owner-morning overrides
   possible: model-b label, large-transfer advertising, variants.
+- M8 WP5 DOCS LANDED (2026-12-19, director): docs/memory-guide.md
+  (load bases/capacities per profile+mode, ZP contract &70-&8F +
+  NAUG §2.10 standalone option, stacks (hw &0100-&01FF + SW 3 B/frame
+  + heap disabled), tube 0006 map, reporting/checks, FP scratch
+  post-1.0 note) + docs/troubleshooting.md (symptom-first: setup/
+  doctor/hooks, by-design build failures, runtime behaviours (tube
+  absent, Gotek toggle, B-Em flake, beebjit !Boot gap, strncat,
+  atomics, stdio files, getchar blocking), suite semantics (rc=3
+  PARTIAL, integrity VIOLATED = D6 mid-run writes, replay), doc map).
+  Migration policy = first-release N/A (release-notes line at RC).
+  WP4 evidence doc + release notes = RC pass (after WP3 tooling).
