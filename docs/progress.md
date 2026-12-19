@@ -5642,3 +5642,16 @@ code BEFORE fixing; evidence below).
   evidence is gated on this. Evidence: build/fp-p1/, /tmp/opencode/
   fp-p1/wire/ (probes wb2-wb11, eqprobe*, eqasm).
 - README: libfp.a build-step wording added (director).
+
+## WP2 finding -> mkrom fix: 3-byte "(C)" copyright gate (2026-12-19)
+
+- WP2 root-caused the "ROM 8 ?" anomaly: MOS gates paged-ROM recognition
+  on ALL THREE bytes "(C)" (&28 &43 &29; NAUG §17.1.8:12780-12783) —
+  mkrom's validator checked only 2 bytes ("(C", MRM P1:10296-10300), so
+  an image with "(C " shipped and MOS refused to recognize it. FIX:
+  mkrom requires the 3-byte prefix (both citations recorded; MRM
+  2-byte superseded by the NAUG text + WP2 MOS 3.20 measurement);
+  rom1 b7 negative added ("(C " must fail). DEFAULT_COPYRIGHT already
+  "(C) ..." — default builds unaffected. rom1 0 failed (PARTIAL =
+  recorded B-Em gap), m1-manifest PASS. WP2's own stub copyright was
+  corrected by the agent in artifacts/ (not fixed there per scope).

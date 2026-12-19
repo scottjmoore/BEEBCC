@@ -137,6 +137,17 @@ b=bytearray(open('$ROMTEST','rb').read()); b[b[7]]=0xFF; open('$RUN/corrupt.rom'
     else
         badl "b6 type derivation wrong (want 0x82/0x02/0xC2/0x99)"
     fi
+    # b7 WP2 finding 2026-12-19: MOS gates recognition on ALL THREE bytes
+    # of "(C)" (NAUG §17.1.8; MEASURED: a "(C " copyright passed the old
+    # 2-byte check and MOS then showed "ROM 8 ?" / refused entry) — a
+    # 2-byte prefix must fail.
+    if python3 "$MKROM" build -o "$RUN/b7.rom" -t X --copyright "(C 2026 BeebCC" --service-entry none "$SVC_BIN" >"$RUN/neg7.log" 2>&1; then
+        badl "b7 '(C ' 2-byte copyright did NOT fail"
+    elif ! grep -q "(C)" "$RUN/neg7.log"; then
+        badl "b7 wrong failure message (want the 3-byte gate citation)"
+    else
+        pass "b7 '(C ' 2-byte copyright fails (MOS 3-byte gate, WP2)"
+    fi
 fi
 
 # ---- (c) NMOS allowlist scan over the svc payload ----------------------------

@@ -26,7 +26,9 @@ offset-7 field convention below is the MEASURED real-ROM convention — see
   9       [t]   title string (NUL-terminated; shown by *ROMS)
   10+t    [v]   optional version string (NUL-terminated; v=0 -> absent)
   field   1     zero byte (the byte the offset-7 pointer targets)
-  field+1 [c]   copyright string — MUST start "(C" (MRM P1:10296-10300)
+  field+1 [c]   copyright string — MUST start "(C)" (NAUG §17.1.8:12780-12783;
+                MOS gates on all 3 bytes &28 &43 &29 [MEASURED WP2 2026-12-19];
+                MRM P1:10296-10300 lists "(C" 2-byte — superseded)
   ...     1     NUL terminator
   (+4)    4     2nd-processor relocation address — OPTIONAL ("if necessary",
                 MRM); absent by default (P1 has no co-processor)
@@ -222,9 +224,14 @@ def parse_header_args(argv):
         die(f"version {version} out of byte range")
     if not 0 <= type_flag <= 0xFF:
         die(f"type flag {type_flag} out of byte range")
-    if not copyright_str.startswith("(C"):
-        die(f"copyright {copyright_str!r} must start with \"(C\" "
-            f"(MRM P1:10296-10300: the copyright message starts &28 &43)")
+    if not copyright_str.startswith("(C)"):
+        die(f"copyright {copyright_str!r} must start with \"(C)\" "
+            f"(NAUG §17.1.8:12780-12783: the string must start with the "
+            f"characters '(C)'; MOS gates recognition on all THREE bytes "
+            f"&28 &43 &29 — MEASURED, WP2 2026-12-19: a '(C ' copyright "
+            f"passed this 2-byte check and MOS then showed 'ROM 8 ?' / "
+            f"refused entry; MRM P1:10296-10300 lists only the 2-byte "
+            f"\"(C\" — superseded by the 3-byte measurement)")
     _check_str(copyright_str, "copyright string")
     return {
         "title": title, "version": version, "version_str": version_str,
