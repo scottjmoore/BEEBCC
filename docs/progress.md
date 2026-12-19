@@ -5489,3 +5489,31 @@ code BEFORE fixing; evidence below).
   (check-manifest.sh pattern updated director-side: parameterized
   reserve + default==stack.ram — stale-pattern fix, NOT weakened);
   usage line + README flag surface updated (hard rule 6).
+
+- **3.4 EPROM-safe link-rom.ld (-mrom-workspace, decision 0016 option
+  (a) ACCEPTED owner 2026-12-19) — COMPLETE (director inline)**: TWO
+  staged scripts (lld rejects overlapping MEMORY regions — measured:
+  default c_writeable=ramws-coinciding-with-ram errored ".text overlaps
+  .bss" — so the default cannot be parameterised in one script):
+  link-rom.ld = own-page default UNCHANGED (+ sibling note); NEW
+  link-rom-ws.ld = ramws region (driver defsyms from the flag),
+  c_writeable->ramws, .data LMA stays in window (c.ld AT>c_readonly),
+  crt0 UNCHANGED (__copy_data memcpy(__data_start, __data_load_start,
+  __data_size) — split makes the copy real; own-page LMA==VMA trivial).
+  Driver -mrom-workspace=<base>:<size>: dec/0x, dup rejection, bounds
+  (size >= 0x40, base >= 0x100 MOS/ZP floor, base+size <= 0x8000 window
+  floor — literals = hardware paging, not mkrom header math), requires
+  -o FILE.rom (die otherwise); NO flag + .rom -> LOUD sideways-only
+  warning (0014 edge case; no silent default). Overflow die message now
+  prints the ACTUAL failing region's bounds (ramws vs window).
+  EVIDENCE: default .rom BYTE-IDENTICAL (9464d66d209f/a3618d21c3ea ==
+  baseline) + warning; workspace build: map split (.text 0x8022 window,
+  .data VMA 0x4000 workspace), initializer fixture PROVES LMA/VMA split
+  (__data_load_start=0x811d window, __data_start=0x4000 workspace,
+  bytes 3412 at payload offset 0x102 in the raw image), stack in
+  workspace (stack_start 0x4012); negatives: disc+ws / overlap / badfmt
+  / base-low / size-low all die loudly, too-small workspace -> §6:153
+  ROM REJECTED with workspace bounds; rom1 runner e2/e3/e4a/e4b PASS
+  (0 failed; PARTIAL = recorded B-Em gap only); m1 legs PASS; manifest
+  PASS (link-rom-ws.ld tracked post-commit); usage+docstring+README
+  updated (rule 6).

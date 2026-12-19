@@ -154,6 +154,15 @@ fallback, same driver + flags: `python3 driver/beebcc.py`.
   ceiling (loud rejection outside). Default builds stay byte-identical
   (the override links stack.S only when the flag is given); the memory
   report reflects the actual size.
+- `-mrom-workspace=<base>:<size>` (EPROM-safe ROM images; decision
+  0016, review wave 3): for `-o FILE.rom` builds, moves the writable
+  sections (.data VMA / .bss / stack) to a main-RAM workspace entirely
+  below the &8000-&BFFF window — the image then carries only
+  ROM-resident bytes (crt0 copies .data at startup) and works in an
+  EPROM/socket. ROM output only (loud rejection otherwise); bounds
+  validated (below the window, above &100, size floor). Without it the
+  own-page layout is kept WITH a loud sideways-RAM-only warning (0014
+  edge case).
 - Disc builds place ELF + listing + raw image + disk metadata + memory
   report alongside the `.ssd`/`.adl`; `.bin` builds omit disk metadata.
 - Failure clarity: staging directory, promoted only on success; previous

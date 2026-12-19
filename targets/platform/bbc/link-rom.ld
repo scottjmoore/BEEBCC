@@ -54,6 +54,17 @@ MEMORY {
      * §6:153 discipline — the driver surfaces it; mkrom.py re-checks the
      * final extent at the read-back gate). */
     ram (rw) : ORIGIN = __bbc_load_base, LENGTH = __bbc_display_ceiling - __bbc_load_base
+
+    /* EPROM-safe sibling (decision 0016 option (a), owner 2026-12-19): with
+     * -mrom-workspace=<base>:<size> the driver stages link-rom-ws.ld
+     * INSTEAD of this file — the writable sections' VMAs (.data/.bss/stack)
+     * move to a main-RAM workspace entirely below the window, so the image
+     * carries only ROM-resident bytes and works in an EPROM/socket. This
+     * script (own-page layout: writable sections share the window) is
+     * SIDEWAYS RAM only (0014 edge case; the driver warns loudly when it
+     * stages this file for a .rom build). Two scripts, not one parameterised
+     * script: lld rejects overlapping MEMORY regions, so the default cannot
+     * alias c_writeable to a region coinciding with ram. */
 }
 
 REGION_ALIAS("c_readonly", ram)

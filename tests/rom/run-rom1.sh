@@ -9,7 +9,10 @@
 #       method, NMOS_WHL set).
 #   (d) beebjit socket-8: scratch disc (*FX2,1 *FX3,5 *ROMS *BCC) -> the ROM
 #       is parsed by *ROMS (title) AND the service entry emits via OSWRCH.
-#   (e) driver -o FILE.rom: a C program builds to a valid 16K image.
+#   (e) driver -o FILE.rom: a C program builds to a valid 16K image;
+#       e2 -mrom-workspace (decision 0016): EPROM-safe split (stack in the
+#       main-RAM workspace, .text in the window); e3 default build warns
+#       sideways-RAM-only; e4 negatives (disc output, window overlap).
 #   (f) B-Em = UNAVAILABLE (recorded, never chased — beebjit socket-8 is the
 #       proof; the B-Em service-call gap is root-caused, see progress records).
 #
@@ -179,6 +182,53 @@ if [ "$TC_OK" = 1 ]; then
         fi
     else
         badl "e driver .rom build failed (log: $RUN/drv.log)"
+    fi
+    # e2 REVIEW WAVE 3 (decision 0016 option (a)): EPROM-safe workspace —
+    # writable-section VMAs move to main RAM below the window; the image
+    # stays 16KB + read-back OK; the map proves the split (.noinit stack
+    # in the workspace, .text in the window).
+    if python3 "$DRIVER" -mtarget=master128 -Os -mrom-workspace=0x4000:0x1000 \
+        "$RUN/romc.c" -o "$RUN/romws.rom" >"$RUN/drvws.log" 2>&1; then
+        wsz=$(wc -c < "$RUN/romws.rom" 2>/dev/null | tr -d ' ')
+        ok=1
+        [ "$wsz" -eq 16384 ] || ok=0
+        python3 "$MKROM" read "$RUN/romws.rom" 2>&1 | grep -q "READ VERDICT: OK" || ok=0
+        # map: .noinit section VMA inside 0x4000-0x4FFF; .text inside window
+        grep -qE "^[[:space:]]+4[0-9a-f]{3}[[:space:]].*\.noinit" "$RUN/romws.map" 2>/dev/null || ok=0
+        grep -qE "^[[:space:]]+8[0-9a-f]{3}[[:space:]].*\.text" "$RUN/romws.map" 2>/dev/null || ok=0
+        if [ "$ok" = 1 ]; then
+            pass "e2 -mrom-workspace: 16384 B + read OK + map split (stack in workspace, .text in window)"
+        else
+            badl "e2 -mrom-workspace: size/read/map check failed (log: $RUN/drvws.log, $RUN/romws.map)"
+        fi
+    else
+        badl "e2 -mrom-workspace build failed (log: $RUN/drvws.log)"
+    fi
+    # e3 default .rom build warns loudly (own-page = sideways-RAM only, 0014)
+    if grep -q "WARNING" "$RUN/drv.log" 2>/dev/null && \
+       grep -q "SIDEWAYS RAM only" "$RUN/drv.log" 2>/dev/null; then
+        pass "e3 default .rom build warns sideways-RAM-only (0016 no-silent-default)"
+    else
+        badl "e3 default .rom build missing the sideways-only warning"
+    fi
+    # e4 negatives: workspace with a disc output + workspace reaching into
+    # the window — both fail loudly (driver bounds checks, §3:65 clarity).
+    if python3 "$DRIVER" -mtarget=model-b -mmode=7 -mrom-workspace=0x4000:0x1000 \
+        "$RUN/romc.c" -o "$RUN/romc.ssd" >"$RUN/negws1.log" 2>&1 && \
+       grep -q "requires -o FILE.rom" "$RUN/negws1.log"; then
+        badl "e4a workspace with disc output did NOT fail"
+    elif ! grep -q "requires -o FILE.rom" "$RUN/negws1.log" 2>/dev/null; then
+        badl "e4a workspace+disc: wrong failure message"
+    else
+        pass "e4a workspace with disc output fails loudly"
+    fi
+    if python3 "$DRIVER" -mtarget=master128 -Os -mrom-workspace=0x7000:0x2000 \
+        "$RUN/romc.c" -o "$RUN/romc2.rom" >"$RUN/negws2.log" 2>&1; then
+        badl "e4b workspace overlapping the window did NOT fail"
+    elif ! grep -q "reaches into" "$RUN/negws2.log" 2>/dev/null; then
+        badl "e4b overlap: wrong failure message"
+    else
+        pass "e4b workspace overlapping the window fails loudly"
     fi
 fi
 

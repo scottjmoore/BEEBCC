@@ -1,9 +1,12 @@
-# 0016 — §13.3 ROM image EPROM-safety: workspace-region design (PROPOSED)
+# 0016 — §13.3 ROM image EPROM-safety: workspace-region design
 
-Status: **PROPOSED (2026-12-19, director; external review wave 3 item 4 —
-"make `-o FILE.rom` EPROM-safe"). NOT implemented — the workspace-region
-choice has owner impact (memory-map contract). Owner decision requested
-before the link-rom.ld change lands.**
+Status: **ACCEPTED — option (a), owner 2026-12-19 (external review wave 3
+item 4); IMPLEMENTED same day**: required user-specified workspace
+(`-mrom-workspace=<base>:<size>`), no silent default; building without it
+keeps the current own-page layout WITH a loud sideways-RAM-only warning
+(0014 edge case). Evidence: driver/link-rom-ws.ld/tests/rom changes +
+docs/progress.md review-wave-3 entry (byte-identical default, map split
+proof, negatives, rom1 e2-e4 + m1 PASS).
 
 ## The defect (review-verified)
 

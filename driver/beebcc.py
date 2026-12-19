@@ -52,7 +52,14 @@ D2 MUST surface:
     profile, so the memory report is skipped for .rom: extent is enforced
     by the lld region + the mkrom read-back gate — RECORDED deviation, not
     a silent drop). Artifacts: .rom + .img/.elf/.map byproducts. -mfs is
-    REJECTED with .rom (a ROM has no filing system).
+    REJECTED with .rom (a ROM has no filing system). EPROM-safe workspace
+    (decision 0016 option (a), review wave 3 item 4): -mrom-workspace=
+    <base>:<size> moves the writable sections (.data VMA / .bss / stack)
+    to main RAM entirely below the window — the image then carries only
+    ROM-resident bytes (.text/.rodata/.data LMAs; crt0 copies .data at
+    startup) and works in an EPROM/socket; without the flag the own-page
+    layout is kept (SIDEWAYS RAM only, 0014 edge case) with a loud build
+    warning. The flag requires -o FILE.rom (rejected otherwise).
   - Failure clarity (§3:65): unsupported options explained + nonzero exit;
     NEVER leave stale output looking like a successful build — everything
     is built in a staging directory, promoted only on success, and all
@@ -144,6 +151,22 @@ DEFAULT_MODE = 7          # manifest display.mode = 7 (first configuration)
 # manifest ram region (display.ceiling - load.base), checked in main once the
 # geometry is known (a larger stack can never fit — rejected before compiling).
 STACK_SIZE_MIN = 0x40
+# -mrom-workspace=<base>:<size> (decision 0016 option (a), owner
+# 2026-12-19; review wave 3 item 4): EPROM-safe ROM images put the
+# writable sections (.data VMA / .bss / .noinit stack — link-rom.ld's
+# ramws region) in a user-specified MAIN-RAM workspace; the image
+# itself carries only ROM-resident bytes (.text/.rodata/.data LMAs;
+# crt0 __copy_data copies at startup). ROM-only flag: requires
+# -o FILE.rom. Bounds: the workspace sits entirely below the
+# &8000-&BFFF paged window (fixed hardware paging, NAUG §17.1 — not
+# header math, so the literal does not duplicate mkrom's math) and
+# above &100 (MOS/ZP territory); the size floor mirrors
+# STACK_SIZE_MIN's reasoning (the link itself fails on overflow —
+# §6:153). Without the flag the ROM build keeps the own-page layout
+# (sideways-RAM only, 0014 edge case) and the driver warns loudly.
+ROM_WS_WINDOW_LO = 0x8000    # paged-ROM window floor (hardware, NAUG §17.1)
+ROM_WS_BASE_MIN = 0x100      # below: MOS/ZP territory
+ROM_WS_SIZE_MIN = 0x40       # sensible floor (mirrors STACK_SIZE_MIN)
 TARGET = "model-b"        # documented default (the manifest first configuration)
 # M5-1 (docs/m5-plan.md D2): master128 SUPPORTED — the M4-1 leg-C rejection
 # ("planned for M5") is flipped. M7 WP3: tube-6502 SUPPORTED (decision
@@ -243,6 +266,7 @@ def parse_args(argv):
     shadow = False          # -mshadow (M5-1 D2: shadow-screen API selection)
     fs = None               # -mfs=adfs|dfs (M5-4b D2: filing-system selection)
     stack_size = None       # -mstack-size=<bytes> (review wave 3 P2: stack override)
+    rom_workspace = None    # -mrom-workspace=<base>:<size> (0016: EPROM-safe workspace)
     compile_only = False    # -S / -c present
     i = 0
     n = len(argv)
@@ -254,6 +278,7 @@ def parse_args(argv):
                   "[-mmode=0..7|128..135] "
                   "[-mshadow] "
                   "[-mstack-size=N] "
+                  "[-mrom-workspace=B:S] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
                   "docs/m5-plan.md D2/D10, decision 0006).")
@@ -316,6 +341,35 @@ def parse_args(argv):
                     f"{STACK_SIZE_MIN} bytes: a software stack smaller than "
                     f"that cannot hold a call chain (rejecting; the default "
                     f"is 0x800 = 2048 bytes)")
+        elif a.startswith("-mrom-workspace="):
+            # Decision 0016 option (a): EPROM-safe ROM workspace region
+            # (main RAM below the &8000-&BFFF window; review wave 3 item 4).
+            if rom_workspace is not None:
+                die("duplicate -mrom-workspace= (one canonical spelling per "
+                    "option, §2:39)")
+            v = a.split("=", 1)[1]
+            m = re.fullmatch(
+                r"(0[xX][0-9a-fA-F]+|[0-9]+):(0[xX][0-9a-fA-F]+|[0-9]+)", v)
+            if not m:
+                die(f"-mrom-workspace={v!r} invalid: expected <base>:<size>, "
+                    f"each a decimal or 0x-hex integer (e.g. "
+                    f"-mrom-workspace=0x4000:0x1000)")
+            ws_base = (int(m.group(1), 16) if m.group(1)[:2].lower() == "0x"
+                       else int(m.group(1), 10))
+            ws_size = (int(m.group(2), 16) if m.group(2)[:2].lower() == "0x"
+                       else int(m.group(2), 10))
+            if ws_size < ROM_WS_SIZE_MIN:
+                die(f"-mrom-workspace={v}: size {ws_size} is below the "
+                    f"sensible minimum {ROM_WS_SIZE_MIN} bytes — the region "
+                    f"must hold at least a software stack (rejecting)")
+            if ws_base < ROM_WS_BASE_MIN:
+                die(f"-mrom-workspace={v}: base &{ws_base:04X} is below "
+                    f"&{ROM_WS_BASE_MIN:04X} — MOS/ZP territory (rejecting)")
+            if ws_base + ws_size > ROM_WS_WINDOW_LO:
+                die(f"-mrom-workspace={v} reaches into the &8000-&BFFF paged "
+                    f"ROM window — the workspace must sit entirely below it "
+                    f"(rejecting; decision 0016)")
+            rom_workspace = (ws_base, ws_size)
         elif a == "-o":
             i += 1
             if i >= n:
@@ -407,7 +461,7 @@ def parse_args(argv):
         # assembly/object inspection.
         opts.append("-fno-lto")
     return (opts, inputs, target, mode, out, shadow, fs, stack_size,
-            compile_only, ext)
+            rom_workspace, compile_only, ext)
 
 
 def remove_previous(paths):
@@ -511,8 +565,8 @@ def main():
     if not argv:
         print(__doc__.strip())
         sys.exit(2)
-    opts, inputs, target, mode, out, shadow, fs, stack_size, compile_only, \
-        ext = parse_args(argv)
+    opts, inputs, target, mode, out, shadow, fs, stack_size, rom_workspace, \
+        compile_only, ext = parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -669,6 +723,24 @@ def main():
         display_ceiling = mkrom.WINDOW_HI
         rom = True
 
+    # -mrom-workspace (decision 0016 option (a)): EPROM-safe workspace for
+    # the ROM profile only. No flag -> own-page layout (ramws = the full
+    # window; sideways-RAM only, 0014 edge case) + a loud warning.
+    if rom_workspace is not None and not rom:
+        die("-mrom-workspace=<base>:<size> requires -o FILE.rom — the "
+            "workspace region is the ROM profile's EPROM-safe working "
+            "storage (decision 0016); disc/bin builds have no such region")
+    ramws_base = ramws_size = None
+    if rom and rom_workspace is None:
+        print("beebcc: WARNING: -o FILE.rom without -mrom-workspace — "
+              "the image uses its own &8000-&BFFF page as working "
+              "storage (.data/.bss/stack): SIDEWAYS RAM only (decision "
+              "0014 edge case); EPROM/socket deployment requires "
+              "-mrom-workspace=<base>:<size> (decision 0016)",
+              file=sys.stderr)
+    if rom and rom_workspace is not None:
+        ramws_base, ramws_size = rom_workspace
+
     stage_img = os.path.join(stage, f"{stem}.img")
     stage_elf = stage_img + ".elf"
     stage_map = os.path.join(stage, f"{stem}.map")
@@ -755,19 +827,26 @@ def main():
         opts = opts + ["-D__bbc_stack_size=0x%x" % stack_size]
     if rom:
         # ROM-profile linker config (decision 0012 §4): stage
-        # targets/platform/bbc/link-rom.ld as link.ld in the private stage
-        # dir + pass -Wl,-L<stage> — the platform wrapper auto-adds
-        # -Tlink.ld (the disc raw-image config), and user -L paths precede
-        # platform ones (measured — link-rom.ld header), so the staged ROM
-        # script wins. Never both scripts in one link: duplicate MEMORY
-        # regions error.
+        # targets/platform/bbc/link-rom.ld (own-page default) or
+        # link-rom-ws.ld (-mrom-workspace, decision 0016 option (a):
+        # writable-section VMAs in a main-RAM workspace below the window —
+        # EPROM-safe image) as link.ld in the private stage dir + pass
+        # -Wl,-L<stage> — the platform wrapper auto-adds -Tlink.ld (the
+        # disc raw-image config), and user -L paths precede platform ones
+        # (measured — link-rom.ld header), so the staged ROM script wins.
+        # Never both scripts in one link: duplicate MEMORY regions error.
         shutil.copyfile(
-            os.path.join(ROOT, "targets", "platform", "bbc", "link-rom.ld"),
+            os.path.join(ROOT, "targets", "platform", "bbc",
+                         "link-rom-ws.ld" if rom_workspace
+                         else "link-rom.ld"),
             os.path.join(stage, "link.ld"))
     cc_cmd = ([cc] + opts + ["-I", lib_include] + inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
                "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling] +
-              (["-Wl,-L" + stage] if rom else []) +
+              (["-Wl,-L" + stage] +
+               (["-Wl,--defsym=__bbc_ramws_base=%d" % ramws_base,
+                 "-Wl,--defsym=__bbc_ramws_size=%d" % ramws_size]
+                if rom_workspace else []) if rom else []) +
               ["-o", stage_img, "-Wl,-Map=" + stage_map])
     rc, _, err = run(cc_cmd, capture=True)
     if rc != 0:
@@ -780,10 +859,15 @@ def main():
                 # failing interval + excess bytes (echoed above); mkrom's
                 # extent check re-guards the final image at package time.
                 cleanup_stage()
+                if m.group(2) == "ramws":
+                    bounds = ("workspace &%04X..&%04X"
+                              % (ramws_base, ramws_base + ramws_size - 1))
+                else:
+                    bounds = ("window &%04X..&%04X"
+                              % (load_base, display_ceiling - 1))
                 die(f"ROM link REJECTED — section '{m.group(1)}' will not "
                     f"fit in region '{m.group(2)}': overflowed by "
-                    f"{m.group(3)} bytes (window &{load_base:04X}.."
-                    f"&{display_ceiling - 1:04X}; lld diagnostics above)",
+                    f"{m.group(3)} bytes ({bounds}; lld diagnostics above)",
                     rc=1)
             # Productized M1 precedent: lld rejected the overflow (§6:153
             # failing interval + excess + contributors via the report tool).
