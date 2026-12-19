@@ -47,7 +47,7 @@ TC="$ROOT/build/toolchain/llvm-mos"
 OD="$TC/bin/llvm-objdump"
 NM="$TC/bin/llvm-nm"
 BJJ="$ROOT/build/upstream/beebjit"
-BEM="${BEEBCC_BEM:-/home/scottmoore/Workspace/github/stardot/b-em}"
+BEM="${BEEBCC_BEM:-}"
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/os/mos320.rom"
@@ -77,6 +77,15 @@ aud()  { printf '%s\n' "$@" >> "$AUD"; }
 pass() { note "PASS $*"; }
 badl() { note "FAIL $*"; fail=$((fail + 1)); }
 unav() { note "UNAVAILABLE $*"; unavail=$((unavail + 1)); }
+# REVIEW FIX 2026-12-19: B-Em tree is user-supplied (BEEBCC_BEM env;
+# hard rule 5 — no hardcoded home). Unset -> the borrowed ROM source
+# and B-Em sections are unavailable: explicit UNAVAILABLE + PARTIAL
+# (§3:78/§9), never a confusing "ROM missing: /roms/..." FAIL.
+if [ -z "$BEM" ]; then
+    unav "BEEBCC_BEM unset — B-Em tree + borrowed ROM source unavailable (user-supplied prerequisite); export BEEBCC_BEM=<b-em tree> to enable"
+    note "RUNNER VERDICT: PARTIAL (B-Em/ROM coverage unavailable — recorded, not a pass, §9)"
+    exit 3
+fi
 
 bc() { python3 "$DRIVER" "$@" < /dev/null > "$RUN/.last-stdout.txt" \
         2> "$RUN/.last-stderr.txt"; }

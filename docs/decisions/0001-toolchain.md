@@ -41,7 +41,7 @@ Evidence: `docs/hardware/m0-inventory.md`, `artifacts/m0/`.
   control (size/cycle reference) can proceed with beebasm 1.10 / 64tass /
   vasm 6502.
 - Emulators: B-Em built (`v-fb059ce`, built 2025-05-22; binary
-  `/home/scottmoore/Workspace/github/stardot/b-em/b-em`; ROMs under
+  `<bem-root>/b-em`; ROMs under
   `roms/{general,os,tube}`; 50 ROMs hashed in `artifacts/m0/roms-bem.txt`).
   beebjit absent — pinned source build pending (progress-log decision 5).
 - Caveats: `~/.local/bin` symlinks broken and not on PATH → absolute paths

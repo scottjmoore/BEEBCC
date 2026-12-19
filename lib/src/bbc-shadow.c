@@ -23,20 +23,46 @@ uint8_t bbc_sh_acccon(void)
 
 void bbc_sh_acccon_clear(uint8_t mask)
 {
-    /* TRB equiv: M <- M & ~A. Full-byte RMW: upper bits as read. */
-    *sh_acccon = (uint8_t)(*sh_acccon & (uint8_t)~mask);
+    /* TRB equiv: M <- M & ~A. Full-byte RMW: upper bits as read.
+     * REVIEW FIX 2026-12-19: IRQ-atomic — the RMW is guarded by
+     * PHP/SEI ... PLP (an IRQ between load and store could clobber
+     * ACCCON; PLP restores the caller's I-flag state, NMOS-legal).
+     * volatile + memory clobber: the compiler may not reorder across
+     * the barriers. No callees — the switching constraint holds. */
+    uint8_t v;
+    __asm__ volatile ("php" ::: "memory");
+    __asm__ volatile ("sei" ::: "memory");
+    v = (uint8_t)(*sh_acccon & (uint8_t)~mask);
+    *sh_acccon = v;
+    __asm__ volatile ("plp" ::: "memory");
 }
 
 void bbc_sh_acccon_set(uint8_t mask)
 {
-    /* TSB equiv: M <- M | A. Full-byte RMW: upper bits as read. */
-    *sh_acccon = (uint8_t)(*sh_acccon | mask);
+    /* TSB equiv: M <- M | A. Full-byte RMW: upper bits as read.
+     * REVIEW FIX 2026-12-19: IRQ-atomic — PHP/SEI ... PLP guard
+     * (see bbc_sh_acccon_clear). */
+    uint8_t v;
+    __asm__ volatile ("php" ::: "memory");
+    __asm__ volatile ("sei" ::: "memory");
+    v = (uint8_t)(*sh_acccon | mask);
+    *sh_acccon = v;
+    __asm__ volatile ("plp" ::: "memory");
 }
 
 /* ---- MOS shadow controls ------------------------------------------------ */
 
 uint8_t bbc_sh_mode_on(void)
 {
+    /* REVIEW FIX 2026-12-19: MOS-version gate FIRST — OSBYTE &00 with
+     * X=1 returns the version enumeration in X (NAUG via tests/m2/
+     * verprob.c: X=3 = OS 3.2/3.5 Master = shadow-capable; X<3 = no
+     * shadow hardware/API, where &EF returns 0 and would be reported
+     * as a false ON). Honest OFF on pre-3.x MOS. osbyte16 result:
+     * low byte = X. */
+    uint16_t v = osbyte16(0x00, 1, 0);
+    if ((uint8_t)(v & 0xFFu) < 3u)
+        return 0u;
     /* OSBYTE &EF: entry X=0, Y=255; exit X=0 => shadow ON, X<>0 => OFF. */
     uint16_t r = osbyte16(0xEF, 0, 255);
     return (uint8_t)((r & 0xFFu) == 0u) ? 1u : 0u;

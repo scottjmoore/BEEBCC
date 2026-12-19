@@ -111,6 +111,29 @@ b=bytearray(open('$ROMTEST','rb').read()); b[b[7]]=0xFF; open('$RUN/corrupt.rom'
     else
         pass "b4 entry-outside-window fails loudly"
     fi
+    # b5 REVIEW FIX 2026-12-19: trailing option with no value — clean die,
+    # never an IndexError traceback.
+    if python3 "$MKROM" build -o "$RUN/b5.rom" -t >"$RUN/neg5.log" 2>&1; then
+        badl "b5 trailing -t (no value) did NOT fail"
+    elif grep -qE "Traceback|IndexError" "$RUN/neg5.log"; then
+        badl "b5 trailing -t crashed with a traceback (want clean die)"
+    elif ! grep -q "requires a value" "$RUN/neg5.log"; then
+        badl "b5 trailing -t failed without 'requires a value'"
+    else
+        pass "b5 trailing option fails cleanly (no traceback)"
+    fi
+    # b6 REVIEW FIX 2026-12-19: type-flag entry bits derived from the
+    # entries unless --type is explicit (NAUG §17.1.3 bit7/bit6).
+    t6=1
+    python3 "$MKROM" build -o "$RUN/b6a.rom" -t X --service-entry payload "$SVC_BIN" 2>&1 | grep -q "type=0x82" || t6=0
+    python3 "$MKROM" build -o "$RUN/b6b.rom" -t X --service-entry none "$SVC_BIN" 2>&1 | grep -q "type=0x02" || t6=0
+    python3 "$MKROM" build -o "$RUN/b6c.rom" -t X --service-entry payload --lang-entry 0x8000 "$SVC_BIN" 2>&1 | grep -q "type=0xc2" || t6=0
+    python3 "$MKROM" build -o "$RUN/b6d.rom" -t X --service-entry payload --type 0x99 "$SVC_BIN" 2>&1 | grep -q "type=0x99" || t6=0
+    if [ "$t6" = 1 ]; then
+        pass "b6 type derivation: 0x82 default / 0x02 svc-none / 0xC2 lang / 0x99 explicit"
+    else
+        badl "b6 type derivation wrong (want 0x82/0x02/0xC2/0x99)"
+    fi
 fi
 
 # ---- (c) NMOS allowlist scan over the svc payload ----------------------------

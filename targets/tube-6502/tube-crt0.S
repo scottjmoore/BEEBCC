@@ -66,9 +66,14 @@ __bbc_tube_init:
         ; OSBYTE &EA: A = &EA, X = 0, Y = 0 (osbyte wrapper ABI, bbc.S:
         ; A = number, X = param1, __rc2 = param2/Y). Result: X = &FF
         ; present / 0 absent (host-answered, forwarded — see header).
+        ; REVIEW FIX 2026-12-19: was `sta __rc2` (stored A = $EA as Y,
+        ; contradicting this comment). &EA is a read-only presence query
+        ; — Y is not consumed by it (MEASURED: the probe passed on
+        ; Tube-equipped hosts with the Y=$EA bug present — M7 WP3
+        ; records). Pass Y = 0 per the documented ABI: stx stores X (=0).
         lda     #$EA
         ldx     #$00
-        sta     __rc2                  ; Y param = 0
+        stx     __rc2                  ; Y param = 0
         jsr     osbyte                 ; &FFF4 -> JMP ($020A) -> handler
         cpx     #$FF
         bne     .Labsent               ; X != &FF -> absent/disabled

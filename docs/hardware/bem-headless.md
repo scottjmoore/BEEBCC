@@ -2,7 +2,7 @@
 
 Status: **RESOLVED & VERIFIED** 2026-12-16 (emulator agent root-caused the
 injection failure at step budget; director completed the resolution and all
-proof runs). B-Em clone: `/home/scottmoore/Workspace/github/stardot/b-em`
+proof runs). B-Em clone: `<bem-root>`
 (rev fb059ce). M0 impact: none — beebjit was the M0 primary and its machine
 configuration was always correct. M1 impact: the B-Em half of the acceptance
 matrix is unblocked.

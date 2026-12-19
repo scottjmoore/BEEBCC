@@ -12,7 +12,7 @@ PLAN §9: timeout/crash/missing output = FAILED; skipped ≠ pass; unavailable �
 
 | Item | Value | Tag |
 |---|---|---|
-| Emulator | B-Em clone @ `/home/scottmoore/Workspace/github/stardot/b-em`, rev `fb059ce` (read-only), binary sha256 `591310886c7c4cb20f61fdbf51608947732a3fc812caaab6f90709a6eb022bb3` | [M] |
+| Emulator | B-Em clone @ `<bem-root>`, rev `fb059ce` (read-only), binary sha256 `591310886c7c4cb20f61fdbf51608947732a3fc812caaab6f90709a6eb022bb3` | [M] |
 | Model | `-m3` (BBC B, 8271 FDC), cfg `[model_03]` | [M] |
 | OS ROM | `roms/os/os12.rom` → **MOS 1.20** (16 K), sha256 `2d9fea69017864f6962704481829f95fee08446c8c3a13826d5d4e44000ac9de` | [M] |
 | Other ROMs | rom15=basic2, rom14=vdfs (loaded; `vdfsenable=false`), rom13=dfs09 | [M] |

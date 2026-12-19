@@ -87,7 +87,7 @@ of bit-identical Acorn ROM behaviour must exclude this.
    13 source files pulled to `artifacts/m7-tube/pitubedirect/`: `tuberom_6502.c/.h`,
    `tube-defs.h`, `tube-env.h`, `tube-client.c/.h`, `tube-lib.c`, `copro-defs.c/.h`,
    `copro-65tube.c`, `copro-65tubejit.c`, `lib6502.c`, `tuberom_6502_turbo.c`.
-6. **stardot/b-em** — local repo/binary `/home/scottmoore/Workspace/github/stardot/b-em`
+6. **stardot/b-em** — local repo/binary `<bem-root>`
    (`b-em` binary; `src/model.c` tube_defaults[]; `README` lines 369/405 `-tx` flag;
    `roms/tube/` ROM inventory). Upstream README quotes recorded in §7.
 7. **Scratch tooling:** `artifacts/m7-tube/dis6502.py` — minimal 6502 disassembler +
@@ -257,7 +257,7 @@ top-down below &F800. Hi-BASIC variant shifts the free window to &C000–&F7FF�
     `6502Tube`, speed multiplier 3), **"6502 Internal"** (`6502Intern`, 4),
     **"6502 Turbo"** (`6502Turbo`, 4). Struct fields: `{name, cpu, rom_size,
     bootrom, speed_multiplier}` — the 6502 entries carry rom_size 0x0800 (2K).
-  - Local ROMs present: `/home/scottmoore/Workspace/github/stardot/b-em/roms/tube/`
+  - Local ROMs present: `<bem-root>/roms/tube/`
     contains `6502Tube.rom`, `6502Intern.rom`, `6502Turbo.rom` (2048 B each; verified
     by directory listing 2026-12-18). **ROM presence: CLOSED.**
   - Director live test 2026-12-18:
@@ -266,7 +266,7 @@ top-down below &F800. Hi-BASIC variant shifts the free window to &C000–&F7FF�
     dummy video driver yields NO stdout banner/execution evidence, so headless
     execution capture is **UNestablished** — a stdout-capturing run is still open
     (§4 item (d) placeholder).
-  - Local binary: `/home/scottmoore/Workspace/github/stardot/b-em/b-em`.
+  - Local binary: `<bem-root>/b-em`.
   - Verdict: **SUPPORTS (boot-verified); hardware confirmation authoritative.**
     Note B-Em's 6502 tube defaults use the Acorn-class ROMs (2K, 3–4 speed
     multipliers), which pairs naturally with the original-Acorn map in §1.

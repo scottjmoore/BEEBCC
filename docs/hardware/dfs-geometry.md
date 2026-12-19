@@ -15,7 +15,7 @@ are flagged PENDING (emulator dispatch).
 - Classic single-sided floppy: **40 tracks × 10 sectors × 256 B = 102,400 B
   (100 KiB)** — the standard `.ssd` data area.
 - PENDING: confirm B-Em's expected `.ssd` size/geometry from its source
-  (`/home/scottmoore/Workspace/github/stardot/b-em/src/`, autotools tree).
+  (`<bem-root>/src/`, autotools tree).
 
 ## 2. DFS catalogue format (NAUG §16.3.3, lines ~11692–11770)
 
@@ -41,7 +41,7 @@ are flagged PENDING (emulator dispatch).
   (HELLO 6 B, !Boot) produced **1,024 bytes** = 512 + 2×256.
 - `-boot` creates `!Boot` containing `*RUN <name>` and sets disc option
   `*OPT 4,3`; `-opt <n>` overrides; `-title`, `-cycle` set catalogue fields.
-- Binary: `/home/scottmoore/Workspace/github/stardot/beebasm/beebasm`
+- Binary: `<beebasm-root>/beebasm`
   (v1.10-12-g92fff61; runs; the `~/.local/bin` symlink is broken).
 - Licence: **GPL-3.0-or-later** (source header) — local tool only; never
   bundled or distributed with BeebCC (same policy as B-Em/beebasm/beebjit).
@@ -77,7 +77,7 @@ are flagged PENDING (emulator dispatch).
 
 ## 6. B-Em headless automation (prerequisite VERIFIED)
 
-- Binary: `/home/scottmoore/Workspace/github/stardot/b-em/b-em` (v-fb059ce,
+- Binary: `<bem-root>/b-em` (v-fb059ce,
   built 2025-05-22; source = repo root, autotools, `src/*.c`).
 - Probe 2026-12-15: runs **headless** with `SDL_VIDEODRIVER=dummy` (and
   `offscreen`), cwd = repo root (ROMs auto-discovered from

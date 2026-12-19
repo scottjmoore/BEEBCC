@@ -36,7 +36,7 @@ DRV="$ROOT/driver/beebcc.py"
 OUT="$ROOT/build/m7-tube"
 EV="$ROOT/artifacts/m7-tube/wp3"
 SUM="$EV/run-summary.txt"
-BEM="${BEEBCC_BEM:-$HOME/Workspace/github/stardot/b-em}"
+BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
 mkdir -p "$OUT" "$EV"
 : > "$SUM"
 
@@ -49,6 +49,14 @@ NMOS_WHL=" adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv c
 
 fail=0
 say() { echo "$@" >> "$SUM"; }
+# REVIEW FIX 2026-12-19: B-Em tree is user-supplied (BEEBCC_BEM env;
+# hard rule 5 — no hardcoded home). Unset -> explicit UNAVAILABLE +
+# PARTIAL (§3:78/§9), never a confusing "ROM missing: /roms/..." FAIL.
+if [ -z "$BEM" ]; then
+    say "UNAVAILABLE B-Em tree + borrowed ROM source: BEEBCC_BEM unset (user-supplied prerequisite, hard rule 5); export BEEBCC_BEM=<b-em tree> to enable"
+    say "RUNNER VERDICT: PARTIAL — UNAVAILABLE sections present (recorded, not a pass, §9)"
+    exit 3
+fi
 {
     echo "# M7 WP3 run summary — tube-6502 build path (decision 0006)"
     echo "# Verdict lines: FAIL / UNAVAILABLE = recorded; clean = ok."

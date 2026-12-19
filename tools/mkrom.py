@@ -57,6 +57,11 @@ Usage:
                                       that assemble position-dependent code;
                                       machine-readable: decimal on stdout)
 
+Type flag (REVIEW FIX 2026-12-19): unless --type is given, bit 7 is set iff
+a service entry is present and bit 6 iff a language entry is present (NAUG
+§17.1.3) — the default builds a service ROM (0x82); --service-entry none
+clears bit 7; --lang-entry sets bit 6. --type overrides the whole byte.
+
 Verification (decision 0012 §7): `build` re-parses the emitted image with the
 independent `read` parser after writing and FAILS LOUDLY on any malformed
 output (the mkssd/mkadfs build+read discipline — a malformed ROM can never
@@ -88,7 +93,14 @@ DEFAULT_VERSION = 0
 # (the service entry is not entered); with bit 7 set the same image works.
 # A BeebCC ROM always has a service entry, so the default sets bit 7.
 # bits 3-0 = 2 = 6502 code other than BASIC (NAUG+MRM agree).
-DEFAULT_TYPE = 0x82          # bit7 (service entry) | 2 (6502 code)
+DEFAULT_TYPE = 0x82          # default type byte: bit7 (service entry) |
+                             # 2 (6502 code). The entry bits are DERIVED
+                             # from --service-entry / --lang-entry unless
+                             # --type is explicit (REVIEW FIX 2026-12-19):
+                             # bit 7 set iff a service entry, bit 6 set iff
+                             # a language entry (NAUG §17.1.3). This
+                             # constant is the default for a service ROM
+                             # with no language — the common case.
 DEFAULT_COPYRIGHT = "(C) Scott Moore"   # repo LICENCE holder; override as needed
 
 
@@ -148,39 +160,61 @@ def parse_header_args(argv):
     version_str = None
     copyright_str = DEFAULT_COPYRIGHT
     type_flag = DEFAULT_TYPE
+    type_explicit = False              # REVIEW FIX 2026-12-19: --type wins
     service = "none"
     language = "none"
     reloc = None
     i = 0
     n = len(argv)
+
+    def val(opt):
+        # REVIEW FIX 2026-12-19: bounds-check EVERY option value — a
+        # trailing option dies cleanly instead of IndexError.
+        if i + 1 >= n:
+            die(f"{opt} requires a value")
+        return argv[i + 1]
+
     while i < n:
         a = argv[i]
         if a == "-o":
-            if i + 1 >= n:
-                die("-o requires a value")
+            val("-o")
             i += 2                      # consumed by build only
         elif a == "-t":
-            title = argv[i + 1]; i += 2
+            title = val(a); i += 2
         elif a == "--version-str":
-            version_str = argv[i + 1]; i += 2
+            version_str = val(a); i += 2
         elif a in ("-v", "--version"):
-            version = int(argv[i + 1], 0); i += 2
+            version = int(val(a), 0); i += 2
         elif a == "--copyright":
-            copyright_str = argv[i + 1]; i += 2
+            copyright_str = val(a); i += 2
         elif a == "--type":
-            type_flag = int(argv[i + 1], 0); i += 2
+            type_flag = int(val(a), 0); type_explicit = True; i += 2
         elif a == "--service-entry":
-            service = argv[i + 1]; i += 2
+            service = val(a); i += 2
         elif a == "--lang-entry":
-            language = argv[i + 1]; i += 2
+            language = val(a); i += 2
         elif a == "--reloc":
-            reloc = argv[i + 1]; i += 2
+            reloc = val(a); i += 2
         elif a.startswith("-"):
             die(f"unknown option {a!r}")
         else:
             # positional: the payload path — build() extracts it separately
             i += 1
         # each branch above advances i
+
+    # REVIEW FIX 2026-12-19: derive the type-flag entry bits from the
+    # entries themselves unless --type is explicit (NAUG §17.1.3: bit 7
+    # = has a service entry, bit 6 = is a language; processor-type bits
+    # stay at DEFAULT_TYPE's 2 = 6502 code). Previously the default 0x82
+    # was emitted unconditionally: --service-entry none still claimed a
+    # service entry (bit 7 set) — a lying header.
+    if not type_explicit:
+        type_flag = DEFAULT_TYPE & ~0xC0
+        if service != "none":
+            type_flag |= 0x80
+        if language != "none":
+            type_flag |= 0x40
+
     _check_str(title, "title", allow_empty=True)
     if version_str is not None:
         _check_str(version_str, "version string", allow_empty=True)

@@ -17,3 +17,12 @@
 # Python
 __pycache__/
 *.py[cod]
+# Root-level build outputs (driver places artifacts beside -o targets;
+# review 2026-12-19 — defensive: the files were never tracked, but a
+# root-level build would litter the tree).
+/*.elf
+/*.img
+/*.map
+/*.meta.json
+/*.adl
+/memory-report.json

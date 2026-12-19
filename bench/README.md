@@ -130,7 +130,7 @@ validation carries the load. Do NOT bump beebjit (pinned) — record upstream.
 
 ### 3.3 B-Em — SECONDARY (optional for M6-1)
 
-Tree: `/home/scottmoore/Workspace/github/stardot/b-em` (isolated HOME via
+Tree: `<bem-root>` (isolated HOME via
 `BEEBCC_BEM_HOME`, default `/tmp/opencode/bem-home`; launcher conventions
 from `tests/launcher/run-launcher.sh:698-717`: `-m3 -autoboot -disc ...
 -debug -sp9`, fresh CMOS). Binary + isolated home + DFS ROM must exist or

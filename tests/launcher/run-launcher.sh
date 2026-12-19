@@ -102,7 +102,7 @@ LAUNCH_BASE_HEX=6400       # declared launcher base (launcher.ld + launcher.c)
 LAUNCH_END_HEX=7C00        # declared extent end (exclusive)
 
 # B-Em (P3) — isolated home + clone root (docs/hardware/bem-headless.md)
-BEM="/home/scottmoore/Workspace/github/stardot/b-em"
+BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
 # (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
 # suite per-slot B-Em HOME isolation; default = the documented local
 # prerequisite path, byte-for-byte as before.
@@ -133,6 +133,14 @@ fail=0
 unavail=0
 
 note() { printf '%s\n' "$@" | tee -a "$SUM" >/dev/null; }
+# REVIEW FIX 2026-12-19: B-Em tree is user-supplied (BEEBCC_BEM env;
+# hard rule 5 — no hardcoded home). Unset -> explicit UNAVAILABLE +
+# PARTIAL (§3:78/§9), never a confusing "ROM missing: /roms/..." FAIL.
+if [ -z "$BEM" ]; then
+    note "UNAVAILABLE B-Em tree + borrowed ROM source: BEEBCC_BEM unset (user-supplied prerequisite, hard rule 5); export BEEBCC_BEM=<b-em tree> to enable"
+    echo "RUNNER VERDICT: PARTIAL — UNAVAILABLE sections present (not passes)." >> "$SUM"
+    exit 3
+fi
 
 # Documented NMOS 6502 mnemonic allowlist — same set as run-m2-*.sh.
 NMOS_WWH=" adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv cmp cpx cpy dec dex dey eor inc inx iny jmp jsr lda ldx ldy lsr nop ora pha php pla plp rol ror rti rts sbc sec sei sta stx sty tax tay tsx txa txs tya "

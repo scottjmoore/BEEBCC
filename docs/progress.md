@@ -196,7 +196,7 @@ evidence exists here.
   Consequence: the step-4 probe must test both scenarios (MOS-only DFS
   path and BASIC-present path). Recorded in the 0001 draft.
 - B-Em de-risked for the emulator dispatch: binary
-  `/home/scottmoore/Workspace/github/stardot/b-em/b-em` (ELF x86-64,
+  `<bem-root>/b-em` (ELF x86-64,
   v-fb059ce) runs `--help` headlessly (exit 0); automation options
   confirmed (-disc, -autoboot, -paste, -debug/-exec, -vroot/-vdir, -sp,
   -Fx); ROMs at `roms/{general,os,tube}` (paths match inventory hashes).
@@ -5382,3 +5382,57 @@ clone (§12 determinism)**.
   0x82 has no bit-6 (is-a-language) logic — WP3 delta. Researcher
   dispatched (WP1: language-processor contract -> docs/hardware/
   language-rom-contract.md; Strata confirmed up).
+
+## External code review — Wave 1 (P0) — 2026-12-19 (director inline; owner directive)
+
+External review executed per AGENTS.md/PLAN §9 (claims verified against
+code BEFORE fixing; evidence below).
+
+- **1.1 Tube startup probe (targets/tube-6502/tube-crt0.S)**: VERIFIED —
+  `lda #$EA; ldx #$00; sta __rc2` stored A=$EA as Y (comment claimed 0).
+  FIX: `stx __rc2` (Y=0 per documented osbyte ABI). &EA is read-only
+  presence query (Y not consumed — MEASURED: probe passed on Tube hosts
+  WITH the bug present, M7 WP3). CAUSALITY TEST: B-Em tube-boot timeout
+  (rc=124) reproduced with OLD code (revert test) -> environmental, NOT
+  fix-caused. m7-tube sections A-H clean (structural + NMOS); B-Em tube
+  boot timeout = pre-existing environmental (B-Em shadow works — m5-3
+  both emulators PASS — so B-Em itself healthy; tube-boot-specific,
+  UNRESOLVED, owner-flagged; m7-tube is not a suite leg).
+- **1.2 ACCCON RMW + MOS-version gate (lib/src/bbc-shadow.c)**: VERIFIED —
+  unprotected RMW on &FE34 both helpers; mode_on trusted &EF (MOS 1.20
+  returns 0 -> false ON). FIX: PHP/SEI...PLP guards (volatile + memory
+  clobber; NMOS-legal; caller I-flag preserved; no callees — switching
+  constraint holds); mode_on gated on OSBYTE &00 X=1 version enum
+  (tests/m2/verprob.c NAUG cite: X=3 = OS 3.2/3.5 Master; X<3 -> honest
+  OFF). VERIFIED: m5-3 PASS — NMOS clean (no TRB/TSB), all symbols
+  < &3000, __rc31=&8F, zp empty (review requirement), dynamic on BOTH
+  emulators (D-main/D-asm PASS). Negative path (<3 MOS) untestable —
+  beebjit/B-Em ship MOS 3.20 only (recorded).
+- **1.3 mkrom CLI bounds + type byte (tools/mkrom.py)**: VERIFIED —
+  8 options lacked bounds checks (IndexError); type always 0x82.
+  FIX: val() bounds helper (clean die); type bits DERIVED from
+  --service-entry/--lang-entry unless --type explicit (bit7 svc /
+  bit6 lang; default 0x82 unchanged). Negative gates b5 (trailing
+  option -> clean die, no traceback) + b6 (0x82/0x02/0xc2/0x99
+  derivation) added to run-rom1.sh. rom1 ALL PASS (beebjit e2e).
+- **1.4 Repo hygiene**: (a) root artifacts claim DID NOT REPRODUCE —
+  never tracked, absent; defensive .gitignore patterns added (/*.elf
+  /*.img /*.map /*.meta.json /*.adl /memory-report.json). (b) Personal
+  paths scrubbed: 18 tracked files (literal /home/scottmoore) + m7-tube
+  $HOME default — runners now BEEBCC_BEM env-driven; 8 runners got
+  early-unavailable guards (BEEBCC_BEM unset -> explicit UNAVAILABLE +
+  exit 3 PARTIAL, §3:78/§9 — never a confusing "ROM missing: /roms/"
+  FAIL); docs/placeholders (<bem-root>/<repo>/<vbcc-src>/<beebasm-root>).
+  OWNER ENV NOTE: export BEEBCC_BEM=<b-em tree> (+ BEEBCC_BEM_ROOT for
+  bench) to keep B-Em/borrowed-ROM legs green; unset => those sections
+  UNAVAILABLE (recorded, not passed). README updated (env convention +
+  BEEBCC_BEM_HOME typo fix). (c) tests/m5/sideways/ pruned: 28 scratch
+  files (sd-dbg*, sd-recon* — unreferenced); kept sd-abs/sd-bound/
+  sdprobe (m5-2-active/fixture). (d) mkrelease --check + release-check
+  PASS (manifest regenerates per run — git ls-files basis).
+- VERIFICATION SUMMARY: rom1 ALL PASS; m5-3 PASS (both emulators);
+  m1-manifest/m1-build/m1-neg PASS; release-check PASS (5/5 legs,
+  smoke via ./bin/beebcc); guard early-exit rc=3 verified. Host note:
+  61/64 GB RAM used (LLM engines) — beebjit ASLR-bail false alarm traced
+  to a RELATIVE M53_RUN knob (beebjit cwd = beebjit dir; abs knob fixes;
+  runner normalization = follow-up, not wave-1 scope).

@@ -35,7 +35,7 @@ TMO="${BEEBCC_BENCH_TIMEOUT:-120}"
 # Empty = knob unset (M6-7): lets a workload's meta WB_CYCLES_HI take effect
 # without an explicit env var; the 4,000,000 default applies last.
 CYCLES_HI="${BEEBCC_BENCH_CYCLES_HI:-}"
-BEM_ROOT="${BEEBCC_BEM_ROOT:-/home/scottmoore/Workspace/github/stardot/b-em}"
+BEM_ROOT="${BEEBCC_BEM_ROOT:-}"  # user-supplied; empty => UNAVAILABLE
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 NO_BEM="${BEEBCC_BENCH_NO_BEM:-0}"
 # M6-4b (D8): optimisation-matrix override knob. Unset = meta WB_OPT (default

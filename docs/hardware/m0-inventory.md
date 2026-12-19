@@ -87,7 +87,7 @@ Evidence labelling used throughout:
     generic, hc12, i386, m68k, m68ks, ppc, qnice, vidcore, z. [F]
   - **No `vbcc6502` binary exists anywhere** (swept Workspace, ~/.local/bin, /usr/local,
     /opt). No `vc.config` in `~` or `/etc`; `vc` embeds a stale path
-    `/home/scottmoore/Workspace/github.com/scottjmoore/vbcc/vbcc` (workspace was
+    `<vbcc-src>` (workspace was
     reorganised `github.com/` → `github/`). `vbcc_unix_config.tar.gz` holds only
     Amiga-family configs (aos, mint, tos, jaguar, powerup, etc.). [F]
   - [H] The 0.9h P2 tree could be built for 6502 (`make` target unknown — the top-level

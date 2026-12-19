@@ -61,7 +61,7 @@ if [ "${BEEBCC_BEEBJIT_FAST:-}" = "1" ]; then
 else
     BJJFAST=""
 fi
-BEM="/home/scottmoore/Workspace/github/stardot/b-em"
+BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
 # (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
 # suite per-slot B-Em HOME isolation; default = the documented local
 # prerequisite path, byte-for-byte as before.
@@ -97,6 +97,14 @@ fail=0
 unavail=0
 
 note() { printf '%s\n' "$@" | tee -a "$SUM" >/dev/null; }
+# REVIEW FIX 2026-12-19: B-Em tree is user-supplied (BEEBCC_BEM env;
+# hard rule 5 — no hardcoded home). Unset -> explicit UNAVAILABLE +
+# PARTIAL (§3:78/§9), never a confusing "ROM missing: /roms/..." FAIL.
+if [ -z "$BEM" ]; then
+    note "UNAVAILABLE B-Em tree + borrowed ROM source: BEEBCC_BEM unset (user-supplied prerequisite, hard rule 5); export BEEBCC_BEM=<b-em tree> to enable"
+    note "RUNNER VERDICT: partial — UNAVAILABLE legs recorded (NOT passes); no FAILs."
+    exit 3
+fi
 aud()  { printf '%s\n' "$@" >> "$AUD"; }
 
 # Documented NMOS 6502 mnemonic allowlist — same set as the other m2 runners.

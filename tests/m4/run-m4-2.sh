@@ -55,7 +55,7 @@ else
 fi
 DFSROM="$BJJ/roms/DFS-0.9.rom"
 DFSEXP="ea8230cf"          # m0-inventory general/dfs09.rom sha256 prefix
-BEM="/home/scottmoore/Workspace/github/stardot/b-em"
+BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
 # (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
 # suite per-slot B-Em HOME isolation; default = the documented local
 # prerequisite path, byte-for-byte as before.
@@ -77,6 +77,15 @@ note() { printf '%s\n' "$@" | tee -a "$SUM" >/dev/null; }
 pass() { note "PASS $*"; }
 badl() { note "FAIL $*"; fail=$((fail + 1)); }
 unav() { note "UNAVAILABLE $*"; unavail=$((unavail + 1)); }
+# REVIEW FIX 2026-12-19: B-Em tree is user-supplied (BEEBCC_BEM env;
+# hard rule 5 — no hardcoded home). Unset -> the borrowed ROM source
+# and B-Em sections are unavailable: explicit UNAVAILABLE + PARTIAL
+# (§3:78/§9), never a confusing "ROM missing: /roms/..." FAIL.
+if [ -z "$BEM" ]; then
+    unav "BEEBCC_BEM unset — B-Em tree + borrowed ROM source unavailable (user-supplied prerequisite); export BEEBCC_BEM=<b-em tree> to enable"
+    note "RUNNER VERDICT: PARTIAL (B-Em/ROM coverage unavailable — recorded, not a pass, §9)"
+    exit 3
+fi
 
 # beebcc invocation with stdin isolation (suite invariant) + capture
 bc() { python3 "$DRIVER" "$@" < /dev/null > "$RUN/.last-stdout.txt" \

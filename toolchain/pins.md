@@ -18,7 +18,7 @@ Reproduce with `toolchain/bootstrap.sh` (idempotent, repo-relative paths).
 
 ## Install location
 
-- **Prefix (absolute, outside version control):** `/home/scottmoore/AI/Projects/BEEBCC/build/toolchain/llvm-mos`
+- **Prefix (absolute, outside version control):** `<repo>/build/toolchain/llvm-mos`
   (covered by `.gitignore` `/build/`). Layout: `bin/` (clang-24, lld, llvm tools,
   216 files incl. `mos-<platform>-clang` wrappers + `mos-<platform>.cfg`),
   `lib/clang/24/{include,lib}` (SDK + clang headers, compiler builtins),
@@ -35,7 +35,7 @@ Reproduce with `toolchain/bootstrap.sh` (idempotent, repo-relative paths).
 ## Usage
 
 ```sh
-TC=/home/scottmoore/AI/Projects/BEEBCC/build/toolchain/llvm-mos
+TC=<repo>/build/toolchain/llvm-mos
 $TC/bin/mos-sim-clang -S -fno-lto probe.c -o probe.s   # real 6502 assembly
 $TC/bin/mos-sim-clang -Os -c -fno-lto probe.c -o probe.o
 $TC/bin/mos-sim-clang probe.c -o out.img               # full link (LTO on)
