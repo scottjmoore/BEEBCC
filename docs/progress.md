@@ -5219,3 +5219,14 @@ clone (§12 determinism)**.
   -o FILE.rom spelling, ROM-profile linker config &8000+header,
   generic-image-first, beebjit/B-Em + read-back verification). Phase 1
   DISPATCHED (implementer). Phase 3 language-ROM scope stays open.
+- FP §13.1 PHASE 0 SCOPED (owner Plan A, 2026-12-19): stub libfp.a
+  authorized as Phase 0 evidence (minimal throwaway, 1-3 FP symbols
+  e.g. __addsf3, distinguishable impl, NO FP algorithm — linkage-
+  mechanism test only; owner "no implementation code" constraint
+  respected). docs/fp-phase0-evidence.md drafted (6 evidence items:
+  libcall enumeration, ABI slots, OVERRIDE-PRECEDENCE -flto/-fno-lto,
+  per-helper cost, Mode-ZP safe-subset, scratch freeze; budgets
+  :498-501). BUILD/MEASURE QUEUED for implementer dispatch as a WAVE
+  after §13.3 (disjoint-trees + Basalt ≤2 owner policy — §13.3
+  implementer owns tools/driver/tests/lib/crt/build now). Decision
+  record 0013 to be drafted once measurements land.
