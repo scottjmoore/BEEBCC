@@ -219,7 +219,7 @@ __fp_topn:
         sta __fp_scratch+SHIFT_N
 topn_lp:
         lda __fp_scratch+MANT_R+5
-        bpl topn_done           /* bit7 set: top at bit47 */
+        bmi topn_done           /* bit47 set: normalized */
         inc __fp_scratch+SHIFT_N
         asl __fp_scratch+MANT_R
         rol __fp_scratch+MANT_R+1
@@ -356,7 +356,7 @@ packr_norm:
         lda __fp_scratch+EXP_R
         beq packr_zero          /* == 0: flush (declared underflow delta) */
         cmp #255
-        bcc packr_inf           /* >= 255: overflow */
+        bcs packr_inf           /* >= 255: overflow (CF=0 when A>=255) */
         /* b3 = sign_r | (exp >> 1) */
         lda __fp_scratch+EXP_R
         lsr
@@ -424,24 +424,31 @@ __fp_outnan:
  * ------------------------------------------------------------------------- */
         .global __fp_mul8
 __fp_mul8:
+        /* A = m1 (<= $FF), TMP2 = m2 (<= $FF). 16-bit product at
+         * MANT_A+3..+4 (+5 ends 0: m1<<8 mod 256). m1w = m1<<k kept as
+         * 16 bits (+5 lo, +6 hi — +6 = scratch+9, CMP_F alias, dead
+         * during arith); m2 shifted right in TMP2 (caller re-loads it). */
         sta __fp_scratch+MANT_A+5
         lda #0
+        sta __fp_scratch+MANT_A+6
         sta __fp_scratch+MANT_A+3
         sta __fp_scratch+MANT_A+4
         ldy #8
 mul8_lp:
         lda __fp_scratch+TMP2
         lsr                     /* CF = m2 bit0 */
+        sta __fp_scratch+TMP2   /* m2 >>= 1 (write-back!) */
         bcc mul8_nos
         clc
         lda __fp_scratch+MANT_A+3
         adc __fp_scratch+MANT_A+5
         sta __fp_scratch+MANT_A+3
         lda __fp_scratch+MANT_A+4
-        adc #0
+        adc __fp_scratch+MANT_A+6
         sta __fp_scratch+MANT_A+4
 mul8_nos:
         asl __fp_scratch+MANT_A+5
+        rol __fp_scratch+MANT_A+6
         dey
         bne mul8_lp
         rts

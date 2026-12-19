@@ -25,9 +25,9 @@
 
         .global __divsf3
 __divsf3:
-        lda #0
-        sta __fp_scratch+ROUND_F
         jsr __fp_unpair
+        lda #0
+        sta __fp_scratch+ROUND_F           /* AFTER unpair: entry A = a0 must survive */
         /* ---- specials ---- */
         lda __fp_scratch+EXP_A
         cmp #255
@@ -137,8 +137,8 @@ d_norm:
         lda __fp_scratch+SIGN_A
         eor __fp_scratch+SIGN_B
         sta __fp_scratch+SIGN_R
-        jsr __fp_mcmp24             /* CF = (M_a < M_b) */
-        bcc d_s23
+        jsr __fp_mcmp24             /* 6502: C=0 iff M_a < M_b; C=1 iff >= */
+        bcs d_s23
         lda #24
         jmp d_sets
 d_s23:

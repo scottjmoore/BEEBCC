@@ -5655,3 +5655,87 @@ code BEFORE fixing; evidence below).
   "(C) ..." — default builds unaffected. rom1 0 failed (PARTIAL =
   recorded B-Em gap), m1-manifest PASS. WP2's own stub copyright was
   corrected by the agent in artifacts/ (not fixed there per scope).
+
+## FP P1 staleness — B-Em cross-check verdict (owner decision: B-Em first)
+
+- **STALE ON B-EM TOO** (not beebjit-specific): B-Em v-fb059ce
+  (owner tree /home/scottmoore/Workspace/github/stardot/b-em — binary
+  PRESENT, dfs09.rom ea8230cf ✓; convention: BEEBCC_BEM=tree root,
+  BEEBCC_BEM_HOME=/tmp/opencode/bem-home — owner may export to green
+  B-Em suite legs). wbB: control (wb9 seq + rd callee) FRESH / cmp
+  member STALE on the same disc+sequence; wbC: rc2/rc3 stores NOT the
+  trigger. Both emulators agree (beebjit jit=interp; B-Em) →
+  platform/ABI-level fact. Sharpest clue: post-call $74=01 vs in-call
+  read=00. Round 7: bracket the read with B-Em debugger (entry dump +
+  first-read dump) + in-place disasm + archive-placement discriminator.
+  Evidence: /tmp/opencode/fp-p1/wire/bem/. P2 target evidence stays
+  gated; host leg + offline evidence stand.
+
+## §13.3 WP2 — language-ROM emulator probes v1 (2026-12-19, beebjit)
+
+- 10/10 runs clean (rc=0, clean-exit signature, meta.txt per run;
+  artifacts/wp2/ — gitignored, VERDICTS.md is the record). Verdicts:
+  P1 *ROMS recognition PASS ("ROM 8 WP2 00"); P4 service &04 claim PASS
+  (*XYZZY reached stub, no Bad command); P2/P3a/P3b/P7a FAIL = probe
+  DESIGN (self-loop output loss — no capturable emit); P5 FAIL = stub
+  did not initialise BRKV (consistent with contract: language ROMs
+  must); P6a/P6b PARTIAL (workspace/ZP writes confirmed RB=A55AA5/
+  A5A55A; "BASIC/FS unaffected" unconfirmed); P7b "This is not a
+  language" (-swram + type 0x42 bit7-clear gating — MOS rejected).
+  ONLY 2/7 fully confirmed — probe-design failures are NOT contract
+  falsifications; re-measure wave dispatched (stub fixes: emit-before-
+  loop, BRKV init, P7 typing/-swram investigation, P6 liveness check).
+- ROOT CAUSE of the original "ROM 8 ?": MOS gates recognition on the
+  3-byte "(C)" (NAUG §17.1.4) — mkrom validated 2 bytes → FIXED
+  director-side (mkrom 3-byte gate + rom1 b7, committed).
+- Boot-stream discriminator: CLI (*ROMS enumerates; *FX3,5 gating;
+  bare \r). *FX142,8 = OSBYTE &8E equivalent (MRM P1:3324).
+- B-Em cross-check UNAVAILABLE (BEEBCC_BEM unset — binary now known
+  to exist in owner tree; recorded not chased).
+
+## FP P1 round 7 — MECHANISM RESOLVED (correction: NOT platform-level)
+
+- The earlier "platform/ABI fact" reading is WITHDRAWN: EXP-1 debugger
+  dump + code audit exposed a family of REAL member bugs — "stale
+  reads" were miscomputations from A-clobber-before-save entries.
+  Fixed (7 families): cmp/conv entry A-clobber (save before flag
+  load); arith entry A-clobber (ROUND_F store before unpair); packr
+  polarity inversion (bcs not bcc — every normal result was inf);
+  topn polarity (bmi); cmp mixed-sign gap (+/- short-circuits);
+  mul8 double bug (m2 write-back + 16-bit m1 — MUL(1,1)=3F800000
+  verified standalone, hang cleared); subsf3 A-clobber (pha/pla —
+  SUB diffs cleared). B-Em cross-check served its purpose (ruled out
+  beebjit -> audit found the code).
+- Target diff: vector 3 -> 8 (338/394 O0fnolto, 350/394 O2flto); host
+  leg PASS (pin intact). Residue fully diagnosed (round 8): div s-
+  selection inverted (s=23 iff M_a>=M_b — exact match to observed
+  3F000000), div NaN payload off-by-one, mul sign loss (SIGN_R eor),
+  overflow clamp reconciliation (pin 7F7FFFFF vs packr inf — reconcile
+  with host oracle), ADD 11 + cmp/conv residues. Regressions pending
+  re-run. libfp.a 26,328 B. P2 target gate LIFTS when diff goes green.
+
+## FP P1 round 8 — polarity-bug family (2 fixed, 4 diagnosed; reboot preservation note)
+
+- FIXED + verified: divsf3 s-selection (bcc->bcs; 6502 CMP C=1 iff
+  A>=operand — machine-level B-Em trace proof; DIV residue 36->8);
+  addsf3 a_swap polarity (edit applied, PENDING BUILD at handoff).
+  Misread resolved: pin ADD 6 = 7F7FFFFF is max+2.0 RN absorption, not
+  overflow clamp; MUL 6 = inf is IEEE-correct (no model change).
+- DIAGNOSED, not yet fixed (round 9): unpair implicit-bit for exp==255
+  (MUL 12/13, ADD 12, SUB 13, DIV 14-16/31); MUL sign loss (MUL 5/6);
+  ADD/SUB 11 zero-path; cmp 1/2/3/6 + conv residue. Target diff:
+  338/394 (O0fnolto), 350/394 (O2flto); host PASS; pin preserved.
+- P2 inheritance additions: 6502 CMP borrow-polarity audit rule (two
+  occurrences found — check every bcc/bcs against its comment
+  contract); float-ABI probe discipline (C operators via union, never
+  extern long — integer calling convention bridges differently);
+  unpair inf/NaN implicit-bit rule.
+- REBOOT PRESERVATION (owner directive 2026-12-19): all /tmp evidence
+  copied to artifacts/evidence-20261219/ (52 MB, gitignored,
+  persistent): fp-p1 probes wb2-wb11 + bem runs, beebcc-check (m6-
+  bench-ev incl. srcopy FAIL evidence, w3-sdhi 3.1 bisect, m52-recon),
+  wave-3 verification dirs (w32-*/w34-*/w33-*/b7-*/w15b), wp3-host-
+  oracles, logs, morning-report-draft. /tmp path references in earlier
+  records point to pre-copy locations; canonical copies live under
+  artifacts/evidence-20261219/. WP2 re-measure wave still running at
+  handoff (writes artifacts/wp2/ directly — already persistent).

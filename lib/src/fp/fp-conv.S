@@ -49,26 +49,33 @@
         .global __floatsisf
         .global __floatunsisf
 __fixsfsi:
+        sta __fp_scratch+F_M0              /* a0 = A — precedes the flag load */
+        stx __fp_scratch+F_M1              /* a1 = X */
         lda #$80
         sta __fp_scratch+ROUND_F           /* mode: signed */
         jmp c_fix
 __fixunssfsi:
+        sta __fp_scratch+F_M0
+        stx __fp_scratch+F_M1
         lda #0
         sta __fp_scratch+ROUND_F
         jmp c_fix
 __floatsisf:
+        sta __fp_scratch+T_V0              /* v0 = A — precedes the flag load */
+        stx __fp_scratch+T_V1              /* v1 = X */
         lda #$80
         sta __fp_scratch+ROUND_F           /* mode: signed */
         jmp c_tof
 __floatunsisf:
+        sta __fp_scratch+T_V0
+        stx __fp_scratch+T_V1
         lda #0
         sta __fp_scratch+ROUND_F
         jmp c_tof
 
 /* ---- c_fix: float -> int32 ---- */
 c_fix:
-        sta __fp_scratch+F_M0                           /* m0 = a0 */
-        stx __fp_scratch+F_M1                           /* m1 = a1 */
+        /* F_M0/F_M1 already hold a0/a1 (entries save before the flag load) */
         lda __rc3
         and #$7F
         asl
@@ -180,8 +187,7 @@ c_cu:
 
 /* ---- c_tof: int32 -> float ---- */
 c_tof:
-        sta __fp_scratch+T_V0
-        stx __fp_scratch+T_V1
+        /* T_V0/T_V1 already hold v0/v1 (entries save before the flag load) */
         lda __fp_scratch+ROUND_F
         bpl c_tzero                        /* unsigned: m = v */
         lda __rc3

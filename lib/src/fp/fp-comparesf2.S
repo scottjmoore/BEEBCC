@@ -52,11 +52,15 @@ __eqsf2:
 __nesf2:
 __ltsf2:
 __lesf2:
+        sta __fp_scratch+CMP_A0            /* a0 = A — MUST precede the flag load */
+        stx __fp_scratch+CMP_A1            /* a1 = X (X intact at entry) */
         lda #1
         sta __fp_scratch+CMP_F
         jmp c_core
 __gtsf2:
 __gesf2:
+        sta __fp_scratch+CMP_A0
+        stx __fp_scratch+CMP_A1
         lda #2
         sta __fp_scratch+CMP_F
         jmp c_core
@@ -100,8 +104,7 @@ u_one:
         rts
 
 c_core:
-        sta __fp_scratch+CMP_A0            /* a0 = A */
-        stx __fp_scratch+CMP_A1            /* a1 = X */
+        /* a0/a1 already saved by the entry (A is clobbered by the flag load) */
         /* ---- nan_a ---- */
         lda __rc3
         and #$7F
@@ -141,8 +144,15 @@ c_zero:
         ora __rc5
         ora __rc4
         ora __fp_scratch+CMP_T
-        beq c_ret0
-        /* ---- signed compare of raw bits ---- */
+        beq c_zr0
+        /* ---- mixed signs: no subtraction (wrap would invert a+/b-) ---- */
+        lda __rc3
+        eor __rc7
+        bpl c_same                          /* same sign: subtract raw bits */
+        lda __rc3
+        bpl c_zrp                           /* a+ vs b-: +1 */
+        jmp c_retN                          /* a- vs b+: -1 */
+c_same:
         lda __rc3
         and __rc7
         bpl c_fwd                          /* MSB(a&b) clear: not both neg */
@@ -174,6 +184,10 @@ c_fwd:
         sta __fp_scratch+CMP_T
         lda __rc3
         sbc __rc7
+c_zr0:
+        jmp c_ret0
+c_zrp:
+        jmp c_retP
 c_dtest:
         /* A = d3: sign first, then zero test over all four bytes */
         bmi c_retN

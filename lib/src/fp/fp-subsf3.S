@@ -5,7 +5,9 @@
  */
         .global __subsf3
 __subsf3:
+        pha                     /* a0 = A must survive the flip (unpair reads A) */
         lda __rc7
         eor #$80
         sta __rc7
+        pla
         jmp __addsf3

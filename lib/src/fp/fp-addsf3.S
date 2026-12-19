@@ -26,9 +26,9 @@
 
         .global __addsf3
 __addsf3:
-        lda #0
-        sta __fp_scratch+ROUND_F
         jsr __fp_unpair
+        lda #0
+        sta __fp_scratch+ROUND_F           /* AFTER unpair: entry A = a0 must survive */
         /* ---- specials: nan / inf / zero ---- */
         lda __fp_scratch+EXP_A
         cmp #255
@@ -146,10 +146,11 @@ a_ret_zero_kept:
 
 a_normal:
         /* role normalization: ea >= eb -> swap a<->b fields (sign/exp/mant)
-         * so mant_a = smaller exponent, mant_b = larger */
+         * so mant_a = smaller exponent, mant_b = larger.
+         * 6502 CMP: C=1 iff A >= operand (no borrow) -> bcs swaps. */
         lda __fp_scratch+EXP_A
         cmp __fp_scratch+EXP_B
-        bcc a_swap
+        bcs a_swap
         jmp a_align
 a_swap:
         lda __fp_scratch+SIGN_A

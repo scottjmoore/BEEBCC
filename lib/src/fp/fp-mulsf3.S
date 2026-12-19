@@ -23,9 +23,9 @@
 
         .global __mulsf3
 __mulsf3:
-        lda #0
-        sta __fp_scratch+ROUND_F
         jsr __fp_unpair
+        lda #0
+        sta __fp_scratch+ROUND_F           /* AFTER unpair: entry A = a0 must survive */
         /* ---- specials ---- */
         lda __fp_scratch+EXP_A
         cmp #255
