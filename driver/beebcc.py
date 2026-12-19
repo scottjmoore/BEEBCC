@@ -23,7 +23,8 @@ D2 MUST surface:
     rejection),
     -O0/-O2/-Os (and any other -O*) passthrough with NO implicit default
     optimisation (no -O flag -> nothing passed; the default choice is the
-    M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.adl | FILE.bin.
+    M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.adl | FILE.bin
+    | FILE.rom.
   - Disc packaging defaults (D10 owner standing directive, M5-4b):
     master128's DEFAULT disc artifact is the ADFS .adl (L format,
     655,360 B, via tools/mkadfs.py); DFS .ssd only on explicit request
@@ -41,6 +42,15 @@ D2 MUST surface:
     disk metadata + memory report alongside the .ssd; .bin builds place
     ELF + listing + raw image + memory report (no disk metadata —
     disk-build-only).
+  - ROM profile (§13.3 P1, decision 0012): -o FILE.rom builds a bank-
+    agnostic 16KB paged ROM image (NAUG §17.1 header via tools/mkrom.py +
+    the linked payload; ROM-profile linker config targets/platform/bbc/
+    link-rom.ld staged as link.ld; payload base = &8000 + header end,
+    ceiling &C000 — the ROM window is OUTSIDE the manifest main-RAM
+    profile, so the memory report is skipped for .rom: extent is enforced
+    by the lld region + the mkrom read-back gate — RECORDED deviation, not
+    a silent drop). Artifacts: .rom + .img/.elf/.map byproducts. -mfs is
+    REJECTED with .rom (a ROM has no filing system).
   - Failure clarity (§3:65): unsupported options explained + nonzero exit;
     NEVER leave stale output looking like a successful build — everything
     is built in a staging directory, promoted only on success, and all
@@ -74,6 +84,10 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=master128 -mmode=7 -O0 demo.c -mfs=dfs -o demo.ssd
         beebcc -mtarget=master128 -mmode=128 -O2 demo.c -o demo.adl
         beebcc -mtarget=tube-6502 -Os sieve.c -o sieve.ssd
+        beebcc -mtarget=master128 -Os svc.c -o svc.rom   (§13.3 P1: 16KB
+            bank-agnostic paged ROM image via tools/mkrom.py; target is
+            the code-legality/manifest source, the image format is
+            target-independent — 0007)
         beebcc --version              (M8 WP3: version + toolchain pins)
         (-mmode=0..7 | 128..135; MODE 128..135 = Master 128 shadow modes:
         MODE 0..7 with the screen in LYNNE RAM, HIMEM &8000 — MRM
@@ -227,7 +241,7 @@ def parse_args(argv):
             print("usage: beebcc -mtarget=model-b|master128|tube-6502 "
                   "[-mmode=0..7|128..135] "
                   "[-mshadow] "
-                  "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin")
+                  "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
                   "docs/m5-plan.md D2/D10, decision 0006).")
             print("--version: print the SDK version + toolchain pins (M8 WP3).")
@@ -347,12 +361,14 @@ def parse_args(argv):
     if out is None:
         die("-o FILE is required (beebcc never guesses an output name)")
     ext = os.path.splitext(out)[1].lower()
-    if not compile_only and ext not in (".ssd", ".adl", ".bin"):
+    if not compile_only and ext not in (".ssd", ".adl", ".bin", ".rom"):
         die(f"output extension {ext!r} is not supported: beebcc links to a "
             f"DFS disc image (.ssd, via tools/mkssd.py), an ADFS disc image "
-            f".adl (master128 default, D10, via tools/mkadfs.py) or a raw "
-            f"image .bin (PLAN §3:60); anything else would be a guess "
-            f"(§3:65). Compile-only (-S/-c) accepts any explicit -o")
+            f".adl (master128 default, D10, via tools/mkadfs.py), a raw "
+            f"image .bin (PLAN §3:60) or a 16KB bank-agnostic paged ROM "
+            f"image .rom (§13.3 P1, decision 0012, via tools/mkrom.py); "
+            f"anything else would be a guess (§3:65). Compile-only "
+            f"(-S/-c) accepts any explicit -o")
     if compile_only and "-fno-lto" not in opts:
         # Platform configs enable -flto by default (toolchain/pins.md):
         # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
@@ -410,6 +426,35 @@ def adfs_name(stem):
     return name
 
 
+def load_mkrom():
+    """tools/mkrom.py as a module — the SINGLE SOURCE for the ROM header
+    math (header_layout) and header defaults (§13.3 P1, decision 0012):
+    the driver never duplicates the header layout, it imports it. Loaded
+    by file path (tools/ is not a package)."""
+    import importlib.util
+    path = os.path.join(ROOT, "tools", "mkrom.py")
+    spec = importlib.util.spec_from_file_location("mkrom", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def rom_title(stem):
+    """ROM header title from the output stem (decision 0012 §6: title =
+    program name; the .rom profile spells it stem .upper(), ASCII — the
+    ROM header has no DFS/ADFS catalogue length limit, so NO truncation).
+    mkrom.py re-checks printable-ASCII at build; this front-stops the
+    obviously-unencodable cases with a driver message."""
+    title = stem.upper()
+    if not title:
+        die("output stem is empty — cannot form a ROM title")
+    try:
+        title.encode("ascii")
+    except UnicodeEncodeError:
+        die(f"output stem {stem!r} cannot form a ROM title (ASCII only)")
+    return title
+
+
 def write_disk_meta(path, title, cycle, opt, boot, entries, fmt=None):
     """Disk metadata artifact (§3:65): what the disc now contains.
     Deterministic (no volatile fields). fmt: disc format key (ADFS 'L';
@@ -446,6 +491,7 @@ def main():
     report_tool = os.path.join(ROOT, "tools", "memory-report.py")
     mkssd = os.path.join(ROOT, "tools", "mkssd.py")
     mkadfs = os.path.join(ROOT, "tools", "mkadfs.py")
+    mkrom_tool = os.path.join(ROOT, "tools", "mkrom.py")
 
     if not os.path.isfile(cc):
         die(f"pinned clang not found at {os.path.relpath(cc, ROOT)} — run "
@@ -504,6 +550,12 @@ def main():
         if fs is not None:
             die("-mfs selects a disc filing system; .bin is the raw link "
                 "image (no disc)")
+    elif ext == ".rom":
+        # §13.3 P1 (decision 0012): a paged ROM image has NO filing system —
+        # -mfs (disc filing-system selection) is rejected with .rom.
+        if fs is not None:
+            die("-mfs selects a disc filing system; .rom is a 16KB paged "
+                "ROM image (decision 0012) — a ROM has no filing system")
     else:
         if fs is not None:
             if DISC_EXT[ext] != fs:
@@ -554,6 +606,36 @@ def main():
         sys.exit(rc)
 
     # ---- link + package (staging -> promote on success) --------------------
+    # ---- ROM profile (§13.3 P1, decision 0012): -o FILE.rom ----------------
+    # Geometry is IMAGE-FORMAT-governed, NOT manifest-governed (RECORDED
+    # deviation): the 16KB paged-ROM window &8000-&BFFF is OUTSIDE the
+    # manifest main-RAM profile — load.base/display.ceiling govern main RAM
+    # only (link-rom.ld header comment; the manifest still validates the
+    # target above). Payload base = &8000 + header end and ceiling =
+    # window end &C000, both from mkrom.header_layout — SINGLE SOURCE, the
+    # driver never duplicates the header math. Header params: title =
+    # output stem .upper() ASCII (decision 0012 §6), version/copyright/type
+    # = mkrom defaults (copyright holder from LICENCE), service entry =
+    # payload (the linked program's entry; generic-image-first, 0012 §5),
+    # language entry = none (three zeros, NAUG §17.4.2).
+    rom = None
+    if ext == ".rom":
+        mkrom = load_mkrom()
+        rom_h = {
+            "title": rom_title(stem),
+            "version": mkrom.DEFAULT_VERSION,
+            "version_str": None,
+            "copyright": mkrom.DEFAULT_COPYRIGHT,
+            "type": mkrom.DEFAULT_TYPE,
+            "service": "payload",
+            "language": "none",
+            "reloc": None,
+        }
+        _hdr, payload_off, _svc, _lang = mkrom.header_layout(rom_h)
+        load_base = mkrom.WINDOW_LO + payload_off
+        display_ceiling = mkrom.WINDOW_HI
+        rom = True
+
     stage_img = os.path.join(stage, f"{stem}.img")
     stage_elf = stage_img + ".elf"
     stage_map = os.path.join(stage, f"{stem}.map")
@@ -580,6 +662,14 @@ def main():
                  elf_final, map_final,
                  os.path.join(outdir, f"{stem}.meta.json")],
         ".bin": [os.path.join(outdir, f"{stem}.bin"),
+                 elf_final, map_final],
+        # ROM (§13.3 P1, decision 0012): the 16KB image + the disc-path
+        # byproducts (.img raw payload / .elf / .map). No memory report —
+        # RECORDED deviation (the ROM window is outside the manifest
+        # main-RAM profile; extent = lld region + mkrom read-back gate).
+        # No disk metadata (no disc).
+        ".rom": [os.path.join(outdir, f"{stem}.rom"),
+                 os.path.join(outdir, f"{stem}.img"),
                  elf_final, map_final],
     }[ext]
     remove_previous(finals + [os.path.join(outdir, "memory-report.json"),
@@ -610,14 +700,38 @@ def main():
     if target == "tube-6502":
         inputs = list(inputs) + [os.path.join(
             ROOT, "targets", "tube-6502", "tube-crt0.S")]
+    if rom:
+        # ROM-profile linker config (decision 0012 §4): stage
+        # targets/platform/bbc/link-rom.ld as link.ld in the private stage
+        # dir + pass -Wl,-L<stage> — the platform wrapper auto-adds
+        # -Tlink.ld (the disc raw-image config), and user -L paths precede
+        # platform ones (measured — link-rom.ld header), so the staged ROM
+        # script wins. Never both scripts in one link: duplicate MEMORY
+        # regions error.
+        shutil.copyfile(
+            os.path.join(ROOT, "targets", "platform", "bbc", "link-rom.ld"),
+            os.path.join(stage, "link.ld"))
     cc_cmd = ([cc] + opts + ["-I", lib_include] + inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
-               "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling,
-               "-o", stage_img, "-Wl,-Map=" + stage_map])
+               "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling] +
+              (["-Wl,-L" + stage] if rom else []) +
+              ["-o", stage_img, "-Wl,-Map=" + stage_map])
     rc, _, err = run(cc_cmd, capture=True)
     if rc != 0:
         m = LDD_OVERFLOW_RE.search(err or "")
         if m:
+            if rom:
+                # ROM profile: no memory report (RECORDED deviation — the
+                # ROM window is outside the manifest main-RAM profile the
+                # report measures). The lld error itself carries the §6:153
+                # failing interval + excess bytes (echoed above); mkrom's
+                # extent check re-guards the final image at package time.
+                cleanup_stage()
+                die(f"ROM link REJECTED — section '{m.group(1)}' will not "
+                    f"fit in region '{m.group(2)}': overflowed by "
+                    f"{m.group(3)} bytes (window &{load_base:04X}.."
+                    f"&{display_ceiling - 1:04X}; lld diagnostics above)",
+                    rc=1)
             # Productized M1 precedent: lld rejected the overflow (§6:153
             # failing interval + excess + contributors via the report tool).
             with open(stage_lld, "w", encoding="utf-8") as fh:
@@ -643,6 +757,7 @@ def main():
     #    BEFORE the report, so the report can measure the real disc size.
     disc_entries = None
     stage_disc = None          # staged disc image for the report's size row
+    stage_rom = None           # staged 16KB ROM image (§13.3 P1)
     if ext == ".ssd":
         name = dfs_name(stem)
         if target == "tube-6502":
@@ -734,48 +849,82 @@ def main():
         write_disk_meta(stage_meta, title, 1, 3, boot, disc_entries,
                         fmt="L")
         stage_disc = stage_adl
+    elif ext == ".rom":
+        # ROM image (§13.3 P1, decision 0012): tools/mkrom.py build
+        # assembles the linked payload into the 16KB bank-agnostic image
+        # (NAUG §17.1 header + payload at the header end — the SAME
+        # header_layout the link geometry above used, so the defsym base
+        # and the image base agree by construction). Version/copyright/
+        # type take mkrom's defaults (copyright holder from LICENCE); the
+        # read-back gate is a SEPARATE mkrom.py read invocation
+        # (mkssd/mkadfs discipline — a malformed ROM never passes
+        # silently; build's internal re-read is a second layer, not a
+        # replacement).
+        stage_rom = os.path.join(stage, f"{stem}.rom")
+        brc, _, berr = run([sys.executable, mkrom_tool, "build",
+                            "-o", stage_rom,
+                            "-t", rom_h["title"],
+                            "--service-entry", "payload",
+                            stage_img],
+                           capture=True)
+        if brc != 0:
+            cleanup_stage()
+            die("ROM image build failed (tools/mkrom.py — see the echoed "
+                "command's output above)", rc=1)
+        rrc2, _, _ = run([sys.executable, mkrom_tool, "read", stage_rom],
+                         capture=False)
+        if rrc2 != 0:
+            cleanup_stage()
+            die("ROM read-back verification failed (mkrom.py read)", rc=1)
 
     # 3. Memory report (schema v1, D3) — sections, footprint, zero page,
     #    stack, non-overlap + MODE-ceiling check. Exit 1 => OVERFLOW;
     #    exit >= 2 => tool error (NOT overflow — never mask it as one).
-    inputs_json = json.dumps([os.path.relpath(os.path.abspath(p), ROOT)
-                              for p in inputs])
-    out_abs = os.path.join(outdir, os.path.basename(out))
-    output_name = rel(out_abs)
-    rep_cmd = [sys.executable, report_tool,
-               "--toolchain", tc,
-               "--manifest", manifest_rel,
-               "--mode", report_mode,
-               "--flags-json", json.dumps(opts),
-               "--inputs-json", inputs_json,
-               "--output-name", output_name,
-               "--elf", stage_elf,
-               "--img", stage_img,
-               "--out", stage_report]
-    if stage_disc is not None:
-        # The report's disc_image row is format-generic (size only);
-        # the ADFS image reuses it unchanged (no report-tool edit —
-        # declared_memory already covers master128, D3).
-        rep_cmd += ["--ssd", stage_disc]
-    if shadow:
-        rep_cmd += ["--shadow"]
-    rrc, _, _ = run(rep_cmd, capture=False)
-    if rrc == REPORT_RC_OVERFLOW:
-        # Link succeeded but the MODE ceiling is exceeded (driver-side
-        # check; report exit 1): §6:153 diagnostics are in the report;
-        # promote ONLY the report, clean everything else.
-        promote_report()
-        cleanup_stage()
-        print("beebcc: build REJECTED — MODE ceiling exceeded (PLAN §6:153 "
-              "diagnostics in memory-report.json; no artifacts promoted)")
-        sys.exit(1)
-    if rrc != 0:
-        cleanup_stage()
-        die(f"memory-report generator failed (exit {rrc} — tool error, not "
-            f"an overflow verdict)", rc=1)
+    #    SKIPPED for .rom (RECORDED deviation, decision 0012 §4 +
+    #    link-rom.ld header): the ROM window &8000-&BFFF is OUTSIDE the
+    #    manifest main-RAM profile the report measures; extent is enforced
+    #    by the lld region at link + the mkrom read-back gate at package.
+    #    Not silently dropped — recorded here and in tests/rom/run-rom1.sh.
+    if not rom:
+        inputs_json = json.dumps([os.path.relpath(os.path.abspath(p), ROOT)
+                                  for p in inputs])
+        out_abs = os.path.join(outdir, os.path.basename(out))
+        output_name = rel(out_abs)
+        rep_cmd = [sys.executable, report_tool,
+                   "--toolchain", tc,
+                   "--manifest", manifest_rel,
+                   "--mode", report_mode,
+                   "--flags-json", json.dumps(opts),
+                   "--inputs-json", inputs_json,
+                   "--output-name", output_name,
+                   "--elf", stage_elf,
+                   "--img", stage_img,
+                   "--out", stage_report]
+        if stage_disc is not None:
+            # The report's disc_image row is format-generic (size only);
+            # the ADFS image reuses it unchanged (no report-tool edit —
+            # declared_memory already covers master128, D3).
+            rep_cmd += ["--ssd", stage_disc]
+        if shadow:
+            rep_cmd += ["--shadow"]
+        rrc, _, _ = run(rep_cmd, capture=False)
+        if rrc == REPORT_RC_OVERFLOW:
+            # Link succeeded but the MODE ceiling is exceeded (driver-side
+            # check; report exit 1): §6:153 diagnostics are in the report;
+            # promote ONLY the report, clean everything else.
+            promote_report()
+            cleanup_stage()
+            print("beebcc: build REJECTED — MODE ceiling exceeded (PLAN §6:153 "
+                  "diagnostics in memory-report.json; no artifacts promoted)")
+            sys.exit(1)
+        if rrc != 0:
+            cleanup_stage()
+            die(f"memory-report generator failed (exit {rrc} — tool error, not "
+                f"an overflow verdict)", rc=1)
 
     # 4. Promote on success: every artifact of the §3:65 set, then clean.
-    promote_report()
+    if not rom:
+        promote_report()
     if ext == ".ssd":
         shutil.move(stage_ssd, finals[0])
         shutil.move(stage_img, finals[1])
@@ -789,13 +938,21 @@ def main():
         shutil.move(stage_elf, finals[3])
         shutil.move(stage_map, finals[4])
         shutil.move(stage_meta, finals[5])
+    elif ext == ".rom":
+        shutil.move(stage_rom, finals[0])
+        shutil.move(stage_img, finals[1])
+        shutil.move(stage_elf, finals[2])
+        shutil.move(stage_map, finals[3])
     else:
         shutil.move(stage_img, finals[0])
         shutil.move(stage_elf, finals[1])
         shutil.move(stage_map, finals[2])
     cleanup_stage()
     print("beebcc: build OK — artifacts:")
-    for p in finals + [os.path.join(outdir, "memory-report.json")]:
+    listed = list(finals)
+    if not rom:
+        listed.append(os.path.join(outdir, "memory-report.json"))
+    for p in listed:
         print(f"  - {rel(p)}")
     sys.exit(0)
 

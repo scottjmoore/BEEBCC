@@ -5249,3 +5249,22 @@ clone (§12 determinism)**.
   hypothesis, unconfirmed; beebjit evidence satisfies the core ask).
   b-em.cfg restored (cleanup done). Driver -o FILE.rom + run-rom1.sh
   runner = completion wave (dispatched; design settled).
+- §13.3 P1 DRIVER INTEGRATION VERIFIED + COMMITTED (2026-12-19, second
+  implementer hit step ceiling; director spot-verified): driver/beebcc.py
+  `-o FILE.rom` (accept .rom, reject -mfs, title=stem.upper, payload base
+  via `import mkrom` header_layout SINGLE SOURCE, stage link-rom.ld as
+  shadow link.ld + -Wl,-L, defsyms load_base=0x8000+off/ceiling=0xC000,
+  memory report SKIPPED = recorded deviation (ROM window outside manifest
+  main-RAM; extent via lld region + mkrom read gate), mkrom build + separate
+  read gate, stale-output discipline). Director spot-check: minimal C ->
+  16384 B image, READ VERDICT OK, artifacts .rom/.img/.elf/.map promoted.
+  **BEEBJIT ROOT-CAUSE (recorded)**: writes to a ROM-socket bank (-rom N)
+  go to a dummy backing store (discarded; bbc.c bbc_do_master_ram_write
+  honors sideways-RAM banks only) — a C program's software stack sits
+  inside &8000-&BFFF, so socket-8 C execution drops stack writes (svc-hello
+  pure-asm fixture unaffected). Sideways RAM (*SRLOAD — owner deployment
+  path, 0012 §2) IS writable in beebjit -> the *SRLOAD route is the
+  authoritative C-image emit proof; socket 8 still proves header parse
+  (*ROMS title). REMAINING (third wave): tests/rom/run-rom1.sh + integration
+  proof runs (socket-8 title + svc-hello emit + *SRLOAD C emit) + B-Em
+  UNAVAILABLE record.
