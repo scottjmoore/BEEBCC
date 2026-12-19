@@ -135,6 +135,15 @@ ROOT = os.path.dirname(HERE)
 SHADOW_MODE_MIN = 128
 SHADOW_MODE_MAX = 135
 DEFAULT_MODE = 7          # manifest display.mode = 7 (first configuration)
+# -mstack-size=<bytes> (external review wave 3, P2): the software-stack budget
+# override. The reserve lives in targets/platform/bbc/stack.S (.noinit); the
+# driver compiles that file into the link with -D__bbc_stack_size=<bytes> only
+# when the flag is given, so the DEFAULT build keeps the precompiled libc.a
+# reserve (0x800) byte-identical. STACK_SIZE_MIN is the sensible floor (a stack
+# below it cannot hold a call chain — rejected loudly); the upper bound is the
+# manifest ram region (display.ceiling - load.base), checked in main once the
+# geometry is known (a larger stack can never fit — rejected before compiling).
+STACK_SIZE_MIN = 0x40
 TARGET = "model-b"        # documented default (the manifest first configuration)
 # M5-1 (docs/m5-plan.md D2): master128 SUPPORTED — the M4-1 leg-C rejection
 # ("planned for M5") is flipped. M7 WP3: tube-6502 SUPPORTED (decision
@@ -233,6 +242,7 @@ def parse_args(argv):
     out = None
     shadow = False          # -mshadow (M5-1 D2: shadow-screen API selection)
     fs = None               # -mfs=adfs|dfs (M5-4b D2: filing-system selection)
+    stack_size = None       # -mstack-size=<bytes> (review wave 3 P2: stack override)
     compile_only = False    # -S / -c present
     i = 0
     n = len(argv)
@@ -243,6 +253,7 @@ def parse_args(argv):
             print("usage: beebcc -mtarget=model-b|master128|tube-6502 "
                   "[-mmode=0..7|128..135] "
                   "[-mshadow] "
+                  "[-mstack-size=N] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
                   "docs/m5-plan.md D2/D10, decision 0006).")
@@ -286,6 +297,25 @@ def parse_args(argv):
                 die(f"-mfs={v!r} invalid: the filing system must be 'adfs' "
                     f"or 'dfs' (D2/D10)")
             fs = v
+        elif a.startswith("-mstack-size="):
+            # External review wave 3 (P2): software-stack size override. The
+            # value flows to stack.S as -D__bbc_stack_size=<bytes> (and that
+            # file is compiled into the link); the default build is untouched.
+            if stack_size is not None:
+                die("duplicate -mstack-size= (one canonical spelling per "
+                    "option, §2:39)")
+            v = a.split("=", 1)[1]
+            if not re.fullmatch(r"(0[xX][0-9a-fA-F]+|[0-9]+)", v):
+                die(f"-mstack-size={v!r} invalid: the stack size must be a "
+                    f"non-negative integer in decimal or 0x-hex (e.g. "
+                    f"-mstack-size=0x400)")
+            stack_size = (int(v, 16) if v[:2].lower() == "0x"
+                          else int(v, 10))
+            if stack_size < STACK_SIZE_MIN:
+                die(f"-mstack-size={v} is below the sensible minimum "
+                    f"{STACK_SIZE_MIN} bytes: a software stack smaller than "
+                    f"that cannot hold a call chain (rejecting; the default "
+                    f"is 0x800 = 2048 bytes)")
         elif a == "-o":
             i += 1
             if i >= n:
@@ -376,7 +406,8 @@ def parse_args(argv):
         # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
         # assembly/object inspection.
         opts.append("-fno-lto")
-    return opts, inputs, target, mode, out, shadow, fs, compile_only, ext
+    return (opts, inputs, target, mode, out, shadow, fs, stack_size,
+            compile_only, ext)
 
 
 def remove_previous(paths):
@@ -480,8 +511,8 @@ def main():
     if not argv:
         print(__doc__.strip())
         sys.exit(2)
-    opts, inputs, target, mode, out, shadow, fs, compile_only, ext = \
-        parse_args(argv)
+    opts, inputs, target, mode, out, shadow, fs, stack_size, compile_only, \
+        ext = parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -702,6 +733,26 @@ def main():
     if target == "tube-6502":
         inputs = list(inputs) + [os.path.join(
             ROOT, "targets", "tube-6502", "tube-crt0.S")]
+    # -mstack-size=<bytes> (external review wave 3, P2): the software-stack
+    # reserve is parameterised in targets/platform/bbc/stack.S (.noinit). This
+    # compiles THAT file into the link with -D__bbc_stack_size=<bytes> so the
+    # reserve follows the flag; the default build (no flag) keeps the
+    # precompiled libc.a reserve (0x800) byte-identical (stack.S's #ifndef
+    # fallback is the direct-clang / libc.a default). Upper bound = the ram
+    # region: a stack larger than (display.ceiling - load.base) can never fit
+    # alongside any code/data — rejected loudly before compiling. An
+    # in-range-but-still-too-big stack still fails the link (the .noinit
+    # reserve sits inside the region, §6:153 lld overflow — no silent overlap).
+    if stack_size is not None:
+        region = display_ceiling - load_base
+        if stack_size > region:
+            die(f"-mstack-size={stack_size} exceeds the ram region "
+                f"({region} bytes = &{display_ceiling:04X} - &{load_base:04X}): "
+                f"a stack that large can never fit alongside any code/data "
+                f"(rejecting before compiling; §6:153)")
+        inputs = list(inputs) + [os.path.join(
+            ROOT, "targets", "platform", "bbc", "stack.S")]
+        opts = opts + ["-D__bbc_stack_size=0x%x" % stack_size]
     if rom:
         # ROM-profile linker config (decision 0012 §4): stage
         # targets/platform/bbc/link-rom.ld as link.ld in the private stage

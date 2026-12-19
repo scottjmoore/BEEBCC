@@ -113,7 +113,7 @@ by deleting the prefix and re-running `make bootstrap`.
 
 ```
 beebcc -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..135] [-mshadow]
-       [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom
+       [-mstack-size=N] [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom
 ```
 
 `beebcc` is the `bin/beebcc` launcher (source checkout: `./bin/beebcc`, or
@@ -149,6 +149,11 @@ fallback, same driver + flags: `python3 driver/beebcc.py`.
   the M6 measurement decision, PLAN §10). `-S`/`-c` passthrough (the
   driver adds `-fno-lto` automatically; platform configs default to
   `-flto`).
+- `-mstack-size=N` (software-stack budget; review wave 3): overrides the
+  default 2 KiB `.noinit` reserve — min 0x40, manifest ram region is the
+  ceiling (loud rejection outside). Default builds stay byte-identical
+  (the override links stack.S only when the flag is given); the memory
+  report reflects the actual size.
 - Disc builds place ELF + listing + raw image + disk metadata + memory
   report alongside the `.ssd`/`.adl`; `.bin` builds omit disk metadata.
 - Failure clarity: staging directory, promoted only on success; previous

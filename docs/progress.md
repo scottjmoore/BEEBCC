@@ -5471,3 +5471,21 @@ code BEFORE fixing; evidence below).
   owner/ADR call. NO frozen-contract change made.
 - VERIFICATION: comment/doc-only changes — driver syntax OK, build
   healthy (102,400 B ssd, identical output); m2-rtin/getchar untouched.
+
+## External code review — Wave 3 (P2) — in progress
+
+- **3.2 Stack-size parameterization — COMPLETE (implementer + director
+  verification)**: stack.S `.fill 2*1024` -> `#ifndef __bbc_stack_size /
+  #define 0x800 / #endif` + `.fill __bbc_stack_size` (stack.S-idiomatic
+  PROVIDE analogue; .fill cannot reference a linker symbol — verified);
+  driver `-mstack-size=N` (STACK_SIZE_MIN=0x40, dec/0x-hex, duplicate +
+  min/max validation; links stack.S with -D ONLY when the flag is given —
+  default path uses the precompiled libc.a reserve). DIRECTOR VERIFIED:
+  byte-identical default (4 hashes == pre-change baseline, pre AND post
+  bootstrap); 0x400 map = single 0x400 reserve at 0x2238 (libc.a copy
+  NOT extracted — no double-reserve); memory-report reflects actual size
+  (1024 B override / 2048 B default); bootstrap re-run (libc.a rebuilt
+  from new source); negatives rc=2 (abc/0/0x20/0x7000); m1 legs PASS
+  (check-manifest.sh pattern updated director-side: parameterized
+  reserve + default==stack.ram — stale-pattern fix, NOT weakened);
+  usage line + README flag surface updated (hard rule 6).
