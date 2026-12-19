@@ -30,7 +30,10 @@ accurate Tube UNAVAILABLE — emulator limitation).
 Post-M7 addition: console input — `getchar`/`fgets`/`fscanf`/`sscanf`
 via the platform `__getchar` (rt-in fixture, on-target PASS at both
 opt levels; NUL delivery over RS423 proven, no-EOF contract; suite
-leg `m2-rtin`).
+leg `m2-rtin`). Escape-key behaviour under OSRDCH is undocumented
+([TBD-T]); 0x1B may arrive as data (measured RS423, D2) and the
+escape flag (&FF bit 7) is not managed by `__getchar` — decision
+0015(b) caveat.
 
 **1.0.0 tagged (`v1.0.0`) — release cut, fully documented, ready for
 public use; publication gated** (repo stays PRIVATE until explicit

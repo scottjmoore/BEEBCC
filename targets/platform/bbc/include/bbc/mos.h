@@ -88,6 +88,12 @@ uint16_t osbyte16(uint8_t a, uint8_t x, uint8_t y);
  * interrupt status preserved (may be enabled during the call).
  * The carry flag is caller-saved and NOT part of the C contract, so the
  * plain form DISCARDS it — use osrdch_ex whenever status matters.
+ * Escape-key caveat (decision 0015 option (b), 2026-12-19): what OSRDCH
+ * does when the Escape key is pressed is UNDOCUMENTED ([TBD-T], V5 —
+ * docs/hardware/mos-bindings.md §3.3); the escape-condition flag is
+ * &FF bit 7 (SET via OSBYTE &7D, CLEARED via &7C — NOT &7E) and
+ * __getchar does not manage it. On the measured RS423 path 0x1B
+ * arrives as ordinary data (D2). No contract change (0015 PROPOSAL).
  * Clobbers A/X/Y per the caller-saved ABI; hardware stack untouched
  * (tail jump). */
 uint8_t osrdch(void);
