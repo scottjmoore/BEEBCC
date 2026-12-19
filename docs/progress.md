@@ -5160,3 +5160,15 @@ clone (§12 determinism)**.
   (F2 "suite deliberately absent"). RC next: clean-window full-suite
   rerun (29 legs incl. new m8-release) on the final tree -> RC-FILL
   slots -> manifest -> tag v1.0.0 -> push (PRIVATE; gated).
+- M8 RC VERDICT BANKED (2026-12-19): RC suite m3-suite-20261219-015406
+  (HEAD ea158b0, tree clean, clean window held) — 29 legs: 24 PASS,
+  5 PARTIAL, 0 FAIL, integrity CLEAN. 4 baseline PARTIALs (m2-files/
+  m2-exitbrk/m5-sideways/m5-adfs) + NEW m8-release PARTIAL (0 failed;
+  manifest checks C/D/E are git ls-files-based and the suite runs
+  runners in a git-less snapshot -> UNAVAILABLE by design, §9 recorded
+  never masked; manifest tool verified standalone 11/11 + mkrelease.py
+  --check at RC). release-check fast gate VERDICT PASS (test-leg removed
+  — wrapper self-contamination; suite = dedicated D6 run). RC-FILL slots
+  filled (release notes + evidence map): tag v1.0.0 + manifest 381 files
+  + verdicts. Tagged tree = suite tree + docs-only RC fill (product
+  surface identical). Repo stays PRIVATE (publication gated).

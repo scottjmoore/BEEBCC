@@ -1,7 +1,12 @@
 # BeebCC 1.0.0 release notes
 
-[RC-FILL: tag SHA + release-check verdict + manifest checksum summary
-— completed at the RC pass; everything else is final.]
+Release: **v1.0.0** (annotated tag on the release commit). Release gate:
+`make release-check` VERDICT **PASS** (version/doctor/bootstrap/smoke/
+manifest fast offline gate). Manifest: **381 tracked files**, sha256
+(`tools/mkrelease.py`; `--check` re-verified on the release tree).
+Suite verdict: `m3-suite-20261219-015406` — 29 legs, 24 PASS, 5 recorded
+PARTIAL (m2-files, m2-exitbrk, m5-sideways, m5-adfs, m8-release), 0 FAIL,
+integrity clean. See Known limitations + the m8-release disposition below.
 
 BeebCC 1.0.0 — a C cross-compiler and SDK for the BBC Micro family:
 Model B, Master 128, and the Acorn 6502 second processor (Tube).
@@ -44,11 +49,11 @@ small-transfer envelope — D7 finding, see below).
 - **Tooling**: driver with memory reports + link-time footprint
   enforcement; `tools/mkssd.py`/`mkadfs.py` builders with independent
   read-back; `make doctor|bootstrap|smoke|test|install|bench|
-  release-check` [RC-FILL: confirm targets as wired by WP3].
-- **Verification**: 28-leg suite (baseline parity banked:
-  m3-suite-20261219-004649 — 24 PASS, 4 recorded PARTIAL, 0 FAIL,
-  integrity clean); 17 benchmark workloads (M6); byte-identity gates;
-  owner-hardware runs (M5/M7/D10).
+  release-check` (all wired; `release-check` = fast offline gate).
+- **Verification**: 29-leg suite (`m3-suite-20261219-015406` — 24 PASS,
+  5 recorded PARTIAL, 0 FAIL, integrity clean); `release-check` VERDICT
+  PASS; 17 benchmark workloads (M6); byte-identity gates; owner-hardware
+  runs (M5/M7/D10).
 - **Install**: offline Linux x86-64, pinned toolchain prerequisite,
   clean-install leg green.
 
@@ -65,8 +70,13 @@ small-transfer envelope — D7 finding, see below).
   (proven ROM-inherent; ≥&5000 + small-transfer workaround); large
   transfers out-of-proven-surface (D7 — do not use for data-critical
   transfers pending owner hardware test).
-- Suite PARTIAL legs (4): reference-divergence / emulator-capability
-  gaps, dispositions + wording in `docs/m8-partial-dispositions.md`.
+- Suite PARTIAL legs (5): four reference-divergence / emulator-capability
+  gaps (m2-files, m2-exitbrk, m5-sideways, m5-adfs — dispositions +
+  wording in `docs/m8-partial-dispositions.md`) + **m8-release** (0 checks
+  failed; its manifest checks C/D/E are `git ls-files`-based and the suite
+  runs runners in a git-less snapshot, so they are UNAVAILABLE there by
+  design — the manifest tool is verified standalone 11/11 and via
+  `tools/mkrelease.py --check` on the release tree at the RC pass).
 - Cycle-accurate Tube measurement: UNAVAILABLE (emulator limitation;
   wall-clock refs recorded, M7).
 
@@ -76,7 +86,8 @@ N/A — first release.
 
 ## Reproduction + bug reports
 
-README quick start; `make release-check` [RC-FILL]; §9 record fields
-(source revision, toolchain versions, manifest, ROM hashes, flags,
-emulator version, seed, expected/observed, limit) +
+README quick start; `make release-check` (fast offline gate) +
+`sh tests/m3/run-m3-suite.sh --all` (full suite, D6 clean window);
+§9 record fields (source revision, toolchain versions, manifest, ROM
+hashes, flags, emulator version, seed, expected/observed, limit) +
 `docs/troubleshooting.md` for the minimum bug-report information.
