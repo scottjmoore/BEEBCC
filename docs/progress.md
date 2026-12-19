@@ -5371,3 +5371,14 @@ clone (§12 determinism)**.
   Failure case PRESERVED (§4); not chased unless it recurs (next suite
   run is the escalation trigger). Suite state: 23 PASS / 6 PARTIAL /
   1 FAIL(flake, repro'd) — no real regression since RC.
+- §13.3 PHASE 3 SCOPED (2026-12-19, owner decisions): tooling ONLY —
+  BeebCC builds the tools for end users to construct ROM images from C;
+  language implementation up to them. Correctly formatted image works
+  in sideways RAM AND EEPROM/socket; edge case: image using its own
+  &8000-&BFFF as working storage -> SIDEWAYS RAM ONLY (documented).
+  Emulator first; no hardware testing currently. Decision 0014 drafted
+  (scope boundary + WP1 contract extraction / WP2 emulator probes /
+  WP3 tooling deltas). mkrom status: --lang-entry exists, DEFAULT_TYPE
+  0x82 has no bit-6 (is-a-language) logic — WP3 delta. Researcher
+  dispatched (WP1: language-processor contract -> docs/hardware/
+  language-rom-contract.md; Strata confirmed up).
