@@ -5091,3 +5091,14 @@ clone (§12 determinism)**.
   Makefile bench + release-check wiring, tools/mkrelease.py release
   manifest, fast tests. Suite-leg wiring = director decision after
   report.
+- M8 WP1 LANDED (decision 0010): docs/m8-support-matrix.md + 0010
+  ACCEPTED — model-b EXPERIMENTAL (§12: emulator-only, owner hw
+  impossible; community run = post-release upgrade candidate);
+  master128 + tube-6502 QUALIFIED (owner hw M5/M7/D10); tube variants
+  advertised with M7 evidence levels (6502 3MHz cycle-measured;
+  65C102 4MHz wall; JIT wall 360ms, cycle-accurate UNAVAILABLE);
+  sideways scoping per qa (small-transfer envelope proven; large
+  transfers D7 out-of-proven-surface); compat basis = 0009;
+  publication gate recorded (repo PRIVATE until owner permission).
+  README status line updated (hard rule 6). Owner-morning overrides
+  possible: model-b label, large-transfer advertising, variants.

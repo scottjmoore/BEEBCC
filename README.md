@@ -32,6 +32,13 @@ via the platform `__getchar` (rt-in fixture, on-target PASS at both
 opt levels; NUL delivery over RS423 proven, no-EOF contract; suite
 leg `m2-rtin`).
 
+M8 (1.0) in progress — support matrix (decision 0010): master128 +
+tube-6502 QUALIFIED (owner hardware), model-b EXPERIMENTAL
+(emulator-only, §12); sideways large transfers out-of-proven-surface
+(D7 scoping); compat-claim basis = 0004 freeze + known-unknowns
+ledger (decision 0009) — docs/m8-support-matrix.md. Repo stays
+PRIVATE until publication permission (owner directive).
+
 ## Installing and setting up after a git clone
 
 Prerequisites: Linux x86-64, Python 3 (system), git, cmake + a C
