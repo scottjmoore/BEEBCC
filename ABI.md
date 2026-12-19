@@ -1,7 +1,11 @@
 # ABI.md — BeebCC assembly interoperability contract
 
-Status: **DRAFT / PRE-FREEZE** — per PLAN.md §7 this freezes only after M2
-layout probes run on target. Tags:
+Status: **FROZEN (M2)** per decision 0004 (ACCEPTED — M2 CLOSED,
+2026-12-17; freeze gate executed — docs/m2-freeze-plan.md) and
+decision 0009 (2026-12-19: the 1.0 binary-compatibility claim basis =
+0004 freeze + the explicit known-unknowns ledger; residual `[P]` rows
+are handled per 0004 — converted or deferred as known-unknowns, see
+SPEC §2:51 + docs/m8-partial-dispositions.md). Tags:
 
 - **[M]** measured — verified on the pinned toolchain / bbc platform
   (evidence: `docs/decisions/0001-toolchain.md`, `artifacts/m0/`).

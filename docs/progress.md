@@ -5070,3 +5070,24 @@ clone (§12 determinism)**.
   pseudo-only constraint (reconciled in doc), D1 type-flag discrepancy
   recorded, [Q-OWNER] list (sockets/EEPROM programmer/phase-3 scope).
   ug.txt = 2nd-processor UG (BBC UG ch11 genuinely absent — GAP).
+- VALID SUITE VERDICT BANKED (2026-12-19): m3-suite-20261219-004649
+  — rc=3 baseline parity (28 legs: PASS 24, PARTIAL 4 = recorded
+  baseline m2-files/m2-exitbrk/m5-sideways/m5-adfs, FAIL 0),
+  integrity CLEAN (clean window held: zero writes during the run),
+  beebdisc PASS 6.5s + m2-rtin PASS 121s (both green first suite
+  exercise). M8 WP4 RC baseline.
+- M8 WP2 LANDED (decision 0009): ABI.md header DRAFT/PRE-FREEZE ->
+  FROZEN per 0004/0009; SPEC §2:51 deferral-target correction (M6
+  delivered per-workload stack PEAKS, not the page-one BUDGET —
+  known-unknown on the M3+ backlog; 1.0 claim excludes it per 0009);
+  docs/decisions/0009-1.0-compat-claim-basis.md ACCEPTED (claim
+  basis = 0004 freeze + known-unknowns ledger; exclusions: stack
+  budget, injection-verified interrupts, NAUG blanket divergences
+  (ADR 0003), large sideways transfers (D7)). RECORDS SYNC (correction
+  note, history not rewritten): 0004 limitations = 8 bullets (the
+  earlier "9 recorded limitations" was off-by-one); stdio input-side
+  GAP limitation CLOSED 2026-12-19 by the rt-in gap-fill.
+- M8 WP3 DISPATCHED (implementer): driver --version 1.0.0 + pins,
+  Makefile bench + release-check wiring, tools/mkrelease.py release
+  manifest, fast tests. Suite-leg wiring = director decision after
+  report.
