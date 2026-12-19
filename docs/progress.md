@@ -5301,3 +5301,20 @@ clone (§12 determinism)**.
   beebjit proof + runner + leg. *SRLOAD C-emit beebjit proof = documented
   follow-up (swram staging limitation; owner-hw authoritative). FP
   Phase 0 dispatches next (wave — trees now free).
+- FP §13.1 PHASE 0 P1 MEASURED + VERIFIED (2026-12-19, implementer hit
+  step ceiling; director re-verified the load-bearing items): P1-1
+  libcall enumeration — 36 symbols frozen (director: compile probe +
+  nm = exactly 36, identical -O0/-O2/-Os; P1 float core 14 / P2 double+
+  conv 20 / shared di 2; no __negsf2/__negdf2 (inlined eor #128); no
+  unordered forms). P1-2 OVERRIDE PRECEDENCE (the LTO caveat) —
+  archive precedence via USER-POSITION ordering (libfp.a before
+  platform libs) wins __addsf3 under BOTH -flto AND -fno-lto (vA/vB
+  maps + marker bytes; control vC = libcrt.a 706 B); fallbacks
+  -Wl,-u / --whole-archive viable not required; KEY: libcrt.a C members
+  are bitcode (LTO IR), asm members plain ELF. P1-3 per-phase cost
+  deltas measured (per-helper bitcode costs partial). P2-4 ABI / P2-5
+  ZP-subset / P2-6 scratch-freeze NOT STARTED (follow-up wave).
+  tests/fp/ fixtures committed (probe-libcalls.c, stub-addsf3.S Plan A
+  marker, cost-*.c, run-phase0.sh). docs/fp-phase0-evidence.md filled
+  (P1) + decision 0013 drafted (P1 frozen; P2 pending). NO FP runtime
+  code (owner constraint held — stub is a linkage test only).
