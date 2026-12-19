@@ -5318,3 +5318,25 @@ clone (§12 determinism)**.
   marker, cost-*.c, run-phase0.sh). docs/fp-phase0-evidence.md filled
   (P1) + decision 0013 drafted (P1 frozen; P2 pending). NO FP runtime
   code (owner constraint held — stub is a linkage test only).
+- FP §13.1 PHASE 0 P2 WAVE COMPLETE + VERIFIED (2026-12-19, implementer
+  hit step ceiling; director re-verified all load-bearing claims):
+  P2-4 ABI rows MEASURED — uint64-shaped return = A/X/__rc2..__rc7
+  REGISTER form (no pointer/sret); KEY AMENDMENT to PLAN:383: boundary
+  double is SCALARIZED like libcalls (the >=5B pointer/sret rule is
+  aggregate-only: struct-by-value arg / struct return >=5B); director
+  cross-checked vs frozen ABI.md:50/66 (uint64 = register form) —
+  consistent. P2-6 scratch freeze — 37 B FROZEN, Mode RAM .bss, 48 B
+  ceiling 11 B spare, mant_r 8 B carry headroom (check-scratch-layout.py
+  director re-run: 4x OK). P1-3 remainder — per-helper in-image costs
+  extracted (map-helper-costs.py director re-run: reproducible); p1-cmp
+  lesf2/eqsf2/ltsf2/nesf2 MERGED 345 B shared (must stay compact for
+  <=96 B budget); __fe_getround 3 B watch item. P2-5 ZP safe-subset —
+  STATIC done (all &0-&6F, contract-gated; NAUG §2.10/§6.6.1 + link.ld
+  cross-check); dynamic beebjit probe DESIGNED NOT EXECUTED — deferred,
+  recorded not passed (§9); not a Phase 1 blocker (frozen placement =
+  Mode RAM). Decision 0013 finalized (P1+P2 ACCEPTED; toolchain pin
+  clang 24 llvm-mos a40207a3). Phase 0 exit evidence (PLAN:490)
+  COMPLETE. tests/fp/ P2 fixtures committed (abi-probe.c, abi-callers.c,
+  map-helper-costs.py, check-scratch-layout.py). NO FP runtime code
+  (owner constraint held). Next: Phase 1 scoping is an owner call;
+  morning report pending.
