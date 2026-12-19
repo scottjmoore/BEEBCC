@@ -196,9 +196,10 @@ else
 fi
 if make -n release-check < /dev/null > "$RUN/make-n-rc.txt" 2>&1 && \
         grep -q 'RELEASE-CHECK VERDICT' "$RUN/make-n-rc.txt" && \
-        grep -q 'run-m3-suite.sh' "$RUN/make-n-rc.txt" && \
-        grep -q 'mkrelease.py' "$RUN/make-n-rc.txt"; then
-    pass "F2 make -n release-check: rc 0 + legs wired (suite + manifest)"
+        grep -q 'tools/doctor.sh' "$RUN/make-n-rc.txt" && \
+        grep -q 'mkrelease.py' "$RUN/make-n-rc.txt" && \
+        ! grep -q 'run-m3-suite.sh' "$RUN/make-n-rc.txt"; then
+    pass "F2 make -n release-check: rc 0 + legs wired (doctor+manifest; suite deliberately absent)"
 else
     badl "F2 make -n release-check wiring missing (log: $RUN/make-n-rc.txt)"
 fi

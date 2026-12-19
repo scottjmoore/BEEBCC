@@ -30,10 +30,8 @@ PREFIX ?= /usr/local
 # artifacts/m4) — a convenience wrapper must not write recorded evidence.
 TEST_EVID ?= build/test-evidence
 # M8 WP3: make bench workload subset (default: every workload under
-# bench/workloads/ — bench/run-bench.sh default); make release-check full
-# variant (1 = the full suite --all instead of the m4-3 scope).
+# bench/workloads/ — bench/run-bench.sh default).
 WORKLOADS ?=
-RELEASE_FULL ?= 0
 
 .PHONY: help doctor bootstrap smoke test install bench release-check
 
@@ -45,7 +43,7 @@ help:
 	@echo "  make test       TARGET=model-b — delegate to the suite (tests/m3/run-m3-suite.sh --milestone m4-3; evidence: \$\$TEST_EVID)"
 	@echo "  make install    PREFIX=/usr/local — install the SDK tree (delegates to tools/install.sh; offline, D1)"
 	@echo "  make bench      WORKLOADS=subset — bench/run-bench.sh (default all workloads; rc 0 pass / 1 fail / 3 partial)"
-	@echo "  make release-check  RELEASE_FULL=0|1 — §12 gate: version+doctor+bootstrap+smoke+test (m4-3 scope; RELEASE_FULL=1 = suite --all)+manifest"
+	@echo "  make release-check  §12 fast offline gate: version+doctor+bootstrap+smoke+manifest (suite = dedicated D6 run)"
 
 doctor:
 	@sh tools/doctor.sh
@@ -119,15 +117,16 @@ bench:
 #   bootstrap pinned toolchain verification (toolchain/bootstrap.sh —
 #             idempotent skip path when already installed)
 #   smoke     driver build + example run (the `smoke` target as-is)
-#   test      suite --milestone m4-3 — the m4 legs' substance (m4-build,
-#             m4-examples, m4-install, m4-clean-install all in scope);
-#             RELEASE_FULL=1 escalates to the full suite (--all)
 #   manifest  tools/mkrelease.py emits build/release-manifest.txt and
 #             --check re-verifies it against the tracked tree
+# Deliberately NOT a leg: the test suite. This wrapper's own log writes
+# (build/release-check-*, build/smoke-*) are flagged by the embedded
+# suite's integrity check — a fast suite run would be self-contaminated;
+# suite correctness is a dedicated D6 clean-window run (separate gate).
 # Verdict: RELEASE-CHECK VERDICT: PASS only when every leg exits 0.
 # Evidence: build/release-check-<stamp>/ (gitignored; §9 archive at RC).
 release-check:
-	@T='$(TARGET)' M='$(MODE)' O='$(OPT)' RF='$(RELEASE_FULL)' V='$(VERSION)' TE='$(TEST_EVID)' sh -c '\
+	@T='$(TARGET)' M='$(MODE)' O='$(OPT)' V='$(VERSION)' sh -c '\
 	set -u; \
 	STAMP=$$(date -u +%Y%m%dT%H%M%SZ); RC=build/release-check-$$STAMP; \
 	mkdir -p "$$RC" || exit 1; \
@@ -146,8 +145,6 @@ release-check:
 	leg doctor sh tools/doctor.sh; \
 	leg bootstrap sh toolchain/bootstrap.sh; \
 	leg smoke make smoke TARGET=$$T MODE=$$M OPT=$$O; \
-	if [ "$$RF" = 1 ]; then sel=--all; else sel="--milestone m4-3"; fi; \
-	leg test sh tests/m3/run-m3-suite.sh $$sel --evidence-dir "$$TE"; \
 	leg manifest sh -c "python3 tools/mkrelease.py --out build/release-manifest.txt && python3 tools/mkrelease.py --check build/release-manifest.txt"; \
 	echo "RELEASE-CHECK VERDICT: $$verdict"; \
 	[ "$$verdict" = PASS ]'

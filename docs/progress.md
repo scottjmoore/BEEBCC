@@ -5148,3 +5148,15 @@ clone (§12 determinism)**.
   cosmetic double-escape (pre-existing); read_pins regexes assume
   pins.md shape (loud degradation). Full release-check end-to-end =
   director RC act (next).
+- M8 RC PREP: release-check test-leg REMOVED (design fix). The
+  wrapper's own log writes (build/release-check-*, build/smoke-*) trip
+  the embedded suite's D6 integrity check -> a nested suite run would
+  be self-contaminated and always FAIL. release-check is now the fast
+  offline gate (version->doctor->bootstrap->smoke->manifest); suite
+  correctness = dedicated D6 clean-window run (separate gate). Dead
+  RELEASE_FULL/RF/TE plumbing + stale help/README removed; tests/m8 F2
+  updated (suite deliberately absent, doctor+manifest wired). Verified:
+  make release-check VERDICT PASS rc 0; tests/m8 runner 11/11 PASS
+  (F2 "suite deliberately absent"). RC next: clean-window full-suite
+  rerun (29 legs incl. new m8-release) on the final tree -> RC-FILL
+  slots -> manifest -> tag v1.0.0 -> push (PRIVATE; gated).
