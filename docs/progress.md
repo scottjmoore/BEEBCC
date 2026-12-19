@@ -5185,3 +5185,14 @@ clone (§12 determinism)**.
   fix-first, §2:51 conversion, publication permission, D10 photos, D7
   real-hw test). Post-1.0 backlog: §13.1 FP (planning only), §13.2
   Tube IPC, §13.3 ROM images (Phase 0 evidence landed).
+- POST-1.0 BACKLOG §13.2 LANDED (planning, 2026-12-19): decision
+  0011 Tube IPC client register-access contract ACCEPTED (contract
+  only; implementation gated on Phase 0 evidence + owner go-ahead per
+  PLAN:298/§13.2). Two disjoint contracts by program layer: 0006
+  NEVER-touch UNCHANGED for MOS-managed clients; IPC client layer gets
+  a narrower contract (R3 data + R4 control only, R1/R2 MOS-owned;
+  parasite-protocol discipline; OSBYTE &EA identity precondition; host
+  claim ID &F + polling). Semantics: bounded buffers, half-duplex
+  default, timeouts + P-bit reset, RPC optional. Phase 0 open items
+  (MRM parasite extraction, PiTube R3/R4, MOS claim interaction,
+  OSHWM, NMI/IRQ discipline) recorded — not substituted by 0011.
