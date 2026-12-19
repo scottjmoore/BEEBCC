@@ -5196,3 +5196,16 @@ clone (§12 determinism)**.
   default, timeouts + P-bit reset, RPC optional. Phase 0 open items
   (MRM parasite extraction, PiTube R3/R4, MOS claim interaction,
   OSHWM, NMI/IRQ discipline) recorded — not substituted by 0011.
+- OVERNIGHT CLOSE (2026-12-19): sequence complete — getchar gap-fill,
+  clean-window suite reruns (baseline + RC), M8 (1.0 release) WPs 1-5 +
+  RC (tag v1.0.0 on 0a937ac), post-1.0 backlog: §13.2 decision 0011
+  (Tube IPC register-access contract, ACCEPTED-contract only). Post-1.0
+  remaining: §13.1 FP Phase 0 evidence (scoped — libcall enumeration /
+  ABI slot measurement / per-helper cost are clean measurement; the
+  libfp.a LTO-override verification + ZP-safe-subset probe have a
+  scoping subtlety [stub-vs-existing-builtins] best confirmed before
+  execution); §13.3 ROM images Phase 0 evidence LANDED
+  (rom-image-format.md), implementation BLOCKED on [Q-OWNER] (sockets /
+  EEPROM programmer / status-byte concept resolved / language-ROM
+  scope). Director holding pending owner direction (release publication
+  gated; FP Phase 0 scope; §13.3 [Q-OWNER]).
