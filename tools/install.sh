@@ -12,9 +12,10 @@
 # Usage:  sh tools/install.sh [--prefix DIR]
 #         --prefix flag, else PREFIX env, else /usr/local (flag wins).
 #
-# Installs (D1): driver (beebcc) + tools (mkssd, streamcheck, launcher gen,
-# report generator) + lib/ + targets/ (manifests + platform files incl.
-# clang.cfg) + examples/ + minimal quickstart. Repo-layout mapping (recorded
+# Installs (D1): bin/ launchers (beebcc, beebdisc) + driver (beebcc) +
+# tools (mkssd, streamcheck, launcher gen, report generator) + lib/ +
+# targets/ (manifests + platform files incl. clang.cfg) + examples/ +
+# minimal quickstart. Repo-layout mapping (recorded
 # M4-3): the D1 components "crt/" and "include/bbc" live at
 # targets/platform/bbc/ (crt0.S et al) and lib/include/bbc/ — they are
 # installed as part of those trees.
@@ -142,8 +143,12 @@ copy_file() {   # copy_file SRC_REL DST_REL — one regular file
 }
 
 # ---- D1 component set ----------------------------------------------------
+copy_file bin/beebcc bin/beebcc
+copy_file bin/beebdisc bin/beebdisc
 copy_file driver/beebcc.py driver/beebcc.py
 copy_file tools/mkssd.py tools/mkssd.py
+copy_file tools/mkadfs.py tools/mkadfs.py
+copy_file tools/beebdisc.py tools/beebdisc.py
 copy_file tools/streamcheck.py tools/streamcheck.py
 copy_file tools/memory-report.py tools/memory-report.py
 copy_tree tools/launcher tools/launcher
@@ -159,10 +164,17 @@ BeebCC SDK quickstart (M4 preview — "Model B preview")
 ======================================================
 
 Layout (installed under the prefix)
-  driver/beebcc.py      the beebcc build driver (invoke: python3 <prefix>/driver/beebcc.py)
-  tools/                mkssd.py (DFS builder), streamcheck.py (stream capture),
-                        memory-report.py (memory-report generator),
-                        launcher/ (launcher generator: gen-launcher.sh)
+  bin/                  beebcc (build driver launcher) + beebdisc (disc
+                        tool launcher) — put <prefix>/bin on PATH to use
+                        them as bare commands
+  driver/beebcc.py      the beebcc build driver (bin/beebcc execs it;
+                        explicit: python3 <prefix>/driver/beebcc.py)
+  tools/                mkssd.py (DFS builder), mkadfs.py (ADFS builder),
+                        beebdisc.py (disc package/management tool, driven
+                        via the bin/beebdisc launcher), streamcheck.py
+                        (stream capture), memory-report.py (memory-report
+                        generator), launcher/ (launcher generator:
+                        gen-launcher.sh)
   lib/                  lib.h (lib/include/bbc) + bbc-lib.c (lib/src)
   targets/              model-b/manifest.txt + platform/bbc/ (clang.cfg,
                         link.ld, crt0.S and the crt sources, mos.h)
@@ -182,12 +194,14 @@ Prerequisites (§3:78 — explicit results; the installer never fetches)
   - Emulators (beebjit, B-Em): test machines for running images; optional
     for building.
 
-First builds (§3:59-60 forms, through the INSTALLED tree)
+First builds (§3:59-60 forms, through the INSTALLED tree; PATH must
+include <prefix>/bin — else prefix the commands with <prefix>/bin/)
   export BEEBCC_TOOLCHAIN=<toolchain prefix>
-  python3 <prefix>/driver/beebcc.py -mtarget=model-b -mmode=7 -Os \
+  beebcc -mtarget=model-b -mmode=7 -Os \
       <prefix>/examples/fileutil.c -o /tmp/fileutil.ssd
-  python3 <prefix>/driver/beebcc.py -mtarget=model-b -mmode=2 -Os \
+  beebcc -mtarget=model-b -mmode=2 -Os \
       <prefix>/examples/sprite-demo.c -o /tmp/sprite.bin
+  beebdisc blank -o /tmp/prog.ssd -t PROG   # disc assembly tool (0008)
 
   -o FILE.ssd packages a DFS disc image (via tools/mkssd.py); -o FILE.bin
   is a raw image. Alongside every build the driver places the ELF, the
@@ -203,7 +217,7 @@ Offline (§3:78)
 
 Uninstall (M4 — documented removal note, D1; NOT a script)
   The installer creates exactly these entries under the prefix:
-  driver/ tools/ lib/ targets/ examples/ QUICKSTART .beebcc-install
+  bin/ driver/ tools/ lib/ targets/ examples/ QUICKSTART .beebcc-install
   To remove: delete those entries (or the whole prefix if it is dedicated
   to BeebCC, e.g. rm -rf <prefix>). Nothing outside the prefix is touched.
   Versioned tarball / distribution + full install/removal documentation

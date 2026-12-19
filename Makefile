@@ -58,7 +58,7 @@ smoke:
 	STAMP=$$(date -u +%Y%m%dT%H%M%SZ); RUN=build/smoke-$$STAMP; \
 	mkdir -p "$$RUN"; \
 	echo "smoke: $$RUN — TARGET=$$T MODE=$$M OPT=$${O:-<none>} (driver build + example run)"; \
-	if python3 driver/beebcc.py -mtarget=$$T -mmode=$$M $${O:+$$O} examples/fileutil.c -o "$$RUN/fileutil.ssd" < /dev/null > "$$RUN/build.log" 2>&1; then \
+	if ./bin/beebcc -mtarget=$$T -mmode=$$M $${O:+$$O} examples/fileutil.c -o "$$RUN/fileutil.ssd" < /dev/null > "$$RUN/build.log" 2>&1; then \
 		echo "smoke: build OK (artifact set + memory report)"; \
 	else \
 		echo "smoke: BUILD FAIL (§3:65 — no stale output looks successful)"; \

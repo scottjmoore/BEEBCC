@@ -1,0 +1,13 @@
+#!/bin/sh
+# beebcc — BeebCC build driver launcher.
+#
+# Invokes the driver (driver/beebcc.py) as a bare command. Resolves the
+# root from THIS script's location, so it works from the source checkout
+# (bin/beebcc -> ../driver/beebcc.py) and from an installed tree
+# (<prefix>/bin/beebcc -> ../driver/beebcc.py) identically. No PATH
+# dependency beyond this script's own directory; no environment setup
+# beyond what the driver itself needs (BEEBCC_TOOLCHAIN etc.).
+#
+# Usage: beebcc [driver flags] <source.c> -o OUT   (see beebcc --help)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 1
+exec python3 "$ROOT/driver/beebcc.py" "$@"

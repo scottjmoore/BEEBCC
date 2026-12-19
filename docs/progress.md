@@ -5340,3 +5340,25 @@ clone (§12 determinism)**.
   map-helper-costs.py, check-scratch-layout.py). NO FP runtime code
   (owner constraint held). Next: Phase 1 scoping is an owner call;
   morning report pending.
+- beebcc + beebdisc BARE-COMMAND LAUNCHERS (2026-12-19, owner request):
+  bin/beebcc + bin/beebdisc — location-resolving POSIX-sh launchers that
+  exec driver/beebcc.py / tools/beebdisc.py (work from checkout AND
+  installed tree). install.sh: bin/ launchers + tools/beebdisc.py +
+  tools/mkadfs.py added to the D1 set (beebdisc resolves its builders
+  relative to __file__ — the install tree must carry them; found + fixed
+  during verification: first install left bin/beebdisc dangling).
+  QUICKSTART layout/first-builds/uninstall updated (bin/ entry; rm -rf +
+  M8 greps intact). README: usage block + examples -> beebcc/beebdisc +
+  PATH note; FILE.rom added to -o surface (README-currency gap from the
+  §13.3 driver commit, hard rule 6). Makefile smoke -> ./bin/beebcc
+  (dogfood). m4-3 leg required list 21 -> 25. Suite runners keep
+  path-explicit python3 invocations (snapshot determinism — PATH
+  independence is the suite contract). VERIFIED: temp-prefix install +
+  both commands run from <prefix>/bin/ (beebdisc blank/info OK, beebcc
+  build 102,400 B ssd); m4-3 leg PASS (25 paths); beebdisc leg PASS;
+  make release-check PASS (smoke via ./bin/beebcc; manifest leg OK).
+  Full 30-leg suite (m3-suite-20261219-093027): 23 PASS / 6 PARTIAL /
+  1 FAIL — m5-shadow D-asm FAIL (B-Em &3000 zeros; beebjit passes:
+  bjj=1 bem=0 divergence; same binary both emulators -> B-Em-side, not
+  a build/driver regression — driver diff since tag is ROM-path only;
+  repro pending).

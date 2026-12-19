@@ -99,9 +99,13 @@ by deleting the prefix and re-running `make bootstrap`.
 ### Driver (build interface)
 
 ```
-python3 driver/beebcc.py -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..135] [-mshadow]
-                         [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin
+beebcc -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..135] [-mshadow]
+       [-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom
 ```
+
+`beebcc` is the `bin/beebcc` launcher (source checkout: `./bin/beebcc`, or
+put `bin/` on PATH; after `make install`: `<prefix>/bin/beebcc`). Explicit
+fallback, same driver + flags: `python3 driver/beebcc.py`.
 
 - `-mmode` default 7 (the manifest's first configuration); `-mshadow`
   requires `-mtarget=master128` (shadow-screen API selection).
@@ -141,11 +145,11 @@ python3 driver/beebcc.py -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..
 
 ```sh
 # Model B MODE 7 file utility -> DFS disc
-python3 driver/beebcc.py -mtarget=model-b -mmode=7 -O0 examples/fileutil.c -o fileutil.ssd
+beebcc -mtarget=model-b -mmode=7 -O0 examples/fileutil.c -o fileutil.ssd
 # Master 128 MODE 2 shadow demo -> ADFS disc
-python3 driver/beebcc.py -mtarget=master128 -mmode=2 -mshadow -O2 examples/master128/demo.c -o demo.adl
+beebcc -mtarget=master128 -mmode=2 -mshadow -O2 examples/master128/demo.c -o demo.adl
 # Acorn 6502 Second Processor client (host DFS .ssd; no -mmode)
-python3 driver/beebcc.py -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.ssd
+beebcc -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.ssd
 ```
 
 ### Disc builders and support tools
@@ -157,8 +161,8 @@ python3 driver/beebcc.py -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.
 - `tools/streamcheck.py` — asserted-stream checking
   (`<<<BC-START>>>/<<<BC-END>>>` markers).
 - `tools/m0run.sh` — emulator run wrapper (output capture, retries).
-- `tools/beebdisc.py` — standalone disc package/management tool
-  (decision 0008; see below).
+- `beebdisc` (`bin/beebdisc` launcher → `tools/beebdisc.py`) — standalone
+  disc package/management tool (decision 0008; see below).
 
 ### beebdisc — disc package/management tool (decision 0008)
 
@@ -170,15 +174,15 @@ Disc kinds: DFS SSD/DSD (40- and 80-track) and ADFS S/M/L; no MMB.
 Drives mkssd/mkadfs and read-back-verifies every write.
 
 ```sh
-python3 tools/beebdisc.py blank -o prog.ssd -t PROG             # DFS SSD 40-track
-python3 tools/beebdisc.py blank -o prog.ssd --tracks 80 -t PROG
-python3 tools/beebdisc.py blank -o prog.dsd -t PROG             # DFS DSD (side 0)
-python3 tools/beebdisc.py blank -o prog.adl -f L -t PROG        # ADFS L
-python3 tools/beebdisc.py package prog.ssd main data assets/spr.bin
-python3 tools/beebdisc.py info prog.ssd                         # effective *INFO
-python3 tools/beebdisc.py list prog.ssd $.MAIN                  # list a BASIC program
-python3 tools/beebdisc.py title prog.ssd NEWTITLE
-python3 tools/beebdisc.py opt4 prog.ssd 4
+beebdisc blank -o prog.ssd -t PROG                             # DFS SSD 40-track
+beebdisc blank -o prog.ssd --tracks 80 -t PROG
+beebdisc blank -o prog.dsd -t PROG                             # DFS DSD (side 0)
+beebdisc blank -o prog.adl -f L -t PROG                        # ADFS L
+beebdisc package prog.ssd main data assets/spr.bin
+beebdisc info prog.ssd                                         # effective *INFO
+beebdisc list prog.ssd $.MAIN                                  # list a BASIC program
+beebdisc title prog.ssd NEWTITLE
+beebdisc opt4 prog.ssd 4
 ```
 
 Per-file metadata is a `<name>.inf` sidecar beside each file (mmb_utils

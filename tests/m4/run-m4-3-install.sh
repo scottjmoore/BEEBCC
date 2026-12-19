@@ -58,7 +58,8 @@ else
     sed 's/^/   /' "$RUN/install-a.log" >> "$SUM"
 fi
 ok=1
-for f in driver/beebcc.py tools/mkssd.py tools/streamcheck.py \
+for f in bin/beebcc bin/beebdisc driver/beebcc.py tools/mkssd.py tools/mkadfs.py \
+         tools/beebdisc.py tools/streamcheck.py \
          tools/memory-report.py tools/launcher/gen-launcher.sh \
          tools/launcher/launcher.c tools/launcher/launcher.ld \
          lib/include/bbc/lib.h lib/src/bbc-lib.c \
@@ -71,12 +72,12 @@ for f in driver/beebcc.py tools/mkssd.py tools/streamcheck.py \
          QUICKSTART .beebcc-install; do
     [ -s "$PA/$f" ] || { ok=0; badl "A2: missing/empty installed file: $f"; }
 done
-[ "$ok" -eq 1 ] && pass "A2: 21 required paths present (D1 component set; crt sources under targets/platform/bbc, include/bbc under lib/include/bbc — repo-layout mapping recorded)"
+[ "$ok" -eq 1 ] && pass "A2: 25 required paths present (D1 component set incl. bin/ launchers + beebdisc/mkadfs; crt sources under targets/platform/bbc, include/bbc under lib/include/bbc — repo-layout mapping recorded)"
 grep -q 'rm -rf' "$PA/QUICKSTART" 2>/dev/null && grep -q 'M8' "$PA/QUICKSTART" \
     && pass "A3: QUICKSTART uninstall note accurate (rm of installed entries; M8 tarball boundary)" \
     || badl "A3: QUICKSTART uninstall note missing/inaccurate"
 [ -d "$PA/tools" ] && [ ! -e "$PA/tools/doctor.sh" ] \
-    && note "   note: tools/ surface = D1 list only (mkssd, streamcheck, launcher gen, report gen) — doctor stays a source-checkout command"
+    && note "   note: tools/ surface = D1 list only (mkssd, mkadfs, beebdisc, streamcheck, launcher gen, report gen) — doctor stays a source-checkout command"
 
 # ---- B. prerequisite reporting ----------------------------------------------
 note

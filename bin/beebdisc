@@ -1,0 +1,13 @@
+#!/bin/sh
+# beebdisc — BeebCC standalone DFS/ADFS disc package/management tool launcher.
+#
+# Invokes tools/beebdisc.py (decision 0008) as a bare command. Resolves the
+# root from THIS script's location, so it works from the source checkout
+# (bin/beebdisc -> ../tools/beebdisc.py) and from an installed tree
+# (<prefix>/bin/beebdisc -> ../tools/beebdisc.py) identically. No PATH
+# dependency beyond this script's own directory.
+#
+# Usage: beebdisc <command> ...   (commands: blank, package/putfile, info,
+# list, title, opt4 — see tools/beebdisc.py --help)
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 1
+exec python3 "$ROOT/tools/beebdisc.py" "$@"
