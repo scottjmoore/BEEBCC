@@ -5018,3 +5018,22 @@ clone (§12 determinism)**.
   headers live in toolchain, not the repo); references/ gitignored +
   hook-enforced. NOTHING TO ADD — MIT already in place; decision #5
   closed; WP5 notice audit (attribution completeness) remains.
+- GETCHAR GAP-FILL COMPLETE + VERIFIED (2026-12-19, owner: "we need
+  input"): platform targets/platform/bbc/getchar.c (__getchar ->
+  osrdch tail-jmp &FFE0; NO-EOF contract — (unsigned char)char as
+  int, 0x00 -> 0 not -1; libc fgets contract MEASURED from pinned
+  SDK bitcode: no EOF branch, so no-EOF makes fgets well-defined) +
+  CMakeLists wiring (clock.c precedent) + tests/m2/rt-in.c +
+  run-m2-rtin.sh (G/Z/E/F phases, paced-stdin RS423) + legs.conf leg
+  m2-rtin (runtime|m5-5|beebjit|180). EMULATOR ROUND PASS (run 5
+  authoritative, m2-rtin-summary-5; runs 3/4 = harness bugs preserved
+  per §9, never weakened): G round-trip 41 42 43; **NUL-via-RS423
+  FIRST MEASUREMENT: 0 delivered, not EOF — 0x00-vs-EOF contract
+  proven on target**; ESC pass-through (D2); fgets size-1 stop +
+  CR-as-data. Both opt levels; NMOS/zp clean x2; images O0 2,966 /
+  Os 1,366 B (~10 B __getchar in-image). Harness fact: beebjit
+  serial_ula.c:282-285 rewrites stdin 0x0A->0x0D — fgets '\n' stop
+  UNTESTABLE on beebjit terminal (documented; real-hardware
+  candidate); keyboard path untestable (EMU#3). feature-table row
+  GAP->PRESENT; README post-M7 addition note. Director spot-verify:
+  runner rerun pending at commit time.

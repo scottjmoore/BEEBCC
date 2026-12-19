@@ -36,12 +36,17 @@ merge_libraries(bbc-crt0
 # -Wl,-u,__bbc_crt0_init in clang.cfg).
 # clock.c (pre-M7 SDK surface): clock() = MOS OSWORD &01 system-clock read
 # (NAUG §19.1); pulled on demand from libc.a when a user references clock().
+# getchar.c (pre-M7 SDK surface, owner directive 2026-12-19 "we need
+# input"): __getchar = MOS OSRDCH &FFE0 via the osrdch() binding; pulled
+# on demand from libc.a when a user references the stdio input side
+# (getchar/fgetc/fgets -> stdio-minimal.c.obj -> U __getchar).
 add_platform_library(bbc-c
   putchar.c
   bbc.S
   stack.S
   crt0.S
   clock.c
+  getchar.c
 )
 # include/ on the path so platform sources resolve <bbc/mos.h> and the
 # platform <time.h> (which #include_next-s the common stub) — mirrors the

@@ -27,6 +27,11 @@ locally and on the named second processor. Follow-up: repeat M6
 measurements for the Tube target (wall-clock refs recorded; cycle-
 accurate Tube UNAVAILABLE — emulator limitation).
 
+Post-M7 addition: console input — `getchar`/`fgets`/`fscanf`/`sscanf`
+via the platform `__getchar` (rt-in fixture, on-target PASS at both
+opt levels; NUL delivery over RS423 proven, no-EOF contract; suite
+leg `m2-rtin`).
+
 ## Installing and setting up after a git clone
 
 Prerequisites: Linux x86-64, Python 3 (system), git, cmake + a C
