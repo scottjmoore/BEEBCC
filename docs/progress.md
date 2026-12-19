@@ -5286,3 +5286,18 @@ clone (§12 determinism)**.
   the NAUG-internal bit6/bit7 language conflict in D1 (§17.1.3 bit6 vs
   §17.6.9 &A4 bit7; measurement: bit7 load-bearing for service ROMs).
   THIRD-WAVE RUNNER (run-rom1.sh) still pending (step ceiling) — next.
+- §13.3 P1 RUNNER COMPLETE + rom1 LEG WIRED (2026-12-19, director wrote
+  run-rom1.sh inline after 3 implementer step-ceiling hits; recipe
+  empirically validated first): tests/rom/run-rom1.sh — (a) svc-hello
+  assemble + mkrom build/read-back; (b) 4 negative gates fail loudly;
+  (c) NMOS allowlist scan (run-m1 --no-show-raw-insn method); (d) beebjit
+  socket-8 proof (*ROMS title + service OSWRCH emit); (e) driver -o
+  FILE.rom; (f) B-Em UNAVAILABLE (recorded). Fixed a relative-path bug
+  (beebjit cwd vs $RUN — normalised $RUN absolute). Runner verdict:
+  0 failed, B-Em UNAVAILABLE -> PARTIAL rc 1 (§9 honest). rom1 leg wired
+  (legs.conf: infra|m5-5|beebjit|240|build/rom1-leg|RUNNER VERDICT:|
+  standard|ROM1_RUN=build/rom1-leg). Suite now 30 legs. §13.3 P1 core
+  COMPLETE: mkrom (type-0x82 fix) + fixture + driver integration +
+  beebjit proof + runner + leg. *SRLOAD C-emit beebjit proof = documented
+  follow-up (swram staging limitation; owner-hw authoritative). FP
+  Phase 0 dispatches next (wave — trees now free).
