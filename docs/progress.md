@@ -5119,3 +5119,11 @@ clone (§12 determinism)**.
   compat basis (0009) + highlights + known-limitations ledger +
   migration N/A + reproduction. Publication gate is internal (m8-plan/
   progress) — release notes stay publication-ready.
+- M8 WP4 EVIDENCE MAP (docs/m8-release-evidence.md): §12 criteria
+  1/2/3/6 DONE (matrix, suite 20261219-004649 + dispositions, owner
+  hw M5/M7/D10, bench/memory/repro docs); 4/5 RC-FILL (two-clean-
+  build via release-check; manifest + tag via WP3 tooling). RC
+  sequence recorded: release-check full -> manifest -> RC-FILL
+  slots + release notes -> commit -> tag v1.0.0 -> push (PRIVATE;
+  publication gated). Night state: WP1/WP2/WP5 committed; WP3
+  implementer running; WP4/RC pending WP3.
