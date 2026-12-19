@@ -5230,3 +5230,22 @@ clone (§12 determinism)**.
   after §13.3 (disjoint-trees + Basalt ≤2 owner policy — §13.3
   implementer owns tools/driver/tests/lib/crt/build now). Decision
   record 0013 to be drafted once measurements land.
+- §13.3 P1 CORE VERIFIED + COMMITTED (2026-12-19, implementer hit step
+  ceiling; director spot-verified): tools/mkrom.py (bank-agnostic 16KB
+  paged-ROM builder, NAUG §17.1 header, build/read/offset + auto
+  read-back gate; director spot-check: 16384 B image, READ VERDICT OK,
+  field->NUL->"(C verified, copyright defaults to LICENCE holder) +
+  4 negative gates fail loudly) + tests/rom/svc-hello.S (service &04
+  matches *BCC, emits "BEEBCC ROM P1 OK", NMOS-clean) +
+  targets/platform/bbc/link-rom.ld (ROM-profile linker config).
+  **BEEBJIT PROOF (end-to-end)**: -master -rom 8 romtest.rom -> *ROMS
+  "ROM 8 ROMTEST 01" (MOS 3.20 PARSED THE HEADER) + *BCC "BEEBCC ROM
+  P1 OK" (service entry emitted via OSWRCH). Owner core requirement
+  MET: valid bank-agnostic 16K image + OSWRCH emission + trigger
+  documented. beebjit swram staging = MEASURED emulator limitation
+  (power-on reset zeroes swram buffers; not an image defect). B-Em =
+  UNAVAILABLE (§9 recorded not passed: handler never entered rom08/
+  rom04 any disc format; root-caused to page_rom slot-mapping
+  hypothesis, unconfirmed; beebjit evidence satisfies the core ask).
+  b-em.cfg restored (cleanup done). Driver -o FILE.rom + run-rom1.sh
+  runner = completion wave (dispatched; design settled).
