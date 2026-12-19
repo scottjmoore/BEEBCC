@@ -5037,3 +5037,21 @@ clone (§12 determinism)**.
   candidate); keyboard path untestable (EMU#3). feature-table row
   GAP->PRESENT; README post-M7 addition note. Director spot-verify:
   runner rerun pending at commit time.
+- M8 WP4 PARTIAL DISPOSITIONS LANDED (2026-12-19, qa read-only
+  analysis, HEAD c9b1e33; persisted docs/m8-partial-dispositions.md):
+  OVERALL = SHIP-WITH-DOCUMENTED-LIMITATIONS — m2-files (NAUG
+  divergence, ADR 0003-adjudicated, MOS-generic-attributed), m2-
+  exitbrk (beebjit injection-surface ceiling; contract from measured
+  facts), m5-adfs (beebjit/B-Em !Boot gap; product hardware-verified
+  D10 + two-stage recipe) = NO product defects. m5-sideways = benign
+  on leg surface (W3/X2 proven inherent to DFS SRAM 1.04, 38/40,
+  ≥&5000 workaround) BUT compatibility matrix must scope the surface
+  to the proven small-transfer envelope + name D7 (silent all-zero
+  read-back all lengths, crash N≥1024 under -master; real-hw untested
+  — D-D load-bearing) as out-of-proven-surface. Fix-first candidate:
+  ONLY if owner wants large transfers advertised (owner real-hw test
+  is the load-bearing step). Optional m5-adfs II2 two-stage-recipe
+  fix DEFERRED (minimize change surface pre-rerun; M8 stretch).
+  QA UNVERIFIED flags recorded (9-vs-8 limitations count -> WP2
+  records-sync; rerun pending; D7 real-hw open; D10 photos pending;
+  FAIL-M wording superseded-not-updated; exitbrk B-Em side never run).
