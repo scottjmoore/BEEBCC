@@ -5517,3 +5517,18 @@ code BEFORE fixing; evidence below).
   (0 failed; PARTIAL = recorded B-Em gap only); m1 legs PASS; manifest
   PASS (link-rom-ws.ld tracked post-commit); usage+docstring+README
   updated (rule 6).
+
+## §13.3 Phase 3 WP1 — language-ROM contract extraction — COMPLETE (2026-12-19)
+
+- docs/hardware/language-rom-contract.md WRITTEN (researcher, re-dispatched
+  write-only after step-ceiling) + DIRECTOR REVIEW ACCEPT: citations
+  spot-checked against references/ (NAUG §17.6.2:14633+ OSBYTE &8E via
+  &FFF4/JMP ($020A) — ties to wave-2 BYTEV erratum; NAUG:13264+ service
+  &04; MRM P1:10326 bit-6) — all verified. KEY NEGATIVE FINDING recorded:
+  page-2 eval/edit/run/escape hook vectors NOT in the local reference set
+  (GAP 1) — documented mechanism = header language-entry JMP + service
+  &04 unknown-*command + BRKV/error path. GAP 6 CLOSED (mkrom type-bit
+  derivation VERIFIED: 0x82/0x02/0xC2 match NAUG §17.1.3 + MRM P1:10326;
+  bits 3-0 = 2 documented). Open GAPs: 1-5, 7-9 (recorded verbatim in the
+  doc §7). WP2 probe design (7 steps) in doc §8 — dispatched to emulator
+  agent (beebjit; B-Em UNAVAILABLE, BEEBCC_BEM unset).
