@@ -5172,3 +5172,16 @@ clone (§12 determinism)**.
   filled (release notes + evidence map): tag v1.0.0 + manifest 381 files
   + verdicts. Tagged tree = suite tree + docs-only RC fill (product
   surface identical). Repo stays PRIVATE (publication gated).
+- M8 / 1.0.0 RELEASE CUT (2026-12-19, RC ceremony complete): tag
+  v1.0.0 (annotated) on 0a937ac, pushed. Manifest regenerated on the
+  release tree: 381 files, commit 0a937ac1 clean, mkrelease.py --check
+  VERDICT PASS (0 mismatches/added/removed). release-check VERDICT PASS.
+  RC suite m3-suite-20261219-015406: 29 legs, 24 PASS / 5 PARTIAL /
+  0 FAIL, integrity clean. Tagged tree = suite tree (ea158b0) +
+  docs-only RC fill + this post-tag README status/progress metadata
+  (product surface identical). Repo PRIVATE — publication gated (owner
+  directive 2026-12-19; decision 0010 §6). M8 WPs 1-5 + RC all closed.
+  Morning report: owner-decision list (model-b label, large-transfer
+  fix-first, §2:51 conversion, publication permission, D10 photos, D7
+  real-hw test). Post-1.0 backlog: §13.1 FP (planning only), §13.2
+  Tube IPC, §13.3 ROM images (Phase 0 evidence landed).

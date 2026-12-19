@@ -32,12 +32,16 @@ via the platform `__getchar` (rt-in fixture, on-target PASS at both
 opt levels; NUL delivery over RS423 proven, no-EOF contract; suite
 leg `m2-rtin`).
 
-M8 (1.0) in progress — support matrix (decision 0010): master128 +
+**1.0.0 tagged (`v1.0.0`) — release cut, fully documented, ready for
+public use; publication gated** (repo stays PRIVATE until explicit
+owner permission). Support matrix (decision 0010): master128 +
 tube-6502 QUALIFIED (owner hardware), model-b EXPERIMENTAL
 (emulator-only, §12); sideways large transfers out-of-proven-surface
 (D7 scoping); compat-claim basis = 0004 freeze + known-unknowns
-ledger (decision 0009) — docs/m8-support-matrix.md. Repo stays
-PRIVATE until publication permission (owner directive).
+ledger (decision 0009) — docs/m8-support-matrix.md +
+docs/release-notes-1.0.0.md. Release gate: `make release-check` PASS;
+RC suite 29 legs (24 PASS / 5 recorded PARTIAL / 0 FAIL, integrity
+clean); manifest 381 files (`tools/mkrelease.py --check` PASS).
 
 ## Installing and setting up after a git clone
 
