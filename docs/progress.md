@@ -5268,3 +5268,21 @@ clone (§12 determinism)**.
   (*ROMS title). REMAINING (third wave): tests/rom/run-rom1.sh + integration
   proof runs (socket-8 title + svc-hello emit + *SRLOAD C emit) + B-Em
   UNAVAILABLE record.
+- §13.3 TYPE-FLAG BUG FOUND + FIXED (2026-12-19, via third
+  implementer's non-reproduction report — correctly flagged, not
+  fabricated): the recorded *BCC emit proof did NOT reproduce from a
+  fresh mkrom build. Director diagnosis: original romtest.rom used
+  type 0x82 (works); a rebuild with mkrom DEFAULT_TYPE=0x02 gave "Bad
+  command". Patch experiment (same image, type byte only): 0x02 -> "Bad
+  command", 0x82 -> "BEEBCC ROM P1 OK" — bit 7 gates command offers.
+  ROOT CAUSE (NAUG §17.1.3:12745-12746): "Bit 7 indicates a ROM has a
+  service entry. All ROMs should have this bit set." mkrom DEFAULT_TYPE=2
+  (0x02) contradicted its own docstring (line 23: "real service ROMs
+  measure 0x82"). FIX: DEFAULT_TYPE = 0x82 (bit7|2). VERIFIED
+  end-to-end: rebuilt svc-hello.S (111 B identical) -> mkrom 0x82 ->
+  beebjit *BCC "BEEBCC ROM P1 OK". Committed fixture was always correct;
+  the default was the bug. Also corrected rom-image-format.md line 28
+  (bit 7 = service entry, bit 6 = language — was mis-stated) + recorded
+  the NAUG-internal bit6/bit7 language conflict in D1 (§17.1.3 bit6 vs
+  §17.6.9 &A4 bit7; measurement: bit7 load-bearing for service ROMs).
+  THIRD-WAVE RUNNER (run-rom1.sh) still pending (step ceiling) — next.

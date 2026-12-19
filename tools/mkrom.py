@@ -82,7 +82,13 @@ WINDOW_HI = 0xC000           # exclusive — the image maps &8000-&BFFF
 PAD_BYTE = 0xFF              # blank-EPROM convention (NAUG 12828)
 DEFAULT_TITLE = "ROM"
 DEFAULT_VERSION = 0
-DEFAULT_TYPE = 2             # 6502 code other than BASIC (NAUG+MRM agree)
+# bit 7 = has service entry — "All ROMs should have this bit set" (NAUG
+# §17.1.3:12745-12746). MEASURED (beebjit MOS 3.20): a ROM whose bit 7 is
+# clear is never offered user commands — *<cmd> returns "Bad command"
+# (the service entry is not entered); with bit 7 set the same image works.
+# A BeebCC ROM always has a service entry, so the default sets bit 7.
+# bits 3-0 = 2 = 6502 code other than BASIC (NAUG+MRM agree).
+DEFAULT_TYPE = 0x82          # bit7 (service entry) | 2 (6502 code)
 DEFAULT_COPYRIGHT = "(C) Scott Moore"   # repo LICENCE holder; override as needed
 
 

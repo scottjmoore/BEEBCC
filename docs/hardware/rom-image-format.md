@@ -25,7 +25,7 @@ sources (read-only), lib/src/bbc-sideways.c (measured repo facts).
   |---|---|---|
   | 0 | 3 | language entry — 3-byte JMP (&4C + lo/hi), or three zeros for non-language ROMs |
   | 3 | 3 | service entry — 3-byte JMP |
-  | 6 | 1 | ROM type flag (bit 7 = "is a language"; bits 3-0 = processor type — see D1) |
+  | 6 | 1 | ROM type flag — **bit 7 = has a service entry ("All ROMs should have this bit set", NAUG §17.1.3:12745-12746); bit 6 = is a language (§17.1.3:12738-12744); bits 3-0 = processor type (2 = 6502 code) — see D1.** MEASURED (beebjit MOS 3.20, 2026-12-19): MOS never offers user commands to a ROM whose bit 7 is clear — `*<cmd>` returns "Bad command" (service entry not entered); bit 7 set → the same image works. A BeebCC ROM always has a service entry, so type = 0x82 (bit7 \| 2). |
   | 7 | 1 | copyright-string offset (= 10 + t + v) |
   | 8 | 1 | version number (binary) |
   | 9 | [t] | title string (NUL-terminated; shown by *ROMS / language selection) |
@@ -138,6 +138,19 @@ ROM type flag bits 3-0 [DOC conflict]: NAUG:12715-12722 says value 1 =
 "Reserved". Bit 4: NAUG = Electron firm keys; MRM = "not used".
 Resolution path: owner hardware probe (read back a known type byte) —
 non-blocking for Phase 1 (a 6502-code ROM uses value 2, agreed by both).
+
+Bit 6 vs bit 7 "language" [NAUG-internal conflict, recorded 2026-12-19]:
+§17.1.3:12738-12744 says **bit 6** = is-a-language (clear → not a
+language, no language entry on Master); but §17.6.9 OSBYTE &A4
+("Check for 6502 code", ~14810) BRKs "This is not a language" when
+**bit 7** is clear. The two NAUG sections disagree on which bit marks a
+language. MEASURED resolution (beebjit MOS 3.20): **bit 7** is the
+load-bearing bit for a service ROM — MOS never offers user commands
+(`*<cmd>`) to a ROM with bit 7 clear ("Bad command"); bit 7 set → the
+service entry runs. §17.1.3:12745-12746 ("bit 7 = has a service entry;
+All ROMs should have this bit set") + the measurement govern the P1
+service-ROM build (type 0x82); the &A4 bit-7 language check is noted,
+not resolved (owner hardware probe would settle it).
 
 ## 7. Reference-identity facts
 
