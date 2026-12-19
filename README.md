@@ -165,7 +165,10 @@ fallback, same driver + flags: `python3 driver/beebcc.py`.
   EPROM/socket. ROM output only (loud rejection otherwise); bounds
   validated (below the window, above &100, size floor). Without it the
   own-page layout is kept WITH a loud sideways-RAM-only warning (0014
-  edge case).
+  edge case). Language-ROM placement: the MOS-sanctioned language RAM
+  region is &0400-&07FF (NAUG §17.3.3) — 1 KiB, so combine with
+  `-mstack-size` (e.g. `-mrom-workspace=0x400:0x400 -mstack-size=0x200`;
+  decision 0016 placement guidance).
 - Disc builds place ELF + listing + raw image + disk metadata + memory
   report alongside the `.ssd`/`.adl`; `.bin` builds omit disk metadata.
 - Failure clarity: staging directory, promoted only on success; previous

@@ -62,6 +62,19 @@ LMA/VMA separation.
 - 0014 alignment: document the workspace contract (own-page = sideways
   only; explicit ramws = EPROM-safe).
 
+## Placement guidance (WP1 evidence, 2026-12-19)
+
+The MOS-sanctioned language RAM region is **&0400-&07FF** (NAUG
+§17.3.3:13112-13128 — four pages of language workspace + 144 bytes of
+language ZP &00-&8F; MRM P2:5526 WORK_START &0400). A language-ROM
+deployer that wants the workspace inside the sanctioned region should
+combine flags: the default 2 KiB stack does NOT fit the 1 KiB region —
+e.g. `-mrom-workspace=0x400:0x400 -mstack-size=0x200`. Any other
+main-RAM region below &8000 is equally valid (collision contract = the
+deployer's). The language ZP &00-&8F is MOS-reserved (ties to the FP
+§5 standalone-host gating of &0-&6F and the 0016 workspace contract —
+recorded tension, see language-rom-contract GAP 4).
+
 ## Owner decision requested
 
 Which option — (a), (b), (c), or another region policy? And if (a):
