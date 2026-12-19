@@ -5113,3 +5113,9 @@ clone (§12 determinism)**.
   PARTIAL, integrity VIOLATED = D6 mid-run writes, replay), doc map).
   Migration policy = first-release N/A (release-notes line at RC).
   WP4 evidence doc + release notes = RC pass (after WP3 tooling).
+- M8 WP5 release notes DRAFTED (docs/release-notes-1.0.0.md,
+  [RC-FILL] markers for tag SHA + release-check verdict + manifest
+  summary — completed at the RC pass): support matrix (0010) +
+  compat basis (0009) + highlights + known-limitations ledger +
+  migration N/A + reproduction. Publication gate is internal (m8-plan/
+  progress) — release notes stay publication-ready.
