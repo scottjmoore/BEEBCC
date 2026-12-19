@@ -5532,3 +5532,33 @@ code BEFORE fixing; evidence below).
   bits 3-0 = 2 documented). Open GAPs: 1-5, 7-9 (recorded verbatim in the
   doc §7). WP2 probe design (7 steps) in doc §8 — dispatched to emulator
   agent (beebjit; B-Em UNAVAILABLE, BEEBCC_BEM unset).
+
+- **3.1 Sideways-copy low-RAM scratch + chunking — LANDED (PARTIAL by
+  evidence, honest; implementer rounds 1-3, director verified)**: design
+  (a) CALLER-SUPPLIED HIGH BUFFERS + internal <=256 B chunking CHOSEN
+  (b trampoline REJECTED: $FE30 residency unresolved, bypasses measured
+  OSWORD &42 contract, asm outside C99, same owner-hw burden). API
+  ADDITIVE (signatures untouched): bbc_sd_reserve_buf(b, wsrc, rdst)
+  (EARG pre-validation: bank/NULL/floor >= &5000/separation >= &100),
+  bbc_sd_copy_buf( high scratch), sd_xfer_chunked @ BBC_SD_CHUNK=256
+  (read/write), BBC_SD_BUF_MIN=&5000. lib/src/bbc-sideways.c +156/-,
+  lib/include/bbc/sideways.h +98. FIXTURE tests/m5/sideways/sd-hi.c
+  NEW — RED (FAILURES=1, L3: chunk-0 reads ZEROS via library path;
+  chunks 1-15 ok; minimal harness sd-libmin reproduces with zero
+  surrounding activity; every isolated component innocent —
+  COMBINATORIAL library call-sequence interaction, not resolvable in
+  budget; narrowed diff recorded in-comment :223+; NEVER weakened;
+  P2 suite wiring correctly SKIPPED — red leg never wired). BENCH
+  srcopy MIGRATED to reserve_buf/copy_buf (X105-proven &5200/&6200
+  pair; WB_CYCLES_HI=16000000): FAIL (checksum 0/3, CK=0000 vs F800;
+  window 1,627,998 cyc = 397.5 cyc/B; round-1 gate segfault rc=139
+  -test-map; B-Em UNAVAILABLE) — TRUE ROOT CAUSE MEASURED: CROSS-OFFSET
+  (src!=dst) copy silently fails in EVERY shape (11 rounds; whole-
+  bounce can't fit MODE 7: 3x4096=12,288 > 11,264 B) — D7 follow-up,
+  FAIL lineage PRESERVED. run-m5-2 PARTIAL rc=3 (BEEBCC_BEM unset).
+  D7 FOLLOW-UPS (7): dst-chunk-zero-before-read flip (NEW), chunk-0
+  library-path flip (NEW), prime-rdst modification rule, directory
+  state machine, cross-offset failure, Illegal-address death,
+  main-RAM zeroing side effect. OWNER REAL-HW VALIDATION REQUIRED
+  before any support-matrix change (D-D beebjit-only; D10/§12).
+  m1 legs PASS post-change (director).

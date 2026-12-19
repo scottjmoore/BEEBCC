@@ -17,9 +17,11 @@
  *   bbc_sd_present()/bbc_sd_alloc() discovery + bbc_sd_reserve(4)
  *   (*SRDATA + prime, the only allocation route) + pattern fill + seed
  *   write of the source region — ALL outside the window.
- * MEASURED WINDOW: bbc_sd_copy(bank 4, dst &2000 <- src &0010, N bytes) —
- * the sideways copy itself (chunked 256 B W+R via the lib's internal
- * scratch). Metric: cycles per byte copied.
+ * MEASURED WINDOW: bbc_sd_copy_buf(bank 4, dst &2000 <- src &0010, N bytes,
+ * caller high scratch SCR) — the sideways copy itself (chunked 256 B W+R
+ * via the caller scratch). Metric: cycles per byte copied. WAVE-3: this is
+ * a CROSS-OFFSET copy — the measured DFS SRAM 1.04 defect (rule 5) makes it
+ * silently fail regardless of buffer hygiene; FAIL/REJECT lineage preserved.
  * VERIFY (outside the bracket, D3 checksum rule): read the dst region
  * back into the >= &5000 dst buffer, sum it, emit SRCOPY-CK=<observed sum>
  * (runner compares vs oracle). The lib return code is emitted as
@@ -43,10 +45,25 @@
 #endif
 
 /* User buffers >= &5000 (W3/X2 exclusion — the failing region below
- * &5000 is NOT tested; M5-2c inherent-quirk record). &5000+&1000 = &6000,
- * &6000+&1000 = &7000 < &7C00 (MODE 7 ceiling — manifest). */
-#define SRCBUF 0x5000u
-#define DSTBUF 0x6000u
+ * &5000 is NOT tested; M5-2c inherent-quirk record). WAVE-3 MIGRATION:
+ * the bench now stages the sideways copy through the ADDITIVE high-buffer
+ * API (bbc_sd_reserve_buf + bbc_sd_copy_buf) instead of the library's
+ * necessarily-low .bss prime/scratch. Layout (all < &7C00 MODE 7 ceiling):
+ *   PW &5000 + PR &5100 = reserve_buf prime pair (>= &100 apart — the
+ *     measured separation rule; DO NOT MODIFY after reserve; NO pre-writes
+ *     before reserve — wave-3 W8/X105 record).
+ *   SRCBUF &5200 (4096 -> &6200), DSTBUF &6200 (4096 -> &7200) = the
+ *     X105-proven single-pair transfer positions (no pre-writes).
+ *   SCR &7200 (256 -> &7300) = copy_buf caller scratch (>= BBC_SD_BUF_MIN;
+ *     effective chunk = min(256, BBC_SD_CHUNK) = 256).
+ * &5200+&1000 = &6200, &6200+&1000 = &7200, &7200+&100 = &7300 < &7C00. */
+#define PW    0x5000u   /* reserve_buf prime WRITE source  */
+#define PR    0x5100u   /* reserve_buf prime READ dest (clobbered; do not
+                        * modify after reserve) */
+#define SRCBUF 0x5200u
+#define DSTBUF 0x6200u
+#define SCR   0x7200u   /* copy_buf caller scratch (256 B) */
+#define SCRLEN 256u
 
 /* Sideways pseudo-window offsets (bank 4; both inside [0x0010, 0x3F40),
  * non-overlapping: src &0010..&100F, dst &2000..&2FFF). */
@@ -99,7 +116,13 @@ int main(void)
     /* --- setup (OUTSIDE the window): discovery + pseudo-enable + seed --- */
     (void) bbc_sd_present();             /* discovery (OSBYTE &44) */
     (void) bbc_sd_alloc();               /* discovery (OSBYTE &45) */
-    rc = bbc_sd_reserve(BBC_SD_BANK_MIN);   /* *SRDATA 4 + prime (bank 4) */
+    /* WAVE-3 MIGRATION: reserve via the high-buffer prime pair (PW/PR)
+     * instead of bbc_sd_reserve()'s necessarily-low .bss prime — the
+     * measured directory-flip triggers (low prime, same-buffer prime) are
+     * avoided by construction. PW/PR are NOT modified after this call. */
+    rc = bbc_sd_reserve_buf(BBC_SD_BANK_MIN,
+                            (uint8_t *)(uintptr_t)PW,
+                            (uint8_t *)(uintptr_t)PR);
     (void) rc;                           /* nonzero => reserve failed; the
                                           * CK below then mismatches => REJECT */
     for (i = 0; i < WB_N; i++) {
@@ -123,8 +146,18 @@ int main(void)
     emit("SRCOPY-BEGIN\r");
 
     /* --- measured region (D3 bracket): the sideways copy itself --- */
-    rc = bbc_sd_copy(BBC_SD_BANK_MIN, SD_DST_OFF,
-                     BBC_SD_BANK_MIN, SD_SRC_OFF, WB_N);
+    /* WAVE-3 MIGRATION: bbc_sd_copy_buf with the caller high scratch (SCR)
+     * instead of bbc_sd_copy()'s necessarily-low .bss scratch — the low
+     * R-dst directory-flip trigger is avoided by construction. NOTE: this
+     * is a CROSS-OFFSET copy (dst &2000 <- src &0010); wave-3 measurement
+     * (rule 5) shows cross-offset pseudo transfers silently fail on DFS
+     * SRAM 1.04 under -master in EVERY buffer-hygiene shape — the ROM
+     * returns success but data does not land. The FAIL/REJECT lineage is
+     * PRESERVED (honest, never masked); this migration fixes the library-
+     * side triggers, NOT the cross-offset defect (D7 follow-up). */
+    rc = bbc_sd_copy_buf(BBC_SD_BANK_MIN, SD_DST_OFF,
+                         BBC_SD_BANK_MIN, SD_SRC_OFF, WB_N,
+                         (uint8_t *)(uintptr_t)SCR, (uint16_t) SCRLEN);
     /* --- end of measured region --- */
 
     emit("SRCOPY-DONE\r");

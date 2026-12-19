@@ -15,6 +15,13 @@ WB_CKS_EXPECT=F800  # wrapping uint16 sum of the read-back dst buffer —
 WB_CK_PREFIX=SRCOPY-CK
 WB_CYCLES_EST=0          # ESTIMATED cost NOT derived (honest EST=0;
                          # derivation is M6-4b per D8)
+WB_CYCLES_HI=16000000    # WAVE-3: bisection upper budget raised from the
+                         # 4M default on evidence — the copy_buf path stages
+                         # each chunk through the caller scratch (read src ->
+                         # SCR, write SCR -> dst = 2 OSWORD &42 calls/chunk,
+                         # 16 chunks) plus the high-prime reserve; 16M gives
+                         # headroom for the DONE marker (env knob precedence:
+                         # BEEBCC_BENCH_CYCLES_HI wins if set).
 WB_MARK_SETUP=SRCOPY-SETUP   # setup = discovery + pseudo-enable + fill +
                              # seed write, OUTSIDE the window (D3)
 WB_MARK_BEGIN=SRCOPY-BEGIN

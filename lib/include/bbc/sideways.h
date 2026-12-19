@@ -72,6 +72,30 @@
 #define BBC_SD_OFF_MIN ((uint16_t)0x0010u)
 #define BBC_SD_OFF_MAX ((uint16_t)0x3F40u)
 
+/* Transfer-buffer address floor (MEASURED dbg17/dbg11, M5-2c W3/X2; wave-3
+ * review fix): the DFS SRAM 1.04 pseudo-directory state machine flips its
+ * window/bank state when a transfer's main-memory buffer sits below ~&4900
+ * (W-src &4800 FAILS / &5000 passes, dbg17; low R-dst also triggers,
+ * dbg11 V1) — later reads silently return ZEROS. The library's own data is
+ * necessarily LOW on this target (bss/stack top ~&463E < &5000, master128
+ * manifest), so the library cannot place a safe buffer itself: callers that
+ * need the proven surface pass a buffer AT >= BBC_SD_BUF_MIN through the
+ * *_buf variants below. The floor is the measured passing address (&5000);
+ * &4900-&4FFF is untested and therefore excluded (conservative).
+ * WAVE-3 EXTENSION (measured): the floor is half of a two-part rule — prime
+ * W-src and R-dst must ALSO be >= &100 apart (close buffers flip the
+ * directory even at high addresses), and the prime rdst buffer must not be
+ * modified after the reserve (writing it breaks later page>=1 reads). See
+ * bbc_sd_reserve_buf(). */
+#define BBC_SD_BUF_MIN ((uint16_t)0x5000u)
+
+/* Maximum single OSWORD &42 pseudo-transfer length (MEASURED M6-4a/D7: a
+ * single 4096 B pseudo transfer silently fails — rc=0, read-back ALL ZEROS;
+ * 256 B chunks are the proven chunked surface). bbc_sd_read()/
+ * bbc_sd_write()/bbc_sd_copy_buf() chunk internally at this cap, so large
+ * transfers never reach the MOS as one unproven-length call. */
+#define BBC_SD_CHUNK ((uint16_t)256u)
+
 /* Error returns (checked API). All functions return BBC_SD_OK (0) on
  * success or a negative BBC_SD_E* code; on error NO bytes are touched
  * (restoration-after-errors contract, note 5 — enforced by full
@@ -117,8 +141,37 @@ uint8_t bbc_sd_alloc(void);
  *     pseudo write at &0010 or later transfers at other offsets read
  *     back ZEROS silently (measured dbg3/dbg4); command did not take
  *     effect => BBC_SD_EMOS.
- * Allocation is per-run state: it resets on power-up / CTRL-BREAK. */
+ * Allocation is per-run state: it resets on power-up / CTRL-BREAK.
+ * LIMITATION (MEASURED INHERENT, dbg10-dbq18; sd-bound W3/X2): the prime
+ * buffer is the library's low .bss byte — below BBC_SD_BUF_MIN on this
+ * target — so bbc_sd_reserve() carries the W3/X2 directory-flip limitation
+ * (failing checks preserved, never weakened). Callers that need the proven
+ * surface use bbc_sd_reserve_buf() with a high prime buffer. */
 int bbc_sd_reserve(uint8_t b);
+
+/* reserve with caller prime buffers (wave-3 fix — ADDITIVE variant; the
+ * existing bbc_sd_reserve() signature/behaviour is untouched). Identical to
+ * bbc_sd_reserve() except the &0010 prime W+R pair stages through TWO
+ * caller buffers instead of the library's necessarily-low .bss byte:
+ *   - wsrc = prime WRITE source, rdst = prime READ destination
+ *   - wsrc/rdst NULL, either < BBC_SD_BUF_MIN, or |wsrc - rdst| < &100
+ *     => BBC_SD_EARG (pre-validation: the MOS never sees a call that would
+ *     flip the directory state machine — restoration contract holds).
+ *     Separation rule MEASURED (wave-3): close buffers (< &100 apart) flip
+ *     the directory EVEN AT HIGH addresses (&5000/&5001 and &5000/&5010
+ *     FAIL; &5000/&5100 passes — the dbg17 &4800/&5000 threshold is the
+ *     address-floor half of the same rule).
+ *   - all bbc_sd_reserve() error paths apply unchanged (EARG/EALLOC/
+ *     EPRESENT/EMOS; *SRDATA re-issue guard)
+ *   - SUCCESS CLOBBERS rdst[0]: the &0010 read-back byte lands there —
+ *     the caller must not rely on rdst's prior contents.
+ *   - DO NOT MODIFY wsrc/rdst between the reserve and later transfers:
+ *     MEASURED (wave-3) — writing to the prime rdst buffer after the
+ *     reserve breaks subsequent page>=1 reads (the read silently writes
+ *     NOTHING to its destination); zeroing an unrelated buffer does not.
+ * All bank/alloc/prime semantics otherwise identical (re-prime on every
+ * reserve — dbg12 A5). */
+int bbc_sd_reserve_buf(uint8_t b, uint8_t *wsrc, uint8_t *rdst);
 
 /* Mapping operations (OSWORD &42 pseudo mode — measured layout above):
  * bank = physical socket id (4..7; only 4 functional — 5..7 => EBUSY);
@@ -130,14 +183,53 @@ int bbc_sd_reserve(uint8_t b);
  *     EPRESENT / EALLOC); bbc_sd_reserve() first.
  *   - final-byte case (measured maximum): offset = 0x3F3F, len = 1 OK;
  *     offset = 0x3FFF is REJECTED by DFS 1.04 => EOVER by contract.
- * Errors never leave partial state (restoration contract). */
+ * Errors never leave partial state (restoration contract).
+ * CHUNKING (wave-3 fix): len is split internally into <= BBC_SD_CHUNK
+ * transfers, so a large len never reaches the MOS as one unproven-length
+ * call (MEASURED M6-4a: a single 4096 B transfer silently fails). A
+ * mid-transfer MOS failure can leave earlier chunks applied — the
+ * restoration contract covers REJECTED calls (pre-validation), not
+ * mid-flight failures.
+ * BUFFER ADDRESS: dst/src is the CALLER's memory — a buffer below
+ * BBC_SD_BUF_MIN flips the DFS directory state machine (W3/X2 inherent;
+ * the library cannot relocate caller buffers). Keep transfer buffers
+ * >= BBC_SD_BUF_MIN for the proven surface. */
 int bbc_sd_read(uint8_t bank, uint16_t offset, uint8_t *dst, uint16_t len);
 int bbc_sd_write(uint8_t bank, uint16_t offset, const uint8_t *src, uint16_t len);
 /* Block copy inside the pseudo window: both banks must be 4 (else
  * EBUSY); ranges validated independently (EOVER); len == 0 => OK.
  * Ranges MUST NOT OVERLAP (documented contract — chunked transfer via
- * an internal scratch buffer). */
+ * an internal scratch buffer).
+ * LIMITATION (MEASURED INHERENT, M5-2c W3/X2; wave-3 record): the internal
+ * scratch is the library's low .bss buffer — below BBC_SD_BUF_MIN on this
+ * target — so bbc_sd_copy() carries the directory-flip limitation (failing
+ * checks preserved, never weakened). Use bbc_sd_copy_buf() for the proven
+ * surface. */
 int bbc_sd_copy(uint8_t dst_bank, uint16_t dst_off,
                 uint8_t src_bank, uint16_t src_off, uint16_t len);
+/* Block copy with caller scratch (wave-3 fix — ADDITIVE variant; the
+ * existing bbc_sd_copy() signature/behaviour is untouched). Identical
+ * contract to bbc_sd_copy() except the chunk staging buffer is the
+ * caller's:
+ *   - scratch NULL, (uint16_t)scratch < BBC_SD_BUF_MIN, or scratch_len < 1
+ *     => BBC_SD_EARG (pre-validation — the MOS never sees the call)
+ *   - effective chunk = min(scratch_len, BBC_SD_CHUNK); both halves are
+ *     chunked (read src -> scratch, write scratch -> dst), so large len
+ *     never reaches the MOS as one unproven-length call
+ *   - ranges MUST NOT OVERLAP (same documented contract as bbc_sd_copy)
+ * OPEN (wave-3 measurement, NOT fixable by buffer hygiene): CROSS-OFFSET
+ * pseudo transfers (src offset != dst offset) silently fail on DFS SRAM
+ * 1.04 under beebjit -master in EVERY shape measured — interleaved
+ * per-chunk R/W, whole-bounce (deferred R-phase + W-phase), 16 B and
+ * 4096 B, one or two scratch buffers, clean high prime — the ROM returns
+ * success while data does not land (srcopy bench FAIL/REJECT lineage).
+ * The library-side triggers (low .bss prime/scratch, same-buffer prime,
+ * unchunked large calls) are fixed here; the cross-offset directory-state
+ * failure is the D7 follow-up (model the DFS 1.04 directory state machine
+ * from dfs.rom ~$3108-$3168). Do NOT claim large cross-offset copy support
+ * until that item closes — see bench/workloads/srcopy (FAIL preserved). */
+int bbc_sd_copy_buf(uint8_t dst_bank, uint16_t dst_off,
+                    uint8_t src_bank, uint16_t src_off, uint16_t len,
+                    uint8_t *scratch, uint16_t scratch_len);
 
 #endif /* BBC_SIDEWAYS_H */
