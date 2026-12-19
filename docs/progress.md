@@ -5055,3 +5055,18 @@ clone (§12 determinism)**.
   QA UNVERIFIED flags recorded (9-vs-8 limitations count -> WP2
   records-sync; rerun pending; D7 real-hw open; D10 photos pending;
   FAIL-M wording superseded-not-updated; exitbrk B-Em side never run).
+- §13.3 PHASE 0 EVIDENCE COMPLETE (2026-12-19, researcher hit step
+  ceiling with evidence collected + unwritten; director transcribed +
+  spot-verified NAUG 12665-12685 / MRM P1 10277-10300 anchors):
+  docs/hardware/rom-image-format.md — paged ROM header (entry vectors/
+  type flag/copyright offset/version/title/2nd-processor relocation
+  address; **no checksum/status byte — GAP, PLAN §13.3 wording
+  corrected**; OSBYTE &A4 + RFS data CRC = real mechanisms), ROMSEL/
+  banking (MOS owns selection; Master socket map — IC27 vacant 16K),
+  language-ROM contract (init A=&01 JMP no-return; workspace
+  &400-&7FF + ZP &00-&8F; BRKV error path), emulator loaders (beebjit
+  -rom/-swram/-terminal -headless; B-Em config-only; beebasm 1.10 =
+  GAP no ROM output), sideways *SRLOAD recipe vs measured OSWORD &42
+  pseudo-only constraint (reconciled in doc), D1 type-flag discrepancy
+  recorded, [Q-OWNER] list (sockets/EEPROM programmer/phase-3 scope).
+  ug.txt = 2nd-processor UG (BBC UG ch11 genuinely absent — GAP).

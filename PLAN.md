@@ -684,15 +684,24 @@ mechanism — out of initial scope).
 transcribed from memory until checked against the documentation and
 the running configuration):**
 
-- ROM image format: NAUG (ROM-system/image chapter — the header at
-  the top of the image: title bytes, init/entry vectors, status
-  bytes; exact offsets per the documentation), UG ch11 (sideways
-  ROMs), MRM (Master ROM sockets, banking, sideways RAM).
+- ROM image format: **evidence LANDED —
+  docs/hardware/rom-image-format.md (2026-12-19)**: NAUG §17.1
+  header table + MRM Part 1 corroborate — entry vectors (language/
+  service JMP), type flag, copyright/version strings, title, 4-byte
+  2nd-processor relocation address, then code/data. **No checksum/
+  status byte exists in the paged-ROM header** (the earlier "status
+  bytes" phrasing was unsupported — corrected; OSBYTE &A4 + RFS data
+  CRC are the real mechanisms). UG ch11 genuinely absent (GAP);
+  NAUG-vs-MRM type-flag discrepancy D1 recorded; selection/banking +
+  language-ROM contract + emulator loaders + *SRLOAD recipe all cited
+  in the doc.
 - Emulator ROM loaders: B-Em ROM configuration + beebjit `roms/`
   directory (README: `build/upstream/beebjit/roms/DFS-0.9.rom`) —
   how a test ROM is selected and run headlessly.
-- beebasm ROM-image conventions (the PLAN §3 assembly-fixture
-  workflow) as the independent reference.
+- beebasm ROM-image conventions: **GAP — beebasm 1.10 has no ROM
+  image output** (help + source grep); the independent reference must
+  come from elsewhere (e.g. hand-assembled headers per the NAUG
+  §17.4.2 service-ROM example).
 - Owner hardware configuration: Master sideways RAM (available — M5
   API: OSBYTE `&44`/`&45`, `lib/src/bbc-sideways.c`), ROM sockets,
   EEPROM programmer — which deployment targets are real for the owner.
