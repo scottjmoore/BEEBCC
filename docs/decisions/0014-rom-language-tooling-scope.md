@@ -16,6 +16,13 @@ deltas; this record finalised once evidence lands). PLAN §13.3 (:671+).
    wants to use its own `&8000-&BFFF` page as working storage must be
    used in SIDEWAYS RAM only (a socket/EEPROM page is read-only). This
    constraint is documented, not enforced by tooling.
+   **NOTE (2026-12-19, decision 0016 option (a), owner)**: the tooling
+   surface now includes `-mrom-workspace=<base>:<size>` — an EPROM-safe
+   ROM build moves the writable sections (.data VMA/.bss/stack) to a
+   user-specified main-RAM workspace below the window; without it the
+   own-page layout is kept WITH a loud sideways-RAM-only warning (the
+   edge case above, surfaced at build time). The constraint itself is
+   unchanged: deployment correctness remains the deployer's contract.
 4. **Verification**: emulator first; **no hardware testing currently**
    (owner-hardware spot checks deferred, §12 discipline noted).
 
