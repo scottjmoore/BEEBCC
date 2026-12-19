@@ -234,7 +234,16 @@ caller-saved and NOT part of the C contract — use the `_ex` form whenever C
 matters; all three conversions (osrdch_ex/osgpbp_ex/osword_ex) are MEASURED
 working.** MOS service vectors (BYTEV/FINDV/FILEV/GBPBV/WORDV) are NOT
 honoured — direct-entry convention, recorded limitation (launcher-relevant:
-BYTEV interception would diverge). Error-path maps live in SPEC §5 + the
+BYTEV interception would diverge).
+
+> **ERRATUM (2026-12-19, external review wave 2 — frozen text preserved
+> above, not rewritten)**: the "NOT honoured" clause is corrected by
+> disassembly (bytes: docs/hardware/mos-vector-table.md): BYTEV (&20A)
+> and WORDV (&20C) are honoured at entry on BOTH ROMs (&FFF4/&FFF1 =
+> JMP ($020A)/($020C)); GBPBV/FINDV/FILEV are honoured on os12 (JMP
+> ($021A)/($021C)/($0212)) and bypassed at entry on MOS 3.20 (absolute
+> stubs $F9BE/$FA1B/$FA2A). The launcher caveat survives reframed: the
+> wrappers do not INSPECT vector state. Error-path maps live in SPEC §5 + the
 mos.h ERROR-PATH CONTRACT; the table cites the measured verdicts.
 
 | Binding | Entry shape | C return | Register/flag exit | Measured verdicts (key) | Evidence |

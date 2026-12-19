@@ -73,8 +73,10 @@ results, carry, control blocks, Escape, file errors, cleanup.
   §6.3.1) + `osbyte16(a,x,y)` (returns the X/Y pair as uint16: lo/hi).
   Measured on target ×3 opt levels (identical): &83 OSHWM=&1900, &84
   HIMEM=&7C00 (non-shadow), &85(X=7)=&7C00. Limitations recorded: direct
-  `&FFF4` call — BYTEV (&20A) interception NOT honoured
-  (launcher-relevant); carry not part of the C contract. Evidence:
+  `&FFF4` call — erratum 2026-12-19 (review wave 2): BYTEV (&20A) IS
+  honoured at entry on both ROMs (&FFF4 = JMP ($020A), bytes:
+  docs/hardware/mos-vector-table.md); the wrappers do not inspect vector
+  state (launcher caveat); carry not part of the C contract. Evidence:
   `artifacts/m2/bjj-osbyte-*/` + promotion draft §E. [M]
 - **OSRDCH + OSCLI — LANDED (IMPL#4, 2026-12-16)**: `osrdch()` (uint8,
   tail jmp &FFE0) + `osrdch_ex()` (uint16: A=char lo, C→high byte —

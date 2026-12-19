@@ -295,7 +295,7 @@ Prioritise unused-library removal, zero-page pressure, addressing modes, call ov
 6. If using the optional single QA subagent, give it the public contract and reproduction steps. Have it test independently and report failures. The primary implementer owns fixes and retesting.
 7. Update `docs/progress.md` with the milestone, changed files, exact commands, passing, failing and unavailable cases, memory and cycle deltas, remaining risks and next action. Check off work only when its evidence exists.
 
-**Current implementation task** — M8 (1.0 release): docs/m8-plan.md (WP1–WP5 + §12 mapping + open owner decisions). M0–M7 are CLOSED (docs/progress.md); the M0 decision rule passed (decision 0001). Post-1.0 queue (owner go-ahead required): §13.1 soft-float runtime, §13.2 Tube IPC, §13.3 16KB ROM images.
+**Current implementation task** — post-1.0 queue in progress (§13, owner go-ahead given per item). M0–M8 CLOSED — 1.0.0 tagged (`v1.0.0`, 2026-12-19); repo PRIVATE, publication gated. §13.3 paged ROM: Phase 1 closed (mkrom + driver `-o FILE.rom` + beebjit-verified; language-ROM tooling scoped — decision 0014). §13.1 soft-float: Phase 0 evidence closed (decision 0013); Phase 1 implementation pending owner go-ahead. §13.2 Tube IPC: contract only (decision 0011). External code review (owner, 2026-12-19): waves 1–3 in progress (wave 1 P0 fixes + hygiene landed). M0 decision rule passed (decision 0001); milestone history in docs/progress.md.
 
 ## 12. Release criteria
 

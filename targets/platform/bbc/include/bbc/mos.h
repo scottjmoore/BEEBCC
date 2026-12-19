@@ -31,9 +31,14 @@
  *   &85 HIMEM-for-mode) return addresses with the LOW byte in X and the
  *   HIGH byte in Y (NAUG §6.6.3, §12.2).
  *
- * The wrappers call the documented entry address &FFF4 directly. The
- * BYTEV vector at &20A (OSBYTE interception, reported by OSBYTE &CE) is
- * NOT honoured — a limitation recorded for the M2 launcher design.
+ * The wrappers call the documented entry address &FFF4 directly.
+ * ERRATUM (2026-12-19, external review wave 2 — bytes:
+ * docs/hardware/mos-vector-table.md): &FFF4 = JMP ($020A) on BOTH
+ * os12 and MOS 3.20 — the BYTEV vector (OSBYTE &CE interception) IS
+ * honoured at entry dispatch on both ROMs; the earlier "NOT honoured"
+ * was wrong as a MOS-dispatch claim. What survives: the wrappers do
+ * not INSPECT vector state (launcher caveat — intercepted queries may
+ * diverge from the MOS's view).
  *
  * Capture discipline (M0 finding, artifacts/m0/emulator/M0-RESULTS.txt):
  * OSNEWL emits CR+LF through OSWRCH; on the beebjit -terminal RS423 tap,
@@ -125,8 +130,10 @@ void oscli(const char *cmd);
 /* MOS OSFIND (&FFCE): open or close a disc file by name — the handle
  * source for OSGBPB (NAUG §16.1.6, 11245-11281; mos-bindings.md
  * §2.1/§2.2/§6.3; entry measured from os12.rom: stub JMP ($021C),
- * FINDV &21C — the vector is NOT honoured, same recorded limitation as
- * the other wrappers). Operations (op):
+ * FINDV &21C — honoured at entry on os12; MOS 3.20 &FFCE = absolute
+ * JMP $FA1B (vector bypassed at entry) — per-ROM bytes:
+ * docs/hardware/mos-vector-table.md (erratum 2026-12-19, review wave 2).
+ * Operations (op):
  *   0   close — see osfind_close (use THAT, not this form)
  *   64  open for input
  *   128 open for output (creates the file if absent; existing file ->
@@ -284,8 +291,10 @@ uint16_t osgpbp_ex(uint8_t op, const void *block);
  * parameter-block address (X = LSB); the 16-bit pointer argument
  * arrives in __rc2 (lo) / __rc3 (hi) — the measured pointer rule
  * (IMPL#4 oscli / IMPL#5b precedent); the wrapper sets X = lo, Y = hi
- * and tail-jumps. The WORDV vector &20C (stub JMP ($020C)) is NOT
- * honoured — recorded limitation as the other wrappers.
+ * and tail-jumps. The WORDV vector &20C (stub JMP ($020C)) IS honoured
+ * at entry on BOTH ROMs (erratum 2026-12-19, review wave 2 — bytes:
+ * docs/hardware/mos-vector-table.md); the wrappers do not inspect
+ * vector state (launcher caveat).
  * Return: parameters come back IN MEMORY at the same block address;
  * register/flag preservation is NOT documented (NAUG:4508-4509) —
  * measured on target by tests/m2/osword.c + osword-probes.S (IMPL#

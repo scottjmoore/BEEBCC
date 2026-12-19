@@ -118,6 +118,12 @@ Each deferral becomes an M3+ backlog item with a measurement plan.
 - MOS service vectors (BYTEV/FINDV/FILEV/GBPBV/WORDV) NOT honoured
   — direct-entry convention (launcher-relevant: BYTEV interception
   would diverge).
+  **ERRATUM (2026-12-19, external review wave 2 — frozen text preserved
+  above)**: corrected by disassembly (bytes:
+  docs/hardware/mos-vector-table.md): BYTEV/WORDV honoured at entry on
+  BOTH ROMs; GBPBV/FINDV/FILEV honoured on os12, bypassed at entry on
+  MOS 3.20 (absolute stubs). Launcher caveat survives reframed: the
+  wrappers do not inspect vector state.
 - strncat pinned-libc deviation: omits the mandatory NUL when
   strlen(src) ≥ n (target-only, disassembly-confirmed; host glibc
   passes) — RECORDED, not passed (STRNCAT-DEV split preserves the

@@ -28,8 +28,10 @@ D2 MUST surface:
   - Disc packaging defaults (D10 owner standing directive, M5-4b):
     master128's DEFAULT disc artifact is the ADFS .adl (L format,
     655,360 B, via tools/mkadfs.py); DFS .ssd only on explicit request
-    (-o FILE.ssd extension, or -mfs=dfs). model-b stays DFS (.ssd) —
-    its manifest filing_system=dfs; .adl there is rejected. Resolution
+    (-o FILE.ssd extension, or -mfs=dfs). model-b's manifest
+    filing_system=dfs is the native default; .adl there is non-native
+    (requires an ADFS ROM + 1770 controller) — noted, not rejected
+    (decision 0007). Resolution
     rule: -mfs=... selects explicitly and the extension must agree;
     without -mfs the extension names the disc kind and the target
     manifest declares the default filing system.

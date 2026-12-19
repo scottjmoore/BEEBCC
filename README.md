@@ -4,7 +4,7 @@ A C cross-compiler and SDK for the BBC Micro family (MOS 6502), built on
 pinned LLVM-MOS. The contract is [PLAN.md](PLAN.md); the running log is
 [docs/progress.md](docs/progress.md).
 
-## Status (2026-12-18)
+## Status (2026-12-19)
 
 M0–M7 CLOSED — architecture proof, first runnable Model B disc,
 language/ABI/SDK, test consolidation, Model B preview (SDK install, DFS
@@ -42,6 +42,17 @@ ledger (decision 0009) — docs/m8-support-matrix.md +
 docs/release-notes-1.0.0.md. Release gate: `make release-check` PASS;
 RC suite 29 legs (24 PASS / 5 recorded PARTIAL / 0 FAIL, integrity
 clean); manifest 381 files (`tools/mkrelease.py --check` PASS).
+
+Post-1.0 work in progress (§13 queue, owner go-ahead per item):
+**§13.3 paged ROM images — Phase 1 CLOSED** (bank-agnostic 16K image:
+`tools/mkrom.py` + driver `-o FILE.rom` + beebjit-verified; language-ROM
+**tooling** scoped — decision 0014: end users build language ROMs from C,
+implementation is theirs); **§13.1 soft-float — Phase 0 evidence CLOSED**
+(decision 0013: 36-libcall list, override mechanism, ABI rows, scratch
+freeze; Phase 1 implementation pending owner go-ahead); **§13.2 Tube IPC
+— contract only** (decision 0011). `beebcc`/`beebdisc` bare-command
+launchers (`bin/`). External code review (owner, 2026-12-19): waves 1–3
+in progress — wave 1 (P0 bugs + repo hygiene) landed.
 
 ## Installing and setting up after a git clone
 

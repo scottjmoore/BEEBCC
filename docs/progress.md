@@ -5436,3 +5436,38 @@ code BEFORE fixing; evidence below).
   61/64 GB RAM used (LLM engines) — beebjit ASLR-bail false alarm traced
   to a RELATIVE M53_RUN knob (beebjit cwd = beebjit dir; abs knob fixes;
   runner normalization = follow-up, not wave-1 scope).
+
+## External code review — Wave 2 (P1) — 2026-12-19 (director inline)
+
+- **2.1 MOS vector-indirection claim — CORRECTED (per-ROM, disassembly-
+  verified)**: review claim + repo claim BOTH partially wrong. Evidence:
+  docs/hardware/mos-vector-table.md (bytes, both pinned ROMs). Verdicts:
+  BYTEV (&20A) + WORDV (&20C) HONOURED at entry on BOTH ROMs (&FFF4/
+  &FFF1 = JMP ($020A)/($020C)) — repo's "BYTEV NOT honoured" wrong as a
+  MOS-dispatch claim (review right); GBPBV/FINDV/FILEV honoured on os12
+  (JMP ($021A)/($021C)/($0212)), ABSOLUTE stubs on MOS 3.20 ($F9BE/
+  $FA1B/$FA2A) — review's examples are os12 measurements, wrong for
+  MOS 3.20. Corrected: mos.h (3 comments), bbc.S (5 comments), SPEC.md,
+  launcher-design.md; ERRATA appended (frozen text preserved) to ABI.md
+  + 0004. Launcher caveat survives reframed: wrappers do not INSPECT
+  vector state. (Director scan bug caught mid-verification: checked 0xCC
+  for JMP-indirect, opcode is 0x6C — first-pass "absolute" reads for
+  &FFE0/&FFEE/&FFF4 were misdecoded; re-verified by byte.)
+- **2.2 Stale docstrings/status — SYNCED**: driver docstring model-b
+  ".adl rejected" -> "noted, not rejected (0007)" (runtime already noted
+  — docstring was stale). README status date 2026-12-18 -> 2026-12-19 +
+  post-1.0 paragraph (§13.3 P1 closed/0014, §13.1 P0 closed/0013, §13.2
+  contract/0011, launchers, review waves). PLAN.md:298 "Current
+  implementation task — M8" -> post-1.0 queue state (M0-M8 CLOSED,
+  1.0.0 tagged).
+- **2.3 getchar Escape — PROPOSAL ONLY (0015, PROPOSED — no code)**:
+  review premise imprecise (repo evidence: escape flag &FF bit 7, &7D
+  SETS / &7C CLEARS — not &7E; OSRDCH Escape behaviour UNDOCUMENTED
+  [TBD-T] V5; D2 RS423 pass-through is the RS423 path). Options:
+  (a) osrdch_ex+acknowledge REJECTED for now (no-EOF contract: no safe
+  status value; measured C=0 valid path; undocumented mechanism);
+  (b) KEEP + explicit caveat docs — RECOMMENDED now; (c) opt-in escape
+  API — later, evidence-gated. Path: run designed [TBD-T] test, then
+  owner/ADR call. NO frozen-contract change made.
+- VERIFICATION: comment/doc-only changes — driver syntax OK, build
+  healthy (102,400 B ssd, identical output); m2-rtin/getchar untouched.

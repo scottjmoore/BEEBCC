@@ -27,8 +27,11 @@ osnewl:
 	jmp $FFE7
 
 ; M2 (PLAN.md §7): OSBYTE bindings. Entry address &FFF4 (NAUG §6.3.1);
-; the BYTEV vector at &20A is NOT honoured (interception not checked —
-; recorded limitation for the launcher design). C ABI (CC_MOS, pinned
+; the BYTEV vector at &20A IS honoured at entry dispatch (&FFF4 =
+; JMP ($020A) on BOTH os12 and MOS 3.20 — erratum 2026-12-19, review
+; wave 2, bytes: docs/hardware/mos-vector-table.md; the earlier "NOT
+; honoured" was wrong as a MOS-dispatch claim). What survives: the
+; wrapper does not CHECK vector state (launcher caveat). C ABI (CC_MOS, pinned
 ; MOSCallingConv.td + measured call sites at -O0/-O2/-Os):
 ;   arg1 -> A, arg2 -> X, arg3 -> __rc2 (RC2). Y is caller-saved scratch,
 ;   NOT an argument slot — so the wrapper MUST load Y from __rc2 before
@@ -135,8 +138,10 @@ oscli:
 ; M2 (IMPL#5b): OSFIND bindings — open/close a disc file by name (the
 ; handle source for OSGBPB). Entry &FFCE (NAUG §16.1.6, 11245-11281;
 ; mos-bindings.md §2.1/§2.2/§6.3: FINDV vector &21C, stub JMP ($021C)
-; — measured from os12.rom; the direct-entry convention matches
-; oswrch/osbyte/oscli: the vector is NOT honoured, recorded limitation).
+; — measured from os12.rom; ERRATUM 2026-12-19 (review wave 2): honoured
+; at entry on os12, MOS 3.20 &FFCE = absolute JMP $FA1B (bytes:
+; docs/hardware/mos-vector-table.md); the wrappers call the entry
+; directly and do not inspect vector state (launcher caveat).
 ; Operations (A): 0 = close (Y=0 all files, Y=handle specific file);
 ; 64 = open for input; 128 = open for output (creates if absent);
 ; 192 = open for random access. Open: X,Y = CR-terminated filename
@@ -184,8 +189,10 @@ osfind_close:
 
 ; M2 (IMPL#5c): OSFILE binding — whole-file load/save through the
 ; 18-byte control block (mos-bindings.md §5: entry &FFDD, FILEV &212,
-; stub JMP ($0212) measured from os12.rom — the vector is NOT honoured,
-; recorded limitation as the other wrappers). Entry: A = operation,
+; stub JMP ($0212) measured from os12.rom — ERRATUM 2026-12-19 (review
+; wave 2): honoured at entry on os12, MOS 3.20 &FFDD = absolute JMP
+; $FA2A (bytes: docs/hardware/mos-vector-table.md); the wrappers call
+; the entry directly and do not inspect vector state). Entry: A = operation,
 ; X,Y = control-block address (X = LSB; NAUG:11013-11015). Operations
 ; (NAUG §5.2 / mos-bindings.md §5.2 table): 0 = save block of memory
 ; (returns file length + attributes), 1 = write catalogue information,
@@ -236,8 +243,10 @@ osfile:
 	jmp $FFDD
 
 ; M2 (IMPL#5c): OSGBPB bindings — handle-based block I/O (mos-bindings
-; .md §6: entry &FFD1, GBPBV &21A, stub JMP ($021A) — vector NOT
-; honoured, recorded limitation). Entry: A = action, X,Y = 13-byte
+; .md §6: entry &FFD1, GBPBV &21A, stub JMP ($021A) — ERRATUM
+; 2026-12-19 (review wave 2): honoured at entry on os12, MOS 3.20
+; &FFD1 = absolute JMP $F9BE (bytes: docs/hardware/mos-vector-table.md);
+; the wrappers do not inspect vector state). Entry: A = action, X,Y = 13-byte
 ; control-block address (X = LSB; NAUG:11181-11183). THE FILE HANDLE
 ; IS AT XY+0 OF THE BLOCK — NOT in a register (NAUG:11184; the
 ; "handle in a register" convention belongs to OSBGET/OSBPUT). Block
@@ -297,9 +306,10 @@ osgpbp_ex:
 ; M2 (IMPL#OSWORD — the sixth and final §7 binding): OSWORD bindings —
 ; general parameterised MOS calls (mos-bindings.md §7; NAUG §6.3.2,
 ; 4493-4521). Entry &FFF1, indirected through WORDV &20C; ROM stub
-; JMP ($020C) = 6C 0C 02 [NAUG:4493-4495; ROM]. The vector is NOT
-; honoured — direct-stub convention, recorded limitation as the other
-; wrappers. Entry registers: A = call number; X,Y = parameter-block
+; JMP ($020C) = 6C 0C 02 [NAUG:4493-4495; ROM] — measured on BOTH
+; os12 and MOS 3.20: the vector IS honoured at entry on both (erratum
+; 2026-12-19, review wave 2 — bytes: docs/hardware/mos-vector-table.md);
+; the wrappers do not inspect vector state (launcher caveat). Entry registers: A = call number; X,Y = parameter-block
 ; address (X = LSB) [NAUG:4497-4506]. Return: parameters returned IN
 ; MEMORY at the same block address; register/flag preservation NOT
 ; documented [NAUG:4508-4509] — MEASURED by tests/m2/osword.c +

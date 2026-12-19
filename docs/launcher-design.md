@@ -37,11 +37,16 @@ runtime half.
 | 3. HIMEM(intended) | OSBYTE &85, entry X=mode | **&7C00** for X=7 (X=&00/Y=&7C) — matches the design expectation | `load_base + payload_length <= HIMEM(mode 7)` |
 | 4. Current HIMEM + shadow | OSBYTE &84 | **&7C00** (non-shadow; ≠ &8000) | current boundary == intended-mode boundary; &8000 (shadow) REFUSED on model-b (shadow is not a model-b feature) |
 
-**BYTEV limitation (IMPL#3 E-3, recorded)**: the landed `osbyte`/
-`osbyte16` wrappers call `&FFF4` DIRECTLY — BYTEV (&20A) interception
-(OSBYTE &CE) is NOT honoured. On a system with BYTEV interception
-installed, the launcher's queries could differ from the real MOS's
-view. Documented limitation; no workaround in scope.
+**BYTEV limitation (IMPL#3 E-3, recorded; ERRATUM 2026-12-19, review
+wave 2)**: the landed `osbyte`/`osbyte16` wrappers call `&FFF4`
+DIRECTLY. Correction (bytes: docs/hardware/mos-vector-table.md):
+&FFF4 = JMP ($020A) on BOTH os12 and MOS 3.20 — BYTEV (&20A)
+interception (OSBYTE &CE) IS honoured at entry dispatch on both ROMs;
+the earlier "NOT honoured" was wrong as a MOS-dispatch claim. The
+launcher caveat survives reframed: the wrappers do not INSPECT vector
+state — on a system with BYTEV interception installed, the launcher's
+queries reach the interception handler and could differ from the real
+MOS's view. Documented limitation; no workaround in scope.
 
 **Carry**: not part of the C contract (IMPL#3 E-4) — the checks use the
 X/Y pair results only (osbyte16), never carry.
