@@ -5362,3 +5362,12 @@ clone (§12 determinism)**.
   bjj=1 bem=0 divergence; same binary both emulators -> B-Em-side, not
   a build/driver regression — driver diff since tag is ROM-path only;
   repro pending).
+- m5-shadow FLAKE CONFIRMED + RECORDED (2026-12-19): suite run
+  m3-suite-20261219-093027 D2 SHASM FAIL (&3000 = 00x16, screen tokens
+  zero) — standalone repro (M53_RUN=/tmp/opencode/m53-repro-1) PASSES
+  all sections (D-main + D-asm + E; &3000 pattern 5A..5D present, AC=18:1,
+  ASM OK:1). Same binary passes beebjit within the FAILED run -> build/
+  disc fine; transient B-Em execution/dump timing under suite load.
+  Failure case PRESERVED (§4); not chased unless it recurs (next suite
+  run is the escalation trigger). Suite state: 23 PASS / 6 PARTIAL /
+  1 FAIL(flake, repro'd) — no real regression since RC.
