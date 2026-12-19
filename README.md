@@ -194,7 +194,13 @@ preserved. Tests: `sh tests/beebdisc/run-beebdisc.sh` (suite leg
   checks, parallel slots; evidence-not-claims per PLAN §9).
 - Benchmarks (M6): `bench/run-bench.sh` + protocol in `bench/README.md`.
 - Make targets: `make doctor | bootstrap | smoke TARGET=model-b MODE=7
-  OPT=-Os | test TARGET=model-b | install PREFIX=/usr/local`.
+  OPT=-Os | test TARGET=model-b | install PREFIX=/usr/local | bench
+  [WORKLOADS=...] | release-check [RELEASE_FULL=1]`. `VERSION = 1.0.0`
+  (build-side mirror of the driver's `BEEBCC_VERSION`); `release-check`
+  = version → doctor → bootstrap → smoke → test (m4 install legs) →
+  manifest chain; `RELEASE_FULL=1` escalates the test leg to the full
+  suite. `beebcc --version` prints version + toolchain pins (pins read
+  from `toolchain/pins.md` — the single source).
 
 ### Running discs in the emulators
 

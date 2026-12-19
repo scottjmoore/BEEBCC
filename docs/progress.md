@@ -5127,3 +5127,24 @@ clone (§12 determinism)**.
   slots + release notes -> commit -> tag v1.0.0 -> push (PRIVATE;
   publication gated). Night state: WP1/WP2/WP5 committed; WP3
   implementer running; WP4/RC pending WP3.
+- M8 WP3 LANDED + VERIFIED (2026-12-19, implementer; director
+  spot-verify: runner rc=0, --version exact, make -n sound): driver
+  version home BEEBCC_VERSION="1.0.0" (ONE place) + --version (pins
+  from pins.md; degraded path = explicit mirror note, §3:78);
+  Makefile VERSION mirror + bench target (WORKLOADS knob) +
+  release-check target (version->doctor->bootstrap->smoke->test
+  (m4-3 install legs)->manifest; RELEASE_FULL=1 escalates to --all;
+  per-leg logs build/release-check-<stamp>/); tools/mkrelease.py
+  sha256 manifest (git ls-files basis 379 files, sha256sum -c
+  compatible, --check set-equality both directions, refuse-on-mirror);
+  tests/m8/run-m8-release.sh 11 checks PASS x2 (negative controls;
+  m4-3 scope = m4-install + m4-clean-install only — implementer's
+  "2h test leg" estimate was over-cautious, fast path is seconds).
+  m8-release leg WIRED (legs.conf, infra|m5-5|none|60|build/m8-leg).
+  README make-targets + --version updated (hard rule 6). Risks
+  recorded: implementer permission mismatch on root Makefile (applied
+  via shell under brief grant — disclosed; framework files untouched;
+  add Makefile to implementer perms if edits recur); make help
+  cosmetic double-escape (pre-existing); read_pins regexes assume
+  pins.md shape (loud degradation). Full release-check end-to-end =
+  director RC act (next).

@@ -74,6 +74,7 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=master128 -mmode=7 -O0 demo.c -mfs=dfs -o demo.ssd
         beebcc -mtarget=master128 -mmode=128 -O2 demo.c -o demo.adl
         beebcc -mtarget=tube-6502 -Os sieve.c -o sieve.ssd
+        beebcc --version              (M8 WP3: version + toolchain pins)
         (-mmode=0..7 | 128..135; MODE 128..135 = Master 128 shadow modes:
         MODE 0..7 with the screen in LYNNE RAM, HIMEM &8000 — MRM
         'Shadow Screen', owner directive 2026-12-18; -mmode/-mshadow are
@@ -91,6 +92,20 @@ import sys
 # Report-tool exit contract (tools/memory-report.py): 0 = FITS,
 # 1 = OVERFLOW (diagnostics in the report), 2 = tool/usage error.
 REPORT_RC_OVERFLOW = 1
+
+# ---- version home (M8 WP3, docs/m8-plan.md) ---------------------------------
+# BEEBCC_VERSION is the ONE place for the SDK version string (the Makefile
+# VERSION variable is the build-side mirror; tests/m8/run-m8-release.sh
+# asserts the two agree). Pin strings are never duplicated here: they are
+# read from toolchain/pins.md (single source) at runtime; the mirror below
+# is a drift-guarded fallback for installed trees without pins.md (the
+# --version output flags the degraded path explicitly — §3:78 doctrine).
+BEEBCC_VERSION = "1.0.0"
+_PINS_MIRROR = {
+    "sdk_tag": "v23.4.0",
+    "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
+    "compiler_commit": "a40207a371b60ff787ece46817d9c0f62eada719",
+}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -141,6 +156,38 @@ def valid_mode(m):
     return 0 <= m <= 7 or SHADOW_MODE_MIN <= m <= SHADOW_MODE_MAX
 
 
+def read_pins(root=ROOT):
+    """Parse toolchain/pins.md — the single source for the pin strings
+    (M8 WP3: never a divergent copy). Returns dict(sdk_tag, sdk_commit,
+    compiler_commit) or None when the file is unreadable/unparseable."""
+    try:
+        with open(os.path.join(root, "toolchain", "pins.md"),
+                  encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    sdk = re.search(r"tag \*\*(v[\d.]+)\*\* = commit `([0-9a-f]{40})`", text)
+    cc = re.search(r"Compiler inside the asset.*?commit `([0-9a-f]{40})`",
+                   text, re.S)
+    if not sdk or not cc:
+        return None
+    return {"sdk_tag": sdk.group(1), "sdk_commit": sdk.group(2),
+            "compiler_commit": cc.group(1)}
+
+
+def version_string(root=ROOT):
+    """--version text (M8 WP3): version from BEEBCC_VERSION (one place),
+    pins from toolchain/pins.md when readable, else the drift-guarded
+    mirror with an explicit note (§3:78: never silent)."""
+    pins = read_pins(root)
+    note = ""
+    if pins is None:
+        pins = _PINS_MIRROR
+        note = "; pins: embedded mirror (toolchain/pins.md unreadable)"
+    return ("beebcc %s (llvm-mos %.8s + SDK %s, platform bbc)%s"
+            % (BEEBCC_VERSION, pins["compiler_commit"], pins["sdk_tag"], note))
+
+
 def echo(argv):
     """Command echo on by default (§3:54/§3:65 verbose commands)."""
     print("+ " + shlex.join([str(a) for a in argv]))
@@ -183,6 +230,12 @@ def parse_args(argv):
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
                   "docs/m5-plan.md D2/D10, decision 0006).")
+            print("--version: print the SDK version + toolchain pins (M8 WP3).")
+            sys.exit(0)
+        elif a == "--version":
+            # M8 WP3 (docs/m8-plan.md): version home — BEEBCC_VERSION +
+            # pins from toolchain/pins.md (single sources).
+            print(version_string())
             sys.exit(0)
         elif a.startswith("-mtarget="):
             if target is not None:
