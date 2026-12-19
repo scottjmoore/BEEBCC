@@ -4990,3 +4990,31 @@ clone (§12 determinism)**.
   PASS). CORRECTIVE PATH: commit staged work -> getchar emulator
   round (implementer, cleared now) -> clean-window suite rerun (NO
   edits/commits/bootstrap during the run).
+- M8 OWNER DIRECTIVE (2026-12-19): 1.0.0 release must be FULLY
+  DOCUMENTED + READY FOR PUBLIC USE; GitHub repo stays PRIVATE until
+  explicit owner permission — publication (visibility change/GitHub
+  release/announcements) is a separate gated step, never performed
+  without it. m8-plan.md updated: WP5 publication-readiness standard
+  (docs complete as-is, no TODOs/private paths/stale status), public-
+  readiness audit (repo private, no copyrighted material committed,
+  no hard-coded home dirs, clean-install green, checksums complete),
+  gated publication line; LICENSE = hard prerequisite of public
+  readiness (owner decision #5).
+- LICENCE RECORD CORRECTION + COMPLIANCE AUDIT (2026-12-19, owner
+  question "Isn't there an MIT licence for this project?"): YES —
+  LICENCE file EXISTS (British spelling; standard MIT text,
+  "Copyright (c) 2026 Scott Moore") + README tail pointer ("Licence:
+  see LICENCE"). The earlier "no LICENSE file" claim (m8-plan
+  decision #5 + progress + owner report) was a SCAN MISS (extension-
+  less file; README pointer is a plain line, not a ## heading) —
+  corrected: m8-plan decision #5 RESOLVED, WP5 licence line updated.
+  Owner directive: "Add the MIT licence as long as everything in the
+  repo is compliant with it, if so, add it and move on" — COMPLIANCE
+  AUDIT PASSED: vendored toolchain/refs/MOSCallingConv.td =
+  Apache-2.0-with-LLVM-exception, header preserved + attribution
+  (toolchain/refs/README.md); no GPL code vendored (beebdisc matched
+  mmb_utils FORMAT only, decision 0008); dependencies external-
+  pinned (llvm-mos Apache-2.0-with-LLVM-exception; cc65-lineage
+  headers live in toolchain, not the repo); references/ gitignored +
+  hook-enforced. NOTHING TO ADD — MIT already in place; decision #5
+  closed; WP5 notice audit (attribution completeness) remains.

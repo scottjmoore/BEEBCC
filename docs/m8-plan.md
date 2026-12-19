@@ -1,8 +1,19 @@
 # M8 plan — 1.0 release
 
-Status: **PREP skeleton** (director, 2026-12-19) — awaiting owner
-go-ahead. Open owner decisions listed at the end. Drafted while the
-0007+beebdisc suite ran; no release work started.
+Status: **PREP skeleton** (director, 2026-12-19) — owner go-ahead
+given 2026-12-19 ("keep working through the night … once a phase is
+completed, tests passed and committed move onto the next one").
+Open owner decisions listed at the end.
+
+**Owner directive 2026-12-19 (release publication):** the 1.0.0
+release must be **fully documented and ready for public use** — but
+the **GitHub repo stays PRIVATE until the owner explicitly permits
+going public**. Publication (visibility change, GitHub release,
+announcements) is a separate gated step: never performed without
+explicit owner permission, even when everything else is ready.
+Consequence: WP5's docs must be complete enough to publish as-is the
+moment permission lands; the LICENSE decision (#5) is a hard
+prerequisite of "ready for public use" (no licence → not publishable).
 
 Contract: PLAN §8 M8 row ("Versioned distribution, compatibility
 matrix and release evidence — all release criteria in section 12 pass
@@ -91,9 +102,24 @@ run real-machine smoke tests and archive results"), §1 scope
   guide (manifests + memory-report docs), troubleshooting (ROM
   prerequisites, emulator setup, tube-absent path, Gotek drive-0
   toggle quirk), migration policy (minimal — first release).
-- LICENSE + notice audit (§12 "licence notices" — repo has none;
-  OWNER DECISION).
-- RC checklist run → tag → push → release notes.
+  **Publication-readiness standard (owner directive 2026-12-19):
+  every doc complete enough to publish as-is — no TODOs, no private
+  paths (hard rule 5), no stale status lines (hard rule 6).**
+- Licence: **MIT — ALREADY IN PLACE** (`LICENCE` file, standard text,
+  "Copyright (c) 2026 Scott Moore"; British spelling — the earlier
+  "repo has none" claim was a scan miss, corrected 2026-12-19).
+  Compliance audit passed: vendored `toolchain/refs/MOSCallingConv.td`
+  = Apache-2.0-with-LLVM-exception, header preserved + attribution
+  (`toolchain/refs/README.md`); no GPL code vendored; dependencies
+  external-pinned. Remaining WP5 work: README licence section (added
+  2026-12-19) + the full notice audit (attribution completeness).
+- Public-readiness audit: repo visibility PRIVATE (owner directive —
+  never change without explicit permission); no copyrighted material
+  committed (pre-commit hook enforces; references/ gitignored); no
+  hard-coded home dirs; clean-install leg green; checksums + version
+  manifest complete.
+- RC checklist run → tag → push. **Publication (visibility change /
+  GitHub release / announcements) = GATED — owner permission only.**
 
 ## Open owner decisions
 
@@ -103,5 +129,7 @@ run real-machine smoke tests and archive results"), §1 scope
 3. Distribution format (tarball? GitHub release? both?).
 4. PARTIAL disposition: ship with the four recorded PARTIALs
    (documented) vs fix-first.
-5. LICENSE choice (repo currently has none).
+5. ~~LICENSE choice~~ — RESOLVED 2026-12-19: MIT already in place
+   (`LICENCE`, holder "Scott Moore"); owner confirmed MIT intent;
+   compliance audit passed; README section added.
 6. tube-6502 variants advertised (6502 / 65C102 / 65C02-JIT).
