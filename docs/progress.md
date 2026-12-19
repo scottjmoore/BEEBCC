@@ -5739,3 +5739,31 @@ code BEFORE fixing; evidence below).
   records point to pre-copy locations; canonical copies live under
   artifacts/evidence-20261219/. WP2 re-measure wave still running at
   handoff (writes artifacts/wp2/ directly — already persistent).
+
+## WP2 re-measure wave — mechanism findings SETTLED (2026-12-19, step-capped; reboot preservation)
+
+- All decisive questions resolved empirically (artifacts/wp2/ — persistent;
+  mintest harness + runs/ + meta.txt per run): (1) self-loop termination
+  LOSES OSWRCH output, BRK termination captures it; (2) default BRKV =
+  &B278, BRK with it does not return to CLI; (3) WP2^@ prefix = MOS
+  title/language-name print on &8E entry (NAUG §17.6.2); (4) BRKV-handler
+  output IS captured (proved: H1, 186=08, EP=6680:ERRMSG); (5) **P7b root
+  cause = beebjit -swram power-on wipe** (bbc.c:1788-1794 zeroes sideways
+  banks AFTER rom load — correct volatile-RAM emulation; -rom 8 -swram 8
+  loads-then-wipes → "This is not a language"; type×swram matrix recorded;
+  0xC2-no-swram "nothing entered" = lying-header anomaly, follow-up);
+  (6) BRK→CLI return NOT cleanly achievable (CLIV jmp ($208) loops);
+  (7) error-return model: default BRK returns to current language (the
+  stub after &8E), handler must TXS + JMP reset entry (not RTS).
+- WP3 tooling recommendations recorded in the agent report (BRK-terminate
+  probes; language ROM must init BRKV; -swram+rom not viable for persistent
+  language ROM — *SRLOAD post-boot; capture separation; *FX3,5 gate).
+- REMAINING (re-dispatch post-reboot): quiet-handler de-risk run
+  (brkv_quiet.S written, unrun); stub.S fixes (lang_L/lang_A4/lang_M →
+  BRK+error-block; P5 single-entry + BRKV handler; P7a carries RAM-vs-
+  EEPROM write demo; P6 liveness UNAVAILABLE honestly); build.sh/wave
+  updates; rebuild + re-run; VERDICTS.md v2 (v1 matrix preserved as
+  section). Full recipe in the agent's report + artifacts/wp2/.
+- REBOOT: owner directive — /tmp preserved to artifacts/evidence-
+  20261219/ (52 MB, copy-verified); all tracked trees committed; no
+  agents active at handoff.
