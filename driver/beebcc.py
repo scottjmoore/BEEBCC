@@ -191,6 +191,23 @@ LDD_OVERFLOW_RE = re.compile(
     r"ld\.lld: error: section '([^']+)' will not fit in region '([^']+)': "
     r"overflowed by (\d+) bytes")
 
+# FP runtime wiring (PLAN §13.1 P1, 0013 §1): build/fp/libfp.a (tools/
+# build-libfp.sh) is appended at the user link position WHEN PRESENT —
+# archive precedence resolves the frozen float-core libcalls before the
+# implicit platform libs; with no FP symbols referenced nothing is
+# extracted, so non-FP images stay byte-identical. If a link fails on an
+# undefined FP symbol and libfp.a is absent, the error is FP-specific
+# (libcrt is the fallback only when it is itself linked in).
+FP_LIBCALLS = (
+    "__addsf3", "__subsf3", "__mulsf3", "__divsf3",
+    "__eqsf2", "__nesf2", "__ltsf2", "__lesf2", "__gtsf2", "__gesf2",
+    "__cmpsf2", "__unordsf2",
+    "__floatsisf", "__floatunsisf", "__fixsfsi", "__fixunssfsi",
+    "__fp_scratch", "__fp_unpair", "__fp_madd48", "__fp_msub48",
+    "__fp_mcmp24", "__fp_mcmp48", "__fp_topn", "__fp_expR", "__fp_rnd3",
+    "__fp_packr", "__fp_outnan", "__fp_mul8", "__fp_divcore",
+)
+
 
 def die(msg, rc=2):
     print(f"beebcc: error: {msg}", file=sys.stderr)
@@ -840,7 +857,16 @@ def main():
                          "link-rom-ws.ld" if rom_workspace
                          else "link-rom.ld"),
             os.path.join(stage, "link.ld"))
-    cc_cmd = ([cc] + opts + ["-I", lib_include] + inputs +
+    # FP runtime wiring (PLAN §13.1 P1): build/fp/libfp.a at the user link
+    # position WHEN PRESENT (after inputs, before the implicit platform
+    # libs) — archive precedence resolves the frozen float-core libcalls;
+    # no FP symbols referenced -> nothing extracted -> non-FP images stay
+    # byte-identical. Absent libfp.a: links proceed via the libcrt
+    # fallback; a failure naming an FP symbol is diagnosed below.
+    libfp = os.path.join(ROOT, "build", "fp", "libfp.a")
+    have_libfp = os.path.isfile(libfp)
+    link_inputs = list(inputs) + ([libfp] if have_libfp else [])
+    cc_cmd = ([cc] + opts + ["-I", lib_include] + link_inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
                "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling] +
               (["-Wl,-L" + stage] +
@@ -886,7 +912,15 @@ def main():
                   "diagnostics in memory-report.json; no artifacts promoted)")
             cleanup_stage()
             sys.exit(1)
-        # Non-overflow failure: clang's own message stands; no artifacts.
+        # Non-overflow failure: an FP libcall with libfp.a absent gets an
+        # actionable message (no auto-scan, no silent fallback — 0013 §1).
+        if not have_libfp:
+            for sym in FP_LIBCALLS:
+                if sym in (err or ""):
+                    die(f"undefined float-core symbol {sym} with libfp.a "
+                        f"absent — build it first: sh tools/build-libfp.sh "
+                        f"(PLAN §13.1 P1)", rc=1)
+        # Otherwise clang's own message stands; no artifacts.
         cleanup_stage()
         sys.exit(rc)
 

@@ -5590,3 +5590,55 @@ code BEFORE fixing; evidence below).
   unchanged; NMOS clean; m2 methodology reproduced (BEEBCC_BEM legs
   untouched). Files: bbc-lib.c, tests/host/fixtures/host-fmtx-stub.c
   + fmtx.expected, run-host-oracles.sh case 7, tests/host/README.md.
+
+## FP §13.1 Phase 1 P1 — budget calibration (director, 2026-12-19)
+
+- Measured P1 float-core total ~3,433 B vs the PLAN:498-501 budget
+  2,048 B — budget wording is "initial targets, Phase 0-calibrated"
+  (target, not hard contract). Calibration ACCEPTED: the implementation
+  is 34% UNDER the Phase-0-measured libcrt same-set baseline (5,239 B),
+  merge levers used (cmp 6→1 member 245 B; conv 4→1 ~430 B), exact RNE
+  + full NaN policy preserved (libcrt addsf3 alone = 706 B vs the 256 B
+  per-routine target — exact arithmetic cannot fit it). Dead-strip
+  (modular members) + ABI rows + 37 B scratch freeze + override
+  mechanism all HONORED (the frozen contracts). Declared delta to be
+  recorded in fp-rt.S header by the implementer; P2 double budget
+  (5,120 B float+double) recalibrated against the P1 measured shape.
+
+## FP §13.1 Phase 1 P1 (float core) — LANDED, target leg BLOCKED (2026-12-19, rounds 1-6)
+
+- **Implementation**: lib/src/fp/ — fp-rt.S shared helpers (1,060 B text
+  + 37 B __fp_scratch .bss) + 6 members: addsf3 705 / subsf3 11 (tail-jmp)
+  / mulsf3 602 / divsf3 412 / comparesf2 319 (8 entries incl.
+  __cmpsf2/__unordsf2 — member-granularity necessity vs libcrt merged
+  member) / conv 625. TOTAL 3,734 + 37 bss vs 2,048 target = declared
+  delta (director calibration above; 28.7% UNDER libcrt same-set 5,239).
+  tools/build-libfp.sh -> build/fp/libfp.a (7 members, 26,012 B).
+  Driver FP wiring: libfp.a at user position when present; FP-specific
+  die when unresolved without it; non-FP images byte-identical.
+- **Bugs found+fixed during rounds** (all recorded in file headers):
+  fp-rt.S x6 (rnd3 stale-OF tie branch; packr ovf-latch bit; packr exp
+  range inversion; packr b2 stale-CF; divcore N=24+s fundamental;
+  __fp_outnan new — packr never emits NaN) + addsf3/mulsf3 x3 (a_swap
+  inversion; inf×nan; inter-pair carry chain php/plp) + conv clamp
+  reorder (rc3/rc2 FIRST, A/X LAST — FIXS 4/5 verified 7FFFFFFF/
+  80000000) + quiet-bit MANT_R+5.
+- **GREEN (offline)**: run-p1.sh ALL PASS (dead-strip: add-only extracts
+  only fp-addsf3.o+fp-rt.o; precedence vA/vB both LTO modes; NMOS 36
+  mnemonics clean; scratch layout contract holds). Host differential
+  leg PASS — 394-line oracle pin (gcc model byte-exact; pin preserved).
+  Regressions: host oracles 7/7; m1 run-m1 rc=0 + run-neg PASS.
+- **BLOCKED — target differential leg (owner decision)**: recorded
+  finding — every libfp member reads PRE-CALL values under real call
+  patterns (cmp rc4 stale; conv counters; arith operands = prior
+  libcall return); simple/runtime callees + all mimics (wb9/wb10/wb11)
+  read FRESH; member bytes/relocs audited clean (.bss high, no &74-77
+  overlap); identical under beebjit -mode jit AND interp (0.9.8,
+  sha 12ddf575…). Mechanism UNKNOWN after 6 rounds of bisection;
+  NOT chased into beebjit internals. Target diff = FAIL (334/394 lines
+  then truncation); pin NOT weakened. Options for owner: minimal repro
+  to beebjit maintainers / different beebjit build / prologue-
+  restructure workaround experiment / park target leg. P2 target
+  evidence is gated on this. Evidence: build/fp-p1/, /tmp/opencode/
+  fp-p1/wire/ (probes wb2-wb11, eqprobe*, eqasm).
+- README: libfp.a build-step wording added (director).

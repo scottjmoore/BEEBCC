@@ -169,6 +169,11 @@ fallback, same driver + flags: `python3 driver/beebcc.py`.
   region is &0400-&07FF (NAUG §17.3.3) — 1 KiB, so combine with
   `-mstack-size` (e.g. `-mrom-workspace=0x400:0x400 -mstack-size=0x200`;
   decision 0016 placement guidance).
+- Soft-float runtime (§13.1 Phase 1, in progress): float programs link
+  `build/fp/libfp.a` (built via `sh tools/build-libfp.sh`) at the user
+  link position; the driver appends it when present and dies with an
+  FP-specific message pointing at the build script when an FP symbol is
+  unresolved without it.
 - Disc builds place ELF + listing + raw image + disk metadata + memory
   report alongside the `.ssd`/`.adl`; `.bin` builds omit disk metadata.
 - Failure clarity: staging directory, promoted only on success; previous
