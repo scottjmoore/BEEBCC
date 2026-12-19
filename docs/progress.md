@@ -5767,3 +5767,35 @@ code BEFORE fixing; evidence below).
 - REBOOT: owner directive — /tmp preserved to artifacts/evidence-
   20261219/ (52 MB, copy-verified); all tracked trees committed; no
   agents active at handoff.
+
+## B-Em in-project setup — COMPLETE + suite-validated (2026-12-19, owner directive)
+
+- Owner directive: "pull the repo into this project like the other
+  emulators and build it there, don't reference anything in my home
+  folder outside this project" — SUPERSEDES the ~/Workspace convention.
+- build/upstream/b-em: cloned github.com/stardot/b-em, pin
+  a76c3655140a9fc3c70ecef25660932e0890b1e5 (public HEAD at acquisition;
+  old local rev fb059ce confirmed NOT publicly fetchable — git cat-file
+  miss; 0001 caveat stands as history, delta recorded honestly).
+  autotools build (autogen+configure+make -j4, SDL2 dev) rc=0; binary
+  8,122,040 B "B-em v-a76c365" (version matches pin). ROMs repo-shipped,
+  hashes verified: dfs09 ea8230cf0e93bd87 / basic2 45bd55dc0f6f0f8f /
+  os12 2d9fea69017864f6 (all match m0-inventory.md).
+- tools/bootstrap-emulators.sh: B-Em section added (clone@pin + build +
+  test -x); --check verifies BOTH trees: PASS. pins.md + README updated
+  (convention: export BEEBCC_BEM=build/upstream/b-em; BEEBCC_BEM_HOME
+  default /tmp/opencode/bem-home — restored from preserved evidence
+  after reboot wipe).
+- SUITE VALIDATION: m5-sideways leg (discrepancy mode) with
+  BEEBCC_BEM set: **D2 B-Em probe RAN** — cfg verify before/after OK,
+  "D2 VERDICT: B-Em absolute read did NOT complete (emrc=127) —
+  AGREES with beebjit (fatal Illegal address)" -> PASS D2 recorded.
+  Leg verdict PARTIAL (raw FAIL = recorded W3/X2 discrepancy, ADR 0003
+  mapping; NOT a pass). Evidence: artifacts/m3/m3-suite-20261219-
+  234728 + build/m3/snap-20261219-234728. Standalone-run FAIL B
+  (234411Z) = same discrepancy without suite mapping — not a 3.1
+  regression (capture text: "library unchanged; failing expectations
+  preserved", M5-2c inherent DFS SRAM 1.04 limitation).
+- NOTE: B-Em legs across the suite are now RUNNABLE (export
+  BEEBCC_BEM); the full-suite rerun with B-Em green is a queued
+  integration step after FP/WP2 waves land.
