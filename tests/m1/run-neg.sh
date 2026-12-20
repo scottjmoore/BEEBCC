@@ -231,11 +231,29 @@ else
     # Recorded run (PLAN §9 discipline via tools/m0run.sh) — only when the
     # disc exists (a missing disc must never be run as if it were evidence).
     if [ "$disc_ok" -eq 1 ]; then
-    sh "$ROOT/tools/m0run.sh" "$run" 60 "$ROOT/build/upstream/beebjit" -- \
-        ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$d/decimal.ssd" \
-        -cycles 20000000 >> "$SUM" 2>&1
-    runrc=$?
-    echo "   beebjit exit: $runrc" >> "$SUM"
+    # ASLR startup-bail retry convention (pins.md QA#4; PLAN §9): beebjit
+    # 0.9.8 has an intermittent ASLR-dependent startup bail on this host
+    # (BAILING marker in stderr, empty stdout, exit 1) — retry ONCE into
+    # a FRESH rundir. Both attempts are recorded in $SUM; a second bail
+    # fails the run honestly below.
+    attempt=1
+    while :; do
+        run="$EV/decimal-bjj-$attempt"
+        sh "$ROOT/tools/m0run.sh" "$run" 60 "$ROOT/build/upstream/beebjit" -- \
+            ./beebjit $BJJFAST -headless -terminal -autoboot -disc0 "$d/decimal.ssd" \
+            -cycles 20000000 >> "$SUM" 2>&1
+        runrc=$?
+        echo "   beebjit exit: $runrc (attempt $attempt)" >> "$SUM"
+        if grep -aq "BAILING" "$run/stderr.txt" 2>/dev/null || \
+           { [ ! -s "$run/stdout.txt" ] && [ "$runrc" -ne 0 ]; }; then
+            if [ "$attempt" -eq 1 ]; then
+                note "E: beebjit ASLR startup bail (attempt 1) — retrying once into a fresh rundir (QA#4 convention)"
+                attempt=2
+                continue
+            fi
+        fi
+        break
+    done
     if [ "$runrc" -ne 0 ]; then
         note "FAIL E: beebjit run failed (exit $runrc — timeout/crash/missing output fail the run, PLAN §9)"
         fail=1
@@ -268,7 +286,7 @@ else
                 echo "result: $result"
                 echo "method: .init.040 probe (PHP/PLA, bit 3 = D) before crt0 CLD (.init.050)"
                 echo "ordering proof: artifacts/m1/decimal-static/checks.txt (_start == probe < crt0)"
-                echo "run record: artifacts/m1/decimal-bjj-1/{meta.txt,stdout.txt}"
+                echo "run record: $run/{meta.txt,stdout.txt}"
                 echo "assertions: artifacts/m1/decimal-static/m1check.txt (marker once, opposite marker zero, DECIMAL OK once)"
                 echo "ABI note (draft for director): MOS 1.20 leaves D=$([ "$result" = "ENTRY D=0" ] && echo 0 || echo 1) at program entry"
                 echo "(measured on beebjit os12.rom, !Boot route *BASIC/MODE 7/*RUN). BeebCC startup"
