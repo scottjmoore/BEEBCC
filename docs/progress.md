@@ -6031,3 +6031,22 @@ code BEFORE fixing; evidence below).
 - V5 fidelity caveat recorded: &7D sets the condition without a
   keyboard event (OSRDCH-visible state, not a scancode); RS423 path
   (D2) is a different mechanism.
+
+## Full-suite quiet rerun — FINAL INTEGRATION RECORD (2026-12-20)
+
+- 31 legs (BEEBCC_BEM=build/upstream/b-em, in-project): **25 PASS /
+  6 PARTIAL (all recorded) / 0 FAIL**; integrity CONTAMINATION = 0
+  (clean — the concurrency-error remediation worked; drift clean).
+  Suite verdict: PARTIAL — recorded, not passes (the 6 PARTIALs are
+  recorded discrepancies/UNAVAILABLEs, never passes). Evidence:
+  artifacts/m3/m3-suite-20261220-081452.
+- PARTIAL roster (all recorded, none a regression): m2-files
+  (discrepancy signature, ADR 0003 mapping), m2-exitbrk (P5-(a)
+  injection UNAVAILABLE — beebjit 0.9.8 has no IRQ/BRK injection),
+  m5-sideways (W3/X2 DFS SRAM 1.04, M5-2c), m5-adfs, m8-release,
+  rom1 (f-leg UNAVAILABLE by design).
+- B-Em legs genuinely RUN in-project across the suite (D2/E2/D-*/A4/B5
+  sections execute with the path fixes; honest verdicts both ways).
+- ACTIONABLE OUTSTANDING WORK: EMPTY. Remaining items are owner-side:
+  publication permission; 0015(b) confirmation; 3.3 trade-off stance;
+  3.1 real-hardware validation; D10 photos; model-b label (0010).
