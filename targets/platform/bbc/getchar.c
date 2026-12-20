@@ -40,6 +40,18 @@
  *   rationale, mos.h), and blocking input offers no error regime to
  *   report — there is simply no value to return but the character.
  *
+ * ESCAPE caveat (0015 option (b), owner-confirmed 2026-12-20;
+ * [TBD-T] measured on MOS 3.20 — docs/hardware/tbd-t-verdict.md):
+ * on the KEYBOARD path, a pending escape condition (&FF bit7, set
+ * via &7D / the escape key / &99) makes OSRDCH return &1B
+ * IMMEDIATELY with C=1 (error carry — discarded here), so
+ * getchar() delivers 0x1B as ordinary data, and the condition is
+ * STICKY: repeated calls keep returning 0x1B until &7C clears it
+ * (a getchar loop on 0x1B persists; &FF bit7 stays set — distinct
+ * latches). The review's "&7E" reference is not documented; the
+ * mechanism is &FF bit7 via &7D/&7C. The RS423 path (D2 above) is
+ * a different mechanism — not to be conflated.
+ *
  * Scope: model-b/master128 primary. tube-6502 shares this platform:
  * the client MOS copy has its own OSRDCH (host-forwarded — M7 WP3
  * measured "OSRDCH &FFE0 -> Tube read"); the same wrapper serves

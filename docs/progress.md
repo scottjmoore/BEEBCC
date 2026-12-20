@@ -6050,3 +6050,18 @@ code BEFORE fixing; evidence below).
 - ACTIONABLE OUTSTANDING WORK: EMPTY. Remaining items are owner-side:
   publication permission; 0015(b) confirmation; 3.3 trade-off stance;
   3.1 real-hardware validation; D10 photos; model-b label (0010).
+
+## Owner decisions 2026-12-20: 0015(b) ACCEPTED; 3.3 trade-off ACCEPTED
+
+- **0015(b)**: owner "accept (b)" — getchar()/Escape behaviour KEPT +
+  explicit caveat landed: targets/platform/bbc/getchar.c header
+  ESCAPE-caveat paragraph ([TBD-T]-measured: &1B immediate, C=1,
+  STICKY until &7C; keyboard vs RS423 mechanism distinction). 0015
+  status → ACCEPTED. Docs-only; no behaviour change; future change =
+  new ADR.
+- **3.3 trade-off**: owner "accept the trade-off" — division-free
+  utoa/itoa stands as landed (Os: dec −216 B / hex-only −349 B; O0
+  +19-35% structural; decimal slower per digit, no bench workload
+  measures it). No further action; recorded.
+- Owner-side list now: publication permission; 3.1 real-hardware
+  validation; D10 photos; model-b label (0010).

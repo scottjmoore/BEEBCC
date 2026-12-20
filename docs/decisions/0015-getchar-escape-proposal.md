@@ -1,8 +1,10 @@
 # 0015 — getchar()/Escape handling: design PROPOSAL (no contract change)
 
-Status: **PROPOSED (2026-12-19, director) — [TBD-T] RESOLVED by
-measurement 2026-12-20 (docs/hardware/tbd-t-verdict.md): the evidence
-SUPPORTS option (b); owner/ADR confirmation pending. No code changed.**
+Status: **ACCEPTED — owner confirmed option (b) 2026-12-20** ("accept
+(b)"): keep getchar()/Escape behaviour + explicit caveat (landed in
+targets/platform/bbc/getchar.c header + this record's Resolution
+section). [TBD-T] resolution: docs/hardware/tbd-t-verdict.md. No code
+behaviour changed (docs-only); any future behaviour change = new ADR.
 
 ## The review's concern (verified against repo evidence first)
 
@@ -93,5 +95,5 @@ raw: artifacts/wp2/tbd-t/):
   data" verdict was the RS423 path — a different mechanism, not to be
   conflated.
 
-Owner/ADR confirmation of (b) remains the open call; any BEHAVIOUR change
-= new ADR.
+Owner confirmed (b) 2026-12-20 — ACCEPTED. Any BEHAVIOUR change = new
+ADR.
