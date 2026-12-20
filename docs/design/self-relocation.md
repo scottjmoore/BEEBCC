@@ -77,33 +77,43 @@ D-independent). JSR/RTS are not needed (pure loop + JMP).
 - Default builds: byte-identical (the stub exists only with -mrelocate;
   same discipline as -mstack-size / -mload-base).
 
-## 5. Floors — owner hardware fact 2026-12-20 (verification pending)
+## 5. Floors — recon VERIFIED 2026-12-20 (docs/hardware/self-relocation-recon.md)
 
-OWNER FACT (authoritative, 2026-12-20): "the memory map below &0E00
-can be used down to &0400 once loaded — especially if no MOS routines
-are called and the code writes directly to the hardware itself."
+Owner fact: "below &0E00 usable down to &0400 once loaded — especially
+if no MOS routines are called and the code writes directly to the
+hardware." Assumption-check verdicts (full citations in the recon):
 
-- **Floor candidate: &0400** (both targets, subject to the recorded-map
-  verification in docs/hardware/self-relocation-recon.md). Below &0400:
-  zero page &000-&0FF (__rc contract &70-&8F), hardware stack
-  &0100-&01FF, vectors &0200-&02FF, &0300-&03FF (contents per-machine
-  pending recon).
-- **Governing condition — standalone contract**: the region is usable
-  when the program calls NO MOS routines and writes hardware directly.
-  Precedent: memory-guide zero-page section (NAUG §2.10 — &0-&6F BASIC
-  workspace available "only if BASIC is not required"; §6 standalone-
-  host row). A relocated program running under this contract must not
-  call MOS services (no oswrch/osfile/osbyte paths) — the design must
-  state this in the feature table + docs, and the runtime stub is
-  compatible (it calls nothing).
-- Manifests currently record `memory.excl.low` = &0000-&18FF (model-b)
-  / &0000-&DFF (Master) — the relocation design introduces a
-  `reloc.floor` key (&0400 candidate) governed by the standalone
-  contract; excl.low stays as the load-base contract. Recon confirms
-  per-machine contents of &0400-&18FF/&0DFF before the key is written.
-
-Owner's stated target: &0E00 "or even lower" — &0400 floor supports
-that range on both machines pending verification.
+- **Two-tier floor (A3) VERIFIED**: MOS-calling programs → floor =
+  OSHWM = the CURRENT manifest design (BBC B &1900, Master &E00) —
+  relocation is a STANDALONE-MODE feature (no MOS calls during the
+  relocated run; the stub itself calls nothing).
+- **Master: &0400 floor SUPPORTED (conditional)** — the Watford ARM
+  releases most of &0400-&0D7F under exactly the contract conditions
+  (buffers "if not used", Econet "if not connected", &D80-&D91 user).
+  Holes recorded: &0840-&087F (sound buffers), &0D92-&0D9E
+  (trackerball), &0D9F-&0DEF (extended vectors), &0DF0-&0DFF (paged
+  ROM) — inert under the contract (unused), documented.
+- **BBC B: &0400 floor PARTIALLY SUPPORTED** — &0400-&07FF = language
+  workspace, free under two conditions that hold (BASIC absent per
+  ADR 0005; no Tube). **&0800-&18FF has NO recorded release** (NAUG:
+  sound/CFS/RS423/speech/soft-soft/char-defs/NMI/Econet/paged-ROM
+  workspace; OSHWM=&1900 claims it all) — the floor there rests on the
+  no-MOS CONTRACT argument (physically inert), not a recorded grant.
+  The key asymmetry vs the Master.
+- **Below &0400**: MOS/OS-owned on both machines (ZP, page-1 stack +
+  error buffer, vectors, &0300-&03FF VDU/CFS/keyboard) — never claimed.
+- **A2 contract SUPPORTED**: every recorded release is conditional on
+  MOS features unused — exactly the contract. NAUG §2.10 is recorded
+  only for &0-&6F; the page-level extension is supported by ARM grants
+  + NAUG §17.3.3 + one physical measurement (wp2 P6a: &0400-&07FF
+  writes landed) — post-clobber OS consistency UNAVAILABLE (BRK probe).
+- Original "&0E00 destination" on BBC B: CONTRADICTED by the recorded
+  map (&0E00 page = paged-ROM workspace; OSHWM=&1900) — superseded by
+  the &0400 ask; recorded in recon §7.
+- Manifest governance: `reloc.floor` key (&0400 candidate) under the
+  standalone contract; `memory.excl.low` stays as the load-base
+  contract. Four measurement probes (recon §9) would close the BBC B
+  &0800-&18FF gap + related unknowns — director/owner decision.
 
 ## 6. Test plan (when implemented)
 

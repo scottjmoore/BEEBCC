@@ -6309,3 +6309,28 @@ suite rerun with the fixes = queued (quiet window).
   copy-safety proof: forward loop, dst<src, safe even with overlap;
   no SMC in lib/ — checked; .init.000 stub = _start, resume via
   __bbc_crt0_init@E; -mrelocate flag proposed; launcher validates).
+
+## Self-relocation recon — assumption-check verdict (2026-12-20)
+
+- Researcher (Strata) delivered docs/hardware/self-relocation-recon.md:
+  owner assumption (&0400 floor under the no-MOS contract) VERIFIED/
+  SUPPORTED per machine:
+  - Two-tier floor (A3) VERIFIED: MOS-calling → floor = OSHWM =
+    current manifest design; relocation = STANDALONE-MODE feature.
+  - Master &0400 SUPPORTED-conditional (ARM releases &0400-&0D7F under
+    the contract conditions; holes recorded: &0840-&087F sound,
+    &0D92-&0D9E trackerball, &0D9F-&0DEF vectors, &0DF0-&0DFF paged
+    ROM — inert under contract, documented).
+  - BBC B &0400 PARTIALLY SUPPORTED: &0400-&07FF free (BASIC absent +
+    no Tube — both conditions hold); &0800-&18FF has NO recorded
+    release — contract argument only (the key asymmetry).
+  - Below &0400: MOS/OS-owned both machines — never claimed.
+  - A2 contract SUPPORTED (all releases conditional on MOS unused);
+    NAUG §2.10 recorded only for &0-&6F; page extension via ARM +
+    §17.3.3 + wp2 P6a measurement; post-clobber consistency UNAVAILABLE.
+- Original "&0E00 destination" CONTRADICTED on BBC B (paged-ROM WS page;
+  OSHWM=&1900) — superseded by the &0400 ask, recorded (recon §7).
+- 8 contradictions/unknowns recorded, none dropped; four measurement
+  probes (recon §9) would close the BBC B gap + related items —
+  director/owner decision pending. Design §5 updated; Q2 (toolchain
+  fixups) deprioritized (mechanism settled — zero fixups).
