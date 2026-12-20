@@ -15,14 +15,21 @@ coherent and fits the :397 ceiling, then FREEZES size + placement:
 
 The layout itself is NOT re-derived here — PLAN :441-442 keeps field
 semantics provisional until Phase 1 measurement; this script freezes the
-SIZE (37 B) + PLACEMENT (Mode RAM .bss window, ceiling 48 B) contract and
-fails loudly if the table below ever disagrees with PLAN.
+SIZE + PLACEMENT (Mode RAM .bss window, ceiling 48 B) contract and fails
+loudly if the table below ever disagrees with PLAN.
+
+P2 resize 37 -> 48 B (additive +37..+47 ONLY; P1 float fields keep +0..+36
+untouched — regression rule): the double runtime (fp-drt.S) genuinely
+exceeds the frozen tiling — divcored peak = dividend 53 + acc 53 + rem 54 +
+M_b 53 = 213 bits = 27 digits > A+B+R = 24 digits. PLAN :441-442 sanctions
+the resize within the :397 ceiling of 48 B; the tail is used exclusively by
+P2 double code (window digits W12/W13, divwork, latches).
 
 Usage: check-scratch-layout.py  (exit 0 = frozen contract holds)
 """
 import sys
 
-# PLAN.md :424-437 table (offset, size, name) — frozen contract input.
+# PLAN.md :424-437 table (offset, size, name) + P2 additive tail (+37..+47).
 FIELDS = [
     (0, 1, "sign_a"),
     (1, 2, "exp_a"),
@@ -32,13 +39,17 @@ FIELDS = [
     (14, 8, "mant_b"),
     (22, 1, "sign_r"),
     (23, 2, "exp_r"),
-    (25, 8, "mant_r"),
-    (33, 1, "shift_n"),
-    (34, 1, "round_f"),
-    (35, 2, "tmp1/tmp2"),
+    (25, 8, "mant_r"),          # P2: doubles this as W0..W7 (14-digit window head)
+    (33, 1, "shift_n"),         # P2: W8 (window digit) — float names dead in dbl
+    (34, 1, "round_f"),         # P2: W9 (window digit / divcored bit latch)
+    (35, 2, "tmp1/tmp2"),       # P2: W10/W11 (window digits / div counters)
+    (37, 2, "w12/w13"),         # P2 additive: window digits W12/W13
+    (39, 7, "divwork"),         # P2 additive: divcored rem / mul8d product+m1w
+    (46, 1, "g_latch"),         # P2 additive: GL (g bit0, ovf bit5)
+    (47, 1, "sticky_latch"),    # P2 additive: ST (sticky bit0)
 ]
 CEILING = 48      # PLAN :397 budget ceiling
-FROZEN_SIZE = 37  # PLAN :439 "Total 37 B"
+FROZEN_SIZE = 48  # P2 resize (additive tail; PLAN :441-442 + :397 ceiling)
 
 def main():
     errs = []

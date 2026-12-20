@@ -46,15 +46,27 @@
         .set    TMP1,    35
         .set    TMP2,    36
 
-/* ---- __fp_scratch: frozen 37 B Mode RAM .bss window (PLAN :395-399, :424) --
+/* ---- __fp_scratch: Mode RAM .bss window (PLAN :395-399, :424) --
  * Placement: manifest ram region .bss; crt0 __do_zero_bss zeroes at startup
- * (deterministic initial state). Non-reentrant (PLAN :444-448). */
+ * (deterministic initial state). Non-reentrant (PLAN :444-448).
+ *
+ * Resize 37 -> 48 B (P2, PLAN :441-442 "field semantics provisional until
+ * Phase 1 measurement" + :397 ceiling 48): ADDITIVE ONLY — P1 float fields
+ * keep offsets +0..+36 untouched (regression-safe); the new +37..+47 tail
+ * belongs exclusively to the P2 double runtime (fp-drt.S field map):
+ *   +37/+38   W12/W13 (unified 14-digit window tail, +25..+38)
+ *   +39..+45  divwork: divcored rem (7 digits) / mul8d product+m1w
+ *   +41       DN (dtopn counter; div: reused after divcored — rem dead)
+ *   +46/+47   GL (g/ovf latch) / ST (sticky latch)
+ * Justification: divcored peak working set = dividend 53 + acc 53 + rem 54
+ * + M_b 53 = 213 bits = 27 digits > A+B+R = 24 digits of the frozen tiling.
+ */
         .section .bss,"aw",@nobits
         .global __fp_scratch
         .global __fp_scratch_size
 __fp_scratch:
-        .space  37
-__fp_scratch_size = 37        /* linker-visible frozen size (ceiling 48 B) */
+        .space  48
+__fp_scratch_size = 48        /* linker-visible size (PLAN :397 ceiling 48 B) */
         .text
 
 /* ---------------------------------------------------------------------------

@@ -5863,3 +5863,34 @@ code BEFORE fixing; evidence below).
   MOS 3.20; refine &FD-&FE contract; *SRLOAD for RAM-side; non-BRK
   liveness route; BRK-terminate probes; BRKV init; *FX3,5 gate;
   B-Em cross-check now AVAILABLE in-project (dispatched).
+
+## FP §13.1 Phase 1 P2 (double + conversions) — COMPLETE, ALL GREEN (2026-12-20, rounds 1-8)
+
+- 20 libcalls, 6 members + shared drt runtime: addeff 1,638 / subdf3 13
+  (thunk) / muldf3 642 / divdf3 499 / comparedf2 555 (8 symbols —
+  libcrt granularity) / dconv 2,386 (10 entries) / drt 1,495. Scratch
+  37->48 B (sanctioned PLAN:441-442; check-scratch-layout GREEN).
+  TOTAL 11,099 B vs 5,120 initial target = DECLARED DELTA +5,979 B
+  (director-calibrated per the P1 precedent — measured/declared/
+  documented; owner sign-off pending; libcrt same-set 31,641 B ->
+  runtime 64% smaller). P1 subtotal 3,871 unchanged.
+- VERIFICATION: sim differential 494/494 == pin (496-line fp-delta2
+  pin, never weakened; 4 FIX3S regenerations recorded with
+  justification); DAS on-target 64/64; run-p2.sh ALL PASS (dead-strip
+  double-only, precedence vA/vB, scratch 48/48, NMOS 40 legal);
+  run-p2-diff.sh ALL PASS — host == pin + BOTH legs (-O0-fno-lto,
+  -O2-flto) byte-exact (CYC 60M; runs -2; -1 kept per §9); P1 guard
+  GREEN (run-p1 + run-p1-diff -18); oracles 7/7; m1 run-m1 clean +
+  run-neg retry PASS (first run: ASLR BAILING environmental — retry
+  convention; run-neg lacks the retry — hygiene item queued, tests/m1).
+- Round-7 fixture root cause: unsigned int = 16 bits on target —
+  fixtures use unsigned long for 32-bit patterns (P2-inheritance #9).
+- P2-INHERITANCE ledger: 14 rules (dpackr_hi hi>=8->inf; drnd_ovf
+  window convention; mul8d m2 alias +46; cmp unpair-free raw core +
+  8-symbol granularity; conv stub idiom; scan-destroys-snapshot;
+  sweep operand widths; sim code-region bound; unsigned int 16-bit;
+  NaN ORs ALL mantissa bytes; window-alias names checked; entry
+  save-before-flag-load; ASLR retry; mkssd printf-interpolated boots).
+- FP Phase 1 = P1+P2 COMPLETE. Remaining FP items: integration suite
+  rerun (with in-project B-Em); ZP dynamic probe (deferred optional);
+  owner sign-off on declared deltas.
