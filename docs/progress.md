@@ -5894,3 +5894,24 @@ code BEFORE fixing; evidence below).
 - FP Phase 1 = P1+P2 COMPLETE. Remaining FP items: integration suite
   rerun (with in-project B-Em); ZP dynamic probe (deferred optional);
   owner sign-off on declared deltas.
+
+## WP2 B-Em cross-check — VERDICT: ROM-INTRINSIC (2026-12-20)
+
+- Question: is the &A4 bit-7 contradiction (NAUG §17.6.9 vs measured
+  MOS 3.20: identical 0x42/0xC2 streams, no "This is not a language"
+  BRK) ROM-intrinsic or beebjit-intrinsic?
+- Method: B-Em (in-project, pin a76c365) + byte-identical MOS 3.20
+  (mos320.rom first 16 KiB = 3ddd234b… = beebjit's; socket map
+  equivalent: beebjit -rom 8 ↔ B-Em model_10 rom08). Probes P3a/P3b
+  (stub42/stubC2A4) + sanity P1 (*ROMS) / P4 (service &04), all exit 0.
+- Verdict: **ROM-INTRINSIC** — B-Em reproduces the same A4:R=3D + no
+  BRK for both types; P1/P4 match beebjit byte-for-byte on enumeration/
+  service lines. beebjit v2 finding stands; NAUG §17.6.9 contradicted
+  by measured MOS 3.20 on the &A4 route. §6/D1 bit-7-vs-bit-6 conflict
+  remains OPEN as a documentation discrepancy. Recorded in contract doc
+  §10 erratum-1 (verdict + evidence path).
+- Caveats recorded: screen-dump capture (no headless RS423 in B-Em;
+  control chars lost — discriminator facts screen-answerable); brkH
+  tail not capturable with D2 stop (irrelevant: &A4 BRK would have
+  preceded A4:R=); echo asymmetry = terminal difference.
+- Evidence: artifacts/wp2/bem-crosscheck/ (gitignored; per-run meta.txt).

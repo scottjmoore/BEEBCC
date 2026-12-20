@@ -124,8 +124,16 @@ this section carries the measured corrections.
    not a language" does NOT occur on the probed route (&A4 with X/Y =
    stub address). The stub's own terminating BRK (brkH) fired before
    the &A4 result print — a BRK from &A4 would have preceded `A4:R=`.
-   Bit-7-vs-bit-6 conflict (§6/D1) remains OPEN; B-Em cross-check
-   dispatched (distinguishes ROM-intrinsic vs beebjit-intrinsic).
+   Bit-7-vs-bit-6 conflict (§6/D1) remains OPEN as a documentation
+   discrepancy. **B-Em cross-check verdict (2026-12-20): ROM-INTRINSIC** —
+   B-Em (pin a76c365) with byte-identical MOS 3.20 (mos320.rom first
+   16 KiB = 3ddd234b…) reproduces the SAME &A4 behaviour for both types
+   (A4:R=3D, no "This is not a language" BRK; P1/P4 sanity probes match
+   beebjit: *ROMS enumeration + service &04 routing). beebjit v2's
+   finding stands; NAUG §17.6.9's documented BRK is contradicted by
+   measured MOS 3.20 on the &A4 route. Evidence:
+   artifacts/wp2/bem-crosscheck/ (runs/{P3a,P3b,P1,P4}/meta.txt; screen-
+   dump capture path, control-char-loss caveat recorded).
 2. **&FD-&FE "copyright pointer" (§1/§2, NAUG §17.6.2) — REFINED
    [MEASURED]**: context-dependent — after language entry (&8E):
    &FD-&FE = &800C (the offset-7 target, a zero byte before "(C";
