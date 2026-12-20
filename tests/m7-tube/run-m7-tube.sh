@@ -37,6 +37,10 @@ OUT="$ROOT/build/m7-tube"
 EV="$ROOT/artifacts/m7-tube/wp3"
 SUM="$EV/run-summary.txt"
 BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 mkdir -p "$OUT" "$EV"
 : > "$SUM"
 
@@ -335,13 +339,29 @@ say ""
 say "== I. B-Em tube boot check (boot-no-crash evidence ONLY) =="
 if [ -x "$BEM/b-em" ] && [ -f "$BEM/roms/tube/6502Tube.rom" ]; then
     SSD_ABS=$(CDPATH= cd -- "$(dirname "$OUT/tube/HELLO.ssd")" && pwd)/HELLO.ssd
-    ( cd "$BEM" && SDL_VIDEODRIVER=dummy timeout 90 ./b-em \
+    # HOME isolation (2026-12-20 hygiene fix): B-Em writes config/CMOS/log
+    # back to XDG_CONFIG_HOME on exit — an un-isolated run here appended to
+    # the OWNER's ~/.config/b-em/b-emlog.txt (measured; recorded in
+    # progress.md). Isolated home = the BEEBCC_BEM_HOME convention (m5-4
+    # pattern); the isolated home may not exist yet — mkdir it.
+    BEMHOME7="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+    mkdir -p "$BEMHOME7/.config/b-em" 2>/dev/null || true
+    ( cd "$BEM" && env HOME="$BEMHOME7" XDG_CONFIG_HOME="$BEMHOME7/.config" \
+        SDL_VIDEODRIVER=dummy timeout 90 ./b-em \
         -tx "6502 External" -disc "$SSD_ABS" -autoboot \
         > "$OUT/bem-boot.log" 2>&1 )
     rc=$?
     if [ "$rc" -eq 0 ]; then
         say "OK  : B-Em tube boot rc=0 (boot-no-crash; SCOPE: dummy video —"
         say "      no stdout execution capture, WP1 §6; NOT proof the payload ran)"
+    elif [ "$rc" -eq 124 ] && ! grep -qiE "segmentation|segfault|SIGSEGV|SIGABRT|assertion.*abort|panic" "$OUT/bem-boot.log" 2>/dev/null; then
+        # m5-4 convention (GUI-resident B-Em): timeout kill is the EXPECTED
+        # stop — rc=124 means B-Em was ALIVE at the kill (a crash would exit
+        # with a signal, rc>=128). Boot-no-crash within the window = this
+        # leg's stated scope; NOT proof the payload ran (§9 honest caveat).
+        say "OK  : B-Em tube boot rc=124 = controlled timeout stop (GUI-resident"
+        say "      per m5-4 convention; alive at kill, no crash markers in log —"
+        say "      boot-no-crash within window; SCOPE: NOT proof the payload ran)"
     elif grep -q "unable to create display" "$OUT/bem-boot.log"; then
         # Environment condition, NOT a tube/payload result: b-em fails
         # video init even for `-help` (MEASURED M7 WP3: `./b-em -help`
