@@ -1,0 +1,8 @@
+# .inf work package byte-identity gate (owner directive 2026-12-20).
+# Captured from tests/m1/hello.c BEFORE sidecar emission was added.
+# Commands (repository root):
+#   python3 driver/beebcc.py -mtarget=model-b -mmode=7 -O0 tests/m1/hello.c -o hello-O0-ssd.ssd
+#   python3 driver/beebcc.py -mtarget=master128 -mmode=7 -O0 tests/m1/hello.c -o hello-O0-adl.adl
+# Sidecars must never change these disc-image bytes.
+777fc047f0bb58e8d1238f9eb584a491d7e03f2076a16690a582a95cbaa47a1c  hello-O0-ssd.ssd
+34542fffff251c40cbda03eb8a20d8f0ac22abe569b03cfd12070de28a09540f  hello-O0-adl.adl

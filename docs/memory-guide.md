@@ -13,7 +13,7 @@ report output) reflects the manifest-governed values.
 | `model-b` | `&1900` | `&7C00` | 25,344 B |
 | `master128` | `&E00` (ADR 0005 — Master relocates the disc workspace) | `&7C00` | 28,160 B |
 | `master128` shadow modes 128–135 | `&E00` | `&8000` (LYNNE) | 29,184 B |
-| `tube-6502` | `&C000` (0006) | `&F800` (software-stack top) | 14,336 B = 0x3000 code+data + 0x800 stack |
+| `tube-6502` | `&0800` (owner override 2026-12-20 — 0006 amended; was `&C000`) | `&F800` (software-stack top) | 61,440 B = 0xE800 code+data + 0x800 stack |
 
 Mode ceilings (model-b, PLAN §6): modes 0/1/2 `&3000` (5,888 B);
 mode 3 `&4000` (9,984 B); modes 4/5 `&5800` (16,128 B); mode 6
@@ -57,9 +57,11 @@ c_writeable); `TRIM(ram)` keeps the raw image at the used extent.
 - **Heap**: disabled by design (manifest; no malloc symbols in any
   image — M1 neg section D).
 
-## Tube client (decision 0006)
+## Tube client (decision 0006, owner-amended 2026-12-20)
 
-Code+data `&C000–&EFFF` (12,288 B); stack `&F000–&F7FF` (top
+Code+data `&0800–&EFFF` (59,392 B = 0xE800; owner directive 2026-12-20 —
+was `&C000–&EFFF` 12,288 B in 0006; start address overridable via
+`-mload-base=0xHEX`); stack `&F000–&F7FF` (top
 `&F800`); MOS copy `&F800+` reserved; Tube registers `&FEF8–&FEFF`
 NEVER touched by client code (read-sensitive); `__rc` `&70–&8F` as
 the host profile. Identity probe: OSBYTE `&EA` at startup — loud

@@ -415,9 +415,11 @@ if [ -x "$BEM/b-em" ] && [ -s "$BEM/roms/tube/6502Tube.rom" ]; then
         # stop — rc=124 means B-Em was ALIVE at the kill (a crash would exit
         # with a signal, rc>=128). Boot-no-crash within the window = this
         # leg's stated scope; NOT proof the payload ran (§9 honest caveat).
-        say "OK  : B-Em tube boot rc=124 = controlled timeout stop (GUI-resident"
-        say "      per m5-4 convention; alive at kill, no crash markers in log —"
-        say "      boot-no-crash within window; SCOPE: NOT proof the payload ran)"
+        say "OK  : B-Em tube boot rc=124 = controlled timeout stop (tube"
+        say "      attached -t$TUBE_IDX; GUI-resident per m5-4 convention;"
+        say "      alive at kill, no crash markers in log — boot-no-crash"
+        say "      within window; -printstdout capture EMPTY (measured"
+        say "      2026-12-20): SCOPE NOT proof the payload ran)"
     elif grep -q "unable to create display" "$OUT/bem-boot.log"; then
         # Environment condition, NOT a tube/payload result: b-em fails
         # video init even for `-help` (MEASURED M7 WP3: `./b-em -help`

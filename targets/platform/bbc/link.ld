@@ -5,7 +5,8 @@
  * the driver passes -Wl,--defsym=__bbc_load_base=<manifest load.base> on
  * every link; the PROVIDE below is the default for direct clang use
  * (model-b convention &1900; master128 manifest declares &E00 — owner
- * directive 2026-12-18; tube-6502 manifest declares &C000 — 0006).
+ * directive 2026-12-18; tube-6502 manifest declares &0800 — owner map
+ * 2026-12-20; 0006 owner-override note).
  *
  * The exclusive ceiling is MANIFEST-GOVERNED too (M7 WP3): the driver
  * passes -Wl,--defsym=__bbc_display_ceiling=<manifest display.ceiling>;
@@ -52,8 +53,9 @@ MEMORY {
 
     /* Manifest-governed interval: __bbc_load_base..__bbc_display_ceiling
      * exclusive (model-b &1900..&7C00 = 25,344 B; master128 &E00..&7C00 =
-     * 28,160 B — owner directive 2026-12-18; tube-6502 &C000..&F800 =
-     * 14,336 B = 0x3000 code+data + 0x800 stack — 0006). The .noinit
+     * 28,160 B — owner directive 2026-12-18; tube-6502 &0800..&F800 =
+     * 61,440 B = 0xE800 code+data + 0x800 stack — owner map 2026-12-20;
+     * 0006). The .noinit
      * software stack (stack.S) is placed inside this region after
      * code/data/BSS. Overflow of this interval fails the link with the
      * failing region and excess bytes reported by lld. */

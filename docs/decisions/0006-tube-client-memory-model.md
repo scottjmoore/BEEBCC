@@ -71,3 +71,24 @@ master128 precedent).
   §4), decimal-flag entry state on client ROM 1.10/1.20, clock()'s
   OSWORD &01 present on client MOS (mandel7 dependency), exec-address
   encoding on the load path.
+## Owner override 2026-12-20 — load base &0800 + CLI override
+
+Owner directive (client memory map supplied by owner): the tube-6502
+payload default load base moves **&C000 → &0800** ("that is where free
+RAM starts"). Owner map: &0800-&BFFF = FREE client RAM (below the
+payload); &C000-&EFFF = the old BeebCC code position (now free);
+stack window &F000-&F7FF + Tube OS copy &F800+ unchanged.
+
+- **&8000-&BFFF supersession**: this record's "std BASIC language ROM
+  (reserved)" reservation for &8000-&BFFF is SUPERSEDED by the owner
+  map (free RAM). Recorded as a **hardware-confirm candidate** (MRM R4
+  residency; BASIC PAGE=&0800 variables vs payload at &0800) — owner
+  hardware testing deferred per decision 4 / 0010.
+- New budgets: 61,440 B region = 0xE800 code+data (59,392 B) + 0x800
+  stack (2,048 B); manifest capacity keys updated accordingly.
+- **`-mload-base=0xHEX`** driver flag: user-command-line override of
+  the manifest load base (bounds-validated; loud rejection outside;
+  rejected with -S/-c and .rom outputs).
+- History above preserved; manifest + checker + runner + memory-guide
+  + README updated in the same work package (owner directive cited in
+  the manifest header).

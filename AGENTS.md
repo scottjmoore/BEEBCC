@@ -88,6 +88,14 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    emulator time on a missing/empty/broken path ("a missing disc must
    never be run as if it were evidence", run-neg.sh `disc_ok` pattern).
    Self-built images with read-back verification count as validated.
+8. **Suite-run integrity discipline (2026-12-20 — after two measured
+   VIOLATED runs).** While a suite run is active (run-m3-suite.sh in
+   flight), NOBODY — director included — commits, edits tracked tree
+   files, or runs anything that writes artifacts/ or build/. Director
+   parallel work is limited to read-only investigation and drafting
+   OUTSIDE the tree; otherwise wait. Integrity VIOLATED = suite FAIL
+   (§9) — never waived; leg outcomes from the frozen snapshot remain
+   valid as data, the verdict stays FAIL until a clean rerun.
 
 ## Owner interaction — question formatting (owner directive, 2026-12-20)
 

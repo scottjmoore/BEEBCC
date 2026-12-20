@@ -21,6 +21,13 @@ D2 MUST surface:
     -mfs=adfs|dfs (M5-4b D2 decision: filing-system selection for disc
     output; no collision with the M4 reserved flags or -mshadow/-mcpu
     rejection),
+    -mload-base=<0xHEX> (OWNER DIRECTIVE 2026-12-20: override the
+    manifest load.base for ANY target whose manifest declares it —
+    canonical 0x-hex spelling, §2:39; bounds validated against the
+    manifest geometry: strictly above memory.excl.low, strictly below
+    the declared stack window (stack.window) / display.ceiling — loud
+    rejection outside; REJECTED with -o FILE.rom (ROM geometry is
+    IMAGE-FORMAT-governed, decision 0012) and with -S/-c (no link)),
     -O0/-O2/-Os (and any other -O*) passthrough with NO implicit default
     optimisation (no -O flag -> nothing passed; the default choice is the
     M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.adl | FILE.bin
@@ -43,7 +50,21 @@ D2 MUST surface:
   - Artifact rules (§3:65): disk builds place ELF + listing + raw image +
     disk metadata + memory report alongside the .ssd; .bin builds place
     ELF + listing + raw image + memory report (no disk metadata —
-    disk-build-only).
+    disk-build-only). Every LINKED output kind also emits an mmb_utils
+    .inf sidecar unconditionally (owner directive 2026-12-20: no flag):
+    every primary output gets FILE.inf; the mmb_utils-consumable twin is
+    written beside each described artifact (<file>.inf) — FILE.bin.inf
+    for .bin, FILE.img.inf for disc raw payloads, FILE.rom.inf for .rom.
+    Sidecars use CRC-16/CCITT-FALSE
+    (poly 0x1021, init 0xFFFF, no reflect, no final XOR) over the exact
+    described bytes. Disc sidecars sit ALONGSIDE the disc image; the
+    disc byte layout is unchanged. -S/-c emit no sidecar (no linked
+    output geometry exists).
+  - Disc-less outputs are first-class (owner directive 2026-12-20):
+    -o FILE.bin and -o FILE.rom complete without invoking any disc
+    builder (mkssd/mkadfs/beebdisc). ROM .inf load/exec identity is the
+    driver's actual payload placement &8000+header-end; -mrom-workspace
+    moves writable VMAs below &8000 and does NOT change that placement.
   - ROM profile (§13.3 P1, decision 0012): -o FILE.rom builds a bank-
     agnostic 16KB paged ROM image (NAUG §17.1 header via tools/mkrom.py +
     the linked payload; ROM-profile linker config targets/platform/bbc/
@@ -89,7 +110,10 @@ D2 MUST surface:
     (load base, zero page, stack, capacity) governs the link. The load
     base flows to lld as -Wl,--defsym=__bbc_load_base (consumed by the
     platform link.ld MEMORY ram region; M6-E00 owner directive — the
-    &1900 literal is gone).
+    &1900 literal is gone). -mload-base=<0xHEX> (owner directive
+    2026-12-20) replaces the manifest value BEFORE it flows here (the
+    same defsym + disc load/exec path; bounds-checked against the
+    manifest geometry; the memory report records the override).
 
 PASSTHROUGH (D2 tested-cheap set): -S, -c (the driver adds -fno-lto
 automatically — platform configs default to -flto, so bare -S/-c would
@@ -108,6 +132,10 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=master128 -mmode=7 -O0 demo.c -mfs=dfs -o demo.ssd
         beebcc -mtarget=master128 -mmode=128 -O2 demo.c -o demo.adl
         beebcc -mtarget=tube-6502 -Os sieve.c -o sieve.ssd
+        beebcc -mtarget=tube-6502 -Os -mload-base=0xC000 sieve.c -o sieve.ssd
+            (owner directive 2026-12-20: -mload-base overrides the manifest
+            load.base — 0x-hex, bounds-checked against the manifest geometry;
+            rejected for .rom builds and -S/-c)
         beebcc -mtarget=master128 -Os svc.c -o svc.rom   (§13.3 P1: 16KB
             bank-agnostic paged ROM image via tools/mkrom.py; target is
             the code-legality/manifest source, the image format is
@@ -305,6 +333,7 @@ def parse_args(argv):
     shadow = False          # -mshadow (M5-1 D2: shadow-screen API selection)
     fs = None               # -mfs=adfs|dfs (M5-4b D2: filing-system selection)
     stack_size = None       # -mstack-size=<bytes> (review wave 3 P2: stack override)
+    load_base_ovr = None    # -mload-base=<0xHEX> (owner directive 2026-12-20: load-base override)
     rom_workspace = None    # -mrom-workspace=<base>:<size> (0016: EPROM-safe workspace)
     rom_lang = False        # -mrom-lang (0014 WP3: language-ROM header, bbc-rom convention)
     compile_only = False    # -S / -c present
@@ -318,6 +347,7 @@ def parse_args(argv):
                   "[-mmode=0..7|128..135] "
                   "[-mshadow] "
                   "[-mstack-size=N] "
+                  "[-mload-base=0xHEX] "
                   "[-mrom-workspace=B:S] "
                   "[-mrom-lang] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom")
@@ -382,6 +412,21 @@ def parse_args(argv):
                     f"{STACK_SIZE_MIN} bytes: a software stack smaller than "
                     f"that cannot hold a call chain (rejecting; the default "
                     f"is 0x800 = 2048 bytes)")
+        elif a.startswith("-mload-base="):
+            # OWNER DIRECTIVE 2026-12-20: override the manifest load.base
+            # for ANY target whose manifest declares load.base. Canonical
+            # 0x-hex spelling (§2:39 "C and manifests use 0x"); the bounds
+            # (above memory.excl.low, below stack.window/display.ceiling)
+            # are validated in main() once the manifest geometry is known.
+            if load_base_ovr is not None:
+                die("duplicate -mload-base= (one canonical spelling per "
+                    "option, §2:39)")
+            v = a.split("=", 1)[1]
+            if not re.fullmatch(r"0[xX][0-9a-fA-F]+", v):
+                die(f"-mload-base={v!r} invalid: the load base must be a "
+                    f"0x-hex address (e.g. -mload-base=0xC000; §2:39 — "
+                    f"addresses in prose use Acorn hex, C/manifests use 0x)")
+            load_base_ovr = int(v, 16)
         elif a.startswith("-mrom-workspace="):
             # Decision 0016 option (a): EPROM-safe ROM workspace region
             # (main RAM below the &8000-&BFFF window; review wave 3 item 4).
@@ -519,7 +564,7 @@ def parse_args(argv):
         # assembly/object inspection.
         opts.append("-fno-lto")
     return (opts, inputs, target, mode, out, shadow, fs, stack_size,
-            rom_workspace, rom_lang, compile_only, ext)
+            load_base_ovr, rom_workspace, rom_lang, compile_only, ext)
 
 
 def remove_previous(paths):
@@ -631,13 +676,49 @@ def write_disk_meta(path, title, cycle, opt, boot, entries, fmt=None):
         fh.write("\n")
 
 
+def crc16_ccitt_false(data):
+    """CRC-16/CCITT-FALSE: polynomial 0x1021 (MSB-first), init 0xFFFF,
+    no reflection, no final XOR. Known answer: '123456789' -> 0x29B1.
+
+    The .inf CRC field is format-checked by tools/beebdisc.py but the
+    emitted value must still be truthful (owner directive 2026-12-20);
+    this is the repository's existing standard 16-bit CRC choice."""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 \
+                else (crc << 1) & 0xFFFF
+    return crc
+
+
+def write_inf(path, described_path, filename, load, exe):
+    """Write one mmb_utils-format .inf sidecar for described_path.
+
+    Format (tools/beebdisc.py read_inf):
+        Filename LLLLLLLL EEEEEEEE CRC=####
+    The CRC is CRC-16/CCITT-FALSE over the DESCRIBED FILE'S EXACT BYTES
+    (not the .inf, and not the disc image for a disc build). Locked is
+    deliberately absent: BeebCC artifacts are ordinary writable files.
+    """
+    try:
+        filename.encode("ascii")
+    except UnicodeEncodeError:
+        die(f".inf filename {filename!r} cannot be encoded as ASCII")
+    with open(described_path, "rb") as fh:
+        crc = crc16_ccitt_false(fh.read())
+    with open(path, "w", encoding="ascii") as fh:
+        fh.write(f"{filename} {load & 0xFFFFFFFF:08X} "
+                 f"{exe & 0xFFFFFFFF:08X} CRC={crc:04X}\n")
+
+
 def main():
     argv = sys.argv[1:]
     if not argv:
         print(__doc__.strip())
         sys.exit(2)
-    opts, inputs, target, mode, out, shadow, fs, stack_size, rom_workspace, \
-        rom_lang, compile_only, ext = parse_args(argv)
+    opts, inputs, target, mode, out, shadow, fs, stack_size, load_base_ovr, \
+        rom_workspace, rom_lang, compile_only, ext = parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -667,6 +748,8 @@ def main():
     load_base = None
     display_ceiling = None
     manifest_fs = None
+    excl_low_hi = None      # memory.excl.low high (owner-map bound for -mload-base)
+    stack_window_lo = None  # stack.window low (owner-map bound for -mload-base)
     with open(manifest, "r", encoding="utf-8") as fh:
         for line in fh:
             mo = re.match(r"^load\.base\s*=\s*(0x[0-9a-fA-F]+)", line)
@@ -678,12 +761,53 @@ def main():
             mf = re.match(r"^filing_system\s*=\s*(\S+)", line)
             if mf:
                 manifest_fs = mf.group(1)
+            me = re.match(r"^memory\.excl\.low\s*=\s*(0x[0-9a-fA-F]+)"
+                          r"-(0x[0-9a-fA-F]+)", line)
+            if me:
+                excl_low_hi = int(me.group(2), 16)
+            sw = re.match(r"^stack\.window\s*=\s*(0x[0-9a-fA-F]+)"
+                          r"-(0x[0-9a-fA-F]+)", line)
+            if sw:
+                stack_window_lo = int(sw.group(1), 16)
         if load_base is None:
             die(f"{manifest_rel}: no load.base key — the manifest governs "
                 f"the link geometry (§2:28)")
         if display_ceiling is None:
             die(f"{manifest_rel}: no display.ceiling key — the manifest "
                 f"governs the link ceiling (§2:28; M7 WP3)")
+
+    # -mload-base=<0xHEX> (OWNER DIRECTIVE 2026-12-20): override the
+    # manifest load.base. Bounds — strictly above the exclusive-low region
+    # (memory.excl.low high, independent owners) and strictly below the
+    # stack window base (stack.window, when declared) / display.ceiling:
+    # outside that interval the payload cannot coexist with the declared
+    # owners — loud rejection BEFORE compiling (§6:172 reject-before-
+    # overwrite discipline; the lld region still guards fit at link).
+    if load_base_ovr is not None:
+        if compile_only:
+            die("-mload-base= has no effect with -S/-c (compile-only: no "
+                "link, no link geometry to override)")
+        if ext == ".rom":
+            die("-mload-base= is rejected with -o FILE.rom: the ROM "
+                "geometry is IMAGE-FORMAT-governed (the &8000-&BFFF paged "
+                "window, decision 0012 — a RECORDED deviation), not the "
+                "manifest load.base; the override has nothing to override")
+        if excl_low_hi is not None and load_base_ovr <= excl_low_hi:
+            die(f"-mload-base=0x{load_base_ovr:04X} is not above the "
+                f"exclusive-low region of {manifest_rel} (memory.excl.low "
+                f"high &{excl_low_hi:04X} — independent owners: ZP/stack/"
+                f"MOS workspace; rejecting)")
+        hi = display_ceiling
+        hi_why = f"display.ceiling &{display_ceiling:04X}"
+        if stack_window_lo is not None and stack_window_lo < hi:
+            hi = stack_window_lo
+            hi_why = (f"stack window base &{stack_window_lo:04X} "
+                      f"(stack.window; the software-stack window owner)")
+        if load_base_ovr >= hi:
+            die(f"-mload-base=0x{load_base_ovr:04X} is not below the "
+                f"{hi_why} — the payload base must leave room for "
+                f"code+data+BSS and the software stack (rejecting)")
+        load_base = load_base_ovr
 
     # M7 WP3: the memory report's --mode is the display-mode knob; the
     # tube-6502 display is HOST-owned (0006) — mode does not apply there
@@ -832,7 +956,9 @@ def main():
         ".ssd": [os.path.join(outdir, f"{stem}.ssd"),
                  os.path.join(outdir, f"{stem}.img"),
                  elf_final, map_final,
-                 os.path.join(outdir, f"{stem}.meta.json")],
+                 os.path.join(outdir, f"{stem}.meta.json"),
+                 os.path.join(outdir, f"{stem}.inf"),
+                 os.path.join(outdir, f"{stem}.img.inf")],
         # ADFS (.adl): the universal logical container + the byte-identical
         # Greaseweazle acorn.adfs.640 image (<stem>-gw.img — the
         # owner-testable artifact pair, tests/m5/adfs/HARDWARE-TEST.md).
@@ -840,9 +966,13 @@ def main():
                  os.path.join(outdir, f"{stem}-gw.img"),
                  os.path.join(outdir, f"{stem}.img"),
                  elf_final, map_final,
-                 os.path.join(outdir, f"{stem}.meta.json")],
+                 os.path.join(outdir, f"{stem}.meta.json"),
+                 os.path.join(outdir, f"{stem}.inf"),
+                 os.path.join(outdir, f"{stem}.img.inf")],
         ".bin": [os.path.join(outdir, f"{stem}.bin"),
-                 elf_final, map_final],
+                 elf_final, map_final,
+                 os.path.join(outdir, f"{stem}.inf"),
+                 os.path.join(outdir, f"{stem}.bin.inf")],
         # ROM (§13.3 P1, decision 0012): the 16KB image + the disc-path
         # byproducts (.img raw payload / .elf / .map). No memory report —
         # RECORDED deviation (the ROM window is outside the manifest
@@ -850,7 +980,9 @@ def main():
         # No disk metadata (no disc).
         ".rom": [os.path.join(outdir, f"{stem}.rom"),
                  os.path.join(outdir, f"{stem}.img"),
-                 elf_final, map_final],
+                 elf_final, map_final,
+                 os.path.join(outdir, f"{stem}.inf"),
+                 os.path.join(outdir, f"{stem}.rom.inf")],
     }[ext]
     remove_previous(finals + [os.path.join(outdir, "memory-report.json"),
                               stage])
@@ -989,6 +1121,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                 fh.write(err)
             run([sys.executable, report_tool]
                 + (["--shadow"] if shadow else []) +
+                (["--load-base", "0x%x" % load_base_ovr]
+                 if load_base_ovr is not None else []) +
                 ["--toolchain", tc,
                  "--manifest", manifest_rel,
                  "--mode", report_mode,
@@ -1211,6 +1345,10 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                    "--elf", stage_elf,
                    "--img", stage_img,
                    "--out", stage_report]
+        if load_base_ovr is not None:
+            # -mload-base (owner directive 2026-12-20): the report must
+            # reflect the EFFECTIVE link base, not the manifest default.
+            rep_cmd += ["--load-base", "0x%x" % load_base_ovr]
         if stage_disc is not None:
             # The report's disc_image row is format-generic (size only);
             # the ADFS image reuses it unchanged (no report-tool edit —
@@ -1242,6 +1380,13 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         shutil.move(stage_elf, finals[2])
         shutil.move(stage_map, finals[3])
         shutil.move(stage_meta, finals[4])
+        # Sidecars beside the build artifacts (owner directive:
+        # unconditional). FILE.inf mirrors the payload identity next to
+        # the disc; FILE.img.inf is the sidecar beebdisc actually consumes
+        # when packaging the raw payload artifact. Neither is placed
+        # inside the disc, so disc bytes are unchanged.
+        write_inf(finals[5], finals[1], name, load_base, load_base)
+        write_inf(finals[6], finals[1], name, load_base, load_base)
     elif ext == ".adl":
         shutil.move(stage_adl, finals[0])
         shutil.move(stage_gw, finals[1])
@@ -1249,15 +1394,28 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         shutil.move(stage_elf, finals[3])
         shutil.move(stage_map, finals[4])
         shutil.move(stage_meta, finals[5])
+        write_inf(finals[6], finals[2], name, load_base, load_base)
+        write_inf(finals[7], finals[2], name, load_base, load_base)
     elif ext == ".rom":
         shutil.move(stage_rom, finals[0])
         shutil.move(stage_img, finals[1])
         shutil.move(stage_elf, finals[2])
         shutil.move(stage_map, finals[3])
+        # ROM sidecar identity is the driver's actual payload placement
+        # (WINDOW_LO + header end), not the linear file start: the ROM
+        # header/payload layout is fixed by mkrom. -mrom-workspace only
+        # relocates writable VMAs below &8000; the image placement is the
+        # same own-page/window geometry either way.
+        write_inf(finals[4], finals[0], rom_title(stem),
+                  load_base, load_base)
+        write_inf(finals[5], finals[0], rom_title(stem),
+                  load_base, load_base)
     else:
         shutil.move(stage_img, finals[0])
         shutil.move(stage_elf, finals[1])
         shutil.move(stage_map, finals[2])
+        write_inf(finals[3], finals[0], stem.upper(), load_base, load_base)
+        write_inf(finals[4], finals[0], stem.upper(), load_base, load_base)
     cleanup_stage()
     print("beebcc: build OK — artifacts:")
     listed = list(finals)

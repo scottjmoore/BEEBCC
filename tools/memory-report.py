@@ -207,6 +207,11 @@ def build_report(args):
         if key not in man:
             die(f"manifest {args.manifest}: missing key {key}")
     load_base = int(man["load.base"], 0)
+    if args.load_base:
+        # Driver -mload-base override (owner directive 2026-12-20): the
+        # EFFECTIVE link base — capacity/interval follow it; the override
+        # is recorded in capacity.governed_by below.
+        load_base = int(args.load_base, 0)
     profile = man.get("profile", "")
     if profile == "tube-6502":
         # M7 WP3 / decision 0006: the tube-6502 display is HOST-owned —
@@ -257,6 +262,10 @@ def build_report(args):
                             f"{args.manifest} (load.base)"],
         },
     }
+    if args.load_base:
+        report["capacity"]["governed_by"].append(
+            f"driver -mload-base={args.load_base} override (owner directive "
+            f"2026-12-20; the manifest load.base is the default)")
     if args.shadow:
         # M5-1 D2 additive field: -mshadow selection recorded (the LYNNE
         # API itself is M5-3; this is the CLI-selection breadcrumb).
@@ -272,10 +281,10 @@ def build_report(args):
             "director amendment (owner directive 2026-12-18)")
     if profile == "tube-6502":
         # M7 WP3 / decision 0006 additive fields: display ownership + the
-        # 0x3000 code+data / 0x800 stack capacity breakdown. The ceiling
-        # (&F800) is the software stack top; the linker places the fixed
-        # 2 KiB .noinit stack after code/data/BSS inside the region, so
-        # the code+data+BSS budget is enforced exactly (region - stack).
+        # code+data / stack capacity breakdown (manifest-declared). The
+        # ceiling (&F800) is the software stack top; the linker places the
+        # fixed 2 KiB .noinit stack after code/data/BSS inside the region,
+        # so the code+data+BSS budget is enforced exactly (region - stack).
         report["provenance"]["display"] = (
             "host-owned (Tube client — output reaches the host display "
             "via OSWRCH through the Tube; -mmode/-mshadow rejected; "
@@ -286,10 +295,11 @@ def build_report(args):
         report["capacity"]["breakdown"] = {
             "code_data": man.get("capacity.code"),
             "stack": man.get("capacity.stack"),
-            "note": ("0006: 0x3000 code+data + 0x800 software stack; the "
-                     ".noinit stack is placed by the linker after "
-                     "code/data/BSS within the region (worst-case position "
-                     "= the 0006 &F000-&F7FF window)"),
+            "note": ("0006 + owner map 2026-12-20: %s code+data + %s "
+                     "software stack; the .noinit stack is placed by the "
+                     "linker after code/data/BSS within the region "
+                     "(worst-case position = the &F000-&F7FF window)"
+                     % (man.get("capacity.code"), man.get("capacity.stack"))),
         }
     if profile == "master128":
         # M5-1 D3: master128 declared budgets — DECLARED ONLY, never
@@ -593,8 +603,19 @@ def main():
                     help="driver -mshadow passthrough (M5-1 D2: Master 128 "
                          "shadow-screen API selection; recorded in "
                          "provenance, additive schema v1)")
+    ap.add_argument("--load-base",
+                    help="driver -mload-base override (0x hex, owner "
+                         "directive 2026-12-20): the EFFECTIVE link base "
+                         "— capacity/interval reflect the override, "
+                         "recorded in capacity.governed_by")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
+
+    # -mload-base override (owner directive 2026-12-20): 0x-hex only.
+    if args.load_base is not None and \
+            not re.fullmatch(r"0[xX][0-9a-fA-F]+", args.load_base):
+        die(f"--load-base {args.load_base!r} invalid: expected 0x-hex "
+            f"(e.g. 0xc000)")
 
     # Mode parsing: int 0..7 / 128..135 (shadow), or "na" (tube-6502 only
     # — validated against the manifest profile in build_report).

@@ -14,7 +14,7 @@ target manifests at link time. The engineering contract is
 |---|---|---|---|---|
 | `model-b` | NMOS 6502 / MOS 1.20 + DFS 0.9 | `&1900` | `.ssd` (DFS native; `.adl` non-native — noted, needs ADFS ROM + 1770) | emulator-qualified (beebjit + B-Em, full suite at baseline parity) |
 | `master128` | 65C12 NMOS subset / MOS 3.20 | `&E00` | `.adl` (ADFS L native) + `.ssd` (explicit DFS) | real hardware (sideways RAM, shadow screen, ADFS; div-hw + printf on real Master 128) |
-| `tube-6502` | client 6502 (PiTube cores) / host MOS copy | `&C000` | host filesystem via `*RUN` over Tube (`.ssd` or `.adl`) | real hardware (Master 128 + PiTube Direct) |
+| `tube-6502` | client 6502 (PiTube cores) / host MOS copy | `&0800` (override: `-mload-base`) | host filesystem via `*RUN` over Tube (`.ssd` or `.adl`) | real hardware (Master 128 + PiTube Direct) |
 
 Profiles are selectable with `-mtarget=`; the CPU is derived from the
 target (incompatible overrides are rejected). Disc format is independent
@@ -87,7 +87,7 @@ the B-Em tree — unset means B-Em sections report explicit UNAVAILABLE.
 
 ```
 beebcc -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..135] [-mshadow]
-       [-mfs=dfs|adfs] [-mstack-size=N] [-mrom-workspace=<base>:<size>]
+       [-mfs=dfs|adfs] [-mstack-size=N] [-mload-base=0xHEX] [-mrom-workspace=<base>:<size>]
        [-mrom-lang] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom
 ```
 
@@ -103,6 +103,7 @@ docstring.
 | `-mshadow` | Shadow-screen API selection (master128 only; orthogonal to `-mmode`). |
 | `-mfs=dfs\|adfs` | Disc format, independent of target; must agree with the `-o` extension. |
 | `-mstack-size=N` | Software-stack budget (min 0x40; manifest ram region is the ceiling). Default builds stay byte-identical. |
+| `-mload-base=0xHEX` | Override the manifest load base (tube-6502 default `&0800` — owner directive 2026-12-20; was `&C000` in 0006). Bounds-validated against the manifest geometry (loud rejection outside); flows into the link + disc metadata. Rejected with `-S`/`-c` (no link) and `.rom` (image-format-governed geometry). |
 | `-o FILE.ssd/.adl/.bin/.rom` | Output kind. Disc builds place ELF + listing + raw image + disk metadata + memory report alongside. |
 | `-mrom-workspace=<base>:<size>` | `.rom` only: move writable sections (.data/.bss/stack) to a main-RAM workspace below `&8000-&BFFF` → EPROM/socket-safe. Without it: own-page layout + loud sideways-RAM-only warning. |
 | `-mrom-lang` | Language-ROM header (bbc-rom hook contract: `bbc_rom_lang` required, `bbc_rom_svc` optional). Bypasses crt0 — see Caveats. Recipe: [docs/wp3-language-rom-recipe.md](docs/wp3-language-rom-recipe.md). |
@@ -121,6 +122,16 @@ beebcc -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.ssd
 with `sh tools/build-libfp.sh`) at the user link position; the driver
 appends it when present and reports an FP-specific error when a symbol
 is unresolved without it.
+
+Every build emits mmb_utils-format `.inf` sidecars beside its artifacts
+(`FILE.inf` + a consumable twin per described file — `FILE.bin.inf`,
+`FILE.img.inf`, `FILE.rom.inf`; CRC-16/CCITT-FALSE over the exact
+described bytes; load/exec = the effective load base, `-mload-base`
+overrides included). Disc sidecars sit ALONGSIDE the disc image — disc
+bytes are unchanged. `-o FILE.bin` / `-o FILE.rom` are first-class
+disc-less outputs (owner directive 2026-12-20): no disc builder is ever
+invoked on those paths. `beebdisc package` consumes the sidecars
+directly (round-trip verified: tests/driver/run-inf.sh).
 
 ### beebdisc (disc package/management)
 
@@ -166,7 +177,9 @@ beebdisc opt4 prog.ssd 4
   (float/double differential + offline evidence);
   `tests/m5/run-m5-4b.sh`, `run-m5-6-shadowmodes.sh`,
   `run-m6-adfs-printf.sh`; `tests/m7-tube/run-m7-tube.sh` (tube-6502
-  build path); `tests/m7-time/run-time.sh` (clock/TIME).
+  build path); `tests/m7-time/run-time.sh` (clock/TIME);
+  `tests/driver/run-inf.sh` (.inf sidecars + disc-less paths,
+  builder-only).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
 

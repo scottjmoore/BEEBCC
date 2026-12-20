@@ -6210,3 +6210,56 @@ suite rerun with the fixes = queued (quiet window).
 - Fixture/runner comment sync: tube-hello.c fit budget 0x3000 → 0xE800
   (owner map); §H header 12,288 B → 0xE800 (59,392 B).
 - Rerun of m7-tube pending suite completion (contention discipline).
+
+## .inf sidecars + disc-less-optional work package (2026-12-20, owner directives)
+
+- Owner directives: ".inf sidecars — All files" (unconditional, no flag)
+  + "make sure we can run beebcc without building a disc image, that
+  should be optional".
+- driver/beebcc.py: CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, MSB-
+  first, no reflect, no final XOR; KAT '123456789' → 0x29B1) + .inf
+  emission for every linked output kind: FILE.bin → FILE.inf +
+  FILE.bin.inf; disc → sidecars ALONGSIDE (disc bytes unchanged —
+  golden hashes pinned, verified); FILE.rom → load/exec = actual
+  payload placement &8000+header-end (workspace-independent); -S/-c →
+  no sidecar (no linked geometry). load/exec = effective load base
+  (-mload-base overrides included).
+- Disc-less first-class: .bin/.rom builds invoke NO disc builder
+  (mkssd/mkadfs/beebdisc) — asserted per build log, not intent.
+- tests/driver/run-inf.sh (new): 15 PASS / 0 FAIL / 0 UNAVAILABLE —
+  director RE-RAN independently (verdict PASS rc=0): sidecar parse via
+  beebdisc read_inf, CRC recomputation over exact bytes, -mload-base
+  flow, golden disc hashes unchanged (B4), beebdisc package round-trip
+  + mkssd read-back OK. Director fix: runner note() discarded stdout
+  (tee >/dev/null) — repo convention is stdout verdicts (suite
+  classifier consumers); fixed to tee both.
+- README: sidecar/disc-less note added (director, post-agent — agent
+  permission scope is code/tests only). m1 manifest check + m5-4b
+  runner: PASS (agent-run).
+
+## Suite integrity: honest record + process rule (2026-12-20)
+
+- Guards suite (m3-suite-20261220-194454): legs 25 PASS / 6 recorded
+  PARTIAL / 0 FAIL / 0 MISSING (manifest-parse complete; frozen
+  snapshot) — but SUITE VERDICT: FAIL (INTEGRITY VIOLATED: DRIFT /
+  VIOLATED / CONTAMINATED). Cause: DIRECTOR activity during the run —
+  drift: tube/.inf tree edits + tube §I commit; nowow: m7-tube v3
+  overwrote artifacts/m7-tube/wp3/*; contamination: docs/README/tools
+  edits + tools/__pycache__. The same pattern compromised 175825
+  (mid-run README/hygiene commit).
+- §9 discipline: verdict stays FAIL; the leg profile is valid as data,
+  not as a clean-suite claim. Clean rerun queued after the integration
+  commit, zero interference (AGENTS.md hard rule 8 codifies this).
+- m7-tube v4 (post-fix, director): rc=3 PARTIAL (known UNAVAILABLE set:
+  §J beebjit-Tube; §I scope). §K FULL PASS (override in effect, _start
+  @ &C000 numeric compare; rejections 0x0400/0xF400/0xF800/zz/.rom all
+  rc!=0, no artifacts promoted). §I: tube attached (-t6 derived from
+  pinned b-em source), rc=124 controlled timeout, boot-no-crash;
+  -printstdout capture EMPTY (0-byte log) — payload-ran evidence
+  UNAVAILABLE in b-em headless (WP1 §6; hardware confirm deferred per
+  0010/decision 4). §C stack floats post code/data (stack_start &08D8,
+  __stack &10D8 <= ceilings); §H mandel7 5,938 B vs 59,392 B budget.
+- Integration commit: tube package (manifest/driver -mload-base/
+  memory-report/link.ld + docs 0006-append/memory-guide/README) +
+  .inf package (driver emission + tests/driver/ + README note) +
+  §I wording (tube-attached in rc=124 branch) + rule 8.

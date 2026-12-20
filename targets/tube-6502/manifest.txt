@@ -14,11 +14,14 @@
 # the SDK platform files by tests/m7-tube/check-manifest-tube.sh.
 #
 # Scope: this manifest FIXES the first tube-6502 configuration — the normal
-# client application model (std BASIC language ROM resident on the client,
-# host-provided filing system via Tube), code+data &C000, stack window
-# &F000-&F7FF (top &F800), NMOS-subset CPU. The display is HOST-owned:
-# -mmode/-mshadow are REJECTED by the driver for this target (the program
-# sets the host mode via VDU through Tube if it wants to — M7 note).
+# client application model, code+data &0800 (OWNER DIRECTIVE 2026-12-20:
+# free client RAM starts at &0800 — owner client memory map authoritative;
+# supersedes the 0006 &C000 std-BASIC layout, hardware-verified 2026-12-18,
+# kept as history — 0006 owner-override note), stack window &F000-&F7FF
+# (top &F800, unchanged), NMOS-subset CPU. Host-provided filing system via
+# Tube. The display is HOST-owned: -mmode/-mshadow are REJECTED by the
+# driver for this target (the program sets the host mode via VDU through
+# Tube if it wants to — M7 note).
 # ============================================================================
 
 profile           = tube-6502
@@ -53,21 +56,27 @@ filing_system     = host-provided-via-Tube   # the client has NO local filing sy
 tube              = enabled (host-side)       # the host's Tube interface carries the session; the client NEVER touches Tube registers &FEF8-&FEFF itself (memory.excl.tube below)
 display.mode      = host-owned                # NOT a client property: output reaches the host display via OSWRCH through the Tube; the host's MODE is whatever the host is in (the program may set it via VDU through Tube — M7 note; driver REJECTS -mmode/-mshadow for this target)
 display.ceiling   = 0xF800            # exclusive ceiling — for tube-6502 this is the SOFTWARE STACK TOP, not a display boundary (display is host-owned): the client MOS copy starts at &F800 (SM §3.2/§5.2). The driver passes it to the linker as __bbc_display_ceiling (link.ld)
-load.base         = 0xC000
-exec.base         = 0xC000            # 0006: code+data &C000-&EFFF under resident std BASIC (UG ch5-6: &C000-&F800 = 14K assembly/data with std BASIC; the 0x3000 code budget + 0x800 stack consume the window down to &F800)
+load.base         = 0x0800            # OWNER DIRECTIVE 2026-12-20: "&0800 is where free RAM starts" (owner client memory map authoritative; 0006 owner-override note appended). Was &C000 (0006 std-BASIC layout — hardware-verified 2026-12-18, kept as history). Driver -mload-base=<0xHEX> overrides this (bounds-checked)
+exec.base         = 0x0800            # code+data &0800-&EFFF (owner map 2026-12-20): the 0xE800 code budget + 0x800 stack consume the window down to &F800
 entry             = Host *RUN over Tube: the host loads the file at load.base and the client enters at exec.base with the return address on the hardware stack (model-b *RUN contract inherited; 0006). Client launch/transfer encoding = owner hardware-confirm item (0006 Consequences)
 return            = payload RTSes to the caller; exit status in A (caller ignores it)
 decimal           = 0 at entry (assumed)      # startup forces CLD (.init.050, inherited); the CLIENT ROM's entry decimal state is an owner hardware-confirm item (0006 Consequences) — CLD makes the contract independent of it
 zero_page         = 0x70-0x8F         # __rc0..__rc31 portable profile (UG ch10: "Page 0 to &EE is available" — no MOS conflict on the client; WP1 fact table). ASSERT __rc31 == 0x8F
-stack.ram         = 0xF000            # 0006 software-stack window &F000-&F7FF (2 KiB .noinit, stack.S), stack top &F800. The linker places the .noinit stack immediately after code/data/BSS within the &C000-&F7FF region: code+data+BSS <= 0x3000 is enforced exactly (region 0x3800 - stack 0x800), so the stack floats at the top of the region — the &F000-&F7FF window is the worst-case position (full 0x3000 payload), always below the &F800 MOS copy and disjoint from the payload by construction. (lld has no linker-script conditionals — tested, artifacts/m7-tube/wp3/ — so an unconditionally pinned &F000 address would break model-b/master128 byte-identity.)
+stack.ram         = 0xF000            # 0006 software-stack window &F000-&F7FF (2 KiB .noinit, stack.S), stack top &F800. The linker places the .noinit stack immediately after code/data/BSS within the &0800-&F7FF region (owner map 2026-12-20 moved the base from &C000): code+data+BSS <= 0xE800 is enforced exactly (region 0xF000 - stack 0x800), so the stack floats at the top of the region — the &F000-&F7FF window is the worst-case position (full 0xE800 payload), always below the &F800 MOS copy and disjoint from the payload by construction. (lld has no linker-script conditionals — tested, artifacts/m7-tube/wp3/ — so an unconditionally pinned &F000 address would break model-b/master128 byte-identity.)
+stack.window      = 0xF000-0xF7FF     # owner map 2026-12-20 software-stack window (2,048 B; top &F800). Declared for the -mload-base bound: the payload base must stay BELOW the window base (the linker still floats the .noinit stack after code/data/BSS — lld has no conditionals; see stack.ram note)
 stack.hw          = 0x0100-0x01FF     # hardware stack: MOS/interrupt-owned, page 1 ONLY (same discipline as the model-b manifest; UG ch10 "Page 1 = stack")
 heap              = disabled          # PLAN §6: begin with the heap disabled
-memory.excl.low   = 0x0000-0xBFFF     # below load base — independent owners (0006 table): page 0 user/scratch to &EE, &70-&8F BeebCC zero page (declared separately), page 1 hardware stack, page 2 MOS indirections (observed vectors &0210-&021C — avoided) + page 3 error messages, &0400-&7FFF resident std BASIC workspace + variables (PAGE=&0800), &8000-&BFFF std BASIC language ROM (reserved)
+memory.excl.low   = 0x0000-0x07FF     # below load base &0800 — independent owners (0006 table + owner map 2026-12-20): page 0 user/scratch to &EE, &70-&8F BeebCC zero page (declared separately), page 1 hardware stack, page 2 MOS indirections (observed vectors &0210-&021C — avoided) + page 3 error messages, &0400-&07FF resident std BASIC page/workspace (PAGE=&0800)
 memory.excl.high  = 0xF800-0xFFFF     # client MOS copy &F800-&FDFF (reserved; 2K Tube boot ROM) + Tube registers &FEF8-&FEFF (hardware — see memory.excl.tube)
 memory.excl.tube  = 0xFEF8-0xFEFF     # Tube hardware registers — NEVER touch (read-sensitive: reading can crash the system; UG ch9 warning via WP1 fact table). The Tube session is the HOST's; the client payload and its MOS calls never read/write these
-memory.excl.lang  = 0x8000-0xBFFF     # std BASIC language ROM resident on the client (0006: loaded by the host per MRM R4 — rightmost host sideways ROM across the Tube; reserved)
-capacity          = 0x3800            # &F800 - &C000 = 14,336 bytes = 0x3000 code+data (12,288 B, 0006) + 0x800 software stack (2,048 B). mandel7-class payloads (7,881 B owner model-b build) fit the 0x3000 code budget
-capacity.code     = 0x3000            # 0006 code+data budget (12,288 B) — enforced by the linker region minus the fixed 0x800 stack (stack floats after code/data/BSS; see stack.ram note)
+# Owner map 2026-12-20 (authoritative): &8000-&BFFF is FREE client RAM —
+# the 0006 std BASIC language ROM reservation there (memory.excl.lang) is
+# SUPERSEDED; owner map governs (directive recorded in 0006 owner-override
+# note). HARDWARE-CONFIRM CANDIDATE: client language-ROM residency (MRM R4
+# rightmost host sideways ROM across the Tube) + std BASIC variables at
+# PAGE=&0800 vs the payload at &0800 — probe pending (0006 Consequences).
+capacity          = 0xF000            # &F800 - &0800 = 61,440 bytes = 0xE800 code+data (59,392 B, owner map 2026-12-20) + 0x800 software stack (2,048 B). mandel7-class payloads (7,881 B owner model-b build) fit with room to spare
+capacity.code     = 0xE800            # code+data budget (59,392 B) — enforced by the linker region minus the fixed 0x800 stack (stack floats after code/data/BSS; see stack.ram note)
 capacity.stack    = 0x800             # software stack budget (2,048 B — stack.S .noinit .fill)
 
 # Launch/return contract (model-b inherited + Tube identity probe — 0006):
@@ -92,4 +101,7 @@ capacity.stack    = 0x800             # software stack budget (2,048 B — stack
 # owner stage): client PAGE/HIMEM/banner probes (WP1 §4), decimal-flag
 # entry state on client ROM 1.10/1.20, exec-address encoding on the load
 # path, OSBYTE &EA behavior on the client (forwarded-to-host semantics —
-# WP3 ROM scan evidence above).
+# WP3 ROM scan evidence above). ADDED by the owner directive 2026-12-20:
+# the &0800 load base + the &8000-&BFFF free-RAM question (owner map
+# governs the &C000 layout and the language-ROM reservation — hardware
+# confirm pending; 0006 owner-override note records the directive).
