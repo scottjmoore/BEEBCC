@@ -60,6 +60,21 @@ D2 MUST surface:
     startup) and works in an EPROM/socket; without the flag the own-page
     layout is kept (SIDEWAYS RAM only, 0014 edge case) with a loud build
     warning. The flag requires -o FILE.rom (rejected otherwise).
+  - Language-ROM path (§13.3 WP3, decision 0014): -mrom-lang builds a
+    LANGUAGE ROM header — the bbc-rom hook contract wires the end user's
+    C entry points into the NAUG §17.1 vectors: the linked image MUST
+    define bbc_rom_lang (the language entry — a normal C function the MOS
+    JMPs to with A=1; it never returns; crt0 does NOT run for it: no
+    .data copy / .bss zero / software-stack init — the entry must be
+    self-contained, NAUG §17.3.1) and MAY define bbc_rom_svc (a service
+    entry override; absent -> the linked program entry, as every other
+    .rom build). The driver resolves both symbols from the link
+    (llvm-nm) and feeds them to mkrom --lang-entry/--service-entry; the
+    type bits derive (0xC2 lang+svc). Missing bbc_rom_lang with
+    -mrom-lang is a clear failure (§3:65) — no guessing. BeebCC ships NO
+    language (owner decision 1): the convention is the tooling surface,
+    the language is the end user's. ROM output only; recipe:
+    docs/wp3-language-rom-recipe.md.
   - Failure clarity (§3:65): unsupported options explained + nonzero exit;
     NEVER leave stale output looking like a successful build — everything
     is built in a staging directory, promoted only on success, and all
@@ -97,6 +112,13 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
             bank-agnostic paged ROM image via tools/mkrom.py; target is
             the code-legality/manifest source, the image format is
             target-independent — 0007)
+        beebcc -mtarget=master128 -Os -mrom-lang lang.c -o lang.rom
+            (§13.3 WP3: LANGUAGE ROM header — bbc-rom hook contract: the
+            image must define bbc_rom_lang (language entry, never
+            returns; crt0 bypassed) and may define bbc_rom_svc (service
+            entry override; absent = program entry). BeebCC ships no
+            language — owner decision 1; recipe:
+            docs/wp3-language-rom-recipe.md)
         beebcc --version              (M8 WP3: version + toolchain pins)
         (-mmode=0..7 | 128..135; MODE 128..135 = Master 128 shadow modes:
         MODE 0..7 with the screen in LYNNE RAM, HIMEM &8000 — MRM
@@ -284,6 +306,7 @@ def parse_args(argv):
     fs = None               # -mfs=adfs|dfs (M5-4b D2: filing-system selection)
     stack_size = None       # -mstack-size=<bytes> (review wave 3 P2: stack override)
     rom_workspace = None    # -mrom-workspace=<base>:<size> (0016: EPROM-safe workspace)
+    rom_lang = False        # -mrom-lang (0014 WP3: language-ROM header, bbc-rom convention)
     compile_only = False    # -S / -c present
     i = 0
     n = len(argv)
@@ -296,6 +319,7 @@ def parse_args(argv):
                   "[-mshadow] "
                   "[-mstack-size=N] "
                   "[-mrom-workspace=B:S] "
+                  "[-mrom-lang] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom")
             print("full surface: the driver/beebcc.py docstring (docs/m4-plan.md D2, "
                   "docs/m5-plan.md D2/D10, decision 0006).")
@@ -387,6 +411,18 @@ def parse_args(argv):
                     f"ROM window — the workspace must sit entirely below it "
                     f"(rejecting; decision 0016)")
             rom_workspace = (ws_base, ws_size)
+        elif a == "-mrom-lang":
+            # §13.3 WP3 (decision 0014): language-ROM header build — the
+            # bbc-rom hook contract (driver docstring; recipe:
+            # docs/wp3-language-rom-recipe.md). The hook symbols
+            # (bbc_rom_lang required / bbc_rom_svc optional) are resolved
+            # from the LINK after compilation — the flag only selects the
+            # header kind; no symbol-name surface (one convention, not a
+            # parameter space — §2:39 minimalism).
+            if rom_lang:
+                die("duplicate -mrom-lang (one canonical spelling per "
+                    "option, §2:39)")
+            rom_lang = True
         elif a == "-o":
             i += 1
             if i >= n:
@@ -472,13 +508,18 @@ def parse_args(argv):
             f"image .rom (§13.3 P1, decision 0012, via tools/mkrom.py); "
             f"anything else would be a guess (§3:65). Compile-only "
             f"(-S/-c) accepts any explicit -o")
+    if rom_lang and ext != ".rom":
+        die("-mrom-lang requires -o FILE.rom — the language-ROM header "
+            "(bbc-rom hook convention: JMP language entry + type bit 6, "
+            "NAUG §17.1) IS the .rom image profile (decisions 0012/0014); "
+            "disc/bin builds have no such header")
     if compile_only and "-fno-lto" not in opts:
         # Platform configs enable -flto by default (toolchain/pins.md):
         # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
         # assembly/object inspection.
         opts.append("-fno-lto")
     return (opts, inputs, target, mode, out, shadow, fs, stack_size,
-            rom_workspace, compile_only, ext)
+            rom_workspace, rom_lang, compile_only, ext)
 
 
 def remove_previous(paths):
@@ -559,6 +600,19 @@ def rom_title(stem):
     return title
 
 
+def nm_symbol_addr(nmout, name):
+    """Address of a DEFINED global text symbol from llvm-nm output — the
+    WP3 bbc-rom hook resolver (§13.3, decision 0014). llvm-nm line shapes:
+    '<addr> T <name>' (defined text), '         U <name>' (undefined).
+    Returns None when the symbol is absent or undefined — the caller
+    distinguishes 'required hook missing' from 'optional override absent'."""
+    for line in nmout.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1] == "T" and parts[2] == name:
+            return int(parts[0], 16)
+    return None
+
+
 def write_disk_meta(path, title, cycle, opt, boot, entries, fmt=None):
     """Disk metadata artifact (§3:65): what the disc now contains.
     Deterministic (no volatile fields). fmt: disc format key (ADFS 'L';
@@ -583,7 +637,7 @@ def main():
         print(__doc__.strip())
         sys.exit(2)
     opts, inputs, target, mode, out, shadow, fs, stack_size, rom_workspace, \
-        compile_only, ext = parse_args(argv)
+        rom_lang, compile_only, ext = parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -721,7 +775,11 @@ def main():
     # output stem .upper() ASCII (decision 0012 §6), version/copyright/type
     # = mkrom defaults (copyright holder from LICENCE), service entry =
     # payload (the linked program's entry; generic-image-first, 0012 §5),
-    # language entry = none (three zeros, NAUG §17.4.2).
+    # language entry = none (three zeros, NAUG §17.4.2). WITH -mrom-lang
+    # (§13.3 WP3, decision 0014) the language entry is resolved from the
+    # LINK after compilation (bbc-rom hook 'bbc_rom_lang' via llvm-nm) and
+    # fed to mkrom at package time — the header SIZE is identical either
+    # way (a 3-byte entry field), so the payload offset computed here holds.
     rom = None
     if ext == ".rom":
         mkrom = load_mkrom()
@@ -866,6 +924,35 @@ def main():
     libfp = os.path.join(ROOT, "build", "fp", "libfp.a")
     have_libfp = os.path.isfile(libfp)
     link_inputs = list(inputs) + ([libfp] if have_libfp else [])
+    # bbc-rom hook retention (§13.3 WP3, decision 0014): -mrom-lang roots
+    # the hook symbols against --gc-sections/LTO dead-strip — an
+    # unreferenced global C function would otherwise be dropped and the
+    # header vectors left unwired. bbc_rom_lang (REQUIRED) is rooted
+    # directly with -u (clang.cfg -Wl,-u,__bbc_crt0_init precedent: an
+    # undefined -u symbol does not fail the link — the driver's llvm-nm
+    # check below is the diagnostic gate); the OPTIONAL bbc_rom_svc is
+    # rooted via a generated weak shim: a weak reference resolves to 0
+    # when the user does not define it (no link error), so absence falls
+    # back to the program entry with no silent mis-wire. Without
+    # -mrom-lang NONE of this applies — non-language .rom builds stay
+    # byte-identical (regression gate: tests/rom/run-rom1.sh e leg).
+    hook_ldflags = []
+    if rom_lang:
+        shim_path = os.path.join(stage, "bbc-rom-svc-shim.c")
+        with open(shim_path, "w", encoding="ascii") as fh:
+            fh.write("""\
+/* Driver-generated (stage-internal; never promoted): retention shim for
+ * the OPTIONAL bbc_rom_svc hook (WP3 bbc-rom convention, decision
+ * 0014). The weak reference keeps a user-defined bbc_rom_svc alive
+ * through --gc-sections/LTO dead-strip; when the user does not define
+ * it, the weak symbol resolves to 0 (no link error). The driver's
+ * llvm-nm check is the diagnostic gate (absent -> service entry =
+ * program entry). */
+extern void bbc_rom_svc(void) __attribute__((weak));
+void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
+""")
+        link_inputs = link_inputs + [shim_path]
+        hook_ldflags = ["-Wl,-u,bbc_rom_lang", "-Wl,-u,bbc_rom_svc_root"]
     cc_cmd = ([cc] + opts + ["-I", lib_include] + link_inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
                "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling] +
@@ -873,6 +960,7 @@ def main():
                (["-Wl,--defsym=__bbc_ramws_base=%d" % ramws_base,
                  "-Wl,--defsym=__bbc_ramws_size=%d" % ramws_size]
                 if rom_workspace else []) if rom else []) +
+              hook_ldflags +
               ["-o", stage_img, "-Wl,-Map=" + stage_map])
     rc, _, err = run(cc_cmd, capture=True)
     if rc != 0:
@@ -1032,11 +1120,63 @@ def main():
         # silently; build's internal re-read is a second layer, not a
         # replacement).
         stage_rom = os.path.join(stage, f"{stem}.rom")
+        # bbc-rom hook resolution (§13.3 WP3, decision 0014): -mrom-lang
+        # wires the end user's C entry points into the header vectors.
+        # Symbols come from the LINK (llvm-nm over the staged ELF):
+        #   bbc_rom_lang — REQUIRED language entry (MOS JMPs here with
+        #     A=1; never returns; crt0 bypassed — the entry is
+        #     self-contained, NAUG §17.3.1).
+        #   bbc_rom_svc  — OPTIONAL service-entry override; absent ->
+        #     "payload" (the linked program entry, every other .rom build).
+        # No hook symbol -> no header vector -> clear failure (§3:65),
+        # never a guessed entry.
+        svc_entry = "payload"
+        lang_argv = []
+        if rom_lang:
+            nm_tool = os.path.join(tc, "bin", "llvm-nm")
+            if not os.path.isfile(nm_tool):
+                cleanup_stage()
+                die(f"llvm-nm not found at {nm_tool} — run 'make bootstrap' "
+                    f"(the bbc-rom hook resolver needs it)", rc=1)
+            nrc, nmout, _ = run([nm_tool, stage_elf], capture=True)
+            if nrc != 0:
+                cleanup_stage()
+                die("bbc-rom hook resolution failed (llvm-nm on the linked "
+                    "image — see the echoed command's output above)", rc=1)
+            lang_addr = nm_symbol_addr(nmout, "bbc_rom_lang")
+            if lang_addr is None:
+                cleanup_stage()
+                die("-mrom-lang: the linked image does not define the "
+                    "bbc-rom hook 'bbc_rom_lang' — the language entry "
+                    "(a normal C function; the MOS JMPs here with A=1 and "
+                    "it NEVER returns; crt0 is bypassed for it: no .data "
+                    "copy / .bss zero / software-stack init — the entry "
+                    "must be self-contained; NAUG §17.3.1; recipe: "
+                    "docs/wp3-language-rom-recipe.md)", rc=1)
+            if not (mkrom.WINDOW_LO <= lang_addr < mkrom.WINDOW_HI):
+                cleanup_stage()
+                die(f"-mrom-lang: bbc_rom_lang linked at &{lang_addr:04X} "
+                    f"is outside the ROM window &8000-&BFFF (the MOS "
+                    f"enters the language there)", rc=1)
+            lang_argv = ["--lang-entry", "0x%04x" % lang_addr]
+            svc_addr = nm_symbol_addr(nmout, "bbc_rom_svc")
+            if svc_addr is not None:
+                if not (mkrom.WINDOW_LO <= svc_addr < mkrom.WINDOW_HI):
+                    cleanup_stage()
+                    die(f"-mrom-lang: bbc_rom_svc linked at &{svc_addr:04X} "
+                        f"is outside the ROM window &8000-&BFFF", rc=1)
+                svc_entry = "0x%04x" % svc_addr
+            # Evidence, not assumptions (§9): print what the link resolved.
+            print("beebcc: note: bbc-rom hooks resolved — "
+                  "bbc_rom_lang @ &%04X (language entry); %s"
+                  % (lang_addr,
+                     ("bbc_rom_svc @ &%04X" % svc_addr) if svc_addr is not None
+                     else "bbc_rom_svc absent (service entry = program entry)"))
         brc, _, berr = run([sys.executable, mkrom_tool, "build",
                             "-o", stage_rom,
                             "-t", rom_h["title"],
-                            "--service-entry", "payload",
-                            stage_img],
+                            "--service-entry", svc_entry] + lang_argv +
+                           [stage_img],
                            capture=True)
         if brc != 0:
             cleanup_stage()

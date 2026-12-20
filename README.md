@@ -47,10 +47,13 @@ RC suite 29 legs (24 PASS / 5 recorded PARTIAL / 0 FAIL, integrity
 clean); manifest 381 files (`tools/mkrelease.py --check` PASS).
 
 Post-1.0 work in progress (§13 queue, owner go-ahead per item):
-**§13.3 paged ROM images — Phase 1 CLOSED** (bank-agnostic 16K image:
-`tools/mkrom.py` + driver `-o FILE.rom` + beebjit-verified; language-ROM
-**tooling** scoped — decision 0014: end users build language ROMs from C,
-implementation is theirs); **§13.1 soft-float — Phase 1 CLOSED**
+**§13.3 paged ROM images — Phase 1 CLOSED + WP3 language tooling
+LANDED** (bank-agnostic 16K image: `tools/mkrom.py` + driver
+`-o FILE.rom` + beebjit-verified; decision 0014 FINALISED — WP3:
+mkrom language-vector read-back gate + driver `-mrom-lang` (bbc-rom
+hook convention) + beebjit/B-Em-verified `tests/rom/` language fixture
++ recipe `docs/wp3-language-rom-recipe.md`; BeebCC ships no language —
+owner decision 1); **§13.1 soft-float — Phase 1 CLOSED**
 (decision 0013 freeze; P1 float + P2 double/conversions — host-model
 + beebjit differential legs byte-exact vs pins, both opt modes;
 declared size deltas documented); **§13.2 Tube IPC
@@ -173,6 +176,17 @@ fallback, same driver + flags: `python3 driver/beebcc.py`.
   region is &0400-&07FF (NAUG §17.3.3) — 1 KiB, so combine with
   `-mstack-size` (e.g. `-mrom-workspace=0x400:0x400 -mstack-size=0x200`;
   decision 0016 placement guidance).
+- `-mrom-lang` (LANGUAGE ROM images; §13.3 WP3, decision 0014): builds
+  the language-ROM header — the bbc-rom hook contract: the image must
+  define `bbc_rom_lang` (language entry; the MOS JMPs here with A=1,
+  never returns; crt0 bypassed) and may define `bbc_rom_svc` (service
+  entry override; absent = program entry). The driver resolves both
+  from the link (llvm-nm) and feeds mkrom; the type byte derives
+  (0xC2 lang+svc). Missing hook = clear build failure. BeebCC ships no
+  language (owner decision 1). mkrom's read-back gate enforces
+  language-vector/type-bit-6 consistency (WP2-measured: bit 7 does not
+  discriminate). Recipe: `docs/wp3-language-rom-recipe.md`; fixture:
+  `tests/rom/run-rom2.sh`.
 - Soft-float runtime (§13.1 Phase 1 — complete: float + double/conversions): float programs link
   `build/fp/libfp.a` (built via `sh tools/build-libfp.sh`) at the user
   link position; the driver appends it when present and dies with an

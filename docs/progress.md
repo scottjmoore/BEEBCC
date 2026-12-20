@@ -5953,3 +5953,39 @@ code BEFORE fixing; evidence below).
   green = queued integration step (B-Em legs now genuinely runnable).
 - README currency (rule 6): §13.1 Phase 1 CLOSED + review waves 1-3
   COMPLETE lines updated (in this commit).
+
+## §13.3 WP3 language-ROM tooling — DELIVERED (2026-12-20)
+
+- 0014 FINALISED + WP3 all four scope items: mkrom read-back
+  language-vector gate (bit-6 ⇔ offset-0 JMP + window + &0000 rule;
+  WP2-measured basis — bit 7 not re-litigated); driver -mrom-lang +
+  bbc-rom hook convention (bbc_rom_lang required / bbc_rom_svc
+  optional; llvm-nm resolution; -u retention + weak shim; crt0
+  bypassed — documented); tests/rom/lang-hello.c + run-rom2.sh (12/12
+  PASS: beebjit byte-exact "ROM 8 LANG 00" + "BCC LANG OK"; B-Em
+  cross-leg screen-dump discriminators); recipe docs/wp3-language-rom-
+  recipe.md (director integrated from artifacts/rom-wp3/ staging —
+  subagent writes permission-blocked, rule-6 handoff honored).
+- Regressions: rom1 16 PASS (baseline PARTIAL = recorded f-leg
+  UNAVAILABLE); m1 run-m1 + run-neg PASS; driver --version/--help OK;
+  non-lang builds structurally byte-identical (hook_ldflags empty).
+- Suite leg rom2 wired in legs.conf; snapshot harness needs committed
+  HEAD — leg verification queued post-commit.
+
+## m7-tube leg — checker fix verified + hygiene/verdict fixes (2026-12-20)
+
+- check-manifest-tube.sh stack.S pattern fix (suite-integrity commit):
+  MANIFEST CHECK PASS on re-run — verified.
+- HYGIENE: section I ran B-Em WITHOUT HOME isolation — B-Em writes
+  config/CMOS/log back on exit; it appended to the OWNER's
+  ~/.config/b-em/b-emlog.txt (495 MB total, historical content back to
+  2021 — user data, NOT touched; repo-run appends recorded here).
+  Fixed: BEEBCC_BEM_HOME isolation (m5-4 pattern). Audit: tools/
+  bootstrap/doctor/install do NOT execute B-Em (test -x only) — safe.
+- VERDICT FIX: B-Em tube boot rc=124 (GUI-resident controlled stop,
+  m5-4 convention) was scored FAIL; now: 124 + no crash markers = OK
+  with scope caveat (boot-no-crash within window, NOT proof payload
+  ran); rc>=128/crash markers = FAIL; display-error = UNAVAILABLE.
+- Re-run: RUNNER VERDICT PASS (manifest + byte-identity + build/fit +
+  oversize + probe + NMOS + mandel7; B-Em boot OK 124-branch; absent-
+  Tube + beebjit-Tube legs UNAVAILABLE recorded per §9).

@@ -15,7 +15,14 @@ offset-7 field convention below is the MEASURED real-ROM convention — see
   offset  size  field
   0       3     language entry — 3-byte JMP (&4C lo hi), or three zeros for
                 a non-language (service) ROM (NAUG §17.4.2; MRM: "should
-                contain &0000 ... if the ROM does not contain a language")
+                contain &0000 ... if the ROM does not contain a language").
+                WP3 READ-BACK GATE (decision 0014 §WP3.1): the read parser
+                enforces the type-bit-6 <-> offset-0 consistency — bit 6 set
+                (language) <=> a 3-byte JMP whose target is in the
+                &8000-&BFFF window; bit 6 clear => the &0000 rule. Basis:
+                WP2-measured MOS 3.20 (types 0x42/0xC2 both enumerate/enter;
+                bit 7 does NOT discriminate language entry — contract §10
+                erratum-1, &A4 bit-7 BRK contradicted; do not re-litigate).
   3       3     service entry — 3-byte JMP, or three zeros (no service)
   6       1     ROM type flag (MRM P1 bit table: bit 7 = has service entry —
                 "all ROMs should have this bit set"; bit 6 = is a language;
@@ -69,9 +76,12 @@ independent `read` parser after writing and FAILS LOUDLY on any malformed
 output (the mkssd/mkadfs build+read discipline — a malformed ROM can never
 pass silently); `read` is also callable standalone. Extent checks: header
 fields in bounds, field points at NUL, copyright starts "(C", payload within
-the 16KB window. Padding to 16KB with 0xFF (blank-EPROM, NAUG 12828) is a
-build-side guarantee — the image records no payload length, so the read-back
-reports the trailing 0xFF run as information only.
+the 16KB window. WP3 (decision 0014): the read parser also gates the
+LANGUAGE VECTOR against type bit 6 (bit 6 set <=> offset-0 3-byte JMP in the
+window; clear => the &0000 rule) — a lying header can never pass. Padding to
+16KB with 0xFF (blank-EPROM, NAUG 12828) is a build-side guarantee — the
+image records no payload length, so the read-back reports the trailing 0xFF
+run as information only.
 
 Bank-agnostic: there is NO bank field in the image (the format has none);
 the image is a flat 16KB &8000-layout blob. Deployment (owner): *SRLOAD
@@ -369,6 +379,34 @@ def read_image(path):
     field = img[7]
     version = img[8]
 
+    # WP3 language-vector gate (decision 0014 §WP3.1): type bit 6
+    # ("is a language", NAUG §17.1.3:12738-12744) must AGREE with the
+    # offset-0 language entry — bit 6 set <=> a 3-byte JMP (&4C lo hi)
+    # whose target sits in the &8000-&BFFF window (the MOS enters the
+    # language there); bit 6 clear => the &0000 rule (three zeros: MRM
+    # "should contain &0000 ... if the ROM does not contain a language").
+    # A lying header (JMP without bit 6, bit 6 without a JMP) never passes.
+    # Validation basis — WP2-measured MOS 3.20 (contract §10 erratum-1):
+    # types 0x42 and 0xC2 BOTH enumerate/enter; bit 7 does NOT discriminate
+    # language entry (the &A4 bit-7 BRK is contradicted by measurement —
+    # do not re-litigate). This gate is bit-6 consistency ONLY.
+    lang_bit6 = bool(type_flag & 0x40)
+    lang_jmp = img[0] == 0x4C and not lang.startswith("INVALID")
+    if lang_bit6 and not lang_jmp:
+        fail(f"type bit 6 set (language ROM, 0x{type_flag:02x}) but the "
+             f"language entry at offset 0 is {lang} — a language ROM must "
+             f"carry a 3-byte JMP (&4C lo hi) there (NAUG §17.1.3)")
+    if not lang_bit6 and lang_jmp:
+        fail(f"language entry at offset 0 is {lang} but type bit 6 is "
+             f"clear (0x{type_flag:02x}) — a non-language ROM keeps the "
+             f"&0000 rule (three zeros; MRM/NAUG §17.4.2)")
+    if lang_jmp:
+        lang_tgt = img[1] | (img[2] << 8)
+        if not WINDOW_LO <= lang_tgt < WINDOW_HI:
+            fail(f"language entry target &{lang_tgt:04X} is outside the "
+                 f"ROM window &8000-&BFFF (the MOS enters the language "
+                 f"there)")
+
     # title (offset 9, NUL-terminated)
     z = img.find(b"\x00", 9)
     if z < 0:
@@ -434,8 +472,9 @@ def read_image(path):
         print(f"READ VERDICT: FAIL ({problems} problem(s))")
         return 1
     print("READ VERDICT: OK — 16KB, header fields in bounds, field->NUL->(C "
-          "verified, payload extent in window, bank-agnostic (no bank field "
-          "in the format)")
+          "verified, payload extent in window, language vector consistent "
+          "with type bit 6 (WP3 gate), bank-agnostic (no bank field in the "
+          "format)")
     return 0
 
 
