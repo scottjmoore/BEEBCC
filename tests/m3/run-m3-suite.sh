@@ -336,7 +336,11 @@ classify_leg_result()
                     # unknown/UNAVAILABLE/garbled verdicts to PASS).
                     case $cl_lw in
                         see|fail) RCL=FAIL ;;
-                        pass)     RCL=PASS ;;
+                        pass|all) RCL=PASS ;;   # "all probes built..."/"all
+                                                # builds verified..." = the
+                                                # m0/m1 PASS form (audit B4
+                                                # follow-up: fail-closed must
+                                                # still enumerate known forms)
                         partial)  RCL=PARTIAL ;;
                         *)        RCL=MISSING ;;
                     esac

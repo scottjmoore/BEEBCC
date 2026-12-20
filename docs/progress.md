@@ -6152,3 +6152,18 @@ suite rerun with the fixes = queued (quiet window).
 - Verification: README link paths all exist; diff = comments/docs only
   (no code/codegen); personal-path grep = 0; release-check verdict
   reported separately.
+
+## Post-fix suite verdict + classifier follow-up (2026-12-20)
+
+- Post-fix full suite (31 legs): 23 PASS / 6 recorded PARTIAL / 2
+  MISSING / 0 FAIL. The 2 MISSING = audit-B4 fail-closed classifier
+  gap: m0-probes + m1-build verdict forms ("all probes built..." /
+  "all builds verified...") not enumerated — both legs TRUE PASS
+  (exit 0). Evidence: artifacts/m3/m3-suite-20261220-175825.
+- FIX: probe classifier `pass|all) RCL=PASS` (fail-closed retained —
+  known forms enumerated, unknown still MISSING). Verified:
+  --legs m0-probes,m1-build → both PASS (artifacts/m3/cls-fix/
+  m3-suite-20261220-193647). Corrected profile: 25 PASS / 6 recorded
+  PARTIAL / 0 FAIL / 0 MISSING — matches the pre-audit-fix baseline
+  (no leg outcome changed by the audit fixes).
+- m0 FAIL form checked: "see FAIL / FLAGGED / DEFECT" → see → FAIL ✓.
