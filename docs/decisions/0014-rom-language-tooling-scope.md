@@ -1,8 +1,9 @@
 # 0014 — §13.3 Phase 3 scoping: language-ROM tooling (owner decisions)
 
-Status: **SCOPED — owner decisions recorded 2026-12-19; evidence
-pending** (WP1 contract extraction → WP2 emulator probes → WP3 tooling
-deltas; this record finalised once evidence lands). PLAN §13.3 (:671+).
+Status: **SCOPED + FINALISED — owner decisions recorded 2026-12-19;
+WP1 (contract doc) + WP2 (v2 verdicts + B-Em cross-check) evidence
+landed 2026-12-20; WP3 scope confirmed against it (next section).
+WP3 in progress.** PLAN §13.3 (:671+).
 
 ## Owner decisions (2026-12-19)
 
@@ -72,6 +73,28 @@ OUT:
   language fixture; recipe docs (README/QUICKSTART surface).
 - This record finalised once WP1+WP2 evidence lands (WP3 scope
   confirmed against it).
+
+## Evidence confirmation (2026-12-20 — WP1+WP2 landed; record FINALISED)
+
+1. **mkrom**: bit-6 logic ALREADY LANDED (`--lang-entry` sets bit 6;
+   `--service-entry` clears bit 7; measured WP2 behaviour: MOS 3.20
+   &A4 does NOT discriminate bit 7 — 0x42/0xC2 both enumerate/enter,
+   no "This is not a language" BRK; the 3-byte `"(C)"` gate is
+   WP2-measured). WP3 mkrom scope reduces to the **read-back gate over
+   the language vector** + validation against measured behaviour.
+2. **Driver language-ROM path**: NOT present in `driver/beebcc.py` —
+   WP3 builds it on the 0016(a) `-o FILE.rom` precedent (hook contract
+   documented for end-user C; BeebCC ships no language — owner
+   decision 1).
+3. **Recipe docs** must incorporate the WP2 v2 rules: BRKV init before
+   any BRK; BRK-terminate probes (never self-loop); `*FX3,5` output
+   gate; workspace &0400-&07FF placement (0016 guidance); &FD-&FE
+   context-dependent caveat (erratum 2); `-swram` power-on-wipe
+   gotcha (erratum 3 — RAM-side via `*SRLOAD` post-boot); &A4
+   bit-7 documentation discrepancy (erratum 1 — ROM-intrinsic,
+   cross-checked).
+4. **Verification** (owner decision 4, emulator-first): beebjit +
+   in-project B-Em (`BEEBCC_BEM=build/upstream/b-em`) legs available.
 
 ## Rejected alternatives
 
