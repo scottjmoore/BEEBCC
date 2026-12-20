@@ -5837,3 +5837,29 @@ code BEFORE fixing; evidence below).
   b-em) available for a P1/P2 cross-emulator leg in the integration
   rerun. README: no user-facing change (libfp.a bullet current; cycle
   budget is test-internal).
+
+## §13.3 WP2 — v2 verdicts COMPLETE (2026-12-20; re-measure wave)
+
+- VERDICTS v2 (446 lines) preserved versioned at docs/hardware/wp2-
+  verdicts-v2.md (artifacts/wp2/ gitignored — reboot-fragile; runs/ +
+  meta.txt per run stay in artifacts). v1 baseline kept in
+  artifacts/wp2/VERDICTS_v1.md + runs_v1_backup/.
+- v2 matrix: 4/7 FULLY CONFIRMED (P1 *ROMS, P4 service &04, P5 BRK
+  routing + 186, P7a own-page write discarded -> RB=FF), P2/P6a/P6b
+  PARTIAL (entry/workspace read-backs confirmed; liveness/ZP boundary
+  UNAVAILABLE — BRK does not return to CLI: CLIV loops), P3a FAIL =
+  ACTIVE CONTRADICTION, P7b FAIL = emulator limitation (-swram
+  power-on wipe, bbc.c:1788-1794 — RAM-side read-back needs *SRLOAD
+  post-boot). All 10 runs exit 0/clean; FAILs are contract
+  contradictions/emulator findings, not run failures.
+- CONTRADICTIONS vs contract doc (erratum appended to
+  language-rom-contract.md): (1) &A4 bit-7 discrimination (NAUG
+  §17.6.9) CONTRADICTED — MOS 3.20 returns identical streams for
+  type 0x42/0xC2, no BRK; (2) &FD-&FE context-dependent pointer
+  (lang entry &800C reads EMPTY; service &800E reads "C)2026…") —
+  single copyright-pointer model does not hold (GAP 3 refined);
+  (3) §6 bit-6/bit-7 conflict remains open.
+- WP3 recommendations recorded (doc §9 + VERDICTS): resolve &A4 vs
+  MOS 3.20; refine &FD-&FE contract; *SRLOAD for RAM-side; non-BRK
+  liveness route; BRK-terminate probes; BRKV init; *FX3,5 gate;
+  B-Em cross-check now AVAILABLE in-project (dispatched).
