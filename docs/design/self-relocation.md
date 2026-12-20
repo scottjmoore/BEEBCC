@@ -77,19 +77,33 @@ D-independent). JSR/RTS are not needed (pure loop + JMP).
 - Default builds: byte-identical (the stub exists only with -mrelocate;
   same discipline as -mstack-size / -mload-base).
 
-## 5. Floors (PENDING recon — never guessed, §9)
+## 5. Floors — owner hardware fact 2026-12-20 (verification pending)
 
-The manifests record `memory.excl.low` = &0000-&18FF (model-b: MOS
-workspace, BASIC, vectors, hardware stack) and &0000-&DFF (Master: MOS
-3.20 workspace uses more of page one). The relocation floor is the
-lowest address SAFE for payload code at run time, per target — to be
-filled from docs/hardware/self-relocation-recon.md (NAUG-backed) and
-confirmed by the owner (hardware knowledge). Until then: UNAVAILABLE —
-no floor is claimed.
+OWNER FACT (authoritative, 2026-12-20): "the memory map below &0E00
+can be used down to &0400 once loaded — especially if no MOS routines
+are called and the code writes directly to the hardware itself."
 
-Owner's stated target: &0E00 "or even lower" (model-b). Master: load
-base &E00 is already low — moving lower means entering MOS 3.20
-workspace territory; feasibility pending the same recon + owner.
+- **Floor candidate: &0400** (both targets, subject to the recorded-map
+  verification in docs/hardware/self-relocation-recon.md). Below &0400:
+  zero page &000-&0FF (__rc contract &70-&8F), hardware stack
+  &0100-&01FF, vectors &0200-&02FF, &0300-&03FF (contents per-machine
+  pending recon).
+- **Governing condition — standalone contract**: the region is usable
+  when the program calls NO MOS routines and writes hardware directly.
+  Precedent: memory-guide zero-page section (NAUG §2.10 — &0-&6F BASIC
+  workspace available "only if BASIC is not required"; §6 standalone-
+  host row). A relocated program running under this contract must not
+  call MOS services (no oswrch/osfile/osbyte paths) — the design must
+  state this in the feature table + docs, and the runtime stub is
+  compatible (it calls nothing).
+- Manifests currently record `memory.excl.low` = &0000-&18FF (model-b)
+  / &0000-&DFF (Master) — the relocation design introduces a
+  `reloc.floor` key (&0400 candidate) governed by the standalone
+  contract; excl.low stays as the load-base contract. Recon confirms
+  per-machine contents of &0400-&18FF/&0DFF before the key is written.
+
+Owner's stated target: &0E00 "or even lower" — &0400 floor supports
+that range on both machines pending verification.
 
 ## 6. Test plan (when implemented)
 
