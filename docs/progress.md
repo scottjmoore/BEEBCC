@@ -6167,3 +6167,22 @@ suite rerun with the fixes = queued (quiet window).
   PARTIAL / 0 FAIL / 0 MISSING — matches the pre-audit-fix baseline
   (no leg outcome changed by the audit fixes).
 - m0 FAIL form checked: "see FAIL / FLAGGED / DEFECT" → see → FAIL ✓.
+
+## Pre-launch path validation — work package COMPLETE (2026-12-20)
+
+- Owner directive (AGENTS.md hard rule 7): validate disc/image/ROM
+  paths BEFORE every emulator launch — fail-fast, never waste emulator
+  time on broken paths.
+- Audit: 61 m0run launches + direct launches across 27 files; per-site
+  classification (self-built+read-back / external-reference / ROM arg).
+  **17 files edited, 40 guard changes, 0 launch sites unsafe-unfixed.**
+  m2×12 + m1-neg + m3 already compliant (call-site -s guards / disc_ok
+  reference pattern). Verdict semantics unchanged for validated paths.
+- Quirk fixed (guard-audit report): run-m6-adfs-printf.sh M0RUN_EXPECTED
+  was a non-exported bare assignment (m0run never saw the expected-
+  marker record) — exported now.
+- Verification: sh -n all 17 edited + find tests bench xargs sh -n ALL
+  OK; git status = exactly the 17 intended files. Static-only per
+  constraint — the definitive full-suite rerun (all guards) follows.
+- Snapshot quirk recorded: frozen build/m3/snap-* copies are unguarded
+  (historical); new snapshots inherit the guards.

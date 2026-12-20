@@ -339,8 +339,15 @@ fi
 # ---- I. B-Em tube boot check (optional; boot-no-crash ONLY) ----------------------
 say ""
 say "== I. B-Em tube boot check (boot-no-crash evidence ONLY) =="
-if [ -x "$BEM/b-em" ] && [ -f "$BEM/roms/tube/6502Tube.rom" ]; then
+if [ -x "$BEM/b-em" ] && [ -s "$BEM/roms/tube/6502Tube.rom" ]; then
     SSD_ABS=$(CDPATH= cd -- "$(dirname "$OUT/tube/HELLO.ssd")" && pwd)/HELLO.ssd
+    # §9 pre-launch path validation: the driver-built disc must exist + be
+    # non-empty before any emulator time is spent (build failure in §C
+    # records FAIL but must NOT consume a launch here).
+    if [ ! -s "$SSD_ABS" ]; then
+        say "FAIL: HELLO.ssd missing/empty ($SSD_ABS) — tube boot run skipped (not a pass)"
+        fail=1
+    else
     # HOME isolation (2026-12-20 hygiene fix): B-Em writes config/CMOS/log
     # back to XDG_CONFIG_HOME on exit — an un-isolated run here appended to
     # the OWNER's ~/.config/b-em/b-emlog.txt (measured; recorded in
@@ -380,6 +387,7 @@ if [ -x "$BEM/b-em" ] && [ -f "$BEM/roms/tube/6502Tube.rom" ]; then
         say "FAIL: B-Em tube boot rc=$rc (timeout/crash = FAILED, §9)"
         fail=1
     fi
+    fi  # SSD_ABS guard (§9 pre-launch path validation)
 else
     say "UNAVAILABLE: B-Em tube ROMs/binary absent at $BEM (local prerequisite)"
     unavail=$((unavail + 1))

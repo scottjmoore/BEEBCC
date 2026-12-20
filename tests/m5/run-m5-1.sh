@@ -337,6 +337,8 @@ PYEOF
 # --- E1: beebjit -master ---
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "E1: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"
+elif [ ! -s "$DISC" ]; then
+    badl "E1: disc missing/empty ($DISC) — run skipped (not a pass; §9 pre-launch path validation)"
 else
     M0RUN_EXPECTED="master128 flat NMOS-subset run: Hello x1, M5-1 QUAL OK x1, QUAL FAIL x0, PRINT 6*7 -> 42 (MOS 3.20 healthy after exit)" \
         sh "$ROOT/tools/m0run.sh" "$RUN/bjj-master" 90 "$BJJ" -- \
@@ -396,6 +398,8 @@ else
     QD=$( "$NM" "$RUN/b/qual.elf" 2>/dev/null | awk '$3=="qual_done"{print $1}' )
     if [ -z "$QD" ]; then
         badl "E2: qual_done marker address missing — B-Em run not performed"
+    elif [ ! -s "$DISC" ]; then
+        badl "E2: disc missing/empty ($DISC) — B-Em run skipped (not a pass; §9 pre-launch path validation)"
     elif ! bem_cfg_verify "before"; then
         unav "E2: cfg verify FAILED — B-Em run NOT performed (not a pass)"
     else

@@ -169,11 +169,11 @@ bem_available() {
     elif [ ! -d "$BEMHOME/.config/b-em" ]; then
         unav "isolated B-Em home not set up ($BEMHOME/.config/b-em missing) — B-Em runs not performed (not passes)"
         return 1
-    elif [ ! -f "$BEMROM" ]; then
-        unav "B-Em DFS ROM not found ($BEMROM) — B-Em runs not performed (not passes)"
+    elif [ ! -s "$BEMROM" ]; then
+        unav "B-Em DFS ROM missing/empty ($BEMROM) — B-Em runs not performed (not passes)"
         return 1
-    elif [ ! -f "$DFSROM" ]; then
-        unav "beebjit DFS ROM not found ($DFSROM) — beebjit runs not performed (not passes)"
+    elif [ ! -s "$DFSROM" ]; then
+        unav "beebjit DFS ROM missing/empty ($DFSROM) — beebjit runs not performed (not passes)"
         return 1
     fi
     local_dfs=$(sha256sum "$DFSROM" | cut -d' ' -f1)
@@ -298,21 +298,26 @@ if bem_available; then
     # --- A3. beebjit leg (FRESH disc: save creates PATTERN; -writeable) ---
     mkdir -p "$RUN/a/disc-bjj"
     cp "$RUN/a/fileutil.ssd" "$RUN/a/disc-bjj/FILEUTI.ssd"
-    run_bjj_case bjj-fileutil \
-        "PASSING case: FILEUTI round trip — CAT-MISS a=00, SAVE, CAT-HIT a=01, LOAD, CMP R=01, DONE; negatives R=00 / CAT-MISS a=01 absent; exit 0" \
-        "$RUN/a/disc-bjj/FILEUTI.ssd" -writeable
-    if [ "$RUN_RC" -eq 0 ]; then
-        if python3 "$ROOT/tools/m1check.py" "$RUN_FINAL/stdout-assert.txt" \
-                "$FU_EXP:1" 'R=00:0' 'CAT-MISS a=01:0' \
-                > "$RUN_FINAL/m1check.txt" 2>&1; then
-            pass "A3: beebjit m1check — expected line x1 + negatives absent"
-            sed 's/^/   /' "$RUN_FINAL/m1check.txt" | tail -4 >> "$SUM"
-        else
-            badl "A3: beebjit m1check FAIL"
-            sed 's/^/   /' "$RUN_FINAL/m1check.txt" >> "$SUM"
-        fi
+    # Pre-launch path validation (§9): never consume emulator time on a missing/empty disc.
+    if [ ! -s "$RUN/a/disc-bjj/FILEUTI.ssd" ]; then
+        badl "A3: FILEUTI.ssd missing/empty after cp — beebjit run skipped (not a pass)"
     else
-        badl "A3: beebjit exit $RUN_RC (§9: timeout/crash = FAILED run)"
+        run_bjj_case bjj-fileutil \
+            "PASSING case: FILEUTI round trip — CAT-MISS a=00, SAVE, CAT-HIT a=01, LOAD, CMP R=01, DONE; negatives R=00 / CAT-MISS a=01 absent; exit 0" \
+            "$RUN/a/disc-bjj/FILEUTI.ssd" -writeable
+        if [ "$RUN_RC" -eq 0 ]; then
+            if python3 "$ROOT/tools/m1check.py" "$RUN_FINAL/stdout-assert.txt" \
+                    "$FU_EXP:1" 'R=00:0' 'CAT-MISS a=01:0' \
+                    > "$RUN_FINAL/m1check.txt" 2>&1; then
+                pass "A3: beebjit m1check — expected line x1 + negatives absent"
+                sed 's/^/   /' "$RUN_FINAL/m1check.txt" | tail -4 >> "$SUM"
+            else
+                badl "A3: beebjit m1check FAIL"
+                sed 's/^/   /' "$RUN_FINAL/m1check.txt" >> "$SUM"
+            fi
+        else
+            badl "A3: beebjit exit $RUN_RC (§9: timeout/crash = FAILED run)"
+        fi
     fi
 
     # --- A4. B-Em leg (FRESH disc; break fileutil_end; dumps; streamcheck) ---
@@ -331,34 +336,39 @@ if bem_available; then
             } > "$cmdbuf"
             mkdir -p "$RUN/a/disc-bem"
             cp "$RUN/a/fileutil.ssd" "$RUN/a/disc-bem/FILEUTI.ssd"
-            run_bem_case bem-fileutil \
-                "PASSING case: fileutil_end break HIT, dumps &7C00-&7FFF carry the expected stream (mask 0x7F), negatives absent; exit 0" \
-                "$RUN/a/disc-bem/FILEUTI.ssd" "$cmdbuf"
-            if [ "$BEM_RC" -eq 0 ]; then
-                if grep -aiq "break at $bhex" "$BEM_FINAL/stdout.txt"; then
-                    pass "A4: breakpoint fileutil_end @ 0x$bhex HIT"
-                else
-                    badl "A4: breakpoint fileutil_end @ 0x$bhex NOT hit (run-health fail)"
-                fi
-                bamnote=$(strict_dump_filter "$BEM_FINAL/stdout.txt" "$BEM_FINAL/bem-assert.txt")
-                note "   A4 assertion basis: $bamnote — strict 16-pair filter (raw stdout.txt kept; first &7C00 line glues to break disassembly — M1 caveat; tokens start beyond the lost line)"
-                if python3 "$ROOT/tools/streamcheck.py" bem "$BEM_FINAL/bem-assert.txt" \
-                        --mask 0x7F \
-                        '<<<BC-START>>>' 'FILEUTIL MODE 7' 'CAT-MISS a=00' 'SAVE PATTERN' \
-                        'CAT-HIT a=01' 'LOAD PATTERN' 'CMP R=01' 'DONE <<<BC-END>>>' \
-                        > "$BEM_FINAL/streamcheck.txt" 2>&1; then
-                    pass "A4: B-Em streamcheck bem --mask 0x7F — all 8 tokens"
-                    sed 's/^/   /' "$BEM_FINAL/streamcheck.txt" | tail -3 >> "$SUM"
-                else
-                    badl "A4: B-Em streamcheck FAIL"
-                    sed 's/^/   /' "$BEM_FINAL/streamcheck.txt" >> "$SUM"
-                fi
-                M42_ROOT="$ROOT" bem_negative_check "$BEM_FINAL/bem-assert.txt" \
-                    'R=00' 'CAT-MISS a=01' > "$BEM_FINAL/negcheck.txt" 2>&1 \
-                    && { pass "A4: B-Em negatives absent"; note "   $(cat "$BEM_FINAL/negcheck.txt")"; } \
-                    || { badl "A4: B-Em negatives check FAIL"; sed 's/^/   /' "$BEM_FINAL/negcheck.txt" >> "$SUM"; }
+            # Pre-launch path validation (§9): never consume emulator time on a missing/empty disc.
+            if [ ! -s "$RUN/a/disc-bem/FILEUTI.ssd" ]; then
+                badl "A4: FILEUTI.ssd missing/empty after cp — B-Em run skipped (not a pass)"
             else
-                badl "A4: B-Em exit $BEM_RC (§9: timeout/crash = FAILED run)"
+                run_bem_case bem-fileutil \
+                    "PASSING case: fileutil_end break HIT, dumps &7C00-&7FFF carry the expected stream (mask 0x7F), negatives absent; exit 0" \
+                    "$RUN/a/disc-bem/FILEUTI.ssd" "$cmdbuf"
+                if [ "$BEM_RC" -eq 0 ]; then
+                    if grep -aiq "break at $bhex" "$BEM_FINAL/stdout.txt"; then
+                        pass "A4: breakpoint fileutil_end @ 0x$bhex HIT"
+                    else
+                        badl "A4: breakpoint fileutil_end @ 0x$bhex NOT hit (run-health fail)"
+                    fi
+                    bamnote=$(strict_dump_filter "$BEM_FINAL/stdout.txt" "$BEM_FINAL/bem-assert.txt")
+                    note "   A4 assertion basis: $bamnote — strict 16-pair filter (raw stdout.txt kept; first &7C00 line glues to break disassembly — M1 caveat; tokens start beyond the lost line)"
+                    if python3 "$ROOT/tools/streamcheck.py" bem "$BEM_FINAL/bem-assert.txt" \
+                            --mask 0x7F \
+                            '<<<BC-START>>>' 'FILEUTIL MODE 7' 'CAT-MISS a=00' 'SAVE PATTERN' \
+                            'CAT-HIT a=01' 'LOAD PATTERN' 'CMP R=01' 'DONE <<<BC-END>>>' \
+                            > "$BEM_FINAL/streamcheck.txt" 2>&1; then
+                        pass "A4: B-Em streamcheck bem --mask 0x7F — all 8 tokens"
+                        sed 's/^/   /' "$BEM_FINAL/streamcheck.txt" | tail -3 >> "$SUM"
+                    else
+                        badl "A4: B-Em streamcheck FAIL"
+                        sed 's/^/   /' "$BEM_FINAL/streamcheck.txt" >> "$SUM"
+                    fi
+                    M42_ROOT="$ROOT" bem_negative_check "$BEM_FINAL/bem-assert.txt" \
+                        'R=00' 'CAT-MISS a=01' > "$BEM_FINAL/negcheck.txt" 2>&1 \
+                        && { pass "A4: B-Em negatives absent"; note "   $(cat "$BEM_FINAL/negcheck.txt")"; } \
+                        || { badl "A4: B-Em negatives check FAIL"; sed 's/^/   /' "$BEM_FINAL/negcheck.txt" >> "$SUM"; }
+                else
+                    badl "A4: B-Em exit $BEM_RC (§9: timeout/crash = FAILED run)"
+                fi
             fi
         fi
         bem_cfg_verify "after-fileutil" || true

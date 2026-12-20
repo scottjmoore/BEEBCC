@@ -116,8 +116,8 @@ BJJ_MDFS_EXP=dea28edb      # roms/mos3.20/dfs.rom (m5-1 runner)
 # ---- ROM hashes + availability -------------------------------------------------
 romcheck() {   # romcheck FILE EXPECT_PREFIX LABEL
     f=$1; exp=$2; lab=$3
-    if [ ! -f "$f" ]; then
-        unav "$lab: ROM missing $f"; return 1
+    if [ ! -s "$f" ]; then
+        unav "$lab: ROM missing/empty $f"; return 1
     fi
     h=$(sha256sum "$f" | cut -d' ' -f1)
     case "$h" in
@@ -247,7 +247,8 @@ note "== A. model-b: DFS disc (&1900) + beebjit =="
 if [ "$BJJ_OK" -eq 0 ]; then
     unav "A: model-b leg not performed (beebjit unavailable)"
 else
-    romcheck "$BJJ/roms/DFS-0.9.rom" "$BJJ_DFS_EXP" "model-b DFS-0.9" >/dev/null
+    a_rom_ok=1
+    romcheck "$BJJ/roms/DFS-0.9.rom" "$BJJ_DFS_EXP" "model-b DFS-0.9" >/dev/null || a_rom_ok=0
     if bc -mtarget=model-b -mmode=7 -O2 \
             "$ROOT/tests/m7-time/clockdelta.c" "$ROOT/tests/m7-time/busyburn.S" \
             -o "$RUN/clkdel-mb.bin" > "$RUN/mb-build.txt" 2>&1; then
@@ -257,8 +258,12 @@ else
                 "CLKDEL:$MB_LOAD:$MB_LOAD:$RUN/clkdel-mb.bin" \
                 > "$RUN/mb-mkssd.txt" 2>&1 \
                 && python3 "$MKSSD" read "$RUN/clkdel-mb.ssd" >> "$RUN/mb-mkssd.txt" 2>&1; then
-            bjj_run "mb" "-headless -terminal -autoboot -disc0 $RUN/clkdel-mb.ssd -cycles $CYCLES" ""
-            [ "$AR_RC" -eq 0 ] && assert_run "$AR_FINAL" "mb"
+            if [ "$a_rom_ok" = 1 ]; then
+                bjj_run "mb" "-headless -terminal -autoboot -disc0 $RUN/clkdel-mb.ssd -cycles $CYCLES" ""
+                [ "$AR_RC" -eq 0 ] && assert_run "$AR_FINAL" "mb"
+            else
+                badl "A: launch skipped — ROM missing/empty/unverified (§9 pre-launch path validation; not a pass)"
+            fi
         else
             badl "A: mkssd build/read-back failed — see $RUN/mb-mkssd.txt"
         fi
@@ -273,11 +278,13 @@ note "== B. master128: two-stage ADFS (.adl + bootstrap) + beebjit -master =="
 if [ "$BJJ_OK" -eq 0 ]; then
     unav "B: master128 leg not performed (beebjit unavailable)"
 else
-    romcheck "$BJJ/roms/mos3.20/mos.rom" "$BJJ_MOS_EXP" "master MOS 3.20" >/dev/null
-    romcheck "$BJJ/roms/mos3.20/dfs.rom" "$BJJ_MDFS_EXP" "master DFS" >/dev/null
+    b_rom_ok=1
+    romcheck "$BJJ/roms/mos3.20/mos.rom" "$BJJ_MOS_EXP" "master MOS 3.20" >/dev/null || b_rom_ok=0
+    romcheck "$BJJ/roms/mos3.20/dfs.rom" "$BJJ_MDFS_EXP" "master DFS" >/dev/null || b_rom_ok=0
     if bc -mtarget=master128 -mmode=7 -O2 \
             "$ROOT/tests/m7-time/clockdelta.c" "$ROOT/tests/m7-time/busyburn.S" \
-            -o "$RUN/clkdel.adl" > "$RUN/m128-build.txt" 2>&1; then
+            -o "$RUN/clkdel.adl" > "$RUN/m128-build.txt" 2>&1 \
+            && [ -s "$RUN/clkdel.adl" ]; then
         # NB: the driver derives the ADFS file name from the output base
         # (uppercased, truncated) — base "clkdel" => file CLKDEL, which is
         # what *RUN below expects (measured: base clkdel-m128 => CLKDEL-M12,
@@ -289,16 +296,21 @@ else
         if python3 "$MKSSD" build -o "$RUN/boot-m128.ssd" -t "M7TIMEBOOT" \
                 --boot "$(printf '*FX2,1\r*FX3,5\r')" \
                 "X:$M128LOAD:$M128LOAD:$RUN/boot-dummy.img" \
-                > "$RUN/m128-mkssd.txt" 2>&1; then
-            bjj_run "m128" \
-                "-master -fast -accurate -opt bbc:cycles-per-run=4000 -headless -terminal -autoboot -writeable -mutable -disc0 $RUN/boot-m128.ssd -disc1 $RUN/clkdel.adl -cycles $CYCLES" \
-                '*FADFS\r*MOUNT 1\r*RUN CLKDEL\r'
-            [ "$AR_RC" -eq 0 ] && assert_run "$AR_FINAL" "m128"
+                > "$RUN/m128-mkssd.txt" 2>&1 \
+                && [ -s "$RUN/boot-m128.ssd" ]; then
+            if [ "$b_rom_ok" = 1 ]; then
+                bjj_run "m128" \
+                    "-master -fast -accurate -opt bbc:cycles-per-run=4000 -headless -terminal -autoboot -writeable -mutable -disc0 $RUN/boot-m128.ssd -disc1 $RUN/clkdel.adl -cycles $CYCLES" \
+                    '*FADFS\r*MOUNT 1\r*RUN CLKDEL\r'
+                [ "$AR_RC" -eq 0 ] && assert_run "$AR_FINAL" "m128"
+            else
+                badl "B: launch skipped — ROM missing/empty/unverified (§9 pre-launch path validation; not a pass)"
+            fi
         else
-            badl "B: bootstrap disc build failed — see $RUN/m128-mkssd.txt"
+            badl "B: bootstrap disc build failed/empty — see $RUN/m128-mkssd.txt"
         fi
     else
-        badl "B: driver build failed — see $RUN/m128-build.txt"
+        badl "B: driver build failed/empty — see $RUN/m128-build.txt"
         sed 's/^/   /' "$RUN/.last-stderr.txt" >> "$SUM"
     fi
 fi

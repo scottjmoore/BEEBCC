@@ -198,11 +198,14 @@ else
     BOOT=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 128\r*RUN HELLO\rPRINT 6*7')
     if python3 "$ROOT/tools/mkssd.py" build -o "$DISC" -t "SM128" --boot "$BOOT" \
             "HELLO:$M128LOAD:$M128LOAD:$RUN/a/m128.bin" > "$RUN/mkssd.txt" 2>&1 \
-        && python3 "$ROOT/tools/mkssd.py" read "$DISC" >> "$RUN/mkssd.txt" 2>&1; then
+        && python3 "$ROOT/tools/mkssd.py" read "$DISC" >> "$RUN/mkssd.txt" 2>&1 \
+        && [ -s "$DISC" ]; then
         pass "F0: scratch disc built + read-back (boot: *FX2,1 *FX3,5 *BASIC MODE 128 *RUN HELLO PRINT 6*7)"
     else
-        badl "F0: disc build/read-back failed"; sed 's/^/   /' "$RUN/mkssd.txt" >> "$SUM"
+        badl "F0: disc build/read-back failed/empty"; sed 's/^/   /' "$RUN/mkssd.txt" >> "$SUM"
     fi
+    # §9 pre-launch path validation: never consume emulator time on a missing/empty disc.
+    if [ -s "$DISC" ]; then
     M0RUN_EXPECTED="master128 shadow-mode run: MODE 128 boot, Hello x1, PRINT 6*7 -> 42" \
         sh "$ROOT/tools/m0run.sh" "$RUN/bjj" 90 "$BJJ" -- \
         ./beebjit -master -headless -terminal -autoboot -disc0 "$DISC" -cycles 40000000
@@ -226,6 +229,9 @@ PYEOF
         fi
     else
         badl "F: beebjit run failed (exit $brc — §9: timeout/crash/missing fails the run)"
+    fi
+    else
+        badl "F: disc missing/empty ($DISC) — run skipped (not a pass; §9 pre-launch path validation)"
     fi
 fi
 

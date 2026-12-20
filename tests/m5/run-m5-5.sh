@@ -240,13 +240,18 @@ BJJ_OUT="$RUN/bjj-demo"
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "C: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"
 else
+    # §9 pre-launch path validation: payload + bootstrap disc must exist
+    # and be non-empty BEFORE any emulator time is spent.
+    c_launch_ok=1
+    [ -s "$RUN/a/demo.adl" ] || { badl "C: demo.adl missing/empty — C2 run skipped (not a pass)"; c_launch_ok=0; }
     # bootstrap disc: !Boot = *FX2,1 + *FX3,5 ONLY (RS423 stdio enable)
     if python3 "$ROOT/tools/mkssd.py" build -o "$BOOT_SSD" -t "M55BOOT" \
             --boot "$(printf '*FX2,1\r*FX3,5\r')" \
-            "X:$M128LOAD:$M128LOAD:$RUN/a/demo.img" > "$RUN/mkssd-boot.txt" 2>&1; then
+            "X:$M128LOAD:$M128LOAD:$RUN/a/demo.img" > "$RUN/mkssd-boot.txt" 2>&1 \
+            && [ -s "$BOOT_SSD" ]; then
         pass "C0: bootstrap disc built (!Boot = *FX2,1 + *FX3,5)"
     else
-        badl "C0: bootstrap disc build failed"; sed 's/^/   /' "$RUN/mkssd-boot.txt" >> "$SUM"
+        badl "C0: bootstrap disc build failed/empty"; sed 's/^/   /' "$RUN/mkssd-boot.txt" >> "$SUM"; c_launch_ok=0
     fi
     # expected checksums from the committed generator (single source of truth)
     CKS=$(python3 "$GEN" 2>/dev/null | grep -oE '0x[0-9A-F]{4}' | head -20)
@@ -271,6 +276,7 @@ else
         fi
         printf '%s\n' " M5-5 CK=14" " M5-5 KB=O" " M5-5 SH=O" " M5-5 DK=O" " M5-5 ALL=O" " <<<BC-END>>>"
     } > "$TOKF"
+    if [ "$c_launch_ok" = 1 ]; then
     CMDS_PEEK=""
     M0RUN_EXPECTED="M5-5 demo two-stage ADFS: *CAT shows BEEBCC/Drive:1/!Boot+DEMO; demo runs MODE 2; 20/20 checksums OK; KB/SH/DK/ALL OK" \
         sh "$ROOT/tools/m0run.sh" "$BJJ_OUT" 300 "$BJJ" -- \
@@ -308,6 +314,7 @@ PYEOF
         badl "C2: beebjit run failed (exit $brc — §9: timeout/crash/missing fails the run)"
         sed 's/^/   /' "$BJJ_OUT/stderr.txt" 2>/dev/null | tail -5 >> "$SUM"
     fi
+    fi  # c_launch_ok (§9 pre-launch path validation; skip already recorded loud above)
 fi
 
 # ---- D. B-Em legs: native .adl LOAD verification + DFS RUN evidence ------------------
@@ -364,6 +371,9 @@ open(dst, 'wb').write(b"\n".join(out) + (b"\n" if out else b""))
 PYEOF
     }
     # ---- D1: native .adl LOAD (resident + timeout kill; NO -debug: F1) ----
+    if [ ! -s "$RUN/a/demo.adl" ]; then
+        unav "D1: demo.adl missing/empty — native .adl load leg skipped (not a pass; §9 pre-launch path validation)"
+    else
     rm -f "$BEMHOME/.config/b-em/cmos"*.bin 2>/dev/null || true
     BEM_LOAD_OUT="$RUN/bem-load"
     mkdir -p "$BEM_LOAD_OUT"
@@ -380,6 +390,7 @@ PYEOF
     else
         badl "D1: native .adl load evidence incomplete (rc=$lrc)"
     fi
+    fi  # demo.adl guard (§9 pre-launch path validation)
     # ---- D2: DFS RUN of the SAME binary (B-Em DFS !Boot proven — M5-3) ----
     if bc -mtarget=master128 -mmode=2 -mshadow -O2 -mfs=dfs "$DEMO" -o "$RUN/a/demo.ssd"; then
         SELFAVK="$RUN/a/demo.elf"

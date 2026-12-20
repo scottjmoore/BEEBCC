@@ -73,8 +73,8 @@ note "== II. on-target differential (beebjit; libfp.a at user position) =="
 if [ ! -x "$BJJ/beebjit" ]; then
     note "UNAVAILABLE: beebjit not found at $BJJ/beebjit — on-target leg not performed (not a pass)"
     unavail=1
-elif [ ! -f "$DFSROM" ]; then
-    note "UNAVAILABLE: DFS ROM not found at $DFSROM — on-target leg not performed (not a pass)"
+elif [ ! -s "$DFSROM" ]; then
+    note "UNAVAILABLE: DFS ROM missing/empty at $DFSROM — on-target leg not performed (not a pass; §9 pre-launch path validation)"
     unavail=1
 elif [ ! -f "$LIBFP" ]; then
     note "FAIL II: libfp.a missing — run tools/build-libfp.sh"; fail=1

@@ -194,25 +194,30 @@ else
     # ---- C. both run offline through the installed tree -------------------
     note
     note "== C. examples run OFFLINE through the installed tree (beebjit) =="
-    if [ -x "$BJJ" ] && [ -f "$DFSROM" ]; then
+    if [ -x "$BJJ" ] && [ -s "$DFSROM" ]; then
         # fileutil: FRESH disc copy (save creates PATTERN; -writeable)
         mkdir -p "$RUN/c1/disc"
         cp "$RUN/build/fu/fileutil.ssd" "$RUN/c1/disc/FILEUTI.ssd"
-        run_bjj_case bjj-fileutil \
-            "PASSING case: FILEUTI round trip — expected line once; negatives R=00 / CAT-MISS a=01 absent; exit 0" \
-            "$RUN/c1/disc/FILEUTI.ssd" -writeable
-        if [ "$RUN_RC" -eq 0 ]; then
-            if python3 "$ROOT/tools/m1check.py" "$RUN_FINAL/stdout-assert.txt" \
-                    "$FU_EXP:1" 'R=00:0' 'CAT-MISS a=01:0' \
-                    > "$RUN_FINAL/m1check.txt" 2>&1; then
-                pass "C1: fileutil beebjit m1check — expected line x1 + negatives absent"
-                sed 's/^/   /' "$RUN_FINAL/m1check.txt" | tail -4 >> "$SUM"
-            else
-                badl "C1: fileutil beebjit m1check FAIL"
-                sed 's/^/   /' "$RUN_FINAL/m1check.txt" >> "$SUM"
-            fi
+        # Pre-launch path validation (§9): never consume emulator time on a missing/empty disc.
+        if [ ! -s "$RUN/c1/disc/FILEUTI.ssd" ]; then
+            badl "C1: FILEUTI.ssd missing/empty after cp — beebjit run skipped (not a pass)"
         else
-            badl "C1: fileutil beebjit exit $RUN_RC (§9: timeout/crash = FAILED run)"
+            run_bjj_case bjj-fileutil \
+                "PASSING case: FILEUTI round trip — expected line once; negatives R=00 / CAT-MISS a=01 absent; exit 0" \
+                "$RUN/c1/disc/FILEUTI.ssd" -writeable
+            if [ "$RUN_RC" -eq 0 ]; then
+                if python3 "$ROOT/tools/m1check.py" "$RUN_FINAL/stdout-assert.txt" \
+                        "$FU_EXP:1" 'R=00:0' 'CAT-MISS a=01:0' \
+                        > "$RUN_FINAL/m1check.txt" 2>&1; then
+                    pass "C1: fileutil beebjit m1check — expected line x1 + negatives absent"
+                    sed 's/^/   /' "$RUN_FINAL/m1check.txt" | tail -4 >> "$SUM"
+                else
+                    badl "C1: fileutil beebjit m1check FAIL"
+                    sed 's/^/   /' "$RUN_FINAL/m1check.txt" >> "$SUM"
+                fi
+            else
+                badl "C1: fileutil beebjit exit $RUN_RC (§9: timeout/crash = FAILED run)"
+            fi
         fi
 
         # sprite: disc wrap via the INSTALLED mkssd; boot route (a) MODE 7

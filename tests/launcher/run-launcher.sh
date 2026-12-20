@@ -687,8 +687,8 @@ elif [ ! -d "$BEMHOME/.config/b-em" ]; then
     note "UNAVAILABLE E: isolated B-Em home not set up ($BEMHOME/.config/b-em missing) — B-Em runs not performed (not passes)"
     bem_available=0
     unavail=1
-elif [ ! -f "$BEMROM" ]; then
-    note "UNAVAILABLE E: B-Em DFS ROM not found ($BEMROM) — B-Em runs not performed (not passes)"
+elif [ ! -s "$BEMROM" ]; then
+    note "UNAVAILABLE E: B-Em DFS ROM missing/empty ($BEMROM) — B-Em runs not performed (not passes)"
     bem_available=0
     unavail=1
 fi
@@ -712,6 +712,10 @@ bem_cfg_verify() {   # bem_cfg_verify PHASE
 run_bem_case() {   # run_bem_case CASE RID_BASE DISK MARKER_SYM EXPECTED TOKENS...
     bc=$1; rbase=$2; bdisc=$3; msym=$4; RUN_EXPECTED=$5; shift 5
     case "$bdisc" in /*) ;; *) bdisc="$PWD/$bdisc";; esac
+    # §9 pre-launch path validation: never consume emulator time on a missing/empty disc.
+    if [ ! -s "$bdisc" ]; then
+        note "FAIL E: $bc disc missing/empty ($bdisc) — B-Em run skipped (not a pass)"; fail=1; return
+    fi
     bmarker=$("$NM" "$OUT/$bc/launcher.img.elf" 2>/dev/null | awk -v s="$msym" '$3==s{print $1}')
     if [ -z "$bmarker" ]; then
         note "FAIL E: $bc marker symbol $msym not found in launcher ELF — run not performed"; fail=1; return

@@ -258,6 +258,8 @@ PYEOF
 
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "C: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"
+elif [ ! -s "$DISC" ]; then
+    badl "C: disc missing/empty ($DISC) — run skipped (not a pass; §9 pre-launch path validation)"
 else
     M0RUN_EXPECTED="master128 shadow run: SHMAIN EF/PG/DP/XR/VD/RS all pass + SHADOW OK; SHASM ASM OK; PRINT 6*7 -> 42 (MOS healthy post-restoration)" \
         sh "$ROOT/tools/m0run.sh" "$RUN/bjj-master" 90 "$BJJ" -- \
@@ -371,10 +373,12 @@ PYEOF
             lab=$1; bin=$2; name=$3; mk=$4; pat=$5; shift 5
             rm -f "$BEMHOME/.config/b-em/cmos"*.bin 2>/dev/null || true   # fresh CMOS per run
             D="$RUN/m53-$name.ssd"
-            python3 "$ROOT/tools/mkssd.py" build -o "$D" -t "M53$name" \
-                --boot "$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN %s' "$name")" \
-                "$name:$M128LOAD:$M128LOAD:$bin" > "$RUN/mkssd-$name.txt" 2>&1 || {
-                badl "D-$lab: disc build failed"; return; }
+            if ! python3 "$ROOT/tools/mkssd.py" build -o "$D" -t "M53$name" \
+                    --boot "$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN %s' "$name")" \
+                    "$name:$M128LOAD:$M128LOAD:$bin" > "$RUN/mkssd-$name.txt" 2>&1 \
+                    || [ ! -s "$D" ]; then   # §9 pre-launch path validation: build failed OR empty disc
+                badl "D-$lab: disc build failed/empty"; return
+            fi
             CMDS="$RUN/bem-cmds-$name.txt"
             {
                 printf 'b %s\n' "$mk"

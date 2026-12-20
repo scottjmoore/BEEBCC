@@ -156,8 +156,9 @@ BOOT_B=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN SDB')
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "B: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"
 elif ! python3 "$ROOT/tools/mkssd.py" build -o "$DISC_B" -t "SDB" --boot "$BOOT_B" \
-        "SDB:$M128LOAD:$M128LOAD:$RUN/a/sdbound.bin" > "$RUN/mkssd-b.txt" 2>&1; then
-    badl "B: disc build failed"; sed 's/^/   /' "$RUN/mkssd-b.txt" >> "$SUM"
+        "SDB:$M128LOAD:$M128LOAD:$RUN/a/sdbound.bin" > "$RUN/mkssd-b.txt" 2>&1 \
+        || [ ! -s "$DISC_B" ]; then   # §9 pre-launch path validation: build succeeded but empty => skip
+    badl "B: disc build failed/empty"; sed 's/^/   /' "$RUN/mkssd-b.txt" >> "$SUM"
 else
     brc=0
     M0RUN_EXPECTED="M5-2 boundary suite: discovery/reserve/zero-len/round-trip/final-byte/header/overflow/bank/copy/restoration checks; FAILURES=0 + SD-BOUND END" \
@@ -222,8 +223,9 @@ BOOT_A=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN SDA')
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "D1: beebjit not found — run not performed (not a pass)"
 elif ! python3 "$ROOT/tools/mkssd.py" build -o "$DISC_A" -t "SDA" --boot "$BOOT_A" \
-        "SDA:$M128LOAD:$M128LOAD:$RUN/a/sdabs.bin" > "$RUN/mkssd-a.txt" 2>&1; then
-    badl "D1: disc build failed"; sed 's/^/   /' "$RUN/mkssd-a.txt" >> "$SUM"
+        "SDA:$M128LOAD:$M128LOAD:$RUN/a/sdabs.bin" > "$RUN/mkssd-a.txt" 2>&1 \
+        || [ ! -s "$DISC_A" ]; then   # §9 pre-launch path validation: build succeeded but empty => skip
+    badl "D1: disc build failed/empty"; sed 's/^/   /' "$RUN/mkssd-a.txt" >> "$SUM"
 else
     M0RUN_EXPECTED="M5-2 absolute probe: ABS W aw=42 (write accepted) + fatal Illegal address (read rejected) + no SD-ABS END" \
         sh "$ROOT/tools/m0run.sh" "$RUN/bjj-abs" 90 "$BJJ" -- \
@@ -249,6 +251,8 @@ if [ ! -x "$BEM/b-em" ]; then
     unav "D2: B-Em binary not found at $BEM/b-em — run not performed (not a pass)"
 elif [ ! -d "$BEMHOME/.config/b-em" ]; then
     unav "D2: isolated B-Em home not set up ($BEMHOME/.config/b-em missing) — run not performed (not a pass)"
+elif [ ! -s "$DISC_A" ]; then
+    unav "D2: disc missing/empty ($DISC_A — D1 build leg did not produce it) — B-Em probe skipped (not a pass; §9 pre-launch path validation)"
 else
     bem_cfg_verify() {
         if grep -q '^model=3' "$BEMCFG" 2>/dev/null && grep -q '^vdfsenable=false' "$BEMCFG" 2>/dev/null; then

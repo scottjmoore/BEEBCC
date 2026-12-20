@@ -202,7 +202,7 @@ if [ "$TC_OK" = 1 ]; then
 fi
 
 # ---- (e) beebjit socket-8 proof ------------------------------------------------
-if [ "$BJJ_OK" = 1 ] && [ -f "$LANG_ROM" ]; then
+if [ "$BJJ_OK" = 1 ] && [ -s "$LANG_ROM" ]; then
     printf '*FX2,1\r*FX3,5\r*ROMS\r*FX142,8\r' > "$RUN/boot.txt"
     if python3 "$MKSSD" build -o "$RUN/scratch.ssd" -t ROMTEST --boot-file "$RUN/boot.txt" >"$RUN/mkssd.log" 2>&1; then
         (cd "$BJJDIR" && timeout 100 ./beebjit -master -rom 8 "$LANG_ROM" -headless -terminal -autoboot \

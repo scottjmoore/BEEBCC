@@ -229,6 +229,12 @@ run_workload() {   # run_workload WDIR
     # osfile.c LD0 precedent). Name <=7 chars as-is (pad_name, no case fold).
     disc_extra=""
     if [ -n "$WB_DISC_DATA" ]; then
+        # §9 pre-launch path validation: workload-referenced external fixture
+        # must exist + be non-empty BEFORE it is packaged into the disc.
+        if [ ! -s "$1/$WB_DISC_DATA" ]; then
+            badl "$wname: WB_DISC_DATA fixture missing/empty ($1/$WB_DISC_DATA) — workload skipped (not a pass)"
+            return
+        fi
         disc_extra="${WB_DISC_NAME:-DATA}:-:-:$1/$WB_DISC_DATA"
     fi
     if ! python3 "$MKSSD" build -o "$evd/b/$wname.ssd" -t "$ttl" \
@@ -238,6 +244,12 @@ run_workload() {   # run_workload WDIR
         return
     fi
     DISC="$evd/b/$wname.ssd"
+    # §9 pre-launch path validation: the packaged disc must be non-empty
+    # before any emulator time is spent (build exit-0 alone is not enough).
+    if [ ! -s "$DISC" ]; then
+        badl "$wname: packaged disc missing/empty ($DISC) — workload skipped (not a pass)"
+        return
+    fi
     note "   build OK: bin=$(stat -c %s "$evd/b/$wname.bin")B ssd_sha256=$(sha256sum "$DISC" | cut -d' ' -f1 | cut -c1-16)"
     if [ -f "$pass_note" ]; then
         # M6-1b FIX: memory-report keys are NESTED (sizes/checks) — top-level
@@ -365,8 +377,8 @@ print('status=' + str(d.get('checks', {}).get('status'))
         unav "$wname: B-Em binary not found at $BEM_ROOT/b-em — B-Em runs not performed (not passes)"
     elif [ ! -d "$BEMHOME/.config/b-em" ]; then
         unav "$wname: isolated B-Em home not set up ($BEMHOME/.config/b-em missing) — not performed (not passes)"
-    elif [ ! -f "$BEM_ROOT/roms/general/dfs09.rom" ]; then
-        unav "$wname: B-Em DFS ROM missing — not performed (not passes)"
+    elif [ ! -s "$BEM_ROOT/roms/general/dfs09.rom" ]; then
+        unav "$wname: B-Em DFS ROM missing/empty — not performed (not passes)"
     else
         rm -f "$BEMHOME/.config/b-em/cmos"*.bin 2>/dev/null || true
         mkdir -p "$evd/runs/bem" 2>/dev/null || true   # M6-1b FIX: redirect target dir (MEASURED: missing dir aborted the B-Em attempt before exec)

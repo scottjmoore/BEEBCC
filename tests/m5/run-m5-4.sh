@@ -141,6 +141,9 @@ note "SECTION II: beebjit -master .adl container acceptance"
 if [ ! -x "$BJJ/beebjit" ]; then
     note "UNAVAILABLE V-bjj: beebjit not found at $BJJ/beebjit — leg not performed (not passes)"
     unavail=1
+elif [ ! -s "$OUT/t1.adl" ]; then
+    note "FAIL II: t1.adl missing/empty — beebjit leg skipped (not a pass; §9 pre-launch path validation)"
+    fail=1
 else
     ( cd "$BJJ" && timeout 120 ./beebjit -master -headless -terminal -autoboot \
         -disc0 "$OUT/t1.adl" -cycles "$CYCLES" </dev/null > "$OUT/bjj.log" 2>&1 )
@@ -170,6 +173,9 @@ if [ ! -x "$BEM/b-em" ]; then
 elif [ ! -f "$BEMSRC/.config/b-em/b-em.cfg" ]; then
     note "UNAVAILABLE V-bem: B-Em home cfg not provisioned ($BEMSRC/.config/b-em/b-em.cfg missing) — leg not performed (not passes)"
     unavail=1
+elif [ ! -s "$OUT/t1.adl" ]; then
+    note "FAIL III: t1.adl missing/empty — B-Em leg skipped (not a pass; §9 pre-launch path validation)"
+    fail=1
 else
     mkdir -p "$BEMHOME/.config/b-em"
     sed 's/^model=3$/model=10/' "$BEMSRC/.config/b-em/b-em.cfg" > "$BEMHOME/.config/b-em/b-em.cfg"

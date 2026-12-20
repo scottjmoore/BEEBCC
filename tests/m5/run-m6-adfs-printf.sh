@@ -61,11 +61,13 @@ note "== B. beebjit two-stage ADFS: master128 .adl + printf payload =="
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "B: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"
 else
+    b_disc_ok=1   # §9 pre-launch path validation: payload + bootstrap disc gates
     if bc -mtarget=master128 -O2 "$ROOT/tests/m5/adfs-printf.c" \
-            -o "$RUN/pct.adl" > "$RUN/build.txt" 2>&1; then
+            -o "$RUN/pct.adl" > "$RUN/build.txt" 2>&1 \
+            && [ -s "$RUN/pct.adl" ]; then
         note "   build OK: $RUN/pct.adl"
     else
-        badl "B: driver build failed — see $RUN/build.txt"
+        badl "B: driver build failed/empty — see $RUN/build.txt"; b_disc_ok=0
     fi
     # straddle precondition: payload must cross the 16-sector track boundary
     # (!Boot 1 sector at 7 -> payload starts 8; >= 9 sectors reaches 16).
@@ -80,11 +82,16 @@ else
     printf 'dummy\n' > "$RUN/boot-dummy.img"
     if ! python3 "$MKSSD" build -o "$BOOT_SSD" -t "M6PCTBOOT" \
             --boot "$(printf '*FX2,1\r*FX3,5\r')" \
-            "X:$M128LOAD:$M128LOAD:$RUN/boot-dummy.img" > "$RUN/mkssd.txt" 2>&1; then
-        badl "B: bootstrap disc build failed — see $RUN/mkssd.txt"
+            "X:$M128LOAD:$M128LOAD:$RUN/boot-dummy.img" > "$RUN/mkssd.txt" 2>&1 \
+            || [ ! -s "$BOOT_SSD" ]; then
+        badl "B: bootstrap disc build failed/empty — see $RUN/mkssd.txt"; b_disc_ok=0
     fi
+    if [ "$b_disc_ok" = 1 ]; then
     BJJ_OUT="$RUN/bjj"
-    M0RUN_EXPECTED="PCT-START 42-OK-END appears in the guest stream (printf %d/%s emission on master128 two-stage ADFS)" \
+    # 2026-12-20 hygiene fix (guard-audit report): the old form was
+    # M0RUN_EXPECTED="..." \ + BRC=0 — a bare assignment pair (never
+    # exported), so m0run never saw the expected-marker record.
+    export M0RUN_EXPECTED="PCT-START 42-OK-END appears in the guest stream (printf %d/%s emission on master128 two-stage ADFS)"
     BRC=0
     sh "$ROOT/tools/m0run.sh" "$BJJ_OUT" 300 "$BJJ" -- \
         sh -c "printf '*FADFS\r*MOUNT 1\r*RUN PCT\r' | timeout 60 setarch x86_64 -R ./beebjit -master -fast -accurate -opt bbc:cycles-per-run=4000 -headless -terminal -autoboot -writeable -mutable -disc0 '$BOOT_SSD' -disc1 '$RUN/pct.adl' -cycles $CYCLES" \
@@ -97,6 +104,9 @@ else
     else
         badl "B: token ABSENT (pre-fix signature: payload tail zeroed, no emission)"
         tail -c 200 "$BJJ_OUT/stdout.txt" 2>/dev/null | xxd | tail -4 >> "$SUM"
+    fi
+    else
+        badl "B: launch skipped — missing/empty payload/bootstrap disc (§9 pre-launch path validation; not a pass)"
     fi
 fi
 
