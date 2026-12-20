@@ -82,6 +82,21 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    tools, targets, build steps, milestone state) updates README.md in the
    same work package; a push that leaves the README stale is a mistake.
 
+## Owner interaction — question formatting (owner directive, 2026-12-20)
+
+- ANY information required from the owner — decisions, approvals,
+  preferences, clarifications, confirmations, direction choices,
+  owner-side pending items surfaced in status reports — MUST be asked
+  through opencode's `question` tool, formatted as explicit questions
+  with concrete options. Never leave a required information need as a
+  prose list at the end of a turn.
+- Recommended option first, suffixed "(Recommended)" where the
+  evidence supports one. Multiple independent needs → ONE `question`
+  call with multiple questions. Free-form ("type your own") stays
+  available via the tool.
+- Decisions recorded from an answer land in the owning record
+  (decision record / progress.md) in the same work package.
+
 ## Throughput & concurrency rules (owner policy, 2026-12-17)
 
 1. **Protect Basalt's 2 slots** (`--max-running 2`): never spawn more than two
