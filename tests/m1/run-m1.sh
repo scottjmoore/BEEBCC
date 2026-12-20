@@ -46,6 +46,7 @@ NMOS_WHL=" adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv c
 } >> "$SUM"
 
 fail=0
+unavail=0
 
 # ---- 1. Manifest consistency (§5.1) -----------------------------------------
 echo >> "$SUM"
@@ -200,15 +201,19 @@ for prog in hello startup; do
                 echo "FAIL: info.pl $prog $opt" >> "$SUM"; fail=1
             fi
         else
-            echo "UNAVAILABLE: info.pl not found at $INFO_PL" >> "$SUM"
+            echo "UNAVAILABLE: info.pl not found at $INFO_PL (user-supplied external tool; set BEEBCC_INFO_PL to override)" >> "$SUM"; unavail=$((unavail + 1))
         fi
     done
 done
 
 echo >> "$SUM"
-if [ "$fail" -eq 0 ]; then
-    echo "RUNNER VERDICT: all builds verified; startup chain OK; NMOS scans clean; discs built + dual-verified." >> "$SUM"
-else
+if [ "$fail" -ne 0 ]; then
     echo "RUNNER VERDICT: see FAIL / FLAGGED / DEFECT lines above." >> "$SUM"
+    exit 1
+elif [ "$unavail" -gt 0 ]; then
+    echo "RUNNER VERDICT: PARTIAL — UNAVAILABLE sections recorded (NOT passes, §9); builds verified." >> "$SUM"
+    exit 3
+else
+    echo "RUNNER VERDICT: all builds verified; startup chain OK; NMOS scans clean; discs built + dual-verified." >> "$SUM"
 fi
-exit "$fail"
+exit 0

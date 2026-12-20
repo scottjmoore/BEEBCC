@@ -334,9 +334,14 @@ PYEOF
             elif [ -f "$RUN/bem-abs/bem-ascii.txt" ] && grep -aq 'ABS R aw=' "$RUN/bem-abs/bem-ascii.txt"; then
                 note "D2 VERDICT: B-Em absolute read SURVIVED ('ABS R aw=' on screen) — DIFFERS from beebjit (rejected); emulator difference recorded"
                 pass "D2: B-Em absolute probe — read survived (differs from beebjit; recorded)"
-            else
-                note "D2 VERDICT: B-Em absolute read did NOT complete (no 'ABS R aw=' on screen; emrc=0) — AGREES with beebjit (fatal Illegal address); guest died at the MOS error"
+            elif grep -aq 'SD-ABS\|ABS W aw=' "$RUN/bem-abs/bem-ascii.txt" 2>/dev/null; then
+                # Positive control (2026-12-20 audit B5): absence-as-agreement
+                # is only valid when the dump PROVES the guest ran — SD-ABS
+                # banner / ABS W aw=42 write marker must be present.
+                note "D2 VERDICT: B-Em absolute read did NOT complete (no 'ABS R aw=' on screen; emrc=0; guest-run evidence SD-ABS/ABS W present) — AGREES with beebjit (fatal Illegal address); guest died at the MOS error"
                 pass "D2: B-Em absolute probe — read rejected (agrees with beebjit; recorded)"
+            else
+                badl "D2: B-Em dump shows NO guest-run evidence (no SD-ABS/ABS W) — absence-as-agreement invalid without a positive control (§9); run inconclusive"
             fi
         fi
     fi

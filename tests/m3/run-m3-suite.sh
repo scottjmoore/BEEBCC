@@ -331,10 +331,14 @@ classify_leg_result()
                     esac
                     ;;
                 probe)
-                    # two-form runners: "see FAIL / FLAGGED / DEFECT ..." = FAIL
+                    # two-form runners: explicit forms only — fail-CLOSED
+                    # (2026-12-20 audit B4: the old `*) -> PASS` mapped
+                    # unknown/UNAVAILABLE/garbled verdicts to PASS).
                     case $cl_lw in
-                        see) RCL=FAIL ;;
-                        *)   RCL=PASS ;;
+                        see|fail) RCL=FAIL ;;
+                        pass)     RCL=PASS ;;
+                        partial)  RCL=PARTIAL ;;
+                        *)        RCL=MISSING ;;
                     esac
                     ;;
                 runtime)

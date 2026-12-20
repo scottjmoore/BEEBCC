@@ -1831,4 +1831,6 @@ elif [ "$fail" -eq 0 ]; then
 else
     note "RUNNER VERDICT: see FAIL / FLAGGED lines above."
 fi
-exit "$fail"
+# Exit convention (2026-12-20 audit B2): FAIL -> 1; PARTIAL (UNAVAILABLE
+# legs, no FAIL) -> 3; clean -> 0 (sibling-runner convention).
+if [ "$fail" -ne 0 ]; then exit 1; elif [ "$unavail" -ne 0 ]; then exit 3; else exit 0; fi

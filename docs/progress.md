@@ -6080,3 +6080,43 @@ First application of the owner-interaction rule (question formatting):
   by IMPL#5c/5c2 measurement; existing D10 photo 3 20/20 already in
   the master128 qualification basis).
 - OWNER-SIDE LIST: EMPTY — every pending item has a disposition.
+
+## Test-toolchain audit — fix work package (2026-12-20, post-QA audit)
+
+Audit record: docs/audits/2026-12-20-test-toolchain.md (QA; 0 HIGH /
+8 MEDIUM / 18 LOW; director spot-verified A1/B2/B3/D1/E1/E11).
+
+FIXED + VERIFIED:
+- E1/E2/E3 doctor.sh: in-project B-Em default (build/upstream/b-em;
+  no hard-coded home), beebjit binary-sha mismatch demoted to NOTE
+  (pin is source-revision; exit-neutral), BEEBCC_BEM_HOME honoured.
+  Verified: doctor VERDICT OK rc=0.
+- B1 m7-tube: unavail counter + PARTIAL branch (exit 3). Verified:
+  re-run rc=3 PARTIAL (beebjit-Tube leg permanently UNAVAILABLE §6 —
+  §9 honest).
+- B2 m2-runtime: exit convention (fail→1 / unavail→3 / clean→0).
+- B3 m1: unavail counter (info.pl absent → PARTIAL exit 3, not PASS);
+  BEEBCC_INFO_PL override documented (home-path dep noted). info.pl
+  PRESENT on this host → behaviour unchanged here.
+- A1 bench: BEM_ROOT absolute normalization (last live relative-path
+  instance).
+- D1 bench: per-target ROM hash in meta (model-b → os12 + DFS-0.9;
+  master128 → mos3.20) — wrong-ROM evidence class closed.
+- B5 m5-2 D2: positive control (SD-ABS/ABS W guest-run evidence
+  required before absence-as-agreement). Verified: re-run D2 shows
+  the control, honest path unchanged.
+- B4 suite: probe-mode classifier fail-CLOSED (unknown verdict →
+  MISSING, not PASS).
+- E4 bootstrap: DEST/BEM_DEST normalization before cd.
+- E5 m5-4: outer redirect off m0run's capture file (collision class).
+- E10 .gitignore: *.adl at any depth.
+- F3 bench bisect: probe rc!=0 recorded (crash vs budget exhaustion).
+- G2 README: standalone-runner list + exit conventions (0/1/3).
+
+DEFERRED (LOW, no false-pass risk, recorded): A2 (remaining RUN-knob
+normalisation), D2 (per-run meta unevenness), E6 (m6-adfs-printf /tmp
+default has no knob).
+
+Suite impact: none of the fixes change leg outcomes (verified m5-2
+D2 + m7-tube re-runs; m1/m2-runtime/bench logic-only + syntax). Full
+suite rerun with the fixes = queued (quiet window).

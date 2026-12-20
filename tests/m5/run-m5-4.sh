@@ -178,7 +178,9 @@ else
     mkdir -p "$RID"
     sh "$ROOT/tools/m0run.sh" "$RID" 90 "$BEM" -- sh -c \
         "HOME=$BEMHOME XDG_CONFIG_HOME=$BEMHOME/.config DISPLAY=:1 ./b-em -m10 -autoboot -disc $OUT/t1.adl" \
-        > "$RID/stdout.txt" 2>&1
+        > "$RID/m0run-outer.log" 2>&1   # 2026-12-20 audit E5: was
+        # "$RID/stdout.txt" — the SAME file m0run writes the guest capture
+        # into (double-redirect collision).
     BEM_RC=$?
     cp "$BEMHOME/.config/b-em/b-emlog.txt" "$RID/b-emlog.txt" 2>/dev/null || true
     LOG="$RID/b-emlog.txt"

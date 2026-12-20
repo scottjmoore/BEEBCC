@@ -36,6 +36,9 @@ TMO="${BEEBCC_BENCH_TIMEOUT:-120}"
 # without an explicit env var; the 4,000,000 default applies last.
 CYCLES_HI="${BEEBCC_BENCH_CYCLES_HI:-}"
 BEM_ROOT="${BEEBCC_BEM_ROOT:-}"  # user-supplied; empty => UNAVAILABLE
+# Absolute-path normalization (2026-12-20 audit A1 — the m0run cd-then-reference
+# class: "(cd "$BEM_ROOT" && "$BEM_ROOT/b-em")" double-relativizes a relative knob).
+if [ -n "$BEM_ROOT" ]; then BEM_ROOT=$(cd "$BEM_ROOT" 2>/dev/null && pwd || printf '%s' "$BEM_ROOT"); fi
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 NO_BEM="${BEEBCC_BENCH_NO_BEM:-0}"
 # M6-4b (D8): optimisation-matrix override knob. Unset = meta WB_OPT (default
@@ -118,10 +121,14 @@ bisect_marker() {
         return 1
     fi
     lo=0; hi=$bud
+    crash_seen=0   # 2026-12-20 audit F3: a probe rc!=0 is a crash/timeout,
+                   # NOT merely budget exhaustion — recorded, not silent.
     while [ $((hi - lo)) -gt 1 ]; do
         mid=$(( (lo + hi) / 2 ))
         if marker_present "$evd" "$mark" "$mid"; then hi=$mid; else lo=$mid; fi
+        [ "${BEEB_BJJ_RC:-0}" -ne 0 ] && crash_seen=1
     done
+    [ "$crash_seen" -eq 1 ] && note "   bisection: a probe run exited rc!=0 (crash/timeout — distinguished from budget exhaustion, §9)"
     printf '%s' "$hi"
 }
 
@@ -175,7 +182,16 @@ run_workload() {   # run_workload WDIR
         echo "# date_start_utc: $(date -u +%FT%TZ)"
         echo "# source_rev: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
         echo "# beebjit: $BJJ ($("$BJJ/beebjit" -version 2>/dev/null || echo no-version))"
-        echo "# mos.rom sha256: $(sha256sum "$BJJ/roms/mos3.20/mos.rom" 2>/dev/null | cut -d' ' -f1)"
+        # 2026-12-20 audit D1: hash the ROM the workload ACTUALLY runs — model-b
+        # boots os12+DFS-0.9 (beebjit defaults), not mos3.20 (the old line
+        # mislabelled every run's MOS evidence).
+        case "$WB_TARGET" in
+            model-b)
+                echo "# os12.rom sha256 (MOS 1.20 — beebjit model-b default): $(sha256sum "$BJJ/roms/os12.rom" 2>/dev/null | cut -d' ' -f1)"
+                echo "# DFS-0.9.rom sha256: $(sha256sum "$BJJ/roms/DFS-0.9.rom" 2>/dev/null | cut -d' ' -f1)" ;;
+            *)
+                echo "# mos.rom sha256 (MOS 3.20): $(sha256sum "$BJJ/roms/mos3.20/mos.rom" 2>/dev/null | cut -d' ' -f1)" ;;
+        esac
         echo "# compiler: $("$TC/bin/mos-bbc-clang" --version 2>/dev/null | head -1)"
         echo "# setarch: $SETARCH_OK (1=available)"
         echo "# repeats: $REPEATS  timeout_s: $TMO  cycles_hi: $WB_HI (env knob=${CYCLES_HI:-unset} meta WB_CYCLES_HI=${WB_CYCLES_HI:-unset})"

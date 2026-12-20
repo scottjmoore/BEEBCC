@@ -256,6 +256,13 @@ preserved. Tests: `sh tests/beebdisc/run-beebdisc.sh` (suite leg
 - Suite: `sh tests/m3/run-m3-suite.sh --milestone m3-1..m5-5 | --legs CSV
   | --all [--jobs N] [--evidence-dir DIR]` (per-leg verdicts, integrity
   checks, parallel slots; evidence-not-claims per PLAN §9).
+- Standalone runners (not suite legs): `tests/fp/run-p1.sh`,
+  `run-p1-diff.sh`, `run-p2.sh`, `run-p2-diff.sh`, `run-phase0.sh`
+  (float/double differential + offline evidence); `tests/m5/run-m5-4b.sh`,
+  `run-m5-6-shadowmodes.sh`, `run-m6-adfs-printf.sh`;
+  `tests/m7-tube/run-m7-tube.sh` (tube-6502 build path);
+  `tests/m7-time/run-time.sh` (clock/TIME). Exit conventions: 0 PASS /
+  1 FAIL / 3 PARTIAL (UNAVAILABLE recorded, never a pass — §9).
 - Benchmarks (M6): `bench/run-bench.sh` + protocol in `bench/README.md`.
 - Make targets: `make doctor | bootstrap | smoke TARGET=model-b MODE=7
   OPT=-Os | test TARGET=model-b | install PREFIX=/usr/local | bench

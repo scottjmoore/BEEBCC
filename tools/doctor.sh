@@ -9,8 +9,9 @@
 # Exit: 0 = no FAIL (unavailable counts are recorded, not failures);
 #       1 = any FAIL.
 #
-# Paths follow repo convention (no hard-coded home dirs, §11.4): the
-# B-Em clone location is $HOME-based, overridable via BEEBCC_BEM.
+# Paths follow repo convention (no hard-coded home dirs, §11.4): B-Em lives
+# in-project at build/upstream/b-em (owner directive 2026-12-19), overridable
+# via BEEBCC_BEM.
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 1
 
@@ -19,6 +20,10 @@ unavail=0
 ok()   { printf 'OK  : %s\n' "$1"; }
 bad()  { printf 'FAIL: %s\n' "$1"; fail=$((fail + 1)); }
 unav() { printf 'UNAVAILABLE: %s\n' "$1"; unavail=$((unavail + 1)); }
+# NOTE = informational deviation, recorded, exit-neutral (2026-12-20 audit
+# E2: e.g. beebjit binary sha differs after a legitimate rebuild — the pin
+# is source-revision, not binary).
+note_i() { printf 'NOTE: %s\n' "$1"; }
 
 # ---- 1. pinned toolchain: presence + version --------------------------------
 TC="$ROOT/build/toolchain/llvm-mos"
@@ -35,7 +40,7 @@ else
 fi
 
 # ---- 2. ROM hashes (user-supplied; never bundled, §11.4) ---------------------
-BEM="${BEEBCC_BEM:-$HOME/Workspace/github/stardot/b-em}"
+BEM="${BEEBCC_BEM:-$ROOT/build/upstream/b-em}"
 BEMROMS="$BEM/roms"
 # sha256 prefixes: docs/hardware/m0-inventory.md §identity table
 # (full hashes: artifacts/m0/roms-bem.txt).
@@ -65,7 +70,7 @@ else
     if [ "$bsha" = "$BJJ_REF" ]; then
         ok "beebjit: binary sha256 matches tools/bootstrap-emulators.sh reference"
     else
-        bad "beebjit: binary sha256 $bsha != reference $BJJ_REF"
+        note_i "beebjit: binary sha256 $bsha != reference $BJJ_REF — legitimate rebuilds differ (pin is source-revision, not binary; informational, 2026-12-20 audit E2)"
     fi
 fi
 if [ -x "$BEM/b-em" ]; then
@@ -75,7 +80,8 @@ else
 fi
 
 # ---- 4. B-Em cfg guard (isolated HOME convention) -----------------------------
-BEMCFG="/tmp/opencode/bem-home/.config/b-em/b-em.cfg"
+BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 if [ ! -f "$BEMCFG" ]; then
     unav "B-Em cfg: $BEMCFG missing (created on first B-Em run; guard required: model=3 + vdfsenable=false)"
 elif grep -q '^model=3' "$BEMCFG" && grep -q '^vdfsenable=false' "$BEMCFG"; then

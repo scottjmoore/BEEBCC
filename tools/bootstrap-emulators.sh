@@ -56,9 +56,14 @@ TAG=v0.9.8
 COMMIT=0921edac44e45a35b04324c7c00d83bf26864da3
 REF_SHA=12ddf575b880779fbd6082446ba6acfb0218165b6f7a0c3f232c14e19037d29a
 DEST=${BEEBJIT_DEST:-build/upstream/beebjit}
+# Absolute-path normalization (2026-12-20 audit E4: the script cd's
+# into DEST/BEM_DEST; a relative dest would shift every subsequent
+# cwd-relative reference).
+[ -d "$DEST" ] && DEST=$(cd "$DEST" && pwd)
 BEM_REPO=https://github.com/stardot/b-em
 BEM_COMMIT=a76c3655140a9fc3c70ecef25660932e0890b1e5
 BEM_DEST=${BEM_DEST:-build/upstream/b-em}
+[ -d "$BEM_DEST" ] && BEM_DEST=$(cd "$BEM_DEST" && pwd)
 
 check_source_pin() {
     got=$(git -C "$DEST" rev-parse HEAD 2>/dev/null || echo missing)

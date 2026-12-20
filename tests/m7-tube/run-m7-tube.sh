@@ -52,6 +52,7 @@ M128_HASH="0e06a348f44da3d596b1201d420ae8d74818d7c8c7b8a83434cf5e336b0bc12c"
 NMOS_WHL=" adc and asl bit bcc bcs beq bmi bne bpl brk bvc bvs clc cld cli clv cmp cpx cpy dec dex dey eor inc inx iny jmp jsr lda ldx ldy lsr nop ora pha php pla plp rol ror rti rts sbc sec sei sta stx sty tax tay tsx txa txs tya "
 
 fail=0
+unavail=0
 say() { echo "$@" >> "$SUM"; }
 # REVIEW FIX 2026-12-19: B-Em tree is user-supplied (BEEBCC_BEM env;
 # hard rule 5 — no hardcoded home). Unset -> explicit UNAVAILABLE +
@@ -266,6 +267,7 @@ else
     fail=1
 fi
 say "UNAVAILABLE: absent-Tube behaviour (loud message + exit) — no Tube-capable"
+    unavail=$((unavail + 1))
 say "             headless capture (B-Em dummy video; beebjit no Tube). WP4/owner."
 
 # ---- G. NMOS allowlist scan ------------------------------------------------------
@@ -371,6 +373,7 @@ if [ -x "$BEM/b-em" ] && [ -f "$BEM/roms/tube/6502Tube.rom" ]; then
         # flagged for the director/emulator stage. UNAVAILABLE, never a
         # pass (§9).
         say "UNAVAILABLE: B-Em video init fails in this environment (even"
+    unavail=$((unavail + 1))
         say "             -help fails — 'unable to create display'; WP1 rc=0"
         say "             record does not reproduce). Tube boot leg blocked."
     else
@@ -379,18 +382,24 @@ if [ -x "$BEM/b-em" ] && [ -f "$BEM/roms/tube/6502Tube.rom" ]; then
     fi
 else
     say "UNAVAILABLE: B-Em tube ROMs/binary absent at $BEM (local prerequisite)"
+    unavail=$((unavail + 1))
 fi
 
 # ---- J. beebjit Tube --------------------------------------------------------------
 say ""
 say "== J. beebjit Tube =="
 say "UNAVAILABLE: beebjit does not emulate Tube (WP1 §6 verdict — recorded,"
+    unavail=$((unavail + 1))
 say "             never a pass, §9)."
 
 say ""
-if [ "$fail" -eq 0 ]; then
-    say "RUNNER VERDICT: PASS — manifest+byte-identity+build/fit+oversize+probe+NMOS+mandel7 verified; optional legs (B-Em boot / absent-behaviour / beebjit Tube) recorded per §9 (UNAVAILABLE is not a pass)."
-else
+if [ "$fail" -ne 0 ]; then
     say "RUNNER VERDICT: FAIL — see FAIL lines above."
+    exit 1
+elif [ "$unavail" -gt 0 ]; then
+    say "RUNNER VERDICT: PARTIAL — UNAVAILABLE sections recorded (NOT passes, §9); verified legs green."
+    exit 3
+else
+    say "RUNNER VERDICT: PASS — manifest+byte-identity+build/fit+oversize+probe+NMOS+mandel7 verified; all legs ran."
 fi
-exit "$fail"
+exit 0
