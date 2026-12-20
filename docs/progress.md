@@ -6292,3 +6292,20 @@ suite rerun with the fixes = queued (quiet window).
 - Verification: diff = 3 files, comments/Markdown only (driver/tools/
   targets/tests/bench/lib/src diff = 0 lines); release-check verdict
   reported with the commit.
+
+## Self-relocation design — kickoff (2026-12-20, owner directive)
+
+- Owner directive: code linked AS IF at the lower execution base
+  (e.g. &0E00), actually loaded at &1900/platform default; a small
+  stub copies from the loaded base to the execution base. Targets:
+  model-b + master128; tube OUT OF SCOPE (already &0800, nothing
+  safe below — owner confirmed).
+- Mechanism settled by the owner's clarification: ZERO fixups — code
+  linked for E has correct absolute addresses at E; the stub is
+  position-independent by construction (immediate-only operands:
+  L, E, extent, resume target — all link-time symbols).
+- Design doc: docs/design/self-relocation.md (DRAFT — floors pending
+  docs/hardware/self-relocation-recon.md, researcher dispatched;
+  copy-safety proof: forward loop, dst<src, safe even with overlap;
+  no SMC in lib/ — checked; .init.000 stub = _start, resume via
+  __bbc_crt0_init@E; -mrelocate flag proposed; launcher validates).
