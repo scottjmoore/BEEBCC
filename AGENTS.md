@@ -81,6 +81,13 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    and the repo map. Any change to user-facing surface (driver flags,
    tools, targets, build steps, milestone state) updates README.md in the
    same work package; a push that leaves the README stale is a mistake.
+7. **Pre-launch path validation (owner directive 2026-12-20).** Every
+   test-runner emulator launch (beebjit/b-em via m0run or direct) must
+   validate the referenced disc/image/ROM paths BEFORE launching:
+   fail-fast loud (FAIL/UNAVAILABLE + skip the launch) — never consume
+   emulator time on a missing/empty/broken path ("a missing disc must
+   never be run as if it were evidence", run-neg.sh `disc_ok` pattern).
+   Self-built images with read-back verification count as validated.
 
 ## Owner interaction — question formatting (owner directive, 2026-12-20)
 
