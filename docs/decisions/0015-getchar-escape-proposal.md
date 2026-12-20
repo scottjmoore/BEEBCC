@@ -1,8 +1,8 @@
 # 0015 — getchar()/Escape handling: design PROPOSAL (no contract change)
 
-Status: **PROPOSED (2026-12-19, director; external review wave 2 item 3 —
-"propose the design before changing any frozen contract"). NOT a decision
-yet — owner/ADR call. No code changed by this record.**
+Status: **PROPOSED (2026-12-19, director) — [TBD-T] RESOLVED by
+measurement 2026-12-20 (docs/hardware/tbd-t-verdict.md): the evidence
+SUPPORTS option (b); owner/ADR confirmation pending. No code changed.**
 
 ## The review's concern (verified against repo evidence first)
 
@@ -67,3 +67,31 @@ change), not an amendment to 0004.
 
 **(b) now** (caveat docs), **[TBD-T] test** as the follow-up wave,
 **(c)** only if the test warrants. Owner may override.
+
+## Resolution (2026-12-20 — [TBD-T] measured; option (b) supported)
+
+[TBD-T] executed on real MOS 3.20 (beebjit byte-exact + B-Em
+byte-agreeing; 8 cases C0-C7; evidence: docs/hardware/tbd-t-verdict.md,
+raw: artifacts/wp2/tbd-t/):
+
+- Escape pending → OSRDCH returns **&1B immediately (no block), C=1**
+  (error carry, NAUG §6.2.6), buffer NOT consumed, escape PRE-EMPTS a
+  buffered char, **fixed &1B regardless of &DC** (&C8 protection no
+  effect; &7D and &99 injection agree).
+- **Sticky, not one-shot** (C6/C7): after one read &FF bit7 stays set
+  (distinct latches: bit7 sticky vs the &7C-clearable condition);
+  repeated reads keep returning &1B until &7C. A getchar() loop on
+  0x1B therefore LOOPS until something calls &7C — corrects the naive
+  one-shot inference.
+- Implications: (a) unsupported (OSRDCH genuinely returns &1B);
+  **(b) supported** — caveat must add: C=1 on escape, condition is
+  STICKY, mechanism is &FF bit7 via &7D/&7C (the review's "&7E" is not
+  documented); (c) would need &7C or self-tracking (naive &FF bit7 read
+  is not a reliable post-OSRDCH pending indicator).
+- Fidelity/RS423 scope: &7D sets the condition without a keyboard event
+  (measures OSRDCH-visible state, not a scancode); the D2 "ESC passes as
+  data" verdict was the RS423 path — a different mechanism, not to be
+  conflated.
+
+Owner/ADR confirmation of (b) remains the open call; any BEHAVIOUR change
+= new ADR.

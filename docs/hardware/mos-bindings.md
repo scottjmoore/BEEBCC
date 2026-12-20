@@ -208,8 +208,16 @@ context that constrains the test design:
   clears it `[NAUG §10.1–10.4, 6263–6322]`.
 
 Whether OSRDCH returns &1B, sets the escape condition, blocks, or reports C=1
-is **undocumented** → `[TBD-T]` (V5). Test with the escape character at its
-default (&DC read first) and with protection states (&C8) varied.
+was **undocumented** → `[TBD-T]` (V5) — **RESOLVED by measurement
+2026-12-20** (docs/hardware/tbd-t-verdict.md; MOS 3.20, beebjit
+byte-exact + B-Em byte-agreeing): escape pending → OSRDCH returns
+**&1B immediately (no block)**, **C=1** (error carry, NAUG §6.2.6),
+buffer **not consumed**, escape **pre-empts** a buffered char, returns
+**fixed &1B regardless of &DC**; the condition is **STICKY** (repeated
+reads keep returning &1B until &7C clears it — &FF bit7 stays set:
+distinct latches). &7D and &99 injection agree; &C8 protection does
+not change the result. Fidelity caveat: &7D sets the condition without
+a keyboard event (measures OSRDCH-visible state, not a scancode).
 
 ### 3.4 Input-stream prerequisite
 
@@ -258,7 +266,10 @@ X=0 (keyboard only) at startup so the test does not depend on the default.
   exactly which survive (NAUG says X/Y preserved, N/V/Z undefined, C
   meaningful); record interrupt flag state across the call.
 - V5: Escape pressed during the call → A, C, &FF bit 7, event behaviour;
-  repeat with &C8 protection bit set and cleared.
+  repeat with &C8 protection bit set and cleared. **RESOLVED 2026-12-20**:
+  A=&1B, C=1, &FF bit7 sticky (distinct latch vs the &7C condition), &C8
+  protection no effect; sticky ⇒ a getchar loop on 0x1B persists until &7C.
+  Evidence: docs/hardware/tbd-t-verdict.md.
 - V6: input-source default (OSBYTE &B1 read at boot) and &02 selection
   working as documented.
 - V7: D flag — call with D=0 (ABI rule); confirm no side effects. (NAUG:1037.)

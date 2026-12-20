@@ -6010,3 +6010,24 @@ code BEFORE fixing; evidence below).
   unaffected (legs never read tbd-t/).
 - REMEDY: full-suite rerun once [TBD-T] completes (quiet tree); the
   rerun is for the clean integrity record, not for leg outcomes.
+
+## [TBD-T] V5 RESOLVED — OSRDCH escape behaviour measured (2026-12-20)
+
+- 8 cases (C0-C7) on real MOS 3.20: beebjit byte-exact RS423 primary +
+  B-Em byte-agreeing (screen-dump, lossy — supplementary). Verdict
+  preserved versioned: docs/hardware/tbd-t-verdict.md (raw + repro:
+  artifacts/wp2/tbd-t/, gitignored).
+- CORE: escape pending → OSRDCH returns &1B immediately (no block),
+  C=1 (error carry), buffer not consumed, escape pre-empts buffered
+  char, fixed &1B regardless of &DC; &C8 protection no effect; &7D and
+  &99 agree.
+- LATCH (crux): STICKY, not one-shot — C6 bit7=01 + &7C=00 (distinct
+  latches); C7 both reads &1B, 'B' unconsumed ⇒ getchar loops on 0x1B
+  until &7C. Corrects the naive one-shot inference.
+- Director actions done: mos-bindings §3.3 V5 closed (measured text);
+  0015 status → [TBD-T] resolved, option (b) SUPPORTED (owner/ADR
+  confirmation pending; any behaviour change = new ADR). Reviewer's
+  "&7E" reference: not documented — caveat uses &FF bit7 via &7D/&7C.
+- V5 fidelity caveat recorded: &7D sets the condition without a
+  keyboard event (OSRDCH-visible state, not a scancode); RS423 path
+  (D2) is a different mechanism.
