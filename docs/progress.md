@@ -5989,3 +5989,6 @@ code BEFORE fixing; evidence below).
 - Re-run: RUNNER VERDICT PASS (manifest + byte-identity + build/fit +
   oversize + probe + NMOS + mandel7; B-Em boot OK 124-branch; absent-
   Tube + beebjit-Tube legs UNAVAILABLE recorded per §9).
+- rom2 suite leg POST-COMMIT: **PASS** (exit 0, 35.5s;
+  artifacts/rom-wp3/suite-rom2/m3-suite-20261220-055738) — snapshot
+  harness verifies the WP3 fixture end-to-end. WP3 fully closed.
