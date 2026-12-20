@@ -12,9 +12,9 @@
 #   C  build+fit: known-good tube-hello.c via the driver (.ssd + full
 #      artifact set + report FITS + 0006 budget invariants + boot chain
 #      has NO MODE line — display host-owned)
-#   D  deliberate-oversize rejection (examples/neg-oversize/oversize.c:
-#      26,000 B bss > the 0x3800 region — lld rejects, report OVERFLOW,
-#      no artifacts promoted)
+#   D  deliberate-oversize rejection (tests/m7-tube/tube-oversize.c:
+#      60,000 B bss + code + stack > the 0xF000 region — lld rejects,
+#      report OVERFLOW, no artifacts promoted)
 #   E  identity-probe structural check (tube image: __bbc_tube_init at
 #      .init.060 in the _start chain, OSBYTE &EA call, loud-failure path
 #      oswrch+osnewl+rts; model-b gate: probe NOT linked there)
@@ -22,10 +22,19 @@
 #      with the probe — structural only; behavioural observation is
 #      UNAVAILABLE until WP4/owner hardware, recorded honestly)
 #   G  NMOS allowlist scan (run-m1.sh pattern)
-#   H  mandel7 cross-build: footprint vs the 0006 12,288 B code budget
-#   I  B-Em tube boot check — OPTIONAL leg, boot-no-crash evidence ONLY
-#      (dummy video: no stdout capture — WP1 §6; UNAVAILABLE if absent)
+#   H  mandel7 cross-build: footprint vs the owner-map 0xE800 (59,392 B)
+#      code budget (0006 owner-amended 2026-12-20; was 12,288 B)
+#   I  B-Em tube boot check — OPTIONAL leg; tube attached via -t<N>
+#      (6502 External, index derived from the pinned b-em source; the
+#      "-tx <name>" form is silently inert — measured 2026-12-20).
+#      Evidence: boot-no-crash; -printstdout capture attempted (uservia
+#      PDEST_STDOUT) — the guest marker upgrades this to payload-ran
+#      evidence; UNAVAILABLE if absent
 #   J  beebjit Tube: UNAVAILABLE (recorded, never a pass — WP1 §6)
+#   K  -mload-base override (owner directive 2026-12-20): build at &C000
+#      (override in effect: _start + report) + loud out-of-bounds
+#      rejections (below excl.low / into the stack window / at the
+#      ceiling / malformed spelling / .rom rejection)
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 TC="$ROOT/build/toolchain/llvm-mos"
@@ -132,15 +141,15 @@ if python3 - "$OUT/tube/memory-report.json" >> "$SUM" 2>&1 <<'PYEOF'
 import json, sys
 r = json.load(open(sys.argv[1]))
 assert r["checks"]["status"] == "FITS", "status != FITS"
-assert int(r["capacity"]["capacity_bytes"]) == 0x3800, "capacity != 0x3800"
+assert int(r["capacity"]["capacity_bytes"]) == 0xF000, "capacity != 0xF000"
 bd = r["capacity"].get("breakdown")
-assert bd and bd["code_data"] == "0x3000" and bd["stack"] == "0x800", \
-    "breakdown != 0x3000 + 0x800"
+assert bd and bd["code_data"] == "0xE800" and bd["stack"] == "0x800", \
+    "breakdown != 0xE800 + 0x800"
 assert r["provenance"].get("target") == "tube-6502", "target != tube-6502"
 assert r["provenance"].get("display", "").startswith("host-owned"), \
     "display ownership note missing"
-print("   OK: report FITS; capacity 0x3800 = 0x3000 code+data + 0x800 stack;"
-      " display host-owned (0006)")
+print("   OK: report FITS; capacity 0xF000 = 0xE800 code+data + 0x800 stack;"
+      " display host-owned (owner map 2026-12-20; 0006)")
 PYEOF
 then
     :
@@ -157,8 +166,9 @@ else
     say "FAIL: boot chain '$boot' — expected *BASIC / *RUN HELLO (no MODE)"
     fail=1
 fi
-# 0006 budget invariants from the image symbols: code+data+BSS <= 0x3000
-# (stack_start <= &F000) and the fixed 0x800 stack below the &F800 MOS copy.
+# Owner-map budget invariants from the image symbols: code+data+BSS
+# <= 0xE800 (stack_start <= &F000) and the fixed 0x800 stack below the
+# &F800 MOS copy.
 ss=$("$NM" "$OUT/tube/HELLO.elf" | awk '$3=="stack_start"{print $1}')
 stk=$("$NM" "$OUT/tube/HELLO.elf" | awk '$3=="__stack"{print $1}')
 if [ -n "$ss" ] && [ -n "$stk" ]; then
@@ -176,7 +186,7 @@ fi
 
 # ---- D. Deliberate-oversize rejection ------------------------------------------
 say ""
-say "== D. deliberate-oversize rejection (tube-oversize 26,000 B bss, external linkage) =="
+say "== D. deliberate-oversize rejection (tube-oversize 60,000 B bss, external linkage) =="
 mkdir -p "$OUT/neg"
 rm -f "$OUT/neg/OVERSIZE.ssd" "$OUT/neg/memory-report.json"
 if python3 "$DRV" -mtarget=tube-6502 -Os "$ROOT/tests/m7-tube/tube-oversize.c" \
@@ -257,7 +267,7 @@ osbyte: ldx #0          ; X=0 -> Tube absent
 STUB
 if "$CC" -fno-lto -c "$OUT/absent/stub-osbyte.s" -o "$OUT/absent/stub.o" \
         && "$CC" -nostdlib "$OUT/absent/stub.o" "$ROOT/targets/tube-6502/tube-crt0.S" \
-           -Wl,--defsym=__bbc_load_base=0xC000 \
+           -Wl,--defsym=__bbc_load_base=0x0800 \
            -Wl,--defsym=__bbc_display_ceiling=0xF800 \
            -e __bbc_tube_init -o "$OUT/absent/absent.elf" \
            > "$OUT/absent/build.log" 2>&1; then
@@ -297,7 +307,7 @@ if [ -n "$nops" ]; then
     fail=1
 fi
 
-# ---- H. mandel7 cross-build (footprint vs 12,288 B) ------------------------------
+# ---- H. mandel7 cross-build (footprint vs 59,392 B) ----------------------------
 say ""
 say "== H. mandel7 cross-build (examples/owner-tests/mandel7.c, read-only) =="
 mkdir -p "$OUT/mandel7"
@@ -323,12 +333,12 @@ else
 fi
 ss=$("$NM" "$OUT/mandel7/MANDEL7.elf" 2>/dev/null | awk '$3=="stack_start"{print $1}')
 if [ -n "$ss" ]; then
-    code=$(( 0x$ss - 0xC000 ))
-    say "   mandel7 code+data+BSS = $code B (stack_start &$(printf '%04X' $(( 0x$ss ))); 0006 code budget 12,288 B)"
-    if [ "$code" -le 12288 ]; then
-        say "OK  : mandel7 fits the 0006 code budget ($code <= 12288)"
+    code=$(( 0x$ss - 0x0800 ))
+    say "   mandel7 code+data+BSS = $code B (stack_start &$(printf '%04X' $(( 0x$ss ))); owner-map code budget 59,392 B)"
+    if [ "$code" -le 59392 ]; then
+        say "OK  : mandel7 fits the owner-map code budget ($code <= 59392)"
     else
-        say "FAIL: mandel7 exceeds the 0006 code budget ($code > 12288)"
+        say "FAIL: mandel7 exceeds the owner-map code budget ($code > 59392)"
         fail=1
     fi
 else
@@ -355,14 +365,51 @@ if [ -x "$BEM/b-em" ] && [ -s "$BEM/roms/tube/6502Tube.rom" ]; then
     # pattern); the isolated home may not exist yet — mkdir it.
     BEMHOME7="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
     mkdir -p "$BEMHOME7/.config/b-em" 2>/dev/null || true
+    # Tube selection (2026-12-20 evidence-integrity fix): b-em's CLI tube
+    # flag is -t<N> — an INDEX into tube_defaults (src/model.c; runtime
+    # tubes[] is filled from tube_defaults[i] in order). The NAME form
+    # "-tx <name>" is SILENTLY INERT: sscanf("%i") fails on "x", curtube
+    # stays -1, and the name argument matches no branch — MEASURED: the
+    # original §I ran with NO tube attached (config tube=-1/none, 0-byte
+    # log). Derive the index from the PINNED b-em source, fail-fast on
+    # drift (AGENTS.md rule 7 discipline: never launch on a bad premise).
+    TUBE_IDX=$(sed -n '/tube_defaults\[\]/,/^\};/p' "$BEM/src/model.c" \
+        | grep '{"' | grep -n '"6502 External"' | cut -d: -f1)
+    if [ -z "$TUBE_IDX" ]; then
+        say "FAIL: '6502 External' not found in b-em tube_defaults — cannot"
+        say "      derive the -t index; §I launch skipped (no bad premise)"
+        fail=1
+        TUBE_IDX=""
+    else
+        TUBE_IDX=$((TUBE_IDX - 1))   # entry-list position 1-based → index 0
+        # Sanity: the matched entry must carry the 6502Tube ROM.
+        sed -n '/tube_defaults\[\]/,/^\};/p' "$BEM/src/model.c" \
+            | grep '"6502 External"' | grep -q '"6502Tube"' || {
+            say "FAIL: '6502 External' entry lacks the 6502Tube ROM — source"
+            say "      drift; §I launch skipped"
+            fail=1; TUBE_IDX=""
+        }
+    fi
+    if [ -n "$TUBE_IDX" ]; then
+    # -printstdout: uservia PDEST_STDOUT captures guest character output
+    # into bem-boot.log — the tube payload's marker upgrades this leg from
+    # boot-no-crash to payload-ran evidence when it lands (§9 honest scope).
     ( cd "$BEM" && env HOME="$BEMHOME7" XDG_CONFIG_HOME="$BEMHOME7/.config" \
         SDL_VIDEODRIVER=dummy timeout 90 ./b-em \
-        -tx "6502 External" -disc "$SSD_ABS" -autoboot \
+        -t"$TUBE_IDX" -printstdout -disc "$SSD_ABS" -autoboot \
         > "$OUT/bem-boot.log" 2>&1 )
     rc=$?
     if [ "$rc" -eq 0 ]; then
-        say "OK  : B-Em tube boot rc=0 (boot-no-crash; SCOPE: dummy video —"
-        say "      no stdout execution capture, WP1 §6; NOT proof the payload ran)"
+        if grep -q "Hello from the 6502 second processor" "$OUT/bem-boot.log" 2>/dev/null; then
+            say "OK  : B-Em tube boot rc=0 — PAYLOAD OUTPUT CAPTURED"
+            say "      (-printstdout/uservia PDEST_STDOUT): guest marker in"
+            say "      bem-boot.log = tube payload ran on the emulated 6502"
+            say "      External tube (-t$TUBE_IDX)"
+        else
+            say "OK  : B-Em tube boot rc=0 (tube attached -t$TUBE_IDX;"
+            say "      boot-no-crash within window; guest output NOT captured"
+            say "      — WP1 §6 scope; NOT proof the payload ran)"
+        fi
     elif [ "$rc" -eq 124 ] && ! grep -qiE "segmentation|segfault|SIGSEGV|SIGABRT|assertion.*abort|panic" "$OUT/bem-boot.log" 2>/dev/null; then
         # m5-4 convention (GUI-resident B-Em): timeout kill is the EXPECTED
         # stop — rc=124 means B-Em was ALIVE at the kill (a crash would exit
@@ -387,6 +434,7 @@ if [ -x "$BEM/b-em" ] && [ -s "$BEM/roms/tube/6502Tube.rom" ]; then
         say "FAIL: B-Em tube boot rc=$rc (timeout/crash = FAILED, §9)"
         fail=1
     fi
+    fi  # TUBE_IDX guard (fail-fast on tube_defaults drift)
     fi  # SSD_ABS guard (§9 pre-launch path validation)
 else
     say "UNAVAILABLE: B-Em tube ROMs/binary absent at $BEM (local prerequisite)"
@@ -400,6 +448,73 @@ say "UNAVAILABLE: beebjit does not emulate Tube (WP1 §6 verdict — recorded,"
     unavail=$((unavail + 1))
 say "             never a pass, §9)."
 
+# ---- K. -mload-base override (owner directive 2026-12-20) -----------------------
+say ""
+say "== K. -mload-base override (owner directive 2026-12-20) =="
+mkdir -p "$OUT/ovr"
+if python3 "$DRV" -mtarget=tube-6502 -Os -mload-base=0xC000 "$ROOT/tests/m7-tube/tube-hello.c" \
+        -o "$OUT/ovr/HELLO.ssd" > "$OUT/ovr/build.log" 2>&1; then
+    say "OK  : -mload-base=0xC000 build rc=0"
+else
+    say "FAIL: -mload-base=0xC000 build rc!=0"
+    fail=1
+fi
+# The override must actually reach the link: _start at &C000.
+st=$("$NM" "$OUT/ovr/HELLO.elf" 2>/dev/null | awk '$3=="_start"{print $1}')
+# 2026-12-20 fix: mos-nm prints bare 8-hex addresses (0000c000) —
+# NUMERIC compare (§C pattern); the original string compare vs "c000"
+# false-FAILed on the first §K run (override WAS applied: report
+# load_base=0xc000 + _start @ 0000c000).
+if [ -n "$st" ] && [ $(( 0x$st )) -eq $(( 0xc000 )) ]; then
+    say "OK  : override in effect (_start @ &C000)"
+else
+    say "FAIL: _start @ 0x$st != c000 (override not applied to the link)"
+    fail=1
+fi
+# The report must record the EFFECTIVE base + the override breadcrumb.
+lb=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["capacity"]["load_base"])' \
+     "$OUT/ovr/memory-report.json" 2>/dev/null)
+if [ "$lb" = "0xc000" ]; then
+    say "OK  : report load_base reflects the override (0xc000)"
+else
+    say "FAIL: report load_base '$lb' != 0xc000"
+    fail=1
+fi
+gb=$(python3 -c 'import json,sys; print(any("mload-base" in g for g in json.load(open(sys.argv[1]))["capacity"]["governed_by"]))' \
+     "$OUT/ovr/memory-report.json" 2>/dev/null)
+if [ "$gb" = "True" ]; then
+    say "OK  : report governed_by records the -mload-base override"
+else
+    say "FAIL: report governed_by missing the -mload-base breadcrumb"
+    fail=1
+fi
+# Out-of-bounds: loud rejection, no artifacts (§6:172 reject-before-overwrite).
+#   0x0400 <= memory.excl.low high (&07FF) | 0xF400 >= stack window (&F000)
+#   0xF800 >= display.ceiling (&F800)      | zz = malformed (0x-hex only)
+for bad in 0x0400 0xF400 0xF800 zz; do
+    if python3 "$DRV" -mtarget=tube-6502 -Os -mload-base=$bad "$ROOT/tests/m7-tube/tube-hello.c" \
+            -o "$OUT/ovr/BAD.ssd" > "$OUT/ovr/bad-$bad.log" 2>&1; then
+        say "FAIL: -mload-base=$bad ACCEPTED (should be rejected)"
+        fail=1
+    else
+        say "OK  : -mload-base=$bad rejected (rc!=0)"
+    fi
+done
+if [ -f "$OUT/ovr/BAD.ssd" ]; then
+    say "FAIL: stale/promoted .ssd after -mload-base rejections"
+    fail=1
+else
+    say "OK  : no .ssd promoted after rejections"
+fi
+# .rom: ROM geometry is image-format-governed (decision 0012) — rejected.
+if python3 "$DRV" -mtarget=tube-6502 -Os -mload-base=0xC000 "$ROOT/tests/m7-tube/tube-hello.c" \
+        -o "$OUT/ovr/BAD.rom" > "$OUT/ovr/bad-rom.log" 2>&1; then
+    say "FAIL: -mload-base with -o FILE.rom ACCEPTED (image-format-governed geometry)"
+    fail=1
+else
+    say "OK  : -mload-base rejected with -o FILE.rom"
+fi
+
 say ""
 if [ "$fail" -ne 0 ]; then
     say "RUNNER VERDICT: FAIL — see FAIL lines above."
@@ -408,6 +523,6 @@ elif [ "$unavail" -gt 0 ]; then
     say "RUNNER VERDICT: PARTIAL — UNAVAILABLE sections recorded (NOT passes, §9); verified legs green."
     exit 3
 else
-    say "RUNNER VERDICT: PASS — manifest+byte-identity+build/fit+oversize+probe+NMOS+mandel7 verified; all legs ran."
+    say "RUNNER VERDICT: PASS — manifest+byte-identity+build/fit+oversize+probe+NMOS+mandel7+load-base verified; all legs ran."
 fi
 exit 0

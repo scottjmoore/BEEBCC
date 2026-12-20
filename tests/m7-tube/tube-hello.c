@@ -10,9 +10,10 @@
  *
  * Build:  python3 driver/beebcc.py -mtarget=tube-6502 -Os tube-hello.c \
  *             -o hello.ssd
- * Fit:    payload must stay within the 0006 budget — code+data+BSS <=
- *         0x3000 (stack_start <= &F000; the fixed 0x800 stack then occupies
- *         the window top, below the &F800 MOS copy).
+ * Fit:    payload must stay within the owner-map budget — code+data+BSS
+ *         <= 0xE800 (owner directive 2026-12-20, 0006 amended; was
+ *         0x3000 — stack_start <= &F000; the fixed 0x800 stack then
+ *         occupies the window top, below the &F800 MOS copy).
  */
 #include <stdint.h>
 #include <bbc/mos.h>

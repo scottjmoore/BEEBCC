@@ -6186,3 +6186,27 @@ suite rerun with the fixes = queued (quiet window).
   constraint — the definitive full-suite rerun (all guards) follows.
 - Snapshot quirk recorded: frozen build/m3/snap-* copies are unguarded
   (historical); new snapshots inherit the guards.
+
+## Tube §I evidence-integrity fix + §K false-FAIL (2026-12-20, owner observation)
+
+- Owner observation: "ran a test on beebem for the tube second processor
+  on a standard BBC B machine with no 2nd processor connected" — CONFIRMED
+  by source inspection. Root cause: b-em's CLI tube flag is -t<N> (INDEX
+  into tube_defaults; main.c arg[0]=='t' → sscanf %i). The runner passed
+  `-tx "6502 External"`: sscanf fails on "x" → curtube stays -1; the name
+  argument matches no branch → silently inert. Config tube=-1/none →
+  NO TUBE attached. §I's "OK: B-Em tube boot rc=0" was MISLABELLED — it
+  proved a plain host-model disc boot, not a tube boot. 0-byte log
+  consistent. The OLD OK IS WITHDRAWN (recorded here, not silently rerun).
+- Fix: §I derives the -t index from the PINNED b-em source (tube_defaults
+  entry list; "6502 External" → idx 6, verified; fail-fast on drift +
+  6502Tube-ROM sanity check — rule-7 discipline), adds -printstdout
+  (uservia PDEST_STDOUT): guest marker "Hello from the 6502 second
+  processor!" in the log upgrades the verdict to payload-ran evidence;
+  else boot-no-crash scope stated honestly. Header comments synced.
+- §K false FAIL fixed: string compare vs mos-nm bare 8-hex ("0000c000"
+  != "c000") → numeric compare (§C pattern). The override WAS applied on
+  the first run (report load_base=0xc000 + governed_by breadcrumb OK).
+- Fixture/runner comment sync: tube-hello.c fit budget 0x3000 → 0xE800
+  (owner map); §H header 12,288 B → 0xE800 (59,392 B).
+- Rerun of m7-tube pending suite completion (contention discipline).

@@ -12,8 +12,9 @@
 #
 # Checks:
 #   - capacity arithmetic (ceiling - load == capacity == code + stack)
-#   - 0006 budgets (code 0x3000 = 12,288 B; stack 0x800 = 2,048 B;
-#     ceiling 0xF800 = stack top = MOS copy start)
+#   - owner map 2026-12-20 budgets (load &0800; code 0xE800 = 59,392 B;
+#     stack 0x800 = 2,048 B; ceiling 0xF800 = stack top = MOS copy start;
+#     &8000-&BFFF FREE per owner map — 0006 owner-override note)
 #   - link.ld defsym parameterisation (M7 WP3) + PROVIDE defaults
 #   - zero page / stack / clang.cfg pairs (shared platform)
 #   - tube-crt0.S probe structure (init priority, OSBYTE &EA path,
@@ -45,12 +46,12 @@ mval() { # manifest value for KEY (ignores '#' comments after value)
 }
 
 # --- manifest-declared values -------------------------------------------------
-LOAD=$(mval load.base)          # expect 0xC000 (0006)
+LOAD=$(mval load.base)          # expect 0x0800 (owner map 2026-12-20; was 0xC000 — 0006)
 CEIL=$(mval display.ceiling)    # expect 0xF800 (stack top — MOS copy start)
 ZP0=$(mval zero_page)           # expect 0x70-0x8F
 STKR=$(mval stack.ram)          # expect 0xF000 (0006 window base)
-CAP=$(mval capacity)            # expect 0x3800
-CAPC=$(mval capacity.code)      # expect 0x3000 (12,288 B — 0006)
+CAP=$(mval capacity)            # expect 0xF000
+CAPC=$(mval capacity.code)      # expect 0xE800 (59,392 B — owner map 2026-12-20)
 CAPS=$(mval capacity.stack)     # expect 0x800  (2,048 B)
 
 # --- arithmetic self-check of the manifest ------------------------------------
@@ -60,8 +61,8 @@ if [ "${ZP0%%-*}" != "0x70" ] || [ "${ZP0##*-}" != "0x8F" ]; then
 else
     echo "OK  : zero_page 0x70-0x8F (portable profile)"
 fi
-if [ "$LOAD" != "0xC000" ] || [ "$CEIL" != "0xF800" ]; then
-    echo "FAIL: manifest load.base/display.ceiling changed from &C000/&F800 (0006) — re-derive capacity"
+if [ "$LOAD" != "0x0800" ] || [ "$CEIL" != "0xF800" ]; then
+    echo "FAIL: manifest load.base/display.ceiling changed from &0800/&F800 (owner map 2026-12-20; 0006 owner-override note) — re-derive capacity"
     fail=1
 fi
 calc=$(printf '0x%x\n' $(( CEIL - LOAD )))
@@ -72,12 +73,12 @@ else
     echo "OK  : capacity $CAP == ceiling-load $calc"
 fi
 sum=$(printf '0x%x\n' $(( CAPC + CAPS )))
-if [ "$CAPC" != "0x3000" ] || [ "$CAPS" != "0x800" ] || \
-   [ "$(printf '%s' "$sum" | tr 'A-F' 'a-f')" != "$CAP" ]; then
-    echo "FAIL: capacity.code $CAPC + capacity.stack $CAPS != capacity $CAP (0006: 0x3000 + 0x800)"
+if [ "$CAPC" != "0xE800" ] || [ "$CAPS" != "0x800" ] || \
+   [ "$(printf '%s' "$sum" | tr 'A-F' 'a-f')" != "$(printf '%s' "$CAP" | tr 'A-F' 'a-f')" ]; then
+    echo "FAIL: capacity.code $CAPC + capacity.stack $CAPS != capacity $CAP (owner map 2026-12-20: 0xE800 + 0x800)"
     fail=1
 else
-    echo "OK  : capacity breakdown 0x3000 code+data + 0x800 stack (0006)"
+    echo "OK  : capacity breakdown 0xE800 code+data + 0x800 stack (owner map 2026-12-20)"
 fi
 if [ "$STKR" != "0xF000" ]; then
     echo "FAIL: manifest stack.ram $STKR != 0xF000 (0006 window base)"
@@ -92,7 +93,14 @@ check "manifest filing_system host-provided-via-Tube" "^filing_system += *host-p
 check "manifest display host-owned"              "^display\.mode += *host-owned" "$MAN"
 check "manifest heap disabled"                   "^heap += *disabled" "$MAN"
 check "manifest Tube registers excluded (never touch)" "^memory\.excl\.tube += *0xFEF8-0xFEFF" "$MAN"
-check "manifest language ROM excluded"           "^memory\.excl\.lang += *0x8000-0xBFFF" "$MAN"
+if grep -qE "^memory\.excl\.lang" "$MAN"; then
+    echo "FAIL: manifest declares memory.excl.lang — owner map 2026-12-20: &8000-&BFFF is FREE client RAM (0006 owner-override note; language-ROM residency = hardware-confirm candidate)"
+    fail=1
+else
+    echo "OK  : no language-ROM exclusion (&8000-&BFFF free per owner map 2026-12-20)"
+fi
+check "manifest excl.low below the &0800 load base" "^memory\.excl\.low += *0x0000-0x07FF" "$MAN"
+check "manifest stack window declared (owner map; -mload-base bound)" "^stack\.window += *0xF000-0xF7FF" "$MAN"
 check "manifest MOS copy excluded (high)"        "^memory\.excl\.high += *0xF800-0xFFFF" "$MAN"
 
 # --- manifest <-> link.ld (shared platform — defsym-parameterised since M7 WP3)
