@@ -111,3 +111,48 @@ Cross-check against B-Em at `~/Workspace/github/stardot/b-em` once built.
 
 - **0014:** add WP2 results section; record the hook-vector GAP (protocol = header JMP + service calls only, per local docs); add the §4 constraint wording verbatim for user docs.
 - **0016:** note that `-mrom-workspace` should default/place within the documented language workspace &0400-&07FF (minus stack) or document any deviation; note &00-&8F ZP is language-reserved and service-call &02 grants &DF0+ROM# workspace bytes.
+
+## 10. WP2 v2 measured results (2026-12-20) — ERRATA & REFINEMENTS
+
+Evidence: docs/hardware/wp2-verdicts-v2.md (446 lines; runs/ + meta.txt
+in artifacts/wp2/, local). Original sections above preserved (frozen);
+this section carries the measured corrections.
+
+1. **&A4 bit-7 discrimination (§6, NAUG §17.6.9) — CONTRADICTED
+   [MEASURED, beebjit MOS 3.20]**: identical captured streams for type
+   0x42 (bit7 clear) and 0xC2 (bit7 set); the documented BRK "This is
+   not a language" does NOT occur on the probed route (&A4 with X/Y =
+   stub address). The stub's own terminating BRK (brkH) fired before
+   the &A4 result print — a BRK from &A4 would have preceded `A4:R=`.
+   Bit-7-vs-bit-6 conflict (§6/D1) remains OPEN; B-Em cross-check
+   dispatched (distinguishes ROM-intrinsic vs beebjit-intrinsic).
+2. **&FD-&FE "copyright pointer" (§1/§2, NAUG §17.6.2) — REFINED
+   [MEASURED]**: context-dependent — after language entry (&8E):
+   &FD-&FE = &800C (the offset-7 target, a zero byte before "(C";
+   reads EMPTY); during service &04: &800E ("C" of "(C)2026 …"; reads
+   "C)2026 BeebCC"). A single "pointer to the copyright message" model
+   does NOT hold. GAP 3 confirmed and refined.
+3. **P7b RAM-side read-back — EMULATOR LIMITATION [MEASURED]**:
+   beebjit `-swram <bank>` zeroes the bank at power-on reset
+   (bbc.c:1788-1794 — correct volatile-RAM emulation); `-rom N -swram N`
+   loads-then-wipes → MOS sees an empty bank. RAM-vs-EEPROM write
+   discrimination: ROM side PROVEN (P7a PASS — own-page write
+   discarded, read-back &FF); RAM side requires *SRLOAD post-boot
+   (WP3 route), not -swram.
+4. **BRK never returns to CLI [MEASURED]**: CLIV `jmp ($208)` re-enters
+   the BRK handler in a loop; post-BRK liveness checks are
+   UNAVAILABLE via CLI resume (probe via a non-BRK route — service
+   call — in WP3). Default BRKV = &B278; a language ROM must
+   initialise BRKV (&202) to its own handler (TXS + JMP reset entry,
+   not RTS) — brkH pattern proven (186=08, EP=6680:ERRMSG captured).
+5. **Confirmed as documented [MEASURED]**: *ROMS enumeration (P1);
+   service &04 unknown-*command routing + A=0 claim (P4); BRK → BRKV
+   routing + OSBYTE 186 ROM# (P5 core); workspace &0400-&07FF write/
+   read-back (P6a partial — RB=A55AA5); ZP &00-&8F write/read-back
+   (P6b partial — RB=A5A55A; boundary outcomes inconclusive); MOS
+   prints the title/language name on &8E entry (the "WP2^@" prefix);
+   `*FX142,<socket>` = OSBYTE &8E equivalent.
+6. **WP3 tooling rules** (from v2): probes BRK-terminate, never
+   self-loop (output lost); initialise BRKV before any BRK; keep probe
+   bytes far from the payload (0x9000 proven); `*FX3,5` is the
+   load-bearing output-stream gate; bare-CR boot lines.
