@@ -5992,3 +5992,21 @@ code BEFORE fixing; evidence below).
 - rom2 suite leg POST-COMMIT: **PASS** (exit 0, 35.5s;
   artifacts/rom-wp3/suite-rom2/m3-suite-20261220-055738) — snapshot
   harness verifies the WP3 fixture end-to-end. WP3 fully closed.
+
+## Full-suite rerun (31 legs) — leg results valid; INTEGRITY FAIL = director concurrency error (2026-12-20)
+
+- Legs: **25 PASS, 6 PARTIAL (all recorded), 0 FAIL** — m1×3, m2×9
+  (m2-files/m2-exitbrk PARTIAL = recorded discrepancy signature /
+  honest UNAVAILABLE), m4×4, m5×4 (m5-build/m5-shadow/m5-demo PASS —
+  the path-fix legs green; m5-sideways PARTIAL = recorded W3/X2),
+  launcher, host-oracles, beebdisc, m8-release (recorded), rom1
+  (recorded f-leg UNAVAILABLE), rom2 PASS. Evidence:
+  artifacts/m3/m3-suite-20261220-063456.
+- SUITE VERDICT: FAIL — integrity VIOLATED (not a leg failure):
+  contamination list = 15 files, ALL artifacts/wp2/tbd-t/ — the
+  [TBD-T] execution wave ran CONCURRENTLY with the suite; the no-write
+  check correctly caught it. DIRECTOR CONCURRENCY ERROR (suite needs
+  a quiet artifacts/ tree). Drift check: clean. Leg verdicts
+  unaffected (legs never read tbd-t/).
+- REMEDY: full-suite rerun once [TBD-T] completes (quiet tree); the
+  rerun is for the clean integrity record, not for leg outcomes.
