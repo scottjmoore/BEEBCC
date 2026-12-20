@@ -1,7 +1,7 @@
 #!/bin/sh
-# Build libfp.a — BeebCC FP §13.1 P1 float-core soft-float runtime.
-# One archive member per lib/src/fp/*.S (frozen 14 libcalls + shared
-# helpers); the driver appends build/fp/libfp.a at the user link position
+# Build libfp.a — BeebCC FP §13.1 soft-float runtime (P1 float-core +
+# P2 double/conversions). One archive member per lib/src/fp/*.S (P1 + P2
+# libcalls + shared helpers); the driver appends build/fp/libfp.a at the user link position
 # when present (archive precedence over libcrt/libc — 0013 §1, verified
 # Phase 0 under -flto and -fno-lto). No FP symbols referenced -> nothing
 # extracted -> non-FP images stay byte-identical.

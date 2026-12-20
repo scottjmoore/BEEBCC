@@ -2,18 +2,22 @@
  * M2 runtime dispatch; design decision 1: lib/ = gap-fill reusable
  * routines + public header, SDK mos-platform layout precedent).
  *
- * GAP-FILL RATIONALE (measured — artifacts/m2 runtime audit + runner §IV):
+ * GAP-FILL RATIONALE (measured — artifacts/m2 runtime audit + runner §IV;
+ * division-free rewrite = review wave 3.3, owner-accepted trade-off):
  *   - The pinned libc provides integer PARSING (atoi/strtol family) but
  *     NO fixed-width integer FORMATTING helper. The only formatter is the
  *     printf family, measured at ≈ 4.9 KB linked (≈ 19% of the &6300
  *     25,344-byte MODE 7 payload budget). lib/ provides itoa/utoa WITHOUT
- *     the printf/stdio machinery: measured combined delta 3,903 B vs the
- *     printf family's 4,927 B (O0-fno-lto, same bare baseline; FINAL-RUN
- *     measurement 2026-12-17 — reconciles the earlier ≈ 4,830 B provisional
- *     cite). The 32-bit division infrastructure (__udivsi3/__umodsi3,
- *     876 B delta measured; an earlier probe variant recorded ≈ 1,028 B —
- *     both recorded, ADR 0003) is SHARED — any program using 32-bit / or %
- *     pulls it regardless.
+ *     the printf/stdio machinery.
+ *   - Division-free rewrite (wave 3.3): bases 2/16 use mask+shift; every
+ *     other base (incl. 10) shares one shift-subtract divmod_small — NO
+ *     32-bit division helper (__udivsi3/__umodsi3) is ever pulled in by
+ *     lib formatting (the PRE-rewrite cost was 3,903 B combined WITH the
+ *     shared 876 B div-infra — recorded, ADR 0003). Os shipping config:
+ *     dec −216 B (−12.2%), hex-only −349 B (−29.9%). Accepted trade-off:
+ *     O0 grows +19–35% (structural backend verbosity); decimal conversion
+ *     is slower per digit (~320 divmod iterations vs the old
+ *     divide-helper path — no bench workload measures utoa/itoa).
  *   - Everything else in the §7:188 surface (memory routines, string
  *     routines, console I/O via __putchar→OSWRCH) is provided by the
  *     pinned libc / platform and is reused as-is (tested by tests/m2/).

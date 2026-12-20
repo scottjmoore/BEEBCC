@@ -1,8 +1,8 @@
 # BeebCC — C cross-compiler and SDK for the BBC Micro family
 
-**Revision 3 · 19 December 2026 · Implementation plan — M0–M7 CLOSED**
+**Revision 4 · 20 December 2026 · Implementation plan — M0–M8 CLOSED, v1.0.0 TAGGED**
 
-BeebCC is a working name. M0–M7 are CLOSED with recorded evidence (docs/progress.md; decisions 0001–0008); the next milestone is M8 (1.0 release — docs/m8-plan.md, awaiting owner go-ahead). The §5/§7 checklists are checked off (milestone evidence recorded); §12 release criteria remain open until M8. Commands describe the implemented interface — README.md is authoritative for usage.
+BeebCC is a working name. M0–M8 are CLOSED with recorded evidence (docs/progress.md; decisions 0001–0016); v1.0.0 is tagged (release notes: docs/release-notes-1.0.0.md; support matrix: docs/m8-support-matrix.md); post-1.0 work proceeds under the §13 queue (soft-float Phase 1, Tube IPC contract, paged ROM images + language tooling). The §5/§7 checklists are checked off (milestone evidence recorded); §12 release criteria are met (M8 closed, 1.0.0 tagged). Commands describe the implemented interface — README.md is authoritative for usage.
 
 ## 1. Product and first decision
 

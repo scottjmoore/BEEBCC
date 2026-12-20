@@ -5418,7 +5418,7 @@ code BEFORE fixing; evidence below).
 - **1.4 Repo hygiene**: (a) root artifacts claim DID NOT REPRODUCE —
   never tracked, absent; defensive .gitignore patterns added (/*.elf
   /*.img /*.map /*.meta.json /*.adl /memory-report.json). (b) Personal
-  paths scrubbed: 18 tracked files (literal /home/scottmoore) + m7-tube
+  paths scrubbed: 18 tracked files (literal personal home path) + m7-tube
   $HOME default — runners now BEEBCC_BEM env-driven; 8 runners got
   early-unavailable guards (BEEBCC_BEM unset -> explicit UNAVAILABLE +
   exit 3 PARTIAL, §3:78/§9 — never a confusing "ROM missing: /roms/"
@@ -5659,7 +5659,7 @@ code BEFORE fixing; evidence below).
 ## FP P1 staleness — B-Em cross-check verdict (owner decision: B-Em first)
 
 - **STALE ON B-EM TOO** (not beebjit-specific): B-Em v-fb059ce
-  (owner tree /home/scottmoore/Workspace/github/stardot/b-em — binary
+  (owner tree <owner-home>/Workspace/github/stardot/b-em — binary
   PRESENT, dfs09.rom ea8230cf ✓; convention: BEEBCC_BEM=tree root,
   BEEBCC_BEM_HOME=/tmp/opencode/bem-home — owner may export to green
   B-Em suite legs). wbB: control (wb9 seq + rd callee) FRESH / cmp
@@ -6120,3 +6120,35 @@ default has no knob).
 Suite impact: none of the fixes change leg outcomes (verified m5-2
 D2 + m7-tube re-runs; m1/m2-runtime/bench logic-only + syntax). Full
 suite rerun with the fixes = queued (quiet window).
+
+## README WP5 rewrite + documentation-hygiene pass (2026-12-20, owner directive)
+
+- README.md REWRITTEN to the WP5 publication-readiness standard:
+  developer-facing front door — pitch + target-support table (load
+  bases &1900/&E00/&C000 verified vs manifests; model-b UNLABELLED per
+  0010 owner override), quick start (hello.c → beebcc → beebjit;
+  RS423 !Boot caveat honest — driver boot chain carries no *FX),
+  installation, CLI/tooling tables (flags/beebdisc/make/tests verified
+  vs tree), known caveats (getchar Escape = measured 0015(b) reality;
+  no heap/stdio-file-I/O per feature-table; D7 sideways scoping;
+  -mrom-lang crt0 bypass + sideways-only), doc map, MIT + toolchain/refs
+  attribution. Internal governance history REMOVED from README (all
+  recorded in this log + m8-support-matrix + release notes).
+- Hygiene items (all verified vs current code):
+  1. tbd-t-verdict.md personal paths → <repo>/ (7 occurrences);
+     wp2-verdicts-v2.md + progress.md historical mentions scrubbed —
+     git grep '/home/scottmoore' = 0 tracked hits.
+  2. PLAN.md banner → Revision 4: M0–M8 CLOSED, v1.0.0 tagged,
+     post-1.0 §13 queue underway.
+  3. shadow.h SWITCHING CONSTRAINT synced: ACCCON RMW is IRQ-ATOMIC
+     (PHP/SEI...PLP guard, review fix 2026-12-19) — old "do not rely
+     on IRQ-safety" wording replaced.
+  4. lib.h GAP-FILL RATIONALE synced: division-free rewrite (wave 3.3,
+     owner-accepted) — no __udivsi3/__umodsi3 pulled by lib formatting;
+     Os dec −216 B / hex-only −349 B; O0 +19-35% + decimal-slower
+     trade-off recorded.
+  5. build-libfp.sh header: P1+P2 scope (sh -n clean).
+  6. troubleshooting.md [TBD-T] → resolved 0015(b) measured reality.
+- Verification: README link paths all exist; diff = comments/docs only
+  (no code/codegen); personal-path grep = 0; release-check verdict
+  reported separately.

@@ -230,7 +230,7 @@ screen-reconstructed.txt,repro.txt}`, `bem/cfg-tbd.cfg`.
 
 **Repro (B-Em):**
 ```sh
-(cd '/home/scottmoore/AI/Projects/BEEBCC/build/upstream/b-em' && \
+(cd '<repo>/build/upstream/b-em' && \
  printf 'exec %s\n' '.../bem/runs/tbd-bem/cmds.txt' | \
  env HOME=/tmp/opencode/bem-tbd-home XDG_CONFIG_HOME=/tmp/opencode/bem-tbd-home/.config \
      DISPLAY=:1 timeout 45 ./b-em -m10 -autoboot \
@@ -245,23 +245,23 @@ screen-reconstructed.txt,repro.txt}`, `bem/cfg-tbd.cfg`.
 
 **Build the probe ROM:**
 ```sh
-sh /home/scottmoore/AI/Projects/BEEBCC/artifacts/wp2/tbd-t/build.sh
+sh <repo>/artifacts/wp2/tbd-t/build.sh
 ```
 
 **Run (beebjit, byte-exact capture):**
 ```sh
-sh /home/scottmoore/AI/Projects/BEEBCC/artifacts/wp2/tbd-t/run.sh tbd
+sh <repo>/artifacts/wp2/tbd-t/run.sh tbd
 ```
 
 **Exact emulator invocation (from `runs/tbd/meta.txt`):**
 ```sh
-(cd '/home/scottmoore/AI/Projects/BEEBCC/build/upstream/beebjit' && \
+(cd '<repo>/build/upstream/beebjit' && \
  timeout 100 ./beebjit -master -rom 8 \
- '/home/scottmoore/AI/Projects/BEEBCC/artifacts/wp2/tbd-t/tbd.rom' \
+ '<repo>/artifacts/wp2/tbd-t/tbd.rom' \
  -headless -terminal -autoboot \
- -disc0 '/home/scottmoore/AI/Projects/BEEBCC/artifacts/wp2/tbd-t/discs/tbd.ssd' \
+ -disc0 '<repo>/artifacts/wp2/tbd-t/discs/tbd.ssd' \
  -cycles 40000000) \
- > '/home/scottmoore/AI/Projects/BEEBCC/artifacts/wp2/tbd-t/runs/tbd/log.txt' 2>&1
+ > '<repo>/artifacts/wp2/tbd-t/runs/tbd/log.txt' 2>&1
 ```
 
 Run artifacts: `runs/tbd/log.txt` (byte-exact stream), `runs/tbd/meta.txt`

@@ -51,9 +51,10 @@
  *     - no function here calls MOS or touches anything inside
  *       &3000-&7FFF except the ACCCON register itself;
  *     - interrupt exposure: the ACCCON RMW writes back the upper bits
- *       exactly as read (IRR included) — identical exposure to the
- *       documented TRB/TSB pattern; do not rely on IRQ-safety across a
- *       multi-instruction RMW beyond what the MRM pattern provides.
+ *       exactly as read (IRR included). The RMW is IRQ-ATOMIC: guarded
+ *       by PHP/SEI ... PLP in bbc_sh_acccon_clear/set (review fix
+ *       2026-12-19 — PLP restores the caller's I-flag, NMOS-legal), so
+ *       an IRQ between load and store cannot clobber ACCCON.
  *
  * CONVENTIONS (lib.h): C99 freestanding; no heap; no stdio; 8-bit
  * volatile register access only; no static data (nothing to place).

@@ -63,11 +63,13 @@ dispositions), `docs/lib-inventory.md` (library availability),
   (no end-of-input on a blocking console; no-EOF contract, rt-in).
   beebjit stdin rewrites 0x0A→0x0D (serial_ula.c:282-285) — the
   fgets `'\n'`-stop is untestable on that harness (real hardware
-  candidate). Escape-key behaviour under OSRDCH is UNDOCUMENTED
-  ([TBD-T], mos-bindings.md §3.3): 0x1B may arrive as ordinary data
-  (measured on RS423, D2), and the escape flag (&FF bit 7, set/clear
-  via &7D/&7C) is not managed by `__getchar` — decision 0015(b)
-  caveat; an evidence-gated [TBD-T] test is the follow-up.
+  candidate). Escape-key behaviour under OSRDCH is MEASURED
+  (2026-12-20 — docs/hardware/tbd-t-verdict.md; decision 0015(b)
+  accepted): on the keyboard path, a pending escape condition (&FF bit
+  7, via &7D / the Escape key) makes OSRDCH return 0x1B immediately
+  with C=1 — discarded by `__getchar`, so 0x1B reaches your program as
+  data — and is STICKY until OSBYTE &7C clears it. Distinct from RS423
+  0x1B data (a different mechanism).
 
 ## Suite / CI
 

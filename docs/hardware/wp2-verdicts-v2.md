@@ -441,7 +441,7 @@ run one probe; `ALL` runs all ten serially). Rebuild: `sh artifacts/wp2/build.sh
 
 Full-wave command actually used:
 ```
-cd /home/scottmoore/AI/Projects/BEEBCC
+cd <repo>
 sh artifacts/wp2/build.sh        # rebuild 7 variants + gates
 sh artifacts/wp2/wp2_wave.sh ALL # run all ten probes serially (~200 s)
 ```
