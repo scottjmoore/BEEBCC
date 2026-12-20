@@ -6263,3 +6263,14 @@ suite rerun with the fixes = queued (quiet window).
   memory-report/link.ld + docs 0006-append/memory-guide/README) +
   .inf package (driver emission + tests/driver/ + README note) +
   §I wording (tube-attached in rc=124 branch) + rule 8.
+
+## Clean full-suite rerun — DEFINITIVE verdict (2026-12-20)
+
+- m3-suite-20261220-202919 (zero interference per rule 8): 31 legs —
+  25 PASS / 6 recorded PARTIAL (m2-files, m2-exitbrk, m5-sideways,
+  m5-adfs, m8-release, rom1 — the known set) / 0 FAIL / 0 MISSING;
+  manifest-parse complete (31/31); **M3 INTEGRITY: CLEAN**; SUITE
+  VERDICT: PARTIAL (recorded, not passes), exit 3.
+- This supersedes the two integrity-compromised runs (175825,
+  194454) as the definitive profile: all 40 path guards + classifier
+  `all` form + tube/.inf changes landed, tree stable for the full run.
