@@ -57,8 +57,9 @@ dispositions), `docs/lib-inventory.md` (library availability),
 - **Atomics fail to build** (`G_ATOMICRMW_ADD` legalize crash) —
   backend UNAVAILABLE, not a pass (feature-table).
 - **stdio file I/O (fopen/…) won't link** — syscall deps absent
-  (UNLINKABLE); MOS file bindings exist in `lib/src/bbc-lib.c`
-  (adaptation = future work, docs/lib-inventory.md §3).
+  (UNLINKABLE); MOS file bindings exist in `<bbc/mos.h>`
+  (targets/platform/bbc/bbc.S) (adaptation = future work,
+  docs/lib-inventory.md §3).
 - **Console input blocks** — `getchar` is blocking by MOS design
   (no end-of-input on a blocking console; no-EOF contract, rt-in).
   beebjit stdin rewrites 0x0A→0x0D (serial_ula.c:282-285) — the

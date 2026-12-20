@@ -6274,3 +6274,21 @@ suite rerun with the fixes = queued (quiet window).
 - This supersedes the two integrity-compromised runs (175825,
   194454) as the definitive profile: all 40 path guards + classifier
   `all` form + tube/.inf changes landed, tree stable for the full run.
+
+## Documentation-polish pass (2026-12-20, owner-directed nits)
+
+- README.md: internal tags removed — `-mload-base` row rephrased for
+  external users ("for example, overriding tube-6502's default &0800";
+  owner-directive/0006 history stays in this log + the decision record);
+  `.inf` paragraph "(owner directive 2026-12-20)" dropped.
+- docs/troubleshooting.md: stdio-file-I/O bullet path corrected —
+  MOS file bindings are `<bbc/mos.h>` (targets/platform/bbc/bbc.S;
+  19 osfile/osfind/osgbpb hits verified); lib/src/bbc-lib.c provides
+  utoa/itoa, not MOS file bindings.
+- lib/include/bbc/shadow.h: bbc_sh_mode_on() doc comment synced with
+  lib/src/bbc-shadow.c — MOS-version gate FIRST (OSBYTE &00 X>=3;
+  MOS 1.20 safely returns 0 instead of &EF's false ON), then &EF
+  semantics (X=0/Y=255 in; exit X=0 => ON).
+- Verification: diff = 3 files, comments/Markdown only (driver/tools/
+  targets/tests/bench/lib/src diff = 0 lines); release-check verdict
+  reported with the commit.

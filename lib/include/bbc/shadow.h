@@ -97,10 +97,13 @@ void    bbc_sh_acccon_set(uint8_t mask);   /* M |=  mask (TSB equiv) */
 
 /* ---- MOS shadow controls (documented calls above) ---------------------- */
 
-/* OSBYTE &EF — read *SHADOW state. Returns 1 when shadow mode is ON
- * (MOS uses shadow RAM regardless of mode number), 0 when OFF.
- * MOS 3.x only (pinned configuration; MOS 1.2 always returns 0 —
- * recon §4/§7-5). BBC_SH_EARG is never returned. */
+/* Gates on MOS version FIRST: OSBYTE &00 (X=1) returns the version
+ * enumeration in X — X >= 3 (OS 3.2/3.5 Master) is shadow-capable;
+ * on MOS 1.20 (X < 3) there is no shadow hardware/API and &EF would
+ * return 0 (a false ON), so the function safely returns 0 instead.
+ * Then OSBYTE &EF (entry X=0, Y=255) reads the *SHADOW state: exit
+ * X=0 => shadow ON (1), X<>0 => OFF (0). BBC_SH_EARG is never
+ * returned. */
 uint8_t bbc_sh_mode_on(void);
 
 /* OSBYTE &72 — set *SHADOW state (on=1 => X=0 shadow ON; on=0 => X=1

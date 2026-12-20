@@ -103,7 +103,7 @@ docstring.
 | `-mshadow` | Shadow-screen API selection (master128 only; orthogonal to `-mmode`). |
 | `-mfs=dfs\|adfs` | Disc format, independent of target; must agree with the `-o` extension. |
 | `-mstack-size=N` | Software-stack budget (min 0x40; manifest ram region is the ceiling). Default builds stay byte-identical. |
-| `-mload-base=0xHEX` | Override the manifest load base (tube-6502 default `&0800` — owner directive 2026-12-20; was `&C000` in 0006). Bounds-validated against the manifest geometry (loud rejection outside); flows into the link + disc metadata. Rejected with `-S`/`-c` (no link) and `.rom` (image-format-governed geometry). |
+| `-mload-base=0xHEX` | Override the manifest load base (for example, overriding tube-6502's default `&0800`). Bounds-validated against the manifest geometry (loud rejection outside); flows into the link + disc metadata. Rejected with `-S`/`-c` (no link) and `.rom` (image-format-governed geometry). |
 | `-o FILE.ssd/.adl/.bin/.rom` | Output kind. Disc builds place ELF + listing + raw image + disk metadata + memory report alongside. |
 | `-mrom-workspace=<base>:<size>` | `.rom` only: move writable sections (.data/.bss/stack) to a main-RAM workspace below `&8000-&BFFF` → EPROM/socket-safe. Without it: own-page layout + loud sideways-RAM-only warning. |
 | `-mrom-lang` | Language-ROM header (bbc-rom hook contract: `bbc_rom_lang` required, `bbc_rom_svc` optional). Bypasses crt0 — see Caveats. Recipe: [docs/wp3-language-rom-recipe.md](docs/wp3-language-rom-recipe.md). |
@@ -129,7 +129,7 @@ Every build emits mmb_utils-format `.inf` sidecars beside its artifacts
 described bytes; load/exec = the effective load base, `-mload-base`
 overrides included). Disc sidecars sit ALONGSIDE the disc image — disc
 bytes are unchanged. `-o FILE.bin` / `-o FILE.rom` are first-class
-disc-less outputs (owner directive 2026-12-20): no disc builder is ever
+disc-less outputs: no disc builder is ever
 invoked on those paths. `beebdisc package` consumes the sidecars
 directly (round-trip verified: tests/driver/run-inf.sh).
 
