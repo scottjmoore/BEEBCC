@@ -127,9 +127,15 @@ hardware." Assumption-check verdicts (full citations in the recon):
 - Suite integration: new runner under tests/ (builder-only legs +
   emulator legs), exit conventions 0/1/3.
 
-## 7. Open owner decisions
+## 7. Owner decisions (2026-12-20 — recorded via question tool)
 
-1. Floor confirmation per target (after recon facts land).
-2. Flag shape: `-mrelocate=<0xHEX>` proposed (vs -mexec-base naming).
-3. Whether Master relocation proceeds at all if the floor map shows
-   MOS 3.20 workspace blocking (record UNAVAILABLE rather than force).
+1. **BBC B &0800-&18FF gap: RUN THE PROBES FIRST** (recon §9) — close
+   the gap + related unknowns with recorded evidence BEFORE the design
+   commits.
+2. **Flag shape: `-mrelocate=<0xHEX>`** (confirmed).
+3. **Master scope: PROCEED both machines** under the standalone
+   contract; Master holes (&0840-&087F sound, &0D92-&0D9E trackerball,
+   &0D9F-&0DEF extended vectors, &0DF0-&0DFF paged ROM) documented as
+   inert-under-contract.
+
+Design commits to implementation when the probe results land.

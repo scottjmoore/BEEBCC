@@ -6334,3 +6334,14 @@ suite rerun with the fixes = queued (quiet window).
   probes (recon §9) would close the BBC B gap + related items —
   director/owner decision pending. Design §5 updated; Q2 (toolchain
   fixups) deprioritized (mechanism settled — zero fixups).
+
+## Self-relocation — owner decisions recorded (2026-12-20)
+
+1. BBC B &0800-&18FF gap: run the recon §9 probes FIRST (recorded
+   evidence before the design commits).
+2. Flag shape: -mrelocate=<0xHEX> confirmed.
+3. Master: proceed both machines under the standalone contract (holes
+   documented inert-under-contract).
+Probe wave dispatched (emulator agent, Strata): recon §9 probes 1-4 →
+artifacts/self-relocation-probes/ evidence + verdict report; director
+integrates into recon §7 + design on landing.
