@@ -184,10 +184,6 @@ c_fwd:
         sta __fp_scratch+CMP_T
         lda __rc3
         sbc __rc7
-c_zr0:
-        jmp c_ret0
-c_zrp:
-        jmp c_retP
 c_dtest:
         /* A = d3: sign first, then zero test over all four bytes */
         bmi c_retN
@@ -195,6 +191,10 @@ c_dtest:
         ora __fp_scratch+CMP_A1
         ora __fp_scratch+CMP_T
         beq c_ret0
+        jmp c_retP
+c_zr0:
+        jmp c_ret0
+c_zrp:
         jmp c_retP
 c_nan:
         lda __fp_scratch+CMP_F

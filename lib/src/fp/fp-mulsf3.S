@@ -126,6 +126,9 @@ m_ret_zerokept:
         jsr __fp_packr
         rts
 m_normal:
+        lda __fp_scratch+SIGN_A
+        eor __fp_scratch+SIGN_B
+        sta __fp_scratch+SIGN_R       /* m_normal MUST set the result sign */
         lda #0
         sta __fp_scratch+MANT_R
         sta __fp_scratch+MANT_R+1

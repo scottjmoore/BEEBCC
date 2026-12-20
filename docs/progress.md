@@ -5799,3 +5799,41 @@ code BEFORE fixing; evidence below).
 - NOTE: B-Em legs across the suite are now RUNNABLE (export
   BEEBCC_BEM); the full-suite rerun with B-Em green is a queued
   integration step after FP/WP2 waves land.
+
+## FP §13.1 Phase 1 P1 — DIFFERENTIAL GREEN, COMPLETE (2026-12-20, rounds 1-10)
+
+- run-p1-diff run -17: host model PASS (394-line pin) + O0fnolto
+  BYTE-EXACT + O2flto BYTE-EXACT vs the preserved pin -> ALL PASS.
+  Pin never weakened. Regressions: run-p1.sh ALL PASS (dead-strip
+  add-only = fp-addsf3.o+fp-rt.o only; precedence vA/vB libfp.a both
+  LTO modes; scratch 37 B contract; NMOS 36 mnemonics clean); host
+  oracles 7/7; m1 run-m1 rc=0 + run-neg PASS.
+- Round 10 fixes: fp-conv.S x6 (c_rshlp reversed chain + carry
+  circulation per-iteration clc; c_lsh CNT=0 dec/bne infinite loop —
+  the 20M-cycle "hang"; c_tof destructive scan snapshot; c_tp1/tp2
+  chain + CF-not-g; negate upper halves 0-mem-CF; sign-byte clobber
+  T_CNT->T_S0) + fp-rt.S rnd3 (residual window bits 22..16; tie
+  substicky bit6 not bit4) + runner CYC 20M->40M (teletext-bound
+  budget, pin untouched). Rounds 7-9 bug families: ~16 total (entry
+  A-clobbers, polarities x3, mul8 x2, unpair exp==255, cmp relay
+  layout, conv chains, ADD 23 RNE tie).
+- FINAL SIZES (llvm-size, build/fp/libfp.a 26,800 B / 7 members):
+  addsf3 706 / subsf3 13 / mulsf3 611 / divsf3 412 / comparesf2 347
+  (8 entries) / conv 677 (4 entries) / fp-rt 1,105+37 bss = TOTAL
+  3,871 text + 37 bss. Declared delta vs 2,048 initial target:
+  +1,823 (44% over — director-calibrated accepted); 25.7% UNDER
+  libcrt same-set 5,239 B. Dead-strip modular (per-libcall extraction).
+- P2-INHERITANCE FINAL LIST (14 rules): divcore N=24+s + s-selection
+  bcs; packr ovf-latch/inf/flush; mul8 16-bit shape; entry
+  save-before-flag-load; CMP borrow-polarity audit (every bcc/bcs vs
+  comment contract); float-ABI probe discipline (union bc + C ops);
+  unpair inf/NaN raw-mantissa; CNT=0 dec/bne guard EVERY shift loop;
+  relay/fallthrough layout audit; multi-byte shift chains (one-way
+  carry + per-iteration CLC, full-width windows, snapshot before
+  destructive scans, no flag-in-counter-slot, negate = 0-mem-CF);
+  single-operand unpack gap; double wider-scratch time-multiplexing;
+  FP-diff beebjit budget >=30M cycles.
+- B-Em note: P1 verified beebjit-only; B-Em in-project (build/upstream/
+  b-em) available for a P1/P2 cross-emulator leg in the integration
+  rerun. README: no user-facing change (libfp.a bullet current; cycle
+  budget is test-internal).

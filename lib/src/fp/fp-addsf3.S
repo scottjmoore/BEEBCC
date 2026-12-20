@@ -318,6 +318,8 @@ a_sum:
         jsr __fp_packr
         rts
 a_nz:
+        clc                           /* sum/diff < 2^48: never the p48 path;
+                                      * CF at entry is madd48/msub48 carry-out junk */
         jsr __fp_topn                 /* SHIFT_N = s; kept/residual in place */
         jsr __fp_expR                 /* EXP_R = (E - d + 24) - s */
         jsr __fp_rnd3                 /* exact RNE (+ substicky bit6) */

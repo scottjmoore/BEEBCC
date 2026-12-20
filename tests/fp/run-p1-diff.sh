@@ -27,7 +27,7 @@ WORK="$ROOT/build/fp-p1/diff-work"
 LIBFP="$ROOT/build/fp/libfp.a"
 EXP="$ROOT/tests/host/fixtures/fp-delta.expected"
 TMO=90
-CYC=20000000
+CYC=40000000
 mkdir -p "$EV" "$WORK" || exit 1
 fail=0
 unavail=0

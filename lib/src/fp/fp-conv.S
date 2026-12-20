@@ -39,6 +39,10 @@
         /* tofloat core */
         .set T_V0, 3
         .set T_V1, 4
+        .set T_S0, 5
+        .set T_S1, 6
+        .set T_S2, 7
+        .set T_S3, 8
         .set T_ST, 19
         .set T_CNT, 20
         .set T_T, 9
@@ -108,14 +112,22 @@ c_rsh:
         lda #0
         sta __fp_scratch+F_V3
 c_rshlp:
-        lsr __fp_scratch+F_M0
-        ror __fp_scratch+F_M1
+        /* right shift: carry flows top-down V3->M2->M1->M0.
+         * CLC each iteration: M0's bit0 CF must NOT feed back into
+         * ror V3 (carry circulation glues junk into V3). */
+        clc
+        ror __fp_scratch+F_V3
         ror __fp_scratch+F_M2
+        ror __fp_scratch+F_M1
+        ror __fp_scratch+F_M0
         dec __fp_scratch+F_CNT
         bne c_rshlp
         jmp c_sign
 c_lsh:
         sta __fp_scratch+F_CNT
+        /* Z from c_shf's `sbc #150`: A==0 iff exp==150 (zero shift).
+         * dec/bne with CNT=0 would wrap through $FF forever. */
+        beq c_lshz
         lda #0
         sta __fp_scratch+F_V3
 c_lshlp:
@@ -125,6 +137,10 @@ c_lshlp:
         rol __fp_scratch+F_V3
         dec __fp_scratch+F_CNT
         bne c_lshlp
+        jmp c_sign
+c_lshz:
+        lda #0
+        sta __fp_scratch+F_V3
 c_sign:
         lda __rc3
         bpl c_pack
@@ -202,11 +218,13 @@ c_tof:
         lda #0
         sbc __fp_scratch+T_V1
         sta __fp_scratch+T_V1
-        lda __rc2
-        sbc #0
+        /* 0 - rc2 - CF / 0 - rc3 - CF: the low halves were 0-mem;
+         * `lda rc; sbc #0` would compute rc-CF, not 0-rc-CF */
+        lda #0
+        sbc __rc2
         sta __rc2
-        lda __rc3
-        sbc #0
+        lda #0
+        sbc __rc3
         sta __rc3
 c_tzero:
         lda __fp_scratch+T_V0
@@ -216,16 +234,26 @@ c_tzero:
         bne c_tscan
         jmp c_tret0
 c_tscan:
-        /* t = index of top set bit of m (v3:v2:v1:v0) */
-        lda __rc3
-        bne c_ts3
-        lda __rc2
-        bne c_ts2
+        /* snapshot m: the asl scan loops DESTROY the byte they scan,
+         * and the kept/rounding paths need the original value */
+        lda __fp_scratch+T_V0
+        sta __fp_scratch+T_S0
         lda __fp_scratch+T_V1
+        sta __fp_scratch+T_S1
+        lda __rc2
+        sta __fp_scratch+T_S2
+        lda __rc3
+        sta __fp_scratch+T_S3
+        /* t = index of top set bit of m (v3:v2:v1:v0) */
+        lda __fp_scratch+T_S3
+        bne c_ts3
+        lda __fp_scratch+T_S2
+        bne c_ts2
+        lda __fp_scratch+T_S1
         bne c_ts1
         ldx #7
 c_tl0:
-        asl __fp_scratch+T_V0
+        asl __fp_scratch+T_S0
         bcs c_tf0
         dex
         bne c_tl0
@@ -235,7 +263,7 @@ c_tf0:
 c_ts1:
         ldx #7
 c_tl1:
-        asl __fp_scratch+T_V1
+        asl __fp_scratch+T_S1
         bcs c_tf1
         dex
         bne c_tl1
@@ -247,7 +275,7 @@ c_tf1:
 c_ts2:
         ldx #7
 c_tl2:
-        asl __rc2
+        asl __fp_scratch+T_S2
         bcs c_tf2
         dex
         bne c_tl2
@@ -259,7 +287,7 @@ c_tf2:
 c_ts3:
         ldx #7
 c_tl3:
-        asl __rc3
+        asl __fp_scratch+T_S3
         bcs c_tf3
         dex
         bne c_tl3
@@ -272,7 +300,7 @@ c_tset:
         clc
         adc #127
         sta __fp_scratch+T_EXP                          /* exp_r = 127 + t (<= 158) */
-        /* sign byte -> T_CNT */
+        /* sign byte -> T_S0 */
         lda __fp_scratch+ROUND_F
         bpl c_tsg0
         lda __fp_scratch+ROUND_F
@@ -283,7 +311,9 @@ c_tset:
 c_tsg0:
         lda #0
 c_tsg1:
-        sta __fp_scratch+T_CNT
+        /* sign byte lives in T_S0: T_CNT is the shift-loop counter and
+         * would clobber it before c_tenc reads it */
+        sta __fp_scratch+T_S0
         lda __fp_scratch+T_T
         cmp #24
         bcs c_trsh                         /* t >= 24: right-shift path */
@@ -311,20 +341,23 @@ c_trsh:
         dec __fp_scratch+T_CNT
         beq c_tp2
 c_tp1:
-        lsr __fp_scratch+T_V0
-        ror __fp_scratch+T_V1
-        ror __rc2
+        clc                                /* exit bit = old V0 bit0; the
+         * clc stops the V0-exit CF from circulating back into ror rc3 */
         ror __rc3
+        ror __rc2
+        ror __fp_scratch+T_V1
+        ror __fp_scratch+T_V0
         bcc c_tp1n
         inc __fp_scratch+T_ST
 c_tp1n:
         dec __fp_scratch+T_CNT
         bne c_tp1
 c_tp2:
-        lsr __fp_scratch+T_V0
-        ror __fp_scratch+T_V1
+        clc
+        ror __rc3
         ror __rc2
-        ror __rc3                          /* CF = g */
+        ror __fp_scratch+T_V1
+        ror __fp_scratch+T_V0              /* CF = g (m[s-1]) */
 c_trne:
         bcc c_tenc                         /* g = 0: truncate */
         lda __fp_scratch+T_ST
@@ -349,7 +382,7 @@ c_tup:
 c_tenc:
         lda __fp_scratch+T_EXP
         lsr
-        ora __fp_scratch+T_CNT                          /* b3 = sign | (exp >> 1) */
+        ora __fp_scratch+T_S0                           /* b3 = sign | (exp >> 1) */
         sta __rc3
         lda __fp_scratch+T_EXP
         and #1

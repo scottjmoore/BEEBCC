@@ -100,6 +100,13 @@ unpa_norm:
         sta __fp_scratch+MANT_A+2
         ldx TMP2
         stx __fp_scratch+MANT_A+1
+        lda __fp_scratch+EXP_A
+        cmp #255
+        bne unpa_b
+        /* inf/NaN: NO implicit bit — raw mantissa field (specials test it) */
+        lda __rc2
+        and #$7F
+        sta __fp_scratch+MANT_A+2
 unpa_b:
         /* ---- operand b ---- */
         lda __rc7
@@ -132,6 +139,14 @@ unpbb_norm:
         and #$7F
         ora #$80
         sta __fp_scratch+MANT_B+2
+        lda __fp_scratch+EXP_B
+        cmp #255
+        bne unpbb_rts
+        /* inf/NaN: raw mantissa field, no implicit bit */
+        lda __rc6
+        and #$7F
+        sta __fp_scratch+MANT_B+2
+unpbb_rts:
         rts
 
 /* ---------------------------------------------------------------------------
@@ -286,9 +301,10 @@ expR_rts:
 
 /* ---------------------------------------------------------------------------
  * __fp_rnd3 — exact round-to-nearest ties-to-even on the normalized result:
- * kept = mant_r[3..5] (top bit47), residual = mant_r[0..2] (exact, < 2^24).
- * ROUND_F bit4 = substicky (exact-fraction bit from a capped align shift —
- * see fp-addsf3.S): the tie case (residual == half-ulp exactly) rounds up if
+ * kept = mant_r[3..5] (top bit47), g = bit23 = mant_r[2] bit7, residual =
+ * mant_r[2]&$7F : mant_r[1] : mant_r[0] (exact, < 2^23). ROUND_F bit6 =
+ * substicky (OR of align/multiply shifted-out bits — a_lk and mul8 both
+ * write bit6): the tie case (residual == half-ulp exactly) rounds up if
  * substicky is set, else ties-to-even on kept bit0.
  * Round-up carry out of kept (kept == 2^24) -> kept = 2^23 + ovf latch
  * (round_f bit5) for __fp_packr to bump exp_r. Clobbers A.
@@ -297,12 +313,14 @@ expR_rts:
 __fp_rnd3:
         lda __fp_scratch+MANT_R+2
         bpl rnd3_down           /* g (half-ulp bit) clear: residual < half */
-        lda __fp_scratch+MANT_R+1
+        lda __fp_scratch+MANT_R+2
+        and #$7F
+        ora __fp_scratch+MANT_R+1
         ora __fp_scratch+MANT_R
         bne rnd3_up             /* residual > half: up */
         /* tie: residual == half exactly */
         lda __fp_scratch+ROUND_F
-        and #$10
+        and #$40
         beq rnd3_even           /* substicky clear -> ties-to-even */
 rnd3_up:
         inc __fp_scratch+MANT_R+3
