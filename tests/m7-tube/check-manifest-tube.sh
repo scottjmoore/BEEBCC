@@ -106,7 +106,12 @@ check "link.ld zp region empty (no spare scratch)"     "LENGTH = 0" "$LD"
 check "link.ld raw image output (TRIM(ram))"           'TRIM\(ram\)' "$LD"
 
 # --- manifest <-> stack.S (shared platform) ------------------------------------
-check "stack.S reserve == 2 KiB (0x800 — capacity.stack)" "\.fill 2\*1024" "$STACK"
+# 2026-12-20 fix: shared platform stack.S is parameterised since wave 3.2
+# (-mstack-size) — expect the parameterised .fill + the 0x800 default.
+check "stack.S reserve parameterized (.fill __bbc_stack_size; default = capacity.stack)" \
+    '\.fill __bbc_stack_size' "$STACK"
+check "stack.S default reserve == 0x800 (#ifndef fallback)" \
+    '#define __bbc_stack_size 0x800' "$STACK"
 check "stack.S software stack in .noinit (linker places after data/BSS)" \
     '\.section \.noinit' "$STACK"
 

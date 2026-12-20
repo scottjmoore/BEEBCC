@@ -95,6 +95,7 @@ else
     BJJFAST=""
 fi
 OUT="$ROOT/build/launcher"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT";; esac
 EV="$ROOT/artifacts/launcher"
 DFSROM="$BJJ/roms/DFS-0.9.rom"
 DFSEXP="ea8230cf"          # m0-inventory general/dfs09.rom sha256 prefix
@@ -103,10 +104,15 @@ LAUNCH_END_HEX=7C00        # declared extent end (exclusive)
 
 # B-Em (P3) — isolated home + clone root (docs/hardware/bem-headless.md)
 BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 # (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
 # suite per-slot B-Em HOME isolation; default = the documented local
 # prerequisite path, byte-for-byte as before.
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/general/dfs09.rom"
 
@@ -705,11 +711,13 @@ bem_cfg_verify() {   # bem_cfg_verify PHASE
 
 run_bem_case() {   # run_bem_case CASE RID_BASE DISK MARKER_SYM EXPECTED TOKENS...
     bc=$1; rbase=$2; bdisc=$3; msym=$4; RUN_EXPECTED=$5; shift 5
+    case "$bdisc" in /*) ;; *) bdisc="$PWD/$bdisc";; esac
     bmarker=$("$NM" "$OUT/$bc/launcher.img.elf" 2>/dev/null | awk -v s="$msym" '$3==s{print $1}')
     if [ -z "$bmarker" ]; then
         note "FAIL E: $bc marker symbol $msym not found in launcher ELF — run not performed"; fail=1; return
     fi
     bcmds="$OUT/bem-$bc-cmds.txt"
+case "$bcmds" in /*) ;; *) bcmds="$PWD/$bcmds";; esac
     {
         printf 'break %s\n' "$(printf '%X' "$((16#$bmarker))")"
         printf 'c\n'

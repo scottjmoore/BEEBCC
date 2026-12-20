@@ -50,12 +50,13 @@ Post-1.0 work in progress (§13 queue, owner go-ahead per item):
 **§13.3 paged ROM images — Phase 1 CLOSED** (bank-agnostic 16K image:
 `tools/mkrom.py` + driver `-o FILE.rom` + beebjit-verified; language-ROM
 **tooling** scoped — decision 0014: end users build language ROMs from C,
-implementation is theirs); **§13.1 soft-float — Phase 0 evidence CLOSED**
-(decision 0013: 36-libcall list, override mechanism, ABI rows, scratch
-freeze; Phase 1 implementation pending owner go-ahead); **§13.2 Tube IPC
+implementation is theirs); **§13.1 soft-float — Phase 1 CLOSED**
+(decision 0013 freeze; P1 float + P2 double/conversions — host-model
++ beebjit differential legs byte-exact vs pins, both opt modes;
+declared size deltas documented); **§13.2 Tube IPC
 — contract only** (decision 0011). `beebcc`/`beebdisc` bare-command
 launchers (`bin/`). External code review (owner, 2026-12-19): waves 1–3
-in progress — wave 1 (P0 bugs + repo hygiene) landed.
+COMPLETE — all fixes landed + pushed.
 
 ## Installing and setting up after a git clone
 
@@ -172,7 +173,7 @@ fallback, same driver + flags: `python3 driver/beebcc.py`.
   region is &0400-&07FF (NAUG §17.3.3) — 1 KiB, so combine with
   `-mstack-size` (e.g. `-mrom-workspace=0x400:0x400 -mstack-size=0x200`;
   decision 0016 placement guidance).
-- Soft-float runtime (§13.1 Phase 1, in progress): float programs link
+- Soft-float runtime (§13.1 Phase 1 — complete: float + double/conversions): float programs link
   `build/fp/libfp.a` (built via `sh tools/build-libfp.sh`) at the user
   link position; the driver appends it when present and dies with an
   FP-specific message pointing at the build script when an FP symbol is

@@ -62,13 +62,19 @@ else
     BJJFAST=""
 fi
 BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 # (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
 # suite per-slot B-Em HOME isolation; default = the documented local
 # prerequisite path, byte-for-byte as before.
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/general/dfs09.rom"
 OUT="${M2RUN_OUT:-$ROOT/build/m2}"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT";; esac
 EV="${M2RUN_EV:-$ROOT/artifacts/m2}"
 DFSROM="$BJJ/roms/DFS-0.9.rom"
 DFSEXP="ea8230cf"          # m0-inventory general/dfs09.rom sha256 prefix
@@ -1261,6 +1267,7 @@ rt_disc() {
         note "FAIL-disc: mkssd read-back $rtd_name"; fail=1; RT_DISC=""; return
     fi
     RT_DISC="$rtd_ssd"
+case "$RT_DISC" in /*) ;; *) RT_DISC="$PWD/$RT_DISC";; esac
     note "PASS-disc: $rtd_name built + mkssd read-back (sha256=$(sha256sum "$rtd_ssd" | cut -d' ' -f1))"
 }
 
@@ -1546,6 +1553,7 @@ else
     else
         rt_disc "$RTFIX/filedemo-O0fno-lto.img" "FILEDEM-BEM" "FILEDEM"
         bem_cmds="$RTFIX/bem-filedemo-cmds.txt"
+case "$bem_cmds" in /*) ;; *) bem_cmds="$PWD/$bem_cmds";; esac
         {
             printf 'break %s\n' "$(printf '%X' "$((16#$bem_marker))")"
             printf 'c\n'

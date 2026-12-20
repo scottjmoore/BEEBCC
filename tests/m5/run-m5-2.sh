@@ -32,9 +32,14 @@ TC="$ROOT/build/toolchain/llvm-mos"
 NM="$TC/bin/llvm-nm"
 BJJ="$ROOT/build/upstream/beebjit"
 BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 # (g) suite-speedup knob: per-slot B-Em HOME isolation; default = documented
 # local prerequisite (launcher pattern).
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/os/mos320.rom"
 # (f) suite-speedup knob: measured-safe beebjit fast trio (launcher pattern;
@@ -48,6 +53,7 @@ SD="$ROOT/tests/m5/sideways"
 SDLIB="$ROOT/lib/src/bbc-sideways.c"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M52_RUN:-/tmp/opencode/beebcc-check/m52-dev-$STAMP}"
+case "$RUN" in /*) ;; *) RUN="$PWD/$RUN";; esac
 # M6-E00: payload base from the manifest (owner directive 2026-12-18: &E00)
 M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' \
     "$ROOT/targets/master128/manifest.txt" | head -1)
@@ -313,11 +319,23 @@ open(dst, 'wb').write(b"\n".join(out) + (b"\n" if out else b""))
 PYEOF
                 bem_dump_txt "$RUN/bem-abs/bem-dump.txt" > "$RUN/bem-abs/bem-ascii.txt" 2>/dev/null || true
             fi
-            if [ -f "$RUN/bem-abs/bem-ascii.txt" ] && grep -aq 'ABS R aw=' "$RUN/bem-abs/bem-ascii.txt"; then
+            if [ "$emrc" -ne 0 ]; then
+                # §9: a failed launch (exit != 0, incl. 127) is a FAILED run —
+                # it is NOT evidence of guest behaviour and must never be
+                # counted as "agrees with beebjit". (2026-12-20 fix: the
+                # relative-BEEBCC_BEM bug made emrc=127 land here and the old
+                # else-branch scored it a PASS — false pass, corrected.)
+                badl "D2: B-Em run failed (exit $emrc — §9) — run not completed; no verdict possible (a failed launch is NOT 'agrees with beebjit')"
+            elif grep -aq "unable to open exec file" "$RUN/bem-abs/stdout.txt" 2>/dev/null; then
+                # Defense-in-depth (2026-12-20): emrc can be 0 with an invalid
+                # run (B-Em console-EOF continue) — a missing exec file means
+                # the guest never ran the probe; neither verdict is possible.
+                badl "D2: B-Em could not open its exec file — run invalid (§9); probe never executed"
+            elif [ -f "$RUN/bem-abs/bem-ascii.txt" ] && grep -aq 'ABS R aw=' "$RUN/bem-abs/bem-ascii.txt"; then
                 note "D2 VERDICT: B-Em absolute read SURVIVED ('ABS R aw=' on screen) — DIFFERS from beebjit (rejected); emulator difference recorded"
                 pass "D2: B-Em absolute probe — read survived (differs from beebjit; recorded)"
             else
-                note "D2 VERDICT: B-Em absolute read did NOT complete (no 'ABS R aw=' on screen; emrc=$emrc) — AGREES with beebjit (fatal Illegal address); guest died at the MOS error"
+                note "D2 VERDICT: B-Em absolute read did NOT complete (no 'ABS R aw=' on screen; emrc=0) — AGREES with beebjit (fatal Illegal address); guest died at the MOS error"
                 pass "D2: B-Em absolute probe — read rejected (agrees with beebjit; recorded)"
             fi
         fi

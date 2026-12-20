@@ -48,7 +48,12 @@ OD="$TC/bin/llvm-objdump"
 NM="$TC/bin/llvm-nm"
 BJJ="$ROOT/build/upstream/beebjit"
 BEM="${BEEBCC_BEM:-}"
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/os/mos320.rom"
 # (f) suite-speedup knob: measured-safe beebjit fast trio (wired from day
@@ -65,6 +70,7 @@ DEMO="$ROOT/examples/master128/demo.c"
 GEN="$ROOT/examples/master128/expected-gen.py"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M55_RUN:-/tmp/opencode/beebcc-check/m55-dev-$STAMP}"
+case "$RUN" in /*) ;; *) RUN="$PWD/$RUN";; esac
 SUM="$RUN/summary.txt"
 AUD="$RUN/m55-audit.txt"
 mkdir -p "$RUN"
@@ -229,6 +235,7 @@ fi
 note
 note "== C. beebjit two-stage ADFS: DFS bootstrap drive 0 + demo.adl drive 1 + piped MOS commands =="
 BOOT_SSD="$RUN/m55-boot.ssd"
+case "$BOOT_SSD" in /*) ;; *) BOOT_SSD="$PWD/$BOOT_SSD";; esac
 BJJ_OUT="$RUN/bjj-demo"
 if [ ! -x "$BJJ/beebjit" ]; then
     unav "C: beebjit not found at build/upstream/beebjit — run not performed (not a pass)"

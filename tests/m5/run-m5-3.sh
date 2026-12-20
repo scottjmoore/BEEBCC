@@ -60,9 +60,14 @@ NM="$TC/bin/llvm-nm"
 OD="$TC/bin/llvm-objdump"
 BJJ="$ROOT/build/upstream/beebjit"
 BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 # (g) suite-speedup knob: per-slot B-Em HOME isolation; default = documented
 # local prerequisite (launcher pattern).
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/os/mos320.rom"
 # (f) suite-speedup knob: measured-safe beebjit fast trio (launcher pattern;
@@ -78,6 +83,7 @@ MANIFEST="$ROOT/targets/master128/manifest.txt"
 M128LOAD=$(sed -n 's/^load\.base *= *\(0x[0-9a-fA-F]*\).*/\1/p' "$MANIFEST" | head -1)
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M53_RUN:-/tmp/opencode/beebcc-check/m53-dev-$STAMP}"
+case "$RUN" in /*) ;; *) RUN="$PWD/$RUN";; esac
 SUM="$RUN/summary.txt"
 AUD="$RUN/m53-audit.txt"
 mkdir -p "$RUN"

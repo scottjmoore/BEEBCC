@@ -147,7 +147,12 @@ check "link.ld raw image output (TRIM(ram))"           'TRIM\(ram\)' "$LD"
 
 # --- manifest <-> stack.S -------------------------------------------------------
 if [ "$STKR" = "0x800" ]; then
-    check "stack.S reserve == stack.ram ($STKR)"       "\.fill 2\*1024" "$STACK"
+    # 2026-12-20 fix: stack.S is parameterised since wave 3.2 (-mstack-size;
+    # m1 checker already updated) — expect the parameterised .fill + default.
+    check "stack.S reserve parameterized (.fill __bbc_stack_size) == stack.ram ($STKR)" \
+        '\.fill __bbc_stack_size' "$STACK"
+    check "stack.S default == stack.ram ($STKR) (#ifndef fallback)" \
+        '#define __bbc_stack_size 0x800' "$STACK"
 else
     echo "FAIL: stack.ram $STKR != 0x800 — stack.S .fill must change with it"
     fail=1

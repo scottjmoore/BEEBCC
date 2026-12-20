@@ -56,10 +56,15 @@ fi
 DFSROM="$BJJ/roms/DFS-0.9.rom"
 DFSEXP="ea8230cf"          # m0-inventory general/dfs09.rom sha256 prefix
 BEM="${BEEBCC_BEM:-}"  # user-supplied B-Em tree (BEEBCC_BEM); empty => explicit UNAVAILABLE
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 # (g) suite-speedup knob (owner directive 2026-12-17): BEEBCC_BEM_HOME gives the
 # suite per-slot B-Em HOME isolation; default = the documented local
 # prerequisite path, byte-for-byte as before.
 BEMHOME="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 BEMCFG="$BEMHOME/.config/b-em/b-em.cfg"
 BEMROM="$BEM/roms/general/dfs09.rom"
 MANIFEST="$ROOT/targets/model-b/manifest.txt"
@@ -67,6 +72,7 @@ CYC=40000000               # M4-2a proven cycle budget
 TMO=90                     # M4-2a proven timeout (all emulator runs)
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${M42_RUN:-/tmp/opencode/beebcc-check/m42-dev-$STAMP}"
+case "$RUN" in /*) ;; *) RUN="$PWD/$RUN";; esac
 SUM="$RUN/summary.txt"
 mkdir -p "$RUN"
 : > "$SUM"

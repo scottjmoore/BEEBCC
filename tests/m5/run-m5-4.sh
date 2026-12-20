@@ -21,11 +21,17 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 FIX="$ROOT/tests/m5/adfs"
 OUT="${M54_OUT:-$ROOT/build/m5-4}"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT";; esac
 EV="${M54_EV:-$ROOT/artifacts/m5-4}"
 BJJ="$ROOT/build/upstream/beebjit"
 BEM="${BEEBCC_BEM:-}"
+# Absolute-path normalization (2026-12-20 suite fix): runners pass $BEM as the
+# m0run CWD tree AND reference $BEM/b-em inside the command string — a relative
+# BEEBCC_BEM becomes unresolvable after cd (exit 127 = §9 FAIL).
+if [ -n "$BEM" ]; then BEM=$(cd "$BEM" 2>/dev/null && pwd || printf '%s' "$BEM"); fi
 BEMSRC="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"
 BEMHOME="${BEEBCC_BEM_HOME_M54:-/tmp/opencode/bem-home-m54}"
+if [ -n "$BEMHOME" ] && [ -d "$BEMHOME" ]; then BEMHOME=$(cd "$BEMHOME" && pwd); fi
 MKADFS="$ROOT/tools/mkadfs.py"
 FIXTURE="$FIX/fixture-hello.txt"
 GOLDEN="$FIX/golden-sha256.txt"

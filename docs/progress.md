@@ -5915,3 +5915,41 @@ code BEFORE fixing; evidence below).
   tail not capturable with D2 stop (irrelevant: &A4 BRK would have
   preceded A4:R=); echo asymmetry = terminal difference.
 - Evidence: artifacts/wp2/bem-crosscheck/ (gitignored; per-run meta.txt).
+
+## Suite-integrity correction: B-Em leg path bugs + D2 false pass (2026-12-20)
+
+- RETRACTION: the 2026-12-19/20 "B-Em setup suite-validated (m5-sideways
+  D2 PASS)" claim was WRONG. D2's emrc=127 meant B-Em never launched
+  (relative BEEBCC_BEM broke $BEM/b-em after m0run cd'd into the BEM
+  tree); the verdict logic counted "no ABS R output" as "agrees with
+  beebjit" regardless of emrc — a FALSE PASS. §9 discipline violation
+  caught by the integration rerun; recorded, not papered over.
+- Root causes (all fixed):
+  1. Relative-path hazards in m0run command strings: $BEM, $RUN, $DISC,
+     $CMDS, $OUT, $bdisc, $bcmds, $bem_cmds, $RT_DISC, $BOOT_SSD were
+     relative (suite passes build/... run dirs) and unresolvable after
+     m0run's cd "$CWD". Fixed: absolute normalization (cd/pwd or
+     case "$PWD/" guard) in run-m5-1..5.sh, run-m4-2.sh,
+     run-m2-runtime.sh, run-launcher.sh.
+  2. run-m5-2.sh D2 verdict: emrc != 0 now FAILs (§9); added
+     "unable to open exec file" guard (emrc can be 0 with an invalid
+     run). Audited ALL other B-Em verdict branches (m5-1 E2, m5-3
+     D-*, m5-4, m5-5, m2 V-bem, launcher E, m4 A4/B5): honest.
+  3. Stale manifest checkers: tests/m5/check-manifest-master128.sh +
+     tests/m7-tube/check-manifest-tube.sh still expected
+     "\.fill 2*1024" — stack.S parameterised since wave 3.2
+     (.fill __bbc_stack_size; m1 checker already updated). Fixed both
+     to the parameterised pattern + #define default check.
+- RE-RUN (standalone, BEEBCC_BEM=build/upstream/b-em relative — also
+  validates the normalization): m5-build PASS (E1 beebjit + E2 B-Em
+  both RUN, display tokens verified), m5-shadow PASS (D-main/D-asm
+  dumps + agreement on BOTH emulators), m4-examples PASS (rc=0; B6
+  UNAVAILABLE = documented M4-2a limitation), m5-sideways FAIL B =
+  the RECORDED W3/X2 discrepancy (unchanged; suite-maps PARTIAL) —
+  D2 now HONEST: exec processed, emrc=0, dump shows SD-ABS + ABS W
+  aw=42, ABS R absent = read rejected, AGREES with D1 beebjit.
+- Suite state after fixes: the 3 FAIL legs are green; m5-sideways
+  PARTIAL = recorded discrepancy; full-suite rerun with all legs
+  green = queued integration step (B-Em legs now genuinely runnable).
+- README currency (rule 6): §13.1 Phase 1 CLOSED + review waves 1-3
+  COMPLETE lines updated (in this commit).
