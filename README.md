@@ -38,8 +38,8 @@ escape flag (&FF bit 7) is not managed by `__getchar` — decision
 **1.0.0 tagged (`v1.0.0`) — release cut, fully documented, ready for
 public use; publication gated** (repo stays PRIVATE until explicit
 owner permission). Support matrix (decision 0010): master128 +
-tube-6502 QUALIFIED (owner hardware), model-b EXPERIMENTAL
-(emulator-only, §12); sideways large transfers out-of-proven-surface
+tube-6502 QUALIFIED (owner hardware), model-b UNLABELLED
+(owner override 2026-12-20; emulator-only); sideways large transfers out-of-proven-surface
 (D7 scoping); compat-claim basis = 0004 freeze + known-unknowns
 ledger (decision 0009) — docs/m8-support-matrix.md +
 docs/release-notes-1.0.0.md. Release gate: `make release-check` PASS;

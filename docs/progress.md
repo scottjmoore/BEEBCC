@@ -6065,3 +6065,18 @@ code BEFORE fixing; evidence below).
   measures it). No further action; recorded.
 - Owner-side list now: publication permission; 3.1 real-hardware
   validation; D10 photos; model-b label (0010).
+
+## Owner decisions via question tool 2026-12-20 (new AGENTS.md rule)
+
+First application of the owner-interaction rule (question formatting):
+- **Publication**: KEEP PRIVATE for now (gate stands; revisit later).
+- **0010 model-b label**: LEAVE UNLABELLED — owner override of the
+  EXPERIMENTAL proposal; 0010 status + decision line 1 annotated;
+  support matrix + README updated (rule 6). Community hardware run
+  remains a post-release label-upgrade candidate.
+- **3.1/D7 real-hardware validation**: DEFER (two-emulator agreement
+  stands as evidence; hardware when convenient).
+- **D10 photos**: CLOSED — emulator evidence suffices (D10 RESOLVED
+  by IMPL#5c/5c2 measurement; existing D10 photo 3 20/20 already in
+  the master128 qualification basis).
+- OWNER-SIDE LIST: EMPTY — every pending item has a disposition.

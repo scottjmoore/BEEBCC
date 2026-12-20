@@ -8,7 +8,7 @@ m3-suite-20261219-004649 (baseline parity), qa dispositions
 
 | Profile | CPU | MOS | Filing | Display | Qualification basis | 1.0 label |
 |---|---|---|---|---|---|---|
-| `model-b` | NMOS 6502 | 1.20 (os12) | DFS 0.9 (dfs09) | MODE 0–7 | emulator-only (beebjit 0.9.8 + B-Em; suite at baseline parity; owner hardware impossible — recorded since M7 close) | **experimental** (§12) |
+| `model-b` | NMOS 6502 | 1.20 (os12) | DFS 0.9 (dfs09) | MODE 0–7 | emulator-only (beebjit 0.9.8 + B-Em; suite at baseline parity; owner hardware impossible — recorded since M7 close) | **unlabelled** (owner override 2026-12-20, 0010) |
 | `master128` | 65C12 NMOS subset | 3.20 (mos320) | DFS + ADFS (L) | MODE 0–7, 128–135 + shadow | owner hardware: M5 (sideways/shadow/ADFS; D10 photo 3 20/20; ASSET00-19 write-back), printf %d @ 2 MHz real hw | **qualified** |
 | `tube-6502` | client 6502 (PiTube 65tube core) | client MOS copy (&F800+, 0006) | host FS via Tube | host-owned | owner hardware (M7): hello identity, Tube-absent negative, mandel7 MODE 4, TIME 11320 ms @ 3 MHz, clean return | **qualified** |
 | tube variants | 6502 / 65C102 / 65C02-JIT | — | — | — | M7 owner-hw perf table: 6502 3 MHz 11,320 ms; 65C102 4 MHz 8,490 ms; 65C02-JIT wall-clock 360 ms (cycle-accurate Tube UNAVAILABLE — recorded, not passed) | qualified (evidence levels noted) |
@@ -50,7 +50,8 @@ use (WP5 standard).
 
 ## Post-release upgrade candidates (owner override)
 
-- model-b community hardware run → upgrade label from experimental.
+- model-b community hardware run → label-upgrade candidate (profile
+  currently UNLABELLED per owner override 2026-12-20, 0010).
 - Owner real-hardware large-transfer test → close D-D; advertise
   large sideways transfers (fix-first route per dispositions).
 - §2:51 page-one stack-budget probe → upgrade the compat claim.
