@@ -6345,3 +6345,13 @@ suite rerun with the fixes = queued (quiet window).
 Probe wave dispatched (emulator agent, Strata): recon §9 probes 1-4 →
 artifacts/self-relocation-probes/ evidence + verdict report; director
 integrates into recon §7 + design on landing.
+
+## Owner reaffirmation: static memory model stays (2026-12-21)
+
+- Owner: "keep it as is for now, as long as the programmer knows which
+  memory is available they can manage it themselves." Heap-disabled /
+  compile-time-fixed memory model CONFIRMED (manifest heap=disabled,
+  PLAN §6; no bump/free-list allocator scoped). Rationale recorded:
+  programmer-managed memory with memory-map visibility (docs/
+  memory-guide.md + feature-table already document the model).
+- No doc/code change required — the existing records govern.
