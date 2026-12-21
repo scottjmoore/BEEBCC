@@ -19,7 +19,7 @@ implementation work.
 Sub-agent definitions live in `.opencode/agents/` — **the .md `model` field is
 the routing authority**. The project `opencode.json` restricts the main agent to
 launching exactly these five sub-agents. Basalt = RTX 5060 Ti (16 GB,
-`--max-running 2`, 512K context, vision; proxy socket 127.0.0.1:8080 → direct
+`--max-running 2`, 384K context (reduced from 512K to save VRAM), vision; proxy socket 127.0.0.1:8080 → direct
 engine 8095 — always use 8080, the proxy allows switching models/engines).
 Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
 
@@ -41,7 +41,7 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    2026-12-16 all-Strata policy).** The `.opencode/agents/*.md` `model` field
    is the routing authority:
    - **Basalt `basalt/qwen4-35b-a3b`** (RTX 5060 Ti, 16 GB, `--max-running 2`,
-     512K context, vision): heavy reasoning, primary orchestration, multi-file
+     384K context, vision): heavy reasoning, primary orchestration, multi-file
      edits, code generation, architecture/contract review, vision/screenshot QA
      → `implementer`, `qa`.
    - **Strata `strata/qwen4-35b-a3b-gsq-rco-iq3_xxs`** (RTX 2070, 8 GB, 256K
