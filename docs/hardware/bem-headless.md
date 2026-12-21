@@ -27,7 +27,7 @@ matrix is unblocked.
    `HOME=/tmp/opencode/bem-home XDG_CONFIG_HOME=/tmp/opencode/bem-home/.config`
    and place a cfg at `.config/b-em/b-em.cfg` (copy of the clone cfg with
    `model=3`). Gives clean config, fresh cmos.bin, and an isolated
-   b-emlog.txt (the user's log is ~495 MB — never append to it).
+   b-emlog.txt (never append to the host's own log — use the isolated copy).
 4. **Display**: `DISPLAY=:1` is REQUIRED — liballegro links X11, not SDL, so
    `SDL_VIDEODRIVER` is ignored; without DISPLAY B-Em exits 1 ("video:
    unable to create display"). The `dummy` driver STARVES the video-tick

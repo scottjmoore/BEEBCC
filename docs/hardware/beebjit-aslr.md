@@ -3,8 +3,8 @@
 - **Date:** 2026-12-16 · **Author:** researcher (RSR#1), dispatched after QA#4 D1
 - **Scope:** `docs/hardware/` evidence record. No source, pin, or framework file touched.
 - **Subject:** `BAILING: mmap in wrong location (expected 0x6000000, …)` + exit 1 + empty
-  stdout, intermittently at beebjit startup on this host (Linux x86_64, Arch, kernel
-  7.3.8-arch1-1). Found by QA#4 on 2026-12-16; disposition pending director decision.
+  stdout, intermittently at beebjit startup on this host (Linux x86_64).
+  Found by QA#4 on 2026-12-16; disposition pending director decision.
 - **Evidence convention below:** `[measured]` = observed on this host or in the pinned
   source; `[documented]` = quoted from upstream with URL/commit; `[hypothesis]` = inference.
 

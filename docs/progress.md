@@ -6753,3 +6753,24 @@ integrates into recon §7 + design on landing.
 - Re-tag v1.0.0 = activation; main locked via branch protection
   (enforce admins). Future development on feature branches, merges via
   PR only; every merge bumps the version.
+
+## Post-v1.0.0 hygiene package (2026-12-21)
+
+- Owner: repo PRIVATE again (owner-side); "spotless tree" (sanitise the
+  doc-level residuals); bump actions/checkout to the latest version that
+  works.
+- checkout v4 → v7 (latest v7.0.1; node24 runtime, ubuntu-latest OK;
+  no breaking changes in the v7 line).
+- Doc sanitisation (3 residuals): beebjit-aslr.md kernel fingerprint
+  (7.3.8-arch1-1 → "Linux x86_64"); bem-headless.md user-log size note
+  (~495 MB → generalised); m0-inventory.md localhost:8081 ×2 → local
+  SearXNG service. Owner grep clean: remaining b-emlog.txt refs are
+  functional (isolated-$BEMHOME runner copies, evidence quotations,
+  repo-local artifacts paths) + progress.md:48 repo URL (kept per owner).
+- Version 1.0.0 → 1.0.1 (+0.0.1 minor — governance: bump rides the PR).
+- gh re-authenticated by owner (keyring) — GitHub API restored.
+- Repo visibility: owner kept it PUBLIC (2026-12-21, "no serious risks")
+  after a brief private flip by the director — reverted. Side effect
+  recorded: the private window wiped branch protection (404); main lock
+  re-armed identically (strict version-bump check, enforce_admins,
+  review count 0, no force-push/delete).
