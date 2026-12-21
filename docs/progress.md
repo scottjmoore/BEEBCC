@@ -6659,3 +6659,47 @@ integrates into recon §7 + design on landing.
   Non-reloc builds keep crt0 at head (byte-identity preserved).
 - Guard (warn/reject L-E>=extent) superseded by this redesign; a guard
   for the residual gap>=stubsize is optional (rarely fires).
+
+## Self-relocation — stub-to-END redesign COMPLETE + verified (2026-12-21)
+
+- Owner directive (guard question): "place the stub at the end of the
+  program and start execution there either with the file EXEC value or
+  a JMP." Implemented: stub section .bbc.reloc_stub at the IMAGE END
+  (link.ld interleaves it after the .data LMA); disc EXEC = L +
+  __reloc_stub_off (*RUN jumps straight to the stub, no trampoline);
+  stub final jmp -> code head E+0 (__reloc_dst = __bbc_crt0_init);
+  entry OSWRCH 'S' marker kept first.
+- Constraint relaxation (measured): stub-at-END drops the self-overwrite
+  requirement from gap >= extent (918 B) to gap >= stub-size (87 B) —
+  E may climb to L-87. Master sweep: &0B00/&0C00/&0D00 (gaps 768/512/
+  256) FLIPPED to RELOC-OK; &0900/&0A00 OK; &0800 FINDING (non-gating,
+  gap 1536 >= 87 => NOT self-overwrite; separate LIVE-&0D00 clobber).
+- Full `all` wave PASS (exit 0, FAIL=0 UNAVAILABLE=0): identity (both
+  goldens byte-identical + reloc differs), warnings 3/3, rejects 9/9
+  (both.bin exec=0x20B0=L+0xB0), reset RESET-OK, reloc-bbc RELOC-OK +
+  RESET-EXIT-OK, reloc-master RELOC-OK (re-boot N/A: &FEE2 trap).
+  Evidence: artifacts/self-relocation-impl/reloc-stub-end/.
+- Extent 918 == prior wave (stub moved, not added); stub_off 831 +
+  stub_size 87 = 918; len==filesize asserted at every static gate.
+- Runner: sweep-master NON-GATING (owner decision — exploratory report;
+  build/static/disc failures still gate); static gate strengthened
+  (_start==crt0==E head; stub@end jmp E+0; marker 'S' first; len==
+  extent; inf=L/(L+off)).
+- Docs: design §1-§4 aligned to stub-end (mechanism, layout, copy-
+  safety constraint, launcher line) + §3 sweep table filled; README
+  `-mrelocate` synopsis/flag-row/.inf-note; memory-guide self-reloc
+  section. feature-table.md deliberately NOT touched (-mrelocate is a
+  linker/compiler feature, not an M2 runtime facility — table
+  semantics don't fit).
+- Files: driver/beebcc.py, targets/platform/bbc/{reloc-stub.S,link.ld},
+  tools/memory-report.py, tests/reloc/{run-reloc-impl.sh,reloc-fixture.c,
+  reset-direct.c}, targets/{model-b,master128}/manifest.txt,
+  lib/include/bbc/lib.h, lib/src/bbc-reset.S, targets/platform/bbc/
+  reloc-exit.S. NO toolchain source edits (installed-copy link.ld sync
+  is gitignored build/).
+- Residual: gap>=stub-size (87 B) unguarded by driver (optional guard,
+  rarely fires — E<L keeps source safety). &0800 separate-clobber
+  finding documented, non-gating. Bootstrap platform-hash marker stale
+  vs edited link.ld source (next bootstrap reinstalls — expected).
+- v1.0.0 sign-off still pending owner; re-tag activates branch
+  governance.

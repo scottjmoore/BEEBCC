@@ -28,6 +28,27 @@ D2 MUST surface:
     the declared stack window (stack.window) / display.ceiling — loud
     rejection outside; REJECTED with -o FILE.rom (ROM geometry is
     IMAGE-FORMAT-governed, decision 0012) and with -S/-c (no link)),
+    -mrelocate=<0xHEX> (post-1.0 OWNER DIRECTIVE 2026-12-20/21:
+    self-relocation — design docs/design/self-relocation.md; stub-at-end
+    deviation owner directive 2026-12-21). The image is LINKED at the
+    user-chosen exec base E (zero fixups: absolute addresses are correct
+    at E) and LOADED at the manifest load base L; a position-independent
+    stub at the IMAGE END (.bbc.reloc_stub, after .data — the last
+    copied section) copies L->E and JMPs to the code head E+0 (crt0
+    chain). Validation: E >= reloc.floor (manifest key, &0400), E < L
+    (move lower only); REJECTED with -S/-c, -o FILE.rom and
+    -mtarget=tube-6502 (out of scope — owner: nothing free below &0800
+    there). Exit contract (owner 2026-12-21): relocated programs exit by
+    SOFT RESET (lib bbc_reset(), &FFFC reset-vector fetch), NOT RTS —
+    run-and-reset artefact (the footprint occupies MOS structures by
+    design). ONE concise warning when the footprint [E, E+extent)
+    overlaps manifest caveat zones (reloc.caveat.* keys — page-sweep/
+    recon map); informs, never blocks. Disc metadata + .inf sidecars
+    carry load = L and exec = L + stub_offset (the stub's end-of-image
+    location — *RUN jumps straight to the stub; no head trampoline).
+    Default builds: byte-identical (stub linked only with the flag).
+    Sound guidance range &0400-&07FF documented, not enforced
+    (docs/memory-guide.md).
     -O0/-O2/-Os (and any other -O*) passthrough with NO implicit default
     optimisation (no -O flag -> nothing passed; the default choice is the
     M6 measurement decision, PLAN §10), -o FILE.ssd | FILE.adl | FILE.bin
@@ -136,6 +157,10 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
             (owner directive 2026-12-20: -mload-base overrides the manifest
             load.base — 0x-hex, bounds-checked against the manifest geometry;
             rejected for .rom builds and -S/-c)
+        beebcc -mtarget=model-b -mrelocate=0x0400 -Os hello.c -o hello.ssd
+            (post-1.0 self-relocation, owner directive 2026-12-20/21: link at
+            exec base E=0x0400, load at the manifest load.base L; run-and-reset
+            exit contract — docs/design/self-relocation.md)
         beebcc -mtarget=master128 -Os svc.c -o svc.rom   (§13.3 P1: 16KB
             bank-agnostic paged ROM image via tools/mkrom.py; target is
             the code-legality/manifest source, the image format is
@@ -334,6 +359,7 @@ def parse_args(argv):
     fs = None               # -mfs=adfs|dfs (M5-4b D2: filing-system selection)
     stack_size = None       # -mstack-size=<bytes> (review wave 3 P2: stack override)
     load_base_ovr = None    # -mload-base=<0xHEX> (owner directive 2026-12-20: load-base override)
+    relocate = None         # -mrelocate=<0xHEX> (post-1.0: self-relocation exec base E)
     rom_workspace = None    # -mrom-workspace=<base>:<size> (0016: EPROM-safe workspace)
     rom_lang = False        # -mrom-lang (0014 WP3: language-ROM header, bbc-rom convention)
     compile_only = False    # -S / -c present
@@ -348,6 +374,7 @@ def parse_args(argv):
                   "[-mshadow] "
                   "[-mstack-size=N] "
                   "[-mload-base=0xHEX] "
+                  "[-mrelocate=0xHEX] "
                   "[-mrom-workspace=B:S] "
                   "[-mrom-lang] "
                   "[-mfs=adfs|dfs] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom")
@@ -427,6 +454,23 @@ def parse_args(argv):
                     f"0x-hex address (e.g. -mload-base=0xC000; §2:39 — "
                     f"addresses in prose use Acorn hex, C/manifests use 0x)")
             load_base_ovr = int(v, 16)
+        elif a.startswith("-mrelocate="):
+            # Post-1.0 self-relocation (owner directive 2026-12-20/21 —
+            # design docs/design/self-relocation.md §4): the END USER
+            # chooses the exec base E. Canonical 0x-hex spelling (§2:39,
+            # -mload-base precedent); the bounds (E >= reloc.floor,
+            # E < L) are validated in main() once the manifest geometry
+            # is known. Consumed here, never forwarded to clang.
+            if relocate is not None:
+                die("duplicate -mrelocate= (one canonical spelling per "
+                    "option, §2:39)")
+            v = a.split("=", 1)[1]
+            if not re.fullmatch(r"0[xX][0-9a-fA-F]+", v):
+                die(f"-mrelocate={v!r} invalid: the relocation exec base "
+                    f"must be a 0x-hex address (e.g. -mrelocate=0x0400; "
+                    f"§2:39 — addresses in prose use Acorn hex, "
+                    f"C/manifests use 0x)")
+            relocate = int(v, 16)
         elif a.startswith("-mrom-workspace="):
             # Decision 0016 option (a): EPROM-safe ROM workspace region
             # (main RAM below the &8000-&BFFF window; review wave 3 item 4).
@@ -564,7 +608,8 @@ def parse_args(argv):
         # assembly/object inspection.
         opts.append("-fno-lto")
     return (opts, inputs, target, mode, out, shadow, fs, stack_size,
-            load_base_ovr, rom_workspace, rom_lang, compile_only, ext)
+            load_base_ovr, relocate, rom_workspace, rom_lang, compile_only,
+            ext)
 
 
 def remove_previous(paths):
@@ -718,7 +763,7 @@ def main():
         print(__doc__.strip())
         sys.exit(2)
     opts, inputs, target, mode, out, shadow, fs, stack_size, load_base_ovr, \
-        rom_workspace, rom_lang, compile_only, ext = parse_args(argv)
+        relocate, rom_workspace, rom_lang, compile_only, ext = parse_args(argv)
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -750,6 +795,8 @@ def main():
     manifest_fs = None
     excl_low_hi = None      # memory.excl.low high (owner-map bound for -mload-base)
     stack_window_lo = None  # stack.window low (owner-map bound for -mload-base)
+    reloc_floor = None      # reloc.floor (post-1.0: minimum self-relocation exec base E)
+    caveat_zones = []       # [(class, lo, hi), ...] reloc.caveat.* — the -mrelocate warning source
     with open(manifest, "r", encoding="utf-8") as fh:
         for line in fh:
             mo = re.match(r"^load\.base\s*=\s*(0x[0-9a-fA-F]+)", line)
@@ -769,6 +816,29 @@ def main():
                           r"-(0x[0-9a-fA-F]+)", line)
             if sw:
                 stack_window_lo = int(sw.group(1), 16)
+            rf = re.match(r"^reloc\.floor\s*=\s*(0x[0-9a-fA-F]+)", line)
+            if rf:
+                reloc_floor = int(rf.group(1), 16)
+            if line.startswith("reloc.caveat."):
+                # value = comma-separated 0xLO-0xHI intervals; '#' comments
+                # stripped (the manifests carry citations after the value).
+                kv = line.split("=", 1)
+                if len(kv) == 2:
+                    cls = kv[0].strip().split(".", 2)[2]
+                    val = kv[1].split("#", 1)[0].strip()
+                    for iv in val.split(","):
+                        iv = iv.strip()
+                        if not iv:
+                            continue
+                        miv = re.fullmatch(
+                            r"(0[xX][0-9a-fA-F]+)-(0[xX][0-9a-fA-F]+)", iv)
+                        if not miv:
+                            die(f"{manifest_rel}: reloc.caveat.{cls} "
+                                f"interval {iv!r} malformed — expected "
+                                f"0xLO-0xHI (comma-separated list)")
+                        caveat_zones.append(
+                            (cls, int(miv.group(1), 16),
+                             int(miv.group(2), 16)))
         if load_base is None:
             die(f"{manifest_rel}: no load.base key — the manifest governs "
                 f"the link geometry (§2:28)")
@@ -808,6 +878,50 @@ def main():
                 f"{hi_why} — the payload base must leave room for "
                 f"code+data+BSS and the software stack (rejecting)")
         load_base = load_base_ovr
+
+    # -mrelocate=<0xHEX> (post-1.0 self-relocation, owner directive
+    # 2026-12-20/21 — design docs/design/self-relocation.md §4; stub-at-
+    # END deviation owner directive 2026-12-21): the image is LINKED at
+    # the user-chosen exec base E and LOADED at L (the effective manifest
+    # load.base / -mload-base override above). The end-of-image stub
+    # (.bbc.reloc_stub) copies L->E at runtime (zero fixups — the code's
+    # absolute addresses are correct at E); the disc metadata carries
+    # load = L, exec = L + stub_offset (*RUN jumps straight to the stub).
+    # Validation per design §4: E >= reloc.floor, E < L (move lower only);
+    # rejected with -S/-c, .rom and tube-6502 (owner: out of scope —
+    # nothing free below &0800 there). §6:172 reject-before-overwrite
+    # discipline.
+    reloc_src = None
+    if relocate is not None:
+        if compile_only:
+            die("-mrelocate= has no effect with -S/-c (compile-only: no "
+                "link, no relocation stub to place)")
+        if ext == ".rom":
+            die("-mrelocate= is rejected with -o FILE.rom: the ROM "
+                "geometry is IMAGE-FORMAT-governed (the &8000-&BFFF "
+                "paged window, decision 0012) — there is no load/exec "
+                "split below the window")
+        if target == "tube-6502":
+            die("-mrelocate= is rejected for tube-6502: out of scope "
+                "(owner 2026-12-20) — the tube client already loads at "
+                "&0800 and the owner map leaves nothing free below it")
+        if reloc_floor is None:
+            die(f"{manifest_rel}: no reloc.floor key — -mrelocate= "
+                f"requires the manifest to declare the relocation floor "
+                f"(§2:28 manifest-governed geometry)")
+        if relocate < reloc_floor:
+            die(f"-mrelocate=0x{relocate:04X} is below the relocation "
+                f"floor &{reloc_floor:04X} of {manifest_rel} (reloc.floor "
+                f"— below it: MOS/ZP/vectors territory, independent "
+                f"owners; rejecting)")
+        if relocate >= load_base:
+            die(f"-mrelocate=0x{relocate:04X} is not below the load base "
+                f"&{load_base:04X}: self-relocation moves the image "
+                f"LOWER only — the forward copy requires dst < src (a "
+                f"higher destination's write head runs AHEAD of the read "
+                f"head and clobbers not-yet-copied source — rejecting)")
+        reloc_src = load_base        # L = effective manifest/override load base
+        load_base = relocate         # the LINK base is E (ram ORIGIN = E)
 
     # M7 WP3: the memory report's --mode is the display-mode knob; the
     # tube-6502 display is HOST-owned (0006) — mode does not apply there
@@ -1032,6 +1146,20 @@ def main():
         inputs = list(inputs) + [os.path.join(
             ROOT, "targets", "platform", "bbc", "stack.S")]
         opts = opts + ["-D__bbc_stack_size=0x%x" % stack_size]
+    # -mrelocate (post-1.0 self-relocation): the end-of-image copy stub
+    # (.bbc.reloc_stub — placed after .data by link.ld; the disc EXEC
+    # field points at it), the reset-exit override (__after_main/_Exit ->
+    # bbc_reset — the run-and-reset exit contract, design §2) and the
+    # lib reset function ride into the link as explicit inputs (the
+    # stack.S / tube-crt0.S precedent: driver references them by path,
+    # default builds never see them — byte-identity gate:
+    # tests/reloc/run-reloc-impl.sh identity leg).
+    if relocate is not None:
+        inputs = list(inputs) + [
+            os.path.join(ROOT, "targets", "platform", "bbc", "reloc-stub.S"),
+            os.path.join(ROOT, "targets", "platform", "bbc", "reloc-exit.S"),
+            os.path.join(ROOT, "lib", "src", "bbc-reset.S"),
+        ]
     if rom:
         # ROM-profile linker config (decision 0012 §4): stage
         # targets/platform/bbc/link-rom.ld (own-page default) or
@@ -1088,6 +1216,11 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
     cc_cmd = ([cc] + opts + ["-I", lib_include] + link_inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
                "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling] +
+               # -mrelocate: L for the stub's __reloc_src (link.ld maps
+               # __reloc_src = __bbc_reloc_load_base; PROVIDE default =
+               # no split). Default builds: defsym absent, symbols inert.
+               (["-Wl,--defsym=__bbc_reloc_load_base=%d" % reloc_src]
+                if relocate is not None else []) +
               (["-Wl,-L" + stage] +
                (["-Wl,--defsym=__bbc_ramws_base=%d" % ramws_base,
                  "-Wl,--defsym=__bbc_ramws_size=%d" % ramws_size]
@@ -1123,6 +1256,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                 + (["--shadow"] if shadow else []) +
                 (["--load-base", "0x%x" % load_base_ovr]
                  if load_base_ovr is not None else []) +
+                (["--relocate", "0x%x,0x%x" % (reloc_src, load_base)]
+                 if relocate is not None else []) +
                 ["--toolchain", tc,
                  "--manifest", manifest_rel,
                  "--mode", report_mode,
@@ -1146,6 +1281,78 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         cleanup_stage()
         sys.exit(rc)
 
+    # -mrelocate caveat warning (design §4 — owner directive: ONE short
+    # concise warning; informs, NEVER blocks). Footprint = [E, E+extent)
+    # = code+data+bss+stack: extent top = __stack (the .noinit reserve
+    # top; the raw-image end is the fallback floor). Zones = the
+    # manifest reloc.caveat.* table (page-sweep/recon map — the
+    # manifests carry the citations).
+    reloc_warning = None
+    reloc_stub_off = None
+    if relocate is not None:
+        nm_tool = os.path.join(tc, "bin", "llvm-nm")
+        nrc, nmout, _ = run([nm_tool, stage_elf], capture=True)
+        if nrc != 0:
+            cleanup_stage()
+            die("-mrelocate internal error: llvm-nm on the linked image "
+                "failed — the disc EXEC address (L + stub_offset) cannot "
+                "be resolved", rc=1)
+        stack_top = None
+        for ln in nmout.splitlines():
+            parts = ln.split()
+            if len(parts) >= 3 and parts[2] == "__stack":
+                try:
+                    stack_top = int(parts[0], 16)
+                except ValueError:
+                    pass
+                break
+        # __reloc_stub_off (link.ld absolute symbol): the stub's LMA
+        # offset from E — the disc EXEC address = L + off (owner
+        # directive 2026-12-21: stub at the image END, *RUN jumps
+        # straight to it; LOAD stays L). REQUIRED for a relocated
+        # build: without it the metadata would point MOS at the wrong
+        # entry — fail loud, never guess.
+        for ln in nmout.splitlines():
+            parts = ln.split()
+            if len(parts) >= 3 and parts[2] == "__reloc_stub_off":
+                try:
+                    reloc_stub_off = int(parts[0], 16)
+                except ValueError:
+                    pass
+                break
+        if reloc_stub_off is None:
+            cleanup_stage()
+            die("-mrelocate internal error: the linked image does not "
+                "define __reloc_stub_off (link.ld reloc symbols missing) "
+                "— the disc EXEC address cannot be resolved", rc=1)
+        fp_end = max(stack_top or 0, load_base + os.path.getsize(stage_img))
+        overlaps = [(lo, hi, cls) for (cls, lo, hi) in caveat_zones
+                    if load_base <= hi and lo < fp_end]
+        if overlaps:
+            CAVEAT_LABEL = {
+                "live": "LIVE (MOS structures; Break/NMI may crash)",
+                "conditional": "MOS-owned conditional (sound/RS423/soft-key/font/Econet)",
+                "paged-rom": "paged-ROM workspace (MOS-owned)",
+                "live-content": "live content (condition-dependent)",
+            }
+            ztext = ", ".join("&%04X-&%04X %s"
+                              % (lo, hi, CAVEAT_LABEL.get(cls, cls))
+                              for (lo, hi, cls) in overlaps)
+            reloc_warning = ("beebcc: warning: reloc footprint &%04X-&%04X "
+                             "overlaps caveat zones: %s"
+                             % (load_base, fp_end, ztext))
+            print(reloc_warning, file=sys.stderr)
+
+    # Disc/payload identity: LOAD = L for a relocated build (the link
+    # base otherwise); EXEC = the stub's end-of-image location
+    # L + stub_offset for a relocated build (owner directive 2026-12-21:
+    # "*RUN jumps straight to the stub" via the file EXEC value — no
+    # head trampoline), the link base otherwise (the head IS the entry:
+    # the crt0 chain).
+    img_load_base = reloc_src if relocate is not None else load_base
+    img_exec_base = ((reloc_src + reloc_stub_off)
+                     if relocate is not None else load_base)
+
     # 2. Disk packaging (.ssd/.adl; raw .bin is the link output itself) —
     #    BEFORE the report, so the report can measure the real disc size.
     disc_entries = None
@@ -1165,7 +1372,7 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         brc, _, berr = run([sys.executable, mkssd, "build",
                             "-o", stage_ssd, "-t", title,
                             "--boot", boot,
-                            f"{name}:0x{load_base:x}:0x{load_base:x}:"
+                            f"{name}:0x{img_load_base:x}:0x{img_exec_base:x}:"
                             f"{stage_img}"],
                            capture=True)
         if brc != 0:
@@ -1182,8 +1389,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         # fields); the read-back above verified the built disc itself.
         disc_entries = [{
             "name": name,
-            "load": f"0x{load_base:x}",
-            "exec": f"0x{load_base:x}",
+            "load": f"0x{img_load_base:x}",
+            "exec": f"0x{img_exec_base:x}",
             "length_bytes": os.path.getsize(stage_img),
             "start_sector": 2,
             "sectors": (os.path.getsize(stage_img) + 255) // 256,
@@ -1212,7 +1419,7 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         brc, _, berr = run([sys.executable, mkadfs, "build",
                             "-o", stage_adl, "-f", "L", "-t", title,
                             "--boot", boot,
-                            f"{name}:0x{load_base:x}:0x{load_base:x}:"
+                            f"{name}:0x{img_load_base:x}:0x{img_exec_base:x}:"
                             f"{stage_img}",
                             "--gw-out", stage_gw],
                            capture=True)
@@ -1233,8 +1440,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         payload_start = 7 + (boot_len + 255) // 256
         disc_entries = [{
             "name": name,
-            "load": f"0x{load_base:x}",
-            "exec": f"0x{load_base:x}",
+            "load": f"0x{img_load_base:x}",
+            "exec": f"0x{img_exec_base:x}",
             "length_bytes": os.path.getsize(stage_img),
             "start_sector": payload_start,
             "sectors": (os.path.getsize(stage_img) + 255) // 256,
@@ -1349,6 +1556,13 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
             # -mload-base (owner directive 2026-12-20): the report must
             # reflect the EFFECTIVE link base, not the manifest default.
             rep_cmd += ["--load-base", "0x%x" % load_base_ovr]
+        if relocate is not None:
+            # -mrelocate (post-1.0): the report records the relocation
+            # plan — L, E, extent, stub bytes, footprint zones, warnings
+            # (design §4). The link base is E; --relocate carries both.
+            rep_cmd += ["--relocate", "0x%x,0x%x" % (reloc_src, load_base)]
+            if reloc_warning is not None:
+                rep_cmd += ["--reloc-warning", reloc_warning]
         if stage_disc is not None:
             # The report's disc_image row is format-generic (size only);
             # the ADFS image reuses it unchanged (no report-tool edit —
@@ -1385,8 +1599,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         # the disc; FILE.img.inf is the sidecar beebdisc actually consumes
         # when packaging the raw payload artifact. Neither is placed
         # inside the disc, so disc bytes are unchanged.
-        write_inf(finals[5], finals[1], name, load_base, load_base)
-        write_inf(finals[6], finals[1], name, load_base, load_base)
+        write_inf(finals[5], finals[1], name, img_load_base, img_exec_base)
+        write_inf(finals[6], finals[1], name, img_load_base, img_exec_base)
     elif ext == ".adl":
         shutil.move(stage_adl, finals[0])
         shutil.move(stage_gw, finals[1])
@@ -1394,8 +1608,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         shutil.move(stage_elf, finals[3])
         shutil.move(stage_map, finals[4])
         shutil.move(stage_meta, finals[5])
-        write_inf(finals[6], finals[2], name, load_base, load_base)
-        write_inf(finals[7], finals[2], name, load_base, load_base)
+        write_inf(finals[6], finals[2], name, img_load_base, img_exec_base)
+        write_inf(finals[7], finals[2], name, img_load_base, img_exec_base)
     elif ext == ".rom":
         shutil.move(stage_rom, finals[0])
         shutil.move(stage_img, finals[1])
@@ -1414,8 +1628,8 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         shutil.move(stage_img, finals[0])
         shutil.move(stage_elf, finals[1])
         shutil.move(stage_map, finals[2])
-        write_inf(finals[3], finals[0], stem.upper(), load_base, load_base)
-        write_inf(finals[4], finals[0], stem.upper(), load_base, load_base)
+        write_inf(finals[3], finals[0], stem.upper(), img_load_base, img_exec_base)
+        write_inf(finals[4], finals[0], stem.upper(), img_load_base, img_exec_base)
     cleanup_stage()
     print("beebcc: build OK — artifacts:")
     listed = list(finals)

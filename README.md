@@ -87,7 +87,7 @@ the B-Em tree — unset means B-Em sections report explicit UNAVAILABLE.
 
 ```
 beebcc -mtarget=model-b|master128|tube-6502 [-mmode=0..7|128..135] [-mshadow]
-       [-mfs=dfs|adfs] [-mstack-size=N] [-mload-base=0xHEX] [-mrom-workspace=<base>:<size>]
+       [-mfs=dfs|adfs] [-mstack-size=N] [-mload-base=0xHEX] [-mrelocate=0xHEX] [-mrom-workspace=<base>:<size>]
        [-mrom-lang] [-O...] inputs... -o FILE.ssd|FILE.adl|FILE.bin|FILE.rom
 ```
 
@@ -104,6 +104,7 @@ docstring.
 | `-mfs=dfs\|adfs` | Disc format, independent of target; must agree with the `-o` extension. |
 | `-mstack-size=N` | Software-stack budget (min 0x40; manifest ram region is the ceiling). Default builds stay byte-identical. |
 | `-mload-base=0xHEX` | Override the manifest load base (for example, overriding tube-6502's default `&0800`). Bounds-validated against the manifest geometry (loud rejection outside); flows into the link + disc metadata. Rejected with `-S`/`-c` (no link) and `.rom` (image-format-governed geometry). |
+| `-mrelocate=0xHEX` | Self-relocation (post-1.0): link as if executing at destination base E, load at the platform load base L; a stub at the image END copies L→E at load time, then jumps to the code head (no fixups). User-chosen E (≥ `reloc.floor` &0400, < L; sound guidance &0400-&07FF). One concise caveat-zone warning (informs, never blocks). Relocated programs exit by soft reset (`&FFFC`) — a run-and-reset artefact. Rejected for tube-6502 and with `-S`/`-c`/`.rom`. Non-reloc builds byte-identical. Design: [docs/design/self-relocation.md](docs/design/self-relocation.md). |
 | `-o FILE.ssd/.adl/.bin/.rom` | Output kind. Disc builds place ELF + listing + raw image + disk metadata + memory report alongside. |
 | `-mrom-workspace=<base>:<size>` | `.rom` only: move writable sections (.data/.bss/stack) to a main-RAM workspace below `&8000-&BFFF` → EPROM/socket-safe. Without it: own-page layout + loud sideways-RAM-only warning. |
 | `-mrom-lang` | Language-ROM header (bbc-rom hook contract: `bbc_rom_lang` required, `bbc_rom_svc` optional). Bypasses crt0 — see Caveats. Recipe: [docs/wp3-language-rom-recipe.md](docs/wp3-language-rom-recipe.md). |
@@ -149,7 +150,8 @@ Every build emits mmb_utils-format `.inf` sidecars beside its artifacts
 (`FILE.inf` + a consumable twin per described file — `FILE.bin.inf`,
 `FILE.img.inf`, `FILE.rom.inf`; CRC-16/CCITT-FALSE over the exact
 described bytes; load/exec = the effective load base, `-mload-base`
-overrides included). Disc sidecars sit ALONGSIDE the disc image — disc
+overrides included; `-mrelocate` builds: load = L, exec = L + stub
+offset). Disc sidecars sit ALONGSIDE the disc image — disc
 bytes are unchanged. `-o FILE.bin` / `-o FILE.rom` are first-class
 disc-less outputs: no disc builder is ever
 invoked on those paths. `beebdisc package` consumes the sidecars
@@ -201,7 +203,8 @@ beebdisc opt4 prog.ssd 4
   `run-m6-adfs-printf.sh`; `tests/m7-tube/run-m7-tube.sh` (tube-6502
   build path); `tests/m7-time/run-time.sh` (clock/TIME);
   `tests/driver/run-inf.sh` (.inf sidecars + disc-less paths,
-  builder-only).
+  builder-only); `tests/reloc/run-reloc-impl.sh` (self-relocation
+  `-mrelocate` implementation wave).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
 
@@ -260,6 +263,7 @@ surface is not established (see
 | [SPEC.md](SPEC.md) | Language/SDK specification. |
 | [ABI.md](ABI.md) | ABI contract (register conventions, MOS bindings). |
 | [docs/memory-guide.md](docs/memory-guide.md) | Memory maps + placement per profile. |
+| [docs/design/self-relocation.md](docs/design/self-relocation.md) | Self-relocation (`-mrelocate`) design: load/exec split, copy stub, constraints. |
 | [docs/feature-table.md](docs/feature-table.md) | What works, what's disabled by design, what's unlinkable. |
 | [docs/lib-inventory.md](docs/lib-inventory.md) | Library/SDK inventory. |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Common issues (incl. console input + RS423 capture). |

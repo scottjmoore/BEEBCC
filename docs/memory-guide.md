@@ -68,6 +68,30 @@ the host profile. Identity probe: OSBYTE `&EA` at startup — loud
 failure on absent/disabled Tube. Display is host-owned (`-mmode`/
 `-mshadow` rejected for this target).
 
+## Self-relocation (`-mrelocate`, post-1.0)
+
+`-mrelocate=0xHEX` links the program as if it executes at a lower
+destination base E, but loads it at the platform load base L (model-b
+`&1900`, master128 `&E00`); a small position-independent stub at the
+IMAGE END copies `[L, L+extent)` → `[E, E+extent)` at load time, then
+jumps to the code head E+0. Disc metadata records load = L, exec =
+L + stub offset. No relocation fixups (the code is linked for E).
+
+- **Destination**: user-chosen E ≥ `reloc.floor` (&0400) and < L; the
+  sound guidance range &0400-&07FF (language workspace, cleanly
+  released) is documented, not enforced. The driver emits ONE concise
+  warning when the footprint `[E, E+extent+stack)` overlaps a per-target
+  caveat zone (informs, never blocks).
+- **Copy safety**: the stub executes from its loaded position, so the
+  forward copy is self-overwrite-safe iff **gap = L−E ≥ stub size
+  (~87 B)** — the write head reaches the end-of-image stub only after
+  the copy completes (stub-at-HEAD instead required gap ≥ extent).
+- **Exit contract**: relocated programs exit by SOFT RESET (`&FFFC`),
+  not RTS — a run-and-reset artefact (the footprint occupies MOS-owned
+  live structures by design).
+- Tube-6502: out of scope (already at &0800). Default (non-reloc)
+  builds are byte-identical. Design: docs/design/self-relocation.md.
+
 ## Reporting and checks
 
 - Every build prints the footprint/stack/capacity report

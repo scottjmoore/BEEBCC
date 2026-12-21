@@ -65,4 +65,26 @@ size_t utoa(uint32_t value, char *out, unsigned base);
  */
 size_t itoa(int32_t value, char *out);
 
+/* bbc_reset — SOFT RESET: jump to the machine's reset vector.
+ *
+ * Reads the 16-bit value stored AT &FFFC/&FFFD (the 6502 reset vector,
+ * inside the MOS ROM on the BBC — lo at &FFFC, hi at &FFFD) and jumps
+ * THERE (the hardware reset fetch in software: PC <- [reset vector]).
+ * It is NOT a jump to &FFFC itself — that address holds ROM data, not
+ * code. The vector is read at runtime; nothing is hardcoded, so the
+ * same call works on MOS 1.20 (os12) and MOS 3.20.
+ *
+ * NEVER returns — the machine re-boots through the MOS reset handler.
+ * Do not place live state after the call. Hardware-reset equivalence
+ * caveat: a true CPU reset also sets the I flag; this software jump
+ * enters the same handler code (which initialises interrupts itself),
+ * with only that pre-entry window differing (lib/src/bbc-reset.S).
+ *
+ * This is the canonical soft-reset mechanism for the relocated
+ * run-and-reset exit contract (design §2 — docs/design/self-relocation.md):
+ * -mrelocate builds tail-jump here at exit instead of RTS-ing to the
+ * corrupted MOS state. Any program may call it directly — lib/
+ * convention: compile lib/src/bbc-reset.S into the link explicitly. */
+void bbc_reset(void);
+
 #endif /* BBC_LIB_H */

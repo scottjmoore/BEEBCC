@@ -100,6 +100,22 @@ memory.decl.lynne     = 0x3000-0x7FFF  # 20 KiB LYNNE shadow overlay (ACCCON D/E
 memory.decl.sideways  = 0x8000-0xBFFF  # 64 KiB sideways RAM, 4 x 16 KiB banks — M5-2 owner; banks discovered at runtime via OSBYTE &44/&45, NEVER assumed disposable (notes 3)
 capacity          = 0x6E00             # &7C00 - &E00 = 28,160 bytes. DIVERGENCE: the PLAN §6 MODE 7 table assumes the &1900 convention (25,344 B); the master128 &E00 base (owner directive 2026-12-18) makes MODE 7 capacity 28,160 B — PLAN §6 table to be amended by the director + ADR (docs/decisions/), manifest is the governing contract (§2:28). model-b stays 0x6300/&1900.
 
+# Self-relocation (post-1.0, owner directive 2026-12-20/21 — design
+# docs/design/self-relocation.md §4-§5; -mrelocate=<0xHEX>). reloc.floor =
+# &0400 (recon §4: &0000-&03FF MOS/OS-owned). Caveat zones = the driver's
+# WARNING source (one concise line on footprint overlap; informs, never
+# blocks) — page-sweep map (artifacts/self-relocation-probes/page-sweep/
+# REPORT.txt: &0D00 LIVE, reproduced; &0400-&0CFF survived) + recon §4
+# (Master ARM releases: &0800-&0CFF conditional on sound/RS423/soft-key/
+# Econet being unused). Sound guidance &0400-&07FF (cleanly released,
+# phase-2 EXEC-OK) — documented, not enforced. Master holes inert under
+# the standalone contract (owner decision 2026-12-21 §7-3): &0840-&087F
+# sound, &0D92-&0D9E trackerball, &0D9F-&0DEF extended vectors, &0DF0-&0DFF
+# paged-ROM bytes — all inside the LIVE &0D00 page / conditional range.
+reloc.floor        = 0x0400
+reloc.caveat.live  = 0x0D00-0x0DFF     # LIVE: NMI/Econet/ext-vectors/paged-ROM bytes (sweep: clobber breaks the machine)
+reloc.caveat.conditional = 0x0800-0x0CFF            # MOS-owned, survived the sweep clobber but conditionally released (sound/RS423/soft-key/Econet)
+
 # Launch/return contract (model-b precedent, flat profile):
 #   Caller:  MOS boot chain (DFS: *BASIC/MODE n/*RUN <name> typed or !Boot;
 #            ADFS: !Boot — M5-4). The OS *RUN command loads the file at

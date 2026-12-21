@@ -44,6 +44,21 @@ memory.excl.low   = 0x0000-0x18FF   # below load base: MOS workspace, BASIC, vec
 memory.excl.high  = 0x7C00-0x7FFF   # MODE 7 display RAM (independent owner)
 capacity          = 0x6300          # &7C00 - &1900 = 25,344 bytes (PLAN §6 table, MODE 7 row)
 
+# Self-relocation (post-1.0, owner directive 2026-12-20/21 — design
+# docs/design/self-relocation.md §4-§5; -mrelocate=<0xHEX>). reloc.floor =
+# the minimum exec base E: &0400 (recon §3/§5: &0000-&03FF is MOS/OS-owned
+# on every recorded source). Caveat zones = the driver's WARNING source
+# (one concise line on footprint overlap; informs, never blocks) — the
+# page-sweep map (artifacts/self-relocation-probes/page-sweep/REPORT.txt,
+# 2026-12-21: 31 MOS-free clobber+survival runs, all LIVE pages reproduced)
+# + recon §3/§5. Sound guidance range &0400-&07FF (cleanly-released
+# language workspace, phase-2 EXEC-OK verified) — documented, not enforced.
+reloc.floor        = 0x0400
+reloc.caveat.live  = 0x0D00-0x0DFF, 0x1000-0x12FF   # LIVE: NMI/Econet workspace; BASIC live pages (sweep: clobber breaks the machine)
+reloc.caveat.conditional = 0x0800-0x0CFF            # MOS-owned, survived the sweep clobber but NOT released (sound/RS423/soft-key/font/Econet)
+reloc.caveat.paged-rom   = 0x0E00-0x0EFF            # paged-ROM workspace (MOS-owned; sweep false-safe — paged-ROM ops not exercised)
+reloc.caveat.live-content = 0x1300-0x18FF           # within OSHWM=&1900, live content (probe3: 12-28 B/page; condition-dependent use)
+
 # Launch/return contract (draft — M1 report; director integrates into ABI.md):
 #   Caller:  the OS *RUN command (typed at the BASIC prompt or from the
 #            disc's !Boot chain) loads the file at load.base and JSRs to

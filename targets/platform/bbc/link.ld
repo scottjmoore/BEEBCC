@@ -65,7 +65,76 @@ MEMORY {
 REGION_ALIAS("c_readonly", ram)
 REGION_ALIAS("c_writeable", ram)
 
-SECTIONS { INCLUDE c.ld }
+/* c.ld order, with the self-relocation stub INTERLEAVED between .data
+ * and .bss: the stub's LMA must follow the .data LMA (the last
+ * load-image section) with NO gap — appending it after c.ld would land
+ * its LMA at the region end past the NOLOAD .bss/.noinit VMAs, filling
+ * the image with a zero gap (measured 2026-12-21: +2 KiB stack-sized
+ * hole). Default builds: the stub section is empty (no .bbc.reloc_stub
+ * input) — zero bytes, unchanged layout, byte-identity holds. */
+SECTIONS {
+    INCLUDE zp.ld
+    INCLUDE text.ld
+    INCLUDE rodata.ld
+    INCLUDE data.ld
+
+    /* Self-relocation stub — END of the copied image (owner directive
+     * 2026-12-21: "place the stub at the end of the program"). LMA
+     * follows the .data LMA -> the stub is the LAST bytes of the raw
+     * image; __reloc_len/__reloc_stub_off below read
+     * LOADADDR(.bbc_reloc_stub) — LMA-based, zp-data-independent.
+     * VMA: inert (the stub EXECUTES from its loaded position L+off;
+     * nothing references it at its linked address).
+     * KEEP: --gc-sections must not drop it (it is the exec entry the
+     * disc metadata points at). The ASSERT guards the interleaved-LMA
+     * assumption (§6:153 non-overlap of live sections): the stub LMA
+     * must not reach back into the .data LMA (divergent only if a
+     * zp-data LMA existed — the portable profile declares none). */
+    .bbc_reloc_stub : {
+        KEEP(*(.bbc.reloc_stub))
+    } >c_readonly
+    ASSERT(LOADADDR(.bbc_reloc_stub) + SIZEOF(.bbc_reloc_stub) <= __bbc_display_ceiling,
+           "reloc stub does not fit below the display ceiling")
+    ASSERT(SIZEOF(.bbc_reloc_stub) == 0 ||
+           LOADADDR(.bbc_reloc_stub) >= __data_load_start + __data_size,
+           "reloc stub LMA overlaps the .data LMA — interleaved placement broken")
+
+    INCLUDE bss.ld
+    INCLUDE noinit.ld
+}
+
+/* Self-relocation (post-1.0, owner directive 2026-12-20/21 — design
+ * docs/design/self-relocation.md §2; DEVIATION owner directive
+ * 2026-12-21: stub at the IMAGE END, exec = stub location): link-at-
+ * exec-base split. With -mrelocate the driver links at E (ram ORIGIN =
+ * __bbc_load_base = E) and passes --defsym=__bbc_reloc_load_base=L
+ * (manifest load.base); targets/platform/bbc/reloc-stub.S (.bbc.reloc_stub
+ * — placed AFTER the .data LMA, the last copied section) copies
+ * [L, L+len) -> [E, E+len) from link-symbol immediates and jumps to the
+ * code head E+0 (__reloc_dst = __bbc_crt0_init, the first .init section).
+ * The disc metadata EXEC field = L + __reloc_stub_off (the stub's
+ * end-of-image location — driver-computed from __reloc_stub_off).
+ * Symbols below are inert for default builds (absolute assignments emit
+ * no bytes; nothing references them without the stub) — byte-identity
+ * gate: tests/reloc/run-reloc-impl.sh identity leg.
+ *
+ * __reloc_len = the TRIM(ram) image extent INCLUDING the stub: the stub
+ * LMA (link.ld interleaves .bbc_reloc_stub between .data and .bss — its
+ * LMA follows the .data LMA, the last load-image section) + stub size
+ * - E. MEASURED 2026-12-21: formula == TRIM file size (reloc static
+ * gate asserts len == file size).
+ * __reloc_stub_off = the stub's LMA offset from E — the driver turns it
+ * into the disc EXEC address (L + off); *RUN jumps straight to the stub.
+ * COPY-SAFETY (design §3 + deviation): stub at the END relaxes the
+ * self-overwrite constraint from gap >= extent to gap >= stub-size (~82
+ * B) — see reloc-stub.S header. */
+PROVIDE(__bbc_reloc_load_base = __bbc_load_base);
+__reloc_src = __bbc_reloc_load_base;
+__reloc_dst = __bbc_load_base;
+__reloc_len = LOADADDR(.bbc_reloc_stub) + SIZEOF(.bbc_reloc_stub)
+              - __bbc_load_base;
+__reloc_stub_off = LOADADDR(.bbc_reloc_stub) - __bbc_load_base;
+
 
 /* Raw image: the bytes that load at __bbc_load_base. TRIM(ram) trims the image to the
  * used extent (apple2/c64/cx16 precedent); NOLOAD sections (BSS, .noinit

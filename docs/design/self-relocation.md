@@ -16,9 +16,11 @@ The image is LINKED at the execution base E (e.g. &0E00), so every
 absolute address the compiler/linker emits is correct at E. The disc
 metadata loads the image at the platform load base L (manifest
 load.base: &1900 model-b, &E00 Master) and MOS jumps into a small
-position-independent stub at the image head. The stub copies the image
-L → E and jumps into the normal startup chain at E. Because the code is
-linked for E, NO relocation fixups are required anywhere.
+position-independent stub at the image END (owner directive 2026-12-21:
+"place the stub at the end of the program"; see §3). The stub copies
+the image L → E and jumps into the normal startup chain at the code
+head E+0. Because the code is linked for E, NO relocation fixups are
+required anywhere.
 
 The stub is position-independent BY CONSTRUCTION: every operand it uses
 is an immediate constant resolved at link time —
@@ -30,23 +32,32 @@ is an immediate constant resolved at link time —
 
 It uses no PC-relative addressing, no self-referential absolute
 operands, no software stack (crt0 has not run), and no D-flag-sensitive
-arithmetic (the copy loop is LDA/STA/INX/BNE-class only; INC/DEC are
-D-independent). JSR/RTS are not needed (pure loop + JMP).
+arithmetic (INC/DEC are D-independent). The copy loop is the NMOS-legal
+indexed-indirect per-byte pattern LDA ($zp),Y / STA ($zp),Y — a 16-bit
+indirect store (`sta (abs)`) is 65C02-only and the toolchain's NMOS
+enforcement rejects it. JSR/RTS appear exactly once — the stub-entry
+OSWRCH marker (§3) — balanced by RTS; the tail is a JMP.
 
 ## 2. Layout and control flow
 
-- Stub section: `.init.000` — the SDK's SORT_BY_INIT_PRIORITY(.init.*)
-  places it FIRST, so the stub IS `_start` (the SDK entry falls through
-  the .init chain; the stub is the chain head).
-- Disc metadata: load field = L, exec field = L (MOS *RUN jumps to the
-  stub at the load base). After the copy, the stub JMPs to
-  `__bbc_crt0_init` at E; the chain (cld → stack init → data copy →
-  BSS zero → main) runs unmodified. Everything downstream (data copy
+- Stub section: `.bbc.reloc_stub` — placed at the END of the copied
+  image (owner directive 2026-12-21). link.ld interleaves it between
+  .data and .bss so its LMA follows the .data LMA (the last load-image
+  section) with no gap; `_start` is now `__bbc_crt0_init` (.init.050) at
+  the code head E+0. Default (non-reloc) builds: the section is empty —
+  zero bytes, byte-identity holds.
+- Disc metadata: load field = L, exec field = L + `__reloc_stub_off`
+  (the stub's end-of-image location — driver-computed from the link
+  symbol; *RUN jumps straight to the stub, no head trampoline). After
+  the copy, the stub JMPs to the code head E+0 (`__reloc_dst` =
+  `__bbc_crt0_init`); the chain (cld → stack init → data copy → BSS
+  zero → main) runs unmodified. Everything downstream (data copy
   source, BSS, software stack) is E-linked and correct post-copy.
-- Link symbols (link.ld): `__reloc_src` (= L), `__reloc_dst` (= E),
-  `__reloc_len` (TRIM extent), `__reloc_stub_end` (first byte after the
-  stub — the resume point at E). The stub's assembler immediates are
-  built from these symbols; nothing is hardcoded.
+- Link symbols (link.ld): `__reloc_src` (= L), `__reloc_dst` (= E, the
+  resume point), `__reloc_len` (TRIM extent INCLUDING the stub = stub
+  LMA end − E), `__reloc_stub_off` (the stub's LMA offset from E → the
+  disc EXEC address). The stub's assembler immediates are built from
+  these symbols; nothing is hardcoded.
 
 **Exit contract (owner directive 2026-12-21): a relocated program
 exits by RESETTING the machine (soft reset via the &FFFC reset vector),
@@ -66,18 +77,29 @@ explicit `__bbc_relocate_exit()`. Documented in the feature contract.
 - Destination E < load base L always (the design is "move lower"; a
   higher destination is rejected at build time).
 - Forward byte loop (src++, dst++): with dst < src, each byte is read
-  before its destination address is ever written — safe EVEN WHEN the
-  image extent overlaps the L−E gap (large images: the write head
-  trails the read head by L−E and never clobbers unread source).
-  - **Measured limit (2026-12-21 Master destination sweep)**: the
-    trailing guarantee protects unread SOURCE bytes, not the EXECUTING
-    stub. The stub runs from L; when the gap L−E is smaller than the
-    image extent, the write head (E+i) reaches L mid-copy and
-    overwrites the stub's own code → crash. Safe destinations require
-    **L−E ≥ image extent** (the copy extent `__reloc_len`, not the
-    stack-inclusive footprint). The guidance range &0400-&07FF satisfies
-    this for typical L (BBC B &1900, Master &0E00); destinations close
-    to L do not (Master sweep, extent 918: &0900/&0A00 OK, &0B00+ fail).
+  before its destination address is ever written — the write head
+  trails the read head by gap = L−E and never clobbers unread SOURCE.
+- **Self-overwrite constraint (owner directive 2026-12-21: stub at the
+  image END)**: the stub EXECUTES from its loaded position L +
+  stub_off, not the head. The write head (E+i) reaches the source
+  stub's first byte at i = gap + stub_off; the copy completes at
+  i = extent = stub_off + stub_size, so the stub survives iff
+  **gap ≥ stub_size** (~87 B measured) — true for essentially any real
+  destination (Master &0D00 gap 256 qualifies). The earlier stub-at-
+  HEAD layout instead required gap ≥ extent (918 B for the fixture),
+  which the Master sweep measured failing at &0B00+; moving the stub to
+  the END relaxes the constraint by the stub size. Stub-entry OSWRCH
+  marker 'S' ($53) fires before any store ("always safe as the memory
+  has not changed yet" — MOS intact pre-copy).
+- Master destination sweep (stub-end re-run 2026-12-21, artifacts/
+  self-relocation-impl/reloc-stub-end/; L=&0E00, extent 918, stub 87):
+  &0800 FINDING (non-gating) COPY-RESUME-FAILED — gap 1536 ≥ stub-size,
+  NOT self-overwrite (separate LIVE-&0D00 footprint clobber); &0900
+  RELOC-OK (gap 1280); &0A00 RELOC-OK (1024); &0B00 RELOC-OK (768) ←
+  flipped; &0C00 RELOC-OK (512) ← flipped; &0D00 RELOC-OK (256) ←
+  flipped. Full `all` wave PASS (exit 0): identity/warnings/rejects/
+  reset/reloc-bbc/reloc-master green; sweep-master non-gating (owner
+  decision 2026-12-21 — exploratory report).
 - No self-modifying code exists in lib/ (checked 2026-12-20: 0 hits) —
   the copied image is static instructions.
 
@@ -101,8 +123,9 @@ explicit `__bbc_relocate_exit()`. Documented in the feature contract.
   live content. The warning informs; it never blocks (user decides).
 - Memory report: records the relocation plan (L, E, extent, stub
   bytes, footprint zones, warnings emitted, `governed_by` breadcrumb).
-- Launcher (ABI §4): validates the disc metadata (E field = L — the
-  stub entry); refusal = diagnostic + load NOTHING (existing doctrine).
+- Launcher (ABI §4): validates the disc metadata (exec field points at
+  the stub — L + `__reloc_stub_off`, the stub now at the image END);
+  refusal = diagnostic + load NOTHING (existing doctrine).
 - Default builds: byte-identical (the stub exists only with
   -mrelocate; same discipline as -mstack-size / -mload-base).
 

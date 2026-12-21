@@ -34,6 +34,9 @@ Schema v1 (versioned for additive M6 extension):
               mode-ceiling check; status FITS | OVERFLOW
   overflow    OVERFLOW-only: failing_interval start/end, excess_bytes,
               contributors[] top-N (the §6:153 verbatim requirements)
+  relocation  post-1.0 self-relocation only (driver -mrelocate, additive
+              schema v1): L, E, extent, stub bytes, footprint zones,
+              warnings, governed_by (docs/design/self-relocation.md §4)
 
 Exit: 0 = FITS, 1 = OVERFLOW (diagnostics printed), 2 = usage problem.
 Prose addresses use Acorn hex (§2:39); JSON machine values are 0x-strings.
@@ -129,6 +132,33 @@ def parse_manifest(path):
     return m
 
 
+def manifest_caveat_zones(manifest_path):
+    """reloc.caveat.* keys -> [(class, lo, hi), ...]: comma-separated
+    0xLO-0xHI intervals, '#' comments stripped — the same parsing as the
+    driver. The report cross-checks the driver's -mrelocate warning
+    independently (evidence, not a copy of the claim)."""
+    zones = []
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("reloc.caveat."):
+                continue
+            kv = line.split("=", 1)
+            if len(kv) != 2:
+                continue
+            cls = kv[0].strip().split(".", 2)[2]
+            val = kv[1].split("#", 1)[0].strip()
+            for iv in val.split(","):
+                iv = iv.strip()
+                if not iv:
+                    continue
+                m = re.fullmatch(
+                    r"(0[xX][0-9a-fA-F]+)-(0[xX][0-9a-fA-F]+)", iv)
+                if m:
+                    zones.append((cls, int(m.group(1), 16),
+                                  int(m.group(2), 16)))
+    return zones
+
+
 def run_quiet(argv):
     p = subprocess.run([str(a) for a in argv], capture_output=True,
                        text=True)
@@ -212,6 +242,14 @@ def build_report(args):
         # EFFECTIVE link base — capacity/interval follow it; the override
         # is recorded in capacity.governed_by below.
         load_base = int(args.load_base, 0)
+    reloc_L = reloc_E = None
+    if args.relocate:
+        # Driver -mrelocate (post-1.0 self-relocation, owner directive
+        # 2026-12-20/21): the LINK base is the exec base E; L (manifest
+        # load.base) is where the disc loads the image + the stub entry.
+        # capacity/interval follow E; the plan is recorded below.
+        reloc_L, reloc_E = args.relocate
+        load_base = reloc_E
     profile = man.get("profile", "")
     if profile == "tube-6502":
         # M7 WP3 / decision 0006: the tube-6502 display is HOST-owned —
@@ -266,6 +304,11 @@ def build_report(args):
         report["capacity"]["governed_by"].append(
             f"driver -mload-base={args.load_base} override (owner directive "
             f"2026-12-20; the manifest load.base is the default)")
+    if reloc_L is not None:
+        report["capacity"]["governed_by"].append(
+            f"driver -mrelocate=0x{reloc_E:x} (post-1.0 self-relocation: "
+            f"link base = exec base E; L = 0x{reloc_L:x} — the disc loads "
+            f"at L, the stub copies L->E)")
     if args.shadow:
         # M5-1 D2 additive field: -mshadow selection recorded (the LYNNE
         # API itself is M5-3; this is the CLI-selection breadcrumb).
@@ -388,7 +431,8 @@ def build_report(args):
     secs = readelf_sections(args.elf, tc)
     rc_names = {f"__rc{i}" for i in range(32)}
     syms = elf_symbols(args.elf, tc, rc_names | {
-        "stack_start", "__stack", "__data_start", "__data_load_start"})
+        "stack_start", "__stack", "__data_start", "__data_load_start",
+        "__bbc_reloc_stub", "__reloc_stub_end", "__reloc_stub_off"})
 
     # Address spaces (§6:153: count each byte once per address space).
     zp_secs = [s for s in secs if s["class"] == "zero-page"]
@@ -486,6 +530,53 @@ def build_report(args):
                           "copies (PLAN §6:153)"),
     }
 
+    if reloc_L is not None:
+        # Self-relocation plan (design §4: L, E, extent, stub bytes,
+        # footprint zones, warnings, governed_by). Zones parsed from the
+        # manifest independently of the driver's warning (cross-check).
+        # Stub-at-END deviation (owner directive 2026-12-21): the stub
+        # is the LAST copied section; __reloc_stub_off = its LMA offset
+        # from E; the disc EXEC address = L + stub_off (*RUN jumps
+        # straight to the stub — no head trampoline).
+        zones = manifest_caveat_zones(os.path.join(ROOT, args.manifest))
+        stub = syms.get("__bbc_reloc_stub")
+        stub_end = syms.get("__reloc_stub_end")
+        stub_off = syms.get("__reloc_stub_off")
+        overlaps = [{"class": cls, "start": f"0x{lo:x}", "end": f"0x{hi:x}"}
+                    for (cls, lo, hi) in zones
+                    if reloc_E <= hi and lo < footprint_end]
+        report["relocation"] = {
+            "load_base": f"0x{reloc_L:x}",
+            "exec_base": f"0x{reloc_E:x}",
+            "note": ("link-at-exec-base split (design §1-§2; stub-at-END "
+                     "deviation, owner directive 2026-12-21): the image "
+                     "is LINKED at E and LOADED at L; the end-of-image "
+                     "stub copies L->E forward (dst<src — safe under "
+                     "overlap) then JMPs to the code head E+0 (crt0); "
+                     "disc LOAD = L, EXEC = L + stub_offset; zero fixups"),
+            "extent_bytes": footprint,
+            "extent_interval": {"start": f"0x{reloc_E:x}",
+                                "end": f"0x{footprint_end:x}"},
+            "stub_offset_bytes": stub_off,
+            "stub_bytes": (stub_end - stub)
+                          if stub is not None and stub_end is not None
+                          else None,
+            "stub_location": f"0x{stub:x}" if stub is not None else None,
+            "stub_end": f"0x{stub_end:x}" if stub_end is not None else None,
+            "disc_exec_address": (f"0x{reloc_L + stub_off:x}"
+                                  if stub_off is not None else None),
+            "exit_contract": ("soft reset (lib bbc_reset — the &FFFC "
+                              "reset-vector fetch), NOT RTS: run-and-reset "
+                              "artefact (design §2; owner directive "
+                              "2026-12-21)"),
+            "footprint_zones": overlaps,
+            "warnings": ([args.reloc_warning] if args.reloc_warning else []),
+            "governed_by": ["docs/design/self-relocation.md §1-§7",
+                            f"{args.manifest} (reloc.floor/reloc.caveat.*)",
+                            "artifacts/self-relocation-probes/page-sweep/"
+                            "REPORT.txt"],
+        }
+
     fits = footprint_end <= ceiling
     report["checks"] = {
         "non_overlap": {
@@ -538,6 +629,18 @@ def human_summary(report):
     print(f"  load base {acorn(int(c['load_base'], 0))}  "
           f"ceiling {acorn(int(c['mode_ceiling'], 0))}  "
           f"capacity {c['capacity_bytes']:,} B")
+    rl = report.get("relocation")
+    if rl:
+        print(f"  relocation: L {acorn(int(rl['load_base'], 0))} -> E "
+              f"{acorn(int(rl['exec_base'], 0))}; extent "
+              f"{rl['extent_bytes']:,} B; stub@end "
+              f"{rl['stub_bytes'] if rl['stub_bytes'] is not None else '?'} B; "
+              f"exit = soft reset (run-and-reset)")
+        for z in rl["footprint_zones"]:
+            print(f"    caveat zone overlap: {z['start']}-{z['end']} "
+                  f"({z['class']})")
+        for w in rl["warnings"]:
+            print(f"    {w}")
     dm = report.get("declared_memory")
     if dm:
         pe = dm["private_excluded"]
@@ -608,6 +711,17 @@ def main():
                          "directive 2026-12-20): the EFFECTIVE link base "
                          "— capacity/interval reflect the override, "
                          "recorded in capacity.governed_by")
+    ap.add_argument("--relocate",
+                    help="driver -mrelocate plan (post-1.0 self-relocation, "
+                         "owner directive 2026-12-20/21): '0xL,0xE' — L = "
+                         "load base (disc metadata; stub entry), E = exec "
+                         "base = the LINK base (capacity/interval follow "
+                         "it). Records the relocation section: extent, "
+                         "stub bytes, footprint zones, warnings "
+                         "(docs/design/self-relocation.md §4)")
+    ap.add_argument("--reloc-warning",
+                    help="the driver's one-line -mrelocate caveat warning "
+                         "(recorded verbatim in the relocation section)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -616,6 +730,14 @@ def main():
             not re.fullmatch(r"0[xX][0-9a-fA-F]+", args.load_base):
         die(f"--load-base {args.load_base!r} invalid: expected 0x-hex "
             f"(e.g. 0xc000)")
+    # -mrelocate plan (post-1.0): '0xL,0xE' — both 0x-hex.
+    if args.relocate is not None:
+        m = re.fullmatch(r"(0[xX][0-9a-fA-F]+),(0[xX][0-9a-fA-F]+)",
+                         args.relocate)
+        if not m:
+            die(f"--relocate {args.relocate!r} invalid: expected '0xL,0xE' "
+                f"(e.g. 0x1900,0x400)")
+        args.relocate = (int(m.group(1), 16), int(m.group(2), 16))
 
     # Mode parsing: int 0..7 / 128..135 (shadow), or "na" (tube-6502 only
     # — validated against the manifest profile in build_report).
