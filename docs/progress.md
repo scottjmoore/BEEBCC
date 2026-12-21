@@ -6444,3 +6444,14 @@ integrates into recon §7 + design on landing.
   <= 768 B — stack shrunk via -mstack-size; tiny-program scope.
 - Design §5 updated (window-governed reloc.floor/ceil keys pending
   re-probe). Re-probe dispatched (emulator agent, session retained).
+
+## Self-relocation — owner expanded destination space (2026-12-21)
+
+- Owner: "relocate to any address from &0400 up that is below the
+  default — test each address on a 256-byte boundary from &0400 to
+  default on each machine; cancel current probes and find the safe
+  ranges." Single-window re-probe CANCELLED; per-page safety sweep
+  dispatched (21 pages BBC B &0400..&1800, 10 pages Master
+  &0400..&0D00; contract-compliant clobber + survival; contiguous
+  safe ranges = the destination space; phase-2 execution test on the
+  largest range if budget allows). Design §7-4 updated.

@@ -131,10 +131,13 @@ probe2), applied conservatively to BBC B.
    contract; Master holes (&0840-&087F sound, &0D92-&0D9E trackerball,
    &0D9F-&0DEF extended vectors, &0DF0-&0DFF paged ROM) documented as
    inert-under-contract.
-4. **Destination window: &0400-&06FF (768 B), BOTH machines** (owner,
-   2026-12-21 — after the probe wave contradicted the broader &0400
-   floor): re-probe contract-compliant + phase-2 execution test;
-   sizing = full footprint <= 768 B (stack via -mstack-size); NMI
-   caveat structural.
+4. **Destination space: ANY address &0400 up to below the default
+   base** (owner, 2026-12-21, superseding the single &0400-&06FF
+   window): a per-page safety sweep (256-byte boundaries, &0400..
+   &1800 BBC B / &0400..&0D00 Master, contract-compliant clobber
+   tests) defines the safe ranges; the design picks a destination
+   base whose full footprint (code+data+bss+stack) fits within a
+   contiguous safe range (stack via -mstack-size); NMI caveat
+   structural. Sweep dispatched (emulator agent).
 
 Implementation proceeds when the re-probe verdicts land.
