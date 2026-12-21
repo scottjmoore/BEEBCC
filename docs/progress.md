@@ -6506,3 +6506,17 @@ integrates into recon §7 + design on landing.
   symbols + relocated-crt0 reset-exit + manifest reloc.floor/caveat
   zones + memory-report plan + docs + tests: reloc fixture,
   byte-identity, warning cases, reset-exit verification).
+
+## Self-relocation — clobber enforcement reconfirmed (2026-12-21)
+
+- Owner observation: "that will probably never work if we are
+  overwriting the MOS working memory" — acknowledged as the design's
+  dividing line (LIVE pages = MOS-active; conditional &0800-&0CFF =
+  feature-dependent; cleanly-released &0400-&07FF = occupiable).
+- Decision (question tool): **WARN-ONLY stands** — every caveat-zone
+  overlap remains a concise warning, never blocks; the user owns the
+  consequence (reconfirms the earlier "user decides" decision).
+- Debug agent heads-up sent (current "Bad program" failure is upstream
+  — *RUN load rejection, stub never ran; clobber is a downstream
+  concern; stub debug markers can be clobber-side-effected mid-copy —
+  missing late markers ≠ stub bug).
