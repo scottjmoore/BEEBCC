@@ -29,7 +29,7 @@ RE="$TC/bin/llvm-readelf"
 OUT="$ROOT/build/m1"
 EV="$ROOT/artifacts/m1"
 SUM="$EV/build-summary.txt"
-INFO_PL="$HOME/Workspace/github/hoglet67/MMFS/tools/mmb_utils/info.pl"
+INFO_PL="${BEEBCC_INFO_PL:-}"   # user-supplied external tool (mmb_utils info.pl); no in-repo default — set BEEBCC_INFO_PL to enable, else UNAVAILABLE (owner directive 2026-12-21: nothing outside the repo referenced)
 mkdir -p "$OUT" "$EV"
 : > "$SUM"
 
@@ -201,7 +201,12 @@ for prog in hello startup; do
                 echo "FAIL: info.pl $prog $opt" >> "$SUM"; fail=1
             fi
         else
-            echo "UNAVAILABLE: info.pl not found at $INFO_PL (user-supplied external tool; set BEEBCC_INFO_PL to override)" >> "$SUM"; unavail=$((unavail + 1))
+            if [ -n "$INFO_PL" ]; then
+                echo "UNAVAILABLE: info.pl not found at $INFO_PL (user-supplied external tool; check BEEBCC_INFO_PL)" >> "$SUM"
+            else
+                echo "UNAVAILABLE: info.pl not set (user-supplied external tool; set BEEBCC_INFO_PL to enable)" >> "$SUM"
+            fi
+            unavail=$((unavail + 1))
         fi
     done
 done

@@ -42,7 +42,7 @@ are flagged PENDING (emulator dispatch).
 - `-boot` creates `!Boot` containing `*RUN <name>` and sets disc option
   `*OPT 4,3`; `-opt <n>` overrides; `-title`, `-cycle` set catalogue fields.
 - Binary: `<beebasm-root>/beebasm`
-  (v1.10-12-g92fff61; runs; the `~/.local/bin` symlink is broken).
+  (v1.10-12-g92fff61; runs; the user local bin symlink is broken).
 - Licence: **GPL-3.0-or-later** (source header) — local tool only; never
   bundled or distributed with BeebCC (same policy as B-Em/beebasm/beebjit).
 - PENDING: does B-Em boot beebasm's sparse image with `-autoboot`? The
@@ -66,7 +66,7 @@ are flagged PENDING (emulator dispatch).
 
 ## 5. Other local disc tooling
 
-- **bbcim 1.2** (W.H. Scholten; `~/.local/bin/bbcim`, sha256 `279c7cd6…`):
+- **bbcim 1.2** (W.H. Scholten; user local bin, sha256 `279c7cd6…`):
   purpose unverified — probe before use.
 - **iDSK 0.20**: stub — strings include "Not yet coded! Please try a newer
   version" — unusable.

@@ -21,7 +21,7 @@ nothing in §"open questions" is treated as fact.
 | MRM Part 2 | `references/Master_Reference_Manual_Part_2.txt` (520,685 B, 324 pp, pdftotext -layout from owner-provided PDF 2026-12-17) | **Master Reference Manual, Part 2** (retrosix). GITIGNORED (copyrighted). | Owner-supplied 2026-12-17. Cite as "MRM Part 2:". |
 | NAUG | `references/New_Advanced_User_Guide.txt` (811,268 B, sha256 abc13b00…) | The New Advanced User Guide for BBC Master/Compact/B/B+/Electron, Adder Publishing, ISBN 0 947 929 05 3, ©1987 Holmes & Dickens | Edition beyond first/NAUG not established (m0-inventory §9.11). Cite as "NAUG:". |
 | beebjit | `build/upstream/beebjit/` @ 0921eda ("Prepare version v0.9.8") | local read-only clone; `roms/mos3.20/` complete Master set (mos.rom, adfs.rom, …) | Source facts only; runtime behaviour needs measurement. |
-| B-Em | `~/Workspace/github/stardot/b-em/` @ fb059ce | local read-only clone; provenance caveat m0-inventory §9.7 (one unpushed 2021 commit) | Source facts only. |
+| B-Em | B-Em (stardot upstream), user workspace @ fb059ce | local read-only clone; provenance caveat m0-inventory §9.7 (one unpushed 2021 commit) | Source facts only. |
 | m5-plan | `docs/m5-plan.md` | D4 (sideways), D5 (shadow) | Design authority. |
 
 ## 1. OSBYTE &44 (68) — sideways bank discovery

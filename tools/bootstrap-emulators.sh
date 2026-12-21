@@ -21,7 +21,7 @@
 # B-Em (SECONDARY) — IN-PROJECT pinned-source build (owner directive
 # 2026-12-19: "pull the repo into this project like the other emulators
 # and build it there; don't reference anything in my home folder outside
-# this project" — supersedes the old ~/Workspace convention):
+# this project" — supersedes the old home-workspace convention):
 #   Repo:    https://github.com/stardot/b-em
 #   Pin:     a76c3655140a9fc3c70ecef25660932e0890b1e5 (public HEAD at
 #            acquisition 2026-12-19). History: the M0-inventoried rev

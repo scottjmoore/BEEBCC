@@ -89,7 +89,7 @@ OUT="$ROOT/build/m2"
 EV="$ROOT/artifacts/m2"
 DFSROM="$BJJ/roms/DFS-0.9.rom"
 DFSEXP="ea8230cf"          # m0-inventory general/dfs09.rom sha256 prefix
-INFO_PL="$HOME/Workspace/github/hoglet67/MMFS/tools/mmb_utils/info.pl"
+INFO_PL="${BEEBCC_INFO_PL:-}"   # user-supplied external tool (mmb_utils info.pl); no in-repo default — set BEEBCC_INFO_PL to enable, else UNAVAILABLE (owner directive 2026-12-21: nothing outside the repo referenced)
 
 SUM="$EV/m2-files-summary.txt"
 sn=1

@@ -360,7 +360,7 @@ if [ -x "$BEM/b-em" ] && [ -s "$BEM/roms/tube/6502Tube.rom" ]; then
     else
     # HOME isolation (2026-12-20 hygiene fix): B-Em writes config/CMOS/log
     # back to XDG_CONFIG_HOME on exit — an un-isolated run here appended to
-    # the OWNER's ~/.config/b-em/b-emlog.txt (measured; recorded in
+    # the OWNER's B-Em log file (measured; recorded in
     # progress.md). Isolated home = the BEEBCC_BEM_HOME convention (m5-4
     # pattern); the isolated home may not exist yet — mkdir it.
     BEMHOME7="${BEEBCC_BEM_HOME:-/tmp/opencode/bem-home}"

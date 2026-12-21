@@ -80,6 +80,9 @@ material (manuals, ROMs, disc images) stays out of version control
 (gitignored trees + the pre-commit hook enforce it). `BEEBCC_BEM`
 (e.g. `export BEEBCC_BEM=build/upstream/b-em`) points test runners at
 the B-Em tree — unset means B-Em sections report explicit UNAVAILABLE.
+(`BEEBCC_INFO_PL` similarly enables an optional mmb_utils `info.pl`
+second disc-read verification; unset = that check reports UNAVAILABLE,
+the mkssd read-back still runs.)
 
 ## CLI and tooling
 

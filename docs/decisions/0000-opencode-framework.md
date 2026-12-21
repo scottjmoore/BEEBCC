@@ -45,11 +45,11 @@ the project owner:
   cleanly. Revisit at M3 (test volume) or M8 (release process) if needed.
 - **Plugin-enforced concurrency lock**: unnecessary; spawn permissions already
   prevent nesting, and a single-director launch rule is simpler and auditable.
-- **V1-style agent files** (`~/.config/opencode/agent/`, `permission:` map):
+- **V1-style agent files** (the opencode agent config dir, `permission:` map):
   deprecated; V2 `.opencode/agents/*.md` with `permissions` lists is used instead.
 - **Ollama agents (`ollama-coder`, `ollama-qwen35`)**: legacy V1 definitions; the
   Ollama runtime shares the same GPU as Strata, so the two cannot run
-  concurrently. Removed from `~/.config/opencode/agent/` on 2026-12-15 at the
+  concurrently. Removed from the opencode agent config dir on 2026-12-15 at the
   owner's direction, and banned from invocation by AGENTS.md hard rule 2.
 
 ## Consequences

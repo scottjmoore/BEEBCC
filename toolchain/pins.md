@@ -28,7 +28,7 @@ Reproduce with `toolchain/bootstrap.sh` (idempotent, repo-relative paths).
   offline re-install (bootstrap reuses it after checksum verification).
 - Wrappers are self-locating ELF launchers (report `InstalledDir` from their own
   location) — the prefix is relocatable; no hardcoded paths observed.
-- Nothing is linked into `~/.local/bin` (broken symlinks there; not on PATH —
+- Nothing is linked into the user's local bin (broken symlinks there; not on PATH —
   director decision #4). Invoke via absolute paths or extend PATH per
   `toolchain/pins.md` usage notes below.
 
@@ -120,7 +120,7 @@ dependencies (PLAN §3/§12):
   harness** (M2: the retry convention suffices). Full evidence:
   `docs/hardware/beebjit-aslr.md`.
 - **B-Em (secondary)** — IN-PROJECT pinned-source build (owner directive
-  2026-12-19 — supersedes the ~/Workspace local convention; "pull the
+  2026-12-19 — supersedes the home-workspace local convention; "pull the
   repo into this project like the other emulators and build it there"):
   repo `github.com/stardot/b-em`, pin
   `a76c3655140a9fc3c70ecef25660932e0890b1e5` (public HEAD at acquisition

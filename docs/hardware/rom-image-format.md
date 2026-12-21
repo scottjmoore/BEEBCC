@@ -105,7 +105,7 @@ sources (read-only), lib/src/bbc-sideways.c (measured repo facts).
   main.c** — config-file route only [observation].
 - **beebasm 1.10** [GAP]: no ROM-image output — `--help` shows only
   disc-image options; source grep found no ROM-image code
-  (~/Workspace/github/stardot/beebasm).
+  (beebasm — stardot upstream, user workspace).
 
 ## 5. Deployment targets
 

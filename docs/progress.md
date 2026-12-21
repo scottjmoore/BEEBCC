@@ -22,7 +22,7 @@ evidence exists here.
   catalog until reload; new sessions pick them up automatically. Strata output cap
   is 32768 tokens per config — keep sub-agent briefs scoped.
 - Owner directive (same day): legacy Ollama agents (`ollama-coder`, `ollama-qwen35`)
-  removed from `~/.config/opencode/agent/`. Ollama shares the GPU with Strata and
+  removed from the opencode agent config dir. Ollama shares the GPU with Strata and
   must never be invoked concurrently — recorded as AGENTS.md hard rule 2 and in
   decision 0000.
 - Smoke test (same day): launched the `qa` sub-agent (session `ses_d8451c022ffemqD6vMJRS4qzMC`)
@@ -98,8 +98,8 @@ evidence exists here.
 
 - Researcher report spot-verified before acting: evidence files present
   (`docs/hardware/m0-inventory.md` 342 lines; 18 files in `artifacts/m0/`);
-  `~/.local/bin` symlinks confirmed broken (stale `Workspace/github.com/`
-  paths); `~/roms` empty; host clang reports 0 MOS/6502 targets.
+  user-local-bin symlinks confirmed broken (stale workspace paths);
+  user-home roms dir empty; host clang reports 0 MOS/6502 targets.
 - Key facts: no 6502 C compiler installed; llvm-mos-sdk has no BBC platform
   (43 platforms under `mos-platform/`); B-Em built but never run; beebjit,
   cc65, b2/dfsutil/hfdutils unavailable; beebasm 1.10 + 64tass + vasm6502 +
@@ -122,7 +122,7 @@ evidence exists here.
      boot test in B-Em (emulator dispatch). PLAN §2 "MOS 1.20" vs the
      unextracted `os12.rom` string to be settled by the same probe.
   4. All driver/emulator invocations must use absolute paths (broken
-     `~/.local/bin` symlinks; not on PATH).
+     user-local-bin symlinks; not on PATH).
   5. beebjit: attempt a pinned source build for the M1 emulator matrix; on
      failure record UNAVAILABLE and proceed B-Em-only with the gap logged.
   6. vbcc/cc65 comparison (M0 step 5) deferred until the toolchain works;
@@ -614,7 +614,7 @@ QA independent verification (source rev d734e17, clean tree):
 - **Anomaly root cause — wrong machine, not wrong ROM**: `-mx=3` is not
   the model flag (real flag `-m3`, main.c:274-275 — sscanf silently fails
   on "x=3" and the config value stands); config resolution prefers
-  ~/.config/b-em/b-em.cfg (config.c:124 find_cfg_file) whose global
+  the B-Em config file (config.c:124 find_cfg_file) whose global
   `model=12` = BBC Master Turbo + mos320. EVERY pre-fix B-Em run booted
   Master Turbo (evidence: b-emlog "model #12" lines; runtime &C000 ==
   mos320.rom@0x0; debugger entry &E364 = mos320 reset ≠ os12's &D9CD).
@@ -646,7 +646,7 @@ QA independent verification (source rev d734e17, clean tree):
   disassembly lines were polluting the reassembly base/offsets). Raw-mode
   regression: PASS.
 - User-state note: pre-isolation B-Em runs appended to the user's
-  ~/.config/b-em/b-emlog.txt (~495 MB) and saved cmos.bin; the cfg's
+  B-Em log file (~495 MB) and saved cmos.bin; the cfg's
   model=12 is unchanged (broken -mx never parsed). Post-isolation runs
   do not touch user config.
 - M1: B-Em half of the acceptance matrix unblocked (m1-acceptance-map
@@ -2535,7 +2535,7 @@ clone (§12 determinism)**.
   switching models/engines"; USE 8080); 8095 = the direct engine IP. Config
   keeps 8080 (verified: both ports serve the same Basalt model — qwen4-35b-a3b,
   n_ctx 524288, text/image/video; 8080 is the systemd-managed front).
-- Global config (~/.config/opencode/, outside the repo — not committed):
+- Global config (the opencode config dir, outside the repo — not committed):
   opencode.json `small_model` basalt/qwen4-fast →
   strata/qwen4-35b-a3b-gsq-rco-iq3_xxs (lightweight internal tasks — titles/
   summaries/compaction — no longer consume Basalt slots; JUDGMENT CALL,
@@ -5419,7 +5419,7 @@ code BEFORE fixing; evidence below).
   never tracked, absent; defensive .gitignore patterns added (/*.elf
   /*.img /*.map /*.meta.json /*.adl /memory-report.json). (b) Personal
   paths scrubbed: 18 tracked files (literal personal home path) + m7-tube
-  $HOME default — runners now BEEBCC_BEM env-driven; 8 runners got
+  home default — runners now BEEBCC_BEM env-driven; 8 runners got
   early-unavailable guards (BEEBCC_BEM unset -> explicit UNAVAILABLE +
   exit 3 PARTIAL, §3:78/§9 — never a confusing "ROM missing: /roms/"
   FAIL); docs/placeholders (<bem-root>/<repo>/<vbcc-src>/<beebasm-root>).
@@ -5772,7 +5772,7 @@ code BEFORE fixing; evidence below).
 
 - Owner directive: "pull the repo into this project like the other
   emulators and build it there, don't reference anything in my home
-  folder outside this project" — SUPERSEDES the ~/Workspace convention.
+  folder outside this project" — SUPERSEDES the home-workspace convention.
 - build/upstream/b-em: cloned github.com/stardot/b-em, pin
   a76c3655140a9fc3c70ecef25660932e0890b1e5 (public HEAD at acquisition;
   old local rev fb059ce confirmed NOT publicly fetchable — git cat-file
@@ -5978,7 +5978,7 @@ code BEFORE fixing; evidence below).
   MANIFEST CHECK PASS on re-run — verified.
 - HYGIENE: section I ran B-Em WITHOUT HOME isolation — B-Em writes
   config/CMOS/log back on exit; it appended to the OWNER's
-  ~/.config/b-em/b-emlog.txt (495 MB total, historical content back to
+  B-Em log file (495 MB total, historical content back to
   2021 — user data, NOT touched; repo-run appends recorded here).
   Fixed: BEEBCC_BEM_HOME isolation (m5-4 pattern). Audit: tools/
   bootstrap/doctor/install do NOT execute B-Em (test -x only) — safe.
@@ -6137,7 +6137,7 @@ suite rerun with the fixes = queued (quiet window).
 - Hygiene items (all verified vs current code):
   1. tbd-t-verdict.md personal paths → <repo>/ (7 occurrences);
      wp2-verdicts-v2.md + progress.md historical mentions scrubbed —
-     git grep '/home/scottmoore' = 0 tracked hits.
+     git grep for the personal home path = 0 tracked hits.
   2. PLAN.md banner → Revision 4: M0–M8 CLOSED, v1.0.0 tagged,
      post-1.0 §13 queue underway.
   3. shadow.h SWITCHING CONSTRAINT synced: ACCCON RMW is IRQ-ATOMIC
@@ -6378,7 +6378,7 @@ integrates into recon §7 + design on landing.
   bumped per merge (+0.0.1 minor / +0.1.0 feature).
 - Recorded in AGENTS.md (new "Release and branch governance" section).
 - Activation = the sign-off re-tag (until then: director on main as
-  now). Prep verified: gh CLI authenticated (scottjmoore), repo
+  now). Prep verified: gh CLI authenticated (repo owner), repo
   private, no workflows yet — branch protection via gh api ready.
 - Open: bump enforcement mechanism (checklist vs CI check) — owner
   decision requested.
@@ -6703,3 +6703,35 @@ integrates into recon §7 + design on landing.
   vs edited link.ld source (next bootstrap reinstalls — expected).
 - v1.0.0 sign-off still pending owner; re-tag activates branch
   governance.
+
+## Pre-publication audit + PII sanitisation + full suite (2026-12-21)
+
+- Owner directive: make repo public + go 1.0 → full pre-publication audit.
+- AUDIT: no secrets/keys (tracked or history); no copyrighted material
+  (tracked or history; .gitignore correct); licence clean (MIT + pinned
+  Apache/LLVM ref, attribution intact); no submodules/tags/stash/Actions
+  secrets; repo PRIVATE. PII FOUND: user-filesystem paths (home
+  workspace, shell-home, user-local bin) across 22 tracked files + owner handle; git commit
+  metadata (name/email/hostname) in every commit.
+- OWNER DECISIONS: (1) remove all personal info; (2) "nothing outside the
+  repo referenced at all — everything inside the project structure, not
+  other locations of the user's filesystem (apart from system tools
+  installed locally)"; (3) leave git commit history for now (no rewrite);
+  (4) sanitise after the suite lands. LICENCE holder + mkrom.py copyright
+  KEPT (intentional attribution).
+- FULL SUITE (run-m3-suite.sh --all, HEAD 5e7cd61): VERDICT PARTIAL
+  (exit 3), 24 PASS / 6 PARTIAL / 0 FAIL, integrity CLEAN. The 6 PARTIALs
+  are the 4 documented M8 known-partials (m2-files/exitbrk/sideways/adfs)
+  + rom1 (B-Em service-call gap, beebjit proves) + m8-release (git
+  tracked-set basis unavailable in the suite snapshot context; version
+  checks passed). NO regressions from the self-relocation commit.
+- SANITISATION (completed): INFO_PL home default → BEEBCC_INFO_PL
+  override-only in 5 runners (graceful UNAVAILABLE preserved); all
+  doc/comment home-path refs generalised (tool/upstream names kept, no
+  user-filesystem paths) across 24 tracked files. Whole-repo grep: sole
+  residual is the repo's own public GitHub path (progress.md:48, kept per
+  owner — repo identity, not a filesystem location); LICENCE holder +
+  mkrom.py copyright kept (attribution). AFFECTED-RUNNER RE-RUN
+  (m1-build/m2-core/m2-bindings/m2-files/m2-rtin): 4 PASS, m2-files
+  PARTIAL = documented M8 known-partial (NAUG OSFILE-A=5 divergence, ADR
+  0003; INFO_PL there is a dead var — unaffected). No regression.

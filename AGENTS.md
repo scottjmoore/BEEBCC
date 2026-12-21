@@ -106,7 +106,7 @@ changes:
   `feature/<topic>`, `fix/<topic>`); main is the release branch only.
 - **Pushes to main are locked** — merges happen ONLY via pull request
   (branch protection via `gh api .../branches/main/protection`;
-  gh authenticated as scottjmoore, repo private; enforce admins per
+  gh authenticated as the repo owner, repo private; enforce admins per
   the owner's "lock pushes to main").
 - **Every merge bumps the version** (BEEBCC_VERSION in driver/beebcc.py
   + the Makefile VERSION mirror): **+0.0.1 for minor** (fixes, docs,

@@ -14,7 +14,7 @@ matrix is unblocked.
    converts nothing, `curmodel` silently keeps the config value. Every
    pre-fix run used the wrong machine.
 2. **Config resolution overrides the clone-local cfg.** `find_cfg_file`
-   (config.c:124) finds `~/.config/b-em/b-em.cfg` (Allegro standard path) —
+   (config.c:124) finds the B-Em config location `b-em.cfg` (Allegro standard path) —
    the clone's `./b-em.cfg` is never reached when a user config exists. The
    user config had global **`model=12`** (BBC Master Turbo, `os=mos320`,
    65c02, internal tube). B-Em **writes config + CMOS back on exit**

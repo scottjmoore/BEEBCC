@@ -18,25 +18,25 @@ Evidence labelling used throughout:
 | gcc | 16.2.1 20260810 [F] | /usr/bin/gcc | `8aac907d6fbf` | FOUND (host x86-64 only) |
 | clang | 23.1.7 [F] | /usr/bin/clang → clang-23 | `aa59b335e80b` | FOUND (host x86-64 only; **no MOS/6502 target**) |
 | cc65 / ca65 / ld65 | — | — | — | **UNAVAILABLE** (PATH + full home sweep) |
-| vbcc frontend `vc` | V0.9h (c) 1995-2022 [F, string] | ~/.local/bin/vc | `c292301b47b7` | FOUND, **not on PATH** |
-| vbcc compiler `vbccm68k` | codegen m68k/ColdFire V1.15 [F, string] | ~/.local/bin/vbccm68k | `623dc657db92` | FOUND, **not on PATH**, m68k only |
-| vbcc 6502 backend | source only (0.9h P2 tree) | ~/Workspace/github/scottjmoore/vbcc/vbcc/machines/6502 | — | **NOT BUILT** — no vbcc6502 binary, no vc.config |
+| vbcc frontend `vc` | V0.9h (c) 1995-2022 [F, string] | user local bin | `c292301b47b7` | FOUND, **not on PATH** |
+| vbcc compiler `vbccm68k` | codegen m68k/ColdFire V1.15 [F, string] | user local bin | `623dc657db92` | FOUND, **not on PATH**, m68k only |
+| vbcc 6502 backend | source only (0.9h P2 tree) | vbcc source tree (user workspace) | — | **NOT BUILT** — no vbcc6502 binary, no vc.config |
 | llvm-mos (mos-clang) | — | — | — | **UNAVAILABLE** |
-| beebasm | 1.10; git v1.10-12-g92fff61 [F] | ~/Workspace/github/stardot/beebasm/beebasm | `8c876264496d` | FOUND (symlink ~/.local/bin/beebasm is BROKEN) |
-| B-Em | git `issue219c-51-gfb059ce`; binary self-ID "B-em v-fb059ce" [F] | ~/Workspace/github/stardot/b-em/b-em | `591310886c7c` | FOUND (symlink ~/.local/bin/b-em is BROKEN) |
-| beebjit | — | — | — | **UNAVAILABLE** (PATH, /opt, /usr/local, ~/.local/share, home sweep, dpkg) |
+| beebasm | 1.10; git v1.10-12-g92fff61 [F] | beebasm (stardot upstream) | `8c876264496d` | FOUND (symlink in user local bin is BROKEN) |
+| B-Em | git `issue219c-51-gfb059ce`; binary self-ID "B-em v-fb059ce" [F] | B-Em (stardot upstream) | `591310886c7c` | FOUND (symlink in user local bin is BROKEN) |
+| beebjit | — | — | — | **UNAVAILABLE** (PATH, /opt, /usr/local, user-local share, home sweep, dpkg) |
 | make | GNU Make 4.4.1 [F] | /usr/sbin/make | — | FOUND |
-| python3 | 3.14.10 [F] | ~/.pyenv/shims/python3 | — | FOUND |
-| cmake | 4.5.1 [F] | ~/.pyenv/shims/cmake | — | FOUND (pyenv shim; unusual) |
+| python3 | 3.14.10 [F] | pyenv shim | — | FOUND |
+| cmake | 4.5.1 [F] | pyenv shim | — | FOUND (pyenv shim; unusual) |
 | git | 2.56.1 [F] | — | — | FOUND |
 | perl | 5.44.0 [F] | — | — | FOUND (mmb_utils dependency) |
-| 64tass | Turbo Assembler Macro V1.60.3243 [F] | ~/.local/bin/64tass | `f7359caa8587` | FOUND (6502 assembler), not on PATH |
-| vasm 6502 (std/mot/oldstyle) | vasm 1.8l [F] | ~/.local/bin/vasm6502_* | `1fcbcd9c0137` (std) | FOUND, not on PATH |
-| dtgen (vbcc data generator) | — (usage probe only) | ~/.local/bin/dtgen | `2fb162f7848c` | FOUND, not on PATH |
-| mmb_utils "beeb" (Beeb Utilities) | 2012-2015 Stephen Harris, GPLv2 [D, README] | ~/.local/bin/mmb_utils/ + ~/Workspace/github/hoglet67/MMFS/tools/mmb_utils/ | `974d8af332fd` (beeb), `a0aa007a195d` (BeebUtils.pm) — identical in both copies | FOUND, not on PATH |
-| bbcim | 1.2 (C) W.H.Scholten 1996-2016 [F, string] | ~/.local/bin/bbcim | `279c7cd64254` | FOUND, not on PATH |
-| iDSK | 0.20 [F, string] | ~/.local/bin/iDSK | `ece89eb6e85d` | FOUND; strings also show "Not yet coded! Please try a newer version" — **verify before use** |
-| dc2dsk / bin2dsk.sh | — | ~/.local/bin/ | `1fd6823a4ea4` / `8251a6a342c4` | FOUND; bin2dsk.sh downloads from web.archive.org — conflicts with offline/local rule |
+| 64tass | Turbo Assembler Macro V1.60.3243 [F] | user local bin | `f7359caa8587` | FOUND (6502 assembler), not on PATH |
+| vasm 6502 (std/mot/oldstyle) | vasm 1.8l [F] | user local bin | `1fcbcd9c0137` (std) | FOUND, not on PATH |
+| dtgen (vbcc data generator) | — (usage probe only) | user local bin | `2fb162f7848c` | FOUND, not on PATH |
+| mmb_utils "beeb" (Beeb Utilities) | 2012-2015 Stephen Harris, GPLv2 [D, README] | user local bin + hoglet67/MMFS upstream | `974d8af332fd` (beeb), `a0aa007a195d` (BeebUtils.pm) — identical in both copies | FOUND, not on PATH |
+| bbcim | 1.2 (C) W.H.Scholten 1996-2016 [F, string] | user local bin | `279c7cd64254` | FOUND, not on PATH |
+| iDSK | 0.20 [F, string] | user local bin | `ece89eb6e85d` | FOUND; strings also show "Not yet coded! Please try a newer version" — **verify before use** |
+| dc2dsk / bin2dsk.sh | — | user local bin | `1fd6823a4ea4` / `8251a6a342c4` | FOUND; bin2dsk.sh downloads from web.archive.org — conflicts with offline/local rule |
 | b2 | — | — | — | **UNAVAILABLE** (only unrelated cache files matched) |
 | dfsutil | — | — | — | **UNAVAILABLE** |
 | hfdutils | — | — | — | **UNAVAILABLE** |
@@ -69,48 +69,48 @@ Evidence labelling used throughout:
 
 ### 3.2 Cross toolchains for 6502 — [F]
 
-- **cc65/ca65/ld65: UNAVAILABLE.** `command -v` fails; sweep of `~` (depth 4, excluding
+- **cc65/ca65/ld65: UNAVAILABLE.** `command -v` fails; sweep of user home (depth 4, excluding
   caches/.git) for `cc65*`, `ca65`, `ld65` found nothing. PLAN.md §4.5 comparison is
   blocked until cc65 is provided.
 - **llvm-mos: UNAVAILABLE.** No `mos-clang`, `mos-ld`, `llvm-mos-clang`; no install
-  found in PATH, /usr/local, /opt, ~/.local.
+  found in PATH, /usr/local, /opt, user-local dirs.
 - **vbcc: installed but m68k-only and unusable as-is.**
-  - Source tree: `~/Workspace/github/scottjmoore/vbcc/vbcc` from `vbcc0_9hP2.tar.gz`
+  - Source tree: vbcc source tree (user workspace), from `vbcc0_9hP2.tar.gz`
     (extracted 2026-05-15). Binary strings: "vc frontend for vbcc (c) in 1995-2020",
     "vbcc V0.9h (c) in 1995-2022", "vbcc code-generator for m68k/ColdFire V1.15". [F]
-  - `bin/` contains only `dtgen`, `vbccm68k`, `vc`, `vprof`. Installed copies in
-    `~/.local/bin`: vbccm68k `623dc657db92…`, vc `c292301b47b7…`, vprof `0ffbd15b9a4a…`,
+  - `bin/` contains only `dtgen`, `vbccm68k`, `vc`, `vprof`. Installed copies in user
+    local bin: vbccm68k `623dc657db92…`, vc `c292301b47b7…`, vprof `0ffbd15b9a4a…`,
     dtgen `2fb162f7848c…`. [F]
   - The tree **does contain a 6502 backend**: `machines/6502/` (machine.c/h/dt,
     compress.c) and `doc/vbcc6502.texi` (documents `-65c02`, `-std-syntax`, `-cbmascii`,
     `-atascii`, `-ieee` options). `machines/` also lists 832, alpha, bi386, c16x,
     generic, hc12, i386, m68k, m68ks, ppc, qnice, vidcore, z. [F]
-  - **No `vbcc6502` binary exists anywhere** (swept Workspace, ~/.local/bin, /usr/local,
-    /opt). No `vc.config` in `~` or `/etc`; `vc` embeds a stale path
+  - **No `vbcc6502` binary exists anywhere** (swept user workspace, user local bin, /usr/local,
+    /opt). No `vc.config` in user home or `/etc`; `vc` embeds a stale path
     `<vbcc-src>` (workspace was
     reorganised `github.com/` → `github/`). `vbcc_unix_config.tar.gz` holds only
     Amiga-family configs (aos, mint, tos, jaguar, powerup, etc.). [F]
   - [H] The 0.9h P2 tree could be built for 6502 (`make` target unknown — the top-level
     Makefile does not mention 6502 explicitly; build mechanism needs investigation).
     Unverified; this is an implementer task, not done here.
-- **beebasm: FOUND.** `~/Workspace/github/stardot/beebasm/beebasm`, 483,872 bytes,
+- **beebasm: FOUND.** beebasm (stardot upstream), user workspace, 483,872 bytes,
   mtime 2024-01-18, sha256 `8c876264496d0dd1171bd2b0b4d12a2617a81b34fe8f762736596800fc981bc7`.
   Repo `stardot/beebasm` at `v1.10-12-g92fff61` (master, clean vs origin; only untracked
   CMake artifacts). Binary string: "beebasm 1.10". [F]
-  The `~/.local/bin/beebasm` symlink pointing at `~/Workspace/github.com/stardot/…` is
-  **BROKEN** (stale path). [F]
+  The `beebasm` symlink in user local bin, pointing at the stale
+  `github.com/…` workspace tree, is **BROKEN** (stale path). [F]
 
 ### 3.3 6502 assemblers (relevant to M0 assembly control, §4.1 last sentence) — [F]
 
-- 64tass V1.60.3243 (`~/.local/bin/64tass`, sha `f7359caa8587…`).
+- 64tass V1.60.3243 (user local bin, sha `f7359caa8587…`).
 - vasm 1.8l: `vasm6502_std` `1fcbcd9c0137…`, `vasm6502_mot` `2d730cb6acb7…`,
   `vasm6502_oldstyle` `2b11ba3058ef…`.
 - Prior local use: the user's `bbcmicro` project (Sept 2023) assembled `helloworld.asm`
-  with `vasm6502_oldstyle` (makefile in `~/Workspace/github/scottjmoore/bbcmicro/`). [F]
+  with `vasm6502_oldstyle` (makefile in the user-workspace bbcmicro project). [F]
 
 ### 3.4 PATH note — [F]
 
-`PATH = /usr/local/bin:/usr/bin:/usr/bin`. **`~/.local/bin` is not on PATH**, so
+`PATH = /usr/local/bin:/usr/bin:/usr/bin`. **user local bin is not on PATH**, so
 beebasm, b-em, vbcc, 64tass and vasm appear "missing" to `command -v`. Any driver or
 test harness must use absolute paths or extend PATH (director decision).
 
@@ -118,7 +118,7 @@ test harness must use absolute paths or extend PATH (director decision).
 
 ### 4.1 B-Em — FOUND — [F]
 
-- Binary: `~/Workspace/github/stardot/b-em/b-em`, 7,842,304 bytes, mtime 2025-05-22,
+- Binary: B-Em (stardot upstream), user workspace, 7,842,304 bytes, mtime 2025-05-22,
   sha256 `591310886c7c4cb20f61fdbf51608947732a3fc812caaab6f90709a6eb022bb3`.
 - Self-ID string: `B-em v-fb059ce`. Repo `stardot/b-em`: HEAD `fb059ce` ("Reduce pal
   effect slightly", dated 2021-02-07), `git describe` = `issue219c-51-gfb059ce`,
@@ -128,15 +128,15 @@ test harness must use absolute paths or extend PATH (director decision).
   present); README requires Allegro 5.2.2.
 - **Reproducibility caveat:** a clean upstream checkout will NOT reproduce this binary
   byte-for-byte (local commit + build date). Record the commit for evidence.
-- `~/.local/bin/b-em` symlink is **BROKEN** (stale `github.com/` path).
+- The `b-em` symlink in user local bin is **BROKEN** (stale `github.com/` path).
 - Not run (brief forbids emulator execution). Runtime behaviour unverified. [F]
 - Prior local use: user's bbcmicro makefile runs
   `b-em -disc helloworld.ssd -mx=5 -s -i -autoboot`. [F]
 
 ### 4.2 beebjit — UNAVAILABLE — [F]
 
-Searched: PATH, /usr/bin, /usr/local, /opt, ~/.local/bin, ~/.local/share, `~` (depth 4),
-dpkg package list. Nothing found. **This blocks PLAN.md §5 step 5 and the §5 acceptance
+Searched: PATH, /usr/bin, /usr/local, /opt, user local bin, user-local share, user home
+(depth 4), dpkg package list. Nothing found. **This blocks PLAN.md §5 step 5 and the §5 acceptance
 item covering "B-Em and beebjit" until beebjit is provided.**
 
 ## 5. Build and disk tools
@@ -146,8 +146,8 @@ item covering "B-Em and beebjit" until beebjit is provided.**
   with an older cmake in Jan 2024), git 2.56.1, perl 5.44.0. [F]
 - **mmb_utils / "Beeb Utilities"** (Stephen Harris, 2012-2015, GPLv2 — [D] per README):
   two copies with **identical hashes** (`beeb` `974d8af332fd…`, `BeebUtils.pm`
-  `a0aa007a195d…`): `~/.local/bin/mmb_utils/` and
-  `~/Workspace/github/hoglet67/MMFS/tools/mmb_utils/`. Commands: blank_ssd, title,
+  `a0aa007a195d…`): user local bin and the hoglet67/MMFS upstream copy in the user
+  workspace. Commands: blank_ssd, title,
   opt4, putfile, info, dcat, dform, dput_ssd, dget_ssd, dblank_mmb, merge/split dsd, etc.
   Includes sample disc `mammfsv152.ssd` (204,800 bytes). [F]
 - **SSD size convention (source-verified):** `BeebUtils.pm` sets `DiskSectors = 800`,
@@ -165,20 +165,21 @@ item covering "B-Em and beebjit" until beebjit is provided.**
   rule; avoid. [F]
 - hxcfe symlink **BROKEN** (stale path); `gw` (Greaseweazle, pipx venv) present for real
   hardware — out of M0 scope. [F]
-- **b2, dfsutil, hfdutils: UNAVAILABLE** (name sweep of bin dirs and `~`; pip list has
+- **b2, dfsutil, hfdutils: UNAVAILABLE** (name sweep of bin dirs and user home; pip list has
   no relevant packages). [F]
 
 ## 6. ROMs and disk images
 
 ### 6.1 Search coverage — [F]
 
-Project dir (no ROM/disc files; see §6.3), `~/roms` (**exists but empty**), `~/Downloads`
-(no matches), `/opt` (no matches), `~/.local/share` (only a trashed `TEST.ADL`),
-`~/Workspace` (below). Nothing was moved or modified.
+Project dir (no ROM/disc files; see §6.3), user-home `roms` (**exists but empty**),
+user-home Downloads (no matches), `/opt` (no matches), user-local share (only a trashed
+`TEST.ADL`), user workspace (below). Nothing was moved or modified.
 
 ### 6.2 B-Em repository ROM set — 50 ROMs, all hashed — [F]
 
-Location `~/Workspace/github/stardot/b-em/roms/{general,os,tube}/`; full sha256+sizes in
+Location: B-Em repo `roms/{general,os,tube}/` (stardot upstream, user workspace); full
+sha256+sizes in
 `artifacts/m0/roms-bem.txt`. ROMs are distributed by stardot/b-em on a "good faith"
 basis, explicitly **not** GPL (roms/README.md) — keep out of version control (already
 covered by .gitignore rules; these live outside the BeebCC repo anyway).
@@ -224,7 +225,7 @@ hand** — §2 requires recording host/client ROMs before fixing addresses.
 
 Full sha256+sizes in `artifacts/m0/disk-images.txt` and `artifacts/m0/user-projects.txt`.
 
-- `~/Workspace/github/stardot/b-em/discs/` — 30 files: 5× ARMEvaluationSystem .adl
+- B-Em repo `discs/` (stardot upstream, user workspace) — 30 files: 5× ARMEvaluationSystem .adl
   (655,360 B), Blank-ADFS.adl (untracked in git), B-em Demo Disc.ssd (112,640 B),
   7× cpm .dsd (409,600 B), HDInit.ssd, LogoExtensionsAndExamples.ssd, 4× Master 512
   .img (655,360–819,200 B), MasterWelcome.adl, Music500.ssd, Music5plus3000.ssd,
@@ -232,8 +233,7 @@ Full sha256+sizes in `artifacts/m0/disk-images.txt` and `artifacts/m0/user-proje
 - beebasm repo: `demo.ssd` (3,072 B, `2c803006dd13…`), `relocdemo.ssd` (3,328 B,
   `7829d5146779…`).
 - mmb_utils: `mammfsv152.ssd` (204,800 B, `2815c421bb65…`).
-- **User project** `~/Workspace/github/scottjmoore/bbcmicro/` (git, remote
-  `scottjmoore/bbcmicro.git`): `helloworld.asm` + `helloworld.ssd` (204,800 B,
+- **User project** bbcmicro (user workspace; git repo with remote): `helloworld.asm` + `helloworld.ssd` (204,800 B,
   `0a1fe902aa2d…`), `!BOOT`, `HELLOWO`, makefile using mmb_utils + vasmm6502_oldstyle +
   b-em + MiSTer deploy targets. Prior BBC Micro workflow evidence — useful reference
   for M1.
@@ -284,9 +284,9 @@ wikidata, wikipedia). Service is up; search quality currently unusable. Raw outp
 4. **beebjit missing** — §5 acceptance requires both emulators. [Open — blocker]
 5. **No 6502 C compiler installed at all** (llvm-mos absent, cc65 absent, vbcc 6502
    source-only). M0 steps 3–4 need a pinned llvm-mos build. [Open — blocker]
-6. **Broken symlinks / stale paths** in ~/.local/bin (b-em, beebasm, dcat, hxcfe, cen64,
-   pcem → `~/Workspace/github.com/…` which no longer exists; workspace moved to
-   `~/Workspace/github/`). vbcc's `vc` also embeds a stale path. Risk: tools referenced
+6. **Broken symlinks / stale paths** in user local bin (b-em, beebasm, dcat, hxcfe, cen64,
+   pcem → old `github.com/…` workspace tree which no longer exists; workspace moved
+   to the `github/` layout). vbcc's `vc` also embeds a stale path. Risk: tools referenced
    by old paths silently fail. [F]
 7. **B-Em build provenance**: binary built from a tree with one local unpushed commit
    (fb059ce, 2021) and no version tag near HEAD; Changes.txt stale (latest 2.2/2012).

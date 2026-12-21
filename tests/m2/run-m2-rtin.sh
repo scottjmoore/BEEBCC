@@ -257,7 +257,7 @@ done
 # ---- C. DFS packaging -------------------------------------------------------------
 echo >> "$SUM"
 echo "== C. DFS packaging (tools/mkssd.py build + read-back; !Boot route (a)) ==" >> "$SUM"
-INFO_PL="$HOME/Workspace/github/hoglet67/MMFS/tools/mmb_utils/info.pl"
+INFO_PL="${BEEBCC_INFO_PL:-}"   # user-supplied external tool (mmb_utils info.pl); no in-repo default — set BEEBCC_INFO_PL to enable, else UNAVAILABLE (owner directive 2026-12-21: nothing outside the repo referenced)
 pkg() {   # pkg NAME IMGDIR IMG
     name=$1; pdir=$2; img=$3
     ssd="$pdir/$name.ssd"

@@ -95,7 +95,7 @@ changed bank)."
 - B-Em: isolated HOME=/tmp/opencode/bem-home (cfg model=3,
   vdfsenable=false — responder-check "Acorn DFS"/"format Acorn DFS"
   first; EMU#2 gate proven both directions); DFS ROM hash ea8230cf…
-  per run; never the user's real ~/.config/b-em; **streamcheck.py D-7
+  per run; never the user's real B-Em config location; **streamcheck.py D-7
   root-fixed (16-pair bound) — raw captures now parse directly**.
 - §9 discipline: fresh RUNDIR on every path incl. retry; timeouts/
   crashes = FAILED (kept); NMOS scans; zp-clean; ASCII-only; DFS names

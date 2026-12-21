@@ -87,7 +87,7 @@ Supporting: 0016 defect description (`docs/decisions/0016-rom-eprom-workspace-pr
 4. ZP boundary tension (§6.6.1 vs §17.3.3 vs MRM P2 BASIC layout).
 5. NAUG bit-6/bit-7 Master-gating internal conflict.
 6. ~~mkrom.py type-bit derivation check incomplete~~ — CLOSED 2026-12-19: derivation verified against NAUG §17.1.3 + MRM P1:10326 (see §6 verdict).
-7. B-Em ROM-scan/language-selection behaviour unverified (source located at ~/Workspace/github/stardot/b-em, unread; binary/config not located; no b-em/beebjit on PATH).
+7. B-Em ROM-scan/language-selection behaviour unverified (source located in user workspace — B-Em, stardot upstream — unread; binary/config not located; no b-em/beebjit on PATH).
 8. CMOS config row "d4-7 Default language ROM number" — NAUG:16268+ table read truncated before the row.
 9. *SRLOAD exact semantics cited from owner-hardware-facts §13.3, not re-verified against ARM lines this session.
 
@@ -105,7 +105,7 @@ Build a `--lang-entry` stub via mkrom.py; run under beebjit (`-rom <hex> <file>`
 6. Workspace probe: stub writes &0400-&07FF and ZP &00-&8F; verify BASIC/FS unaffected.
 7. RAM-vs-EEPROM: same image via `-swram` vs cartridge ROM; confirm own-page writes fail read-only (0016 edge case).
 
-Cross-check against B-Em at `~/Workspace/github/stardot/b-em` once built.
+Cross-check against B-Em (stardot upstream, user workspace) once built.
 
 ## 9. Suggested 0014/0016 additions
 

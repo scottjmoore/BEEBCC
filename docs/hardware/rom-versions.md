@@ -23,7 +23,7 @@ Resolve D13 (mos-bindings.md §10, m0-inventory.md §9): identify exact versions
 
 **Result**: All five QA#5-recorded hashes match current beebjit files byte-for-byte.
 
-### B-Em set (`~/Workspace/github/stardot/b-em/roms/`)
+### B-Em set (B-Em repo `roms/`, stardot upstream, user workspace)
 
 | ROM | Size | SHA-256 (first 16) | m0-inventory.md recorded | Match? |
 |---|---|---|---|---|
@@ -273,10 +273,10 @@ ADVAL, AUTO, BGET, BPUT, COLOUR, CALL, CHAIN, CHR$, CLEAR, CLOSE, COUNT, DATA, D
 
 - **Written by**: Researcher RSR#3, 2026-12-16, tree `docs/hardware/` only.
 - **Sources read**:
-  - ROM byte inspection: `build/upstream/beebjit/roms/` (os12.rom, DFS-0.9.rom, basic.rom, DFS226, E00DFS090, acorn_dnfs.rom, gxr.rom), `~/Workspace/github/stardot/b-em/roms/` (os/os12.rom, os/os01.rom, os/os51.rom, general/dfs09.rom, general/dfs226.rom, general/basic1.rom, general/basic2.rom, general/basic4.rom, general/basic48.rom, general/vdfs.rom)
+  - ROM byte inspection: `build/upstream/beebjit/roms/` (os12.rom, DFS-0.9.rom, basic.rom, DFS226, E00DFS090, acorn_dnfs.rom, gxr.rom), B-Em (stardot upstream) `roms/` in user workspace (os/os12.rom, os/os01.rom, os/os51.rom, general/dfs09.rom, general/dfs226.rom, general/basic1.rom, general/basic2.rom, general/basic4.rom, general/basic48.rom, general/vdfs.rom)
   - Hash records: `/tmp/opencode/qa-m2-audit/rerun/rom-hashes.txt` (QA#5), `artifacts/m0/roms-bem.txt` (M0 inventory)
   - Documentation: `references/New_Advanced_User_Guide.txt` (NAUG §24.4.1 OSBYTE &00 at lines 19532–19556; §14.2 OSBYTE &81 at lines 9704–9730; "OS 1.20" references at lines 4381/6184/19550–19573), `references/Master_Reference_Manual.txt` (Watford ARM, "Spec as MOS 1.2" from line 7679+)
-  - Harness config: `~/Workspace/github/stardot/b-em/b-em.cfg` ([model_03]), `docs/hardware/bem-headless.md`, `docs/progress.md` (lines 257–259, 507–513, 615–632, 1100–1120), `docs/m2-plan.md`
+  - Harness config: B-Em `b-em.cfg` (stardot upstream tree, user workspace; [model_03]), `docs/hardware/bem-headless.md`, `docs/progress.md` (lines 257–259, 507–513, 615–632, 1100–1120), `docs/m2-plan.md`
   - Prior findings: `docs/hardware/mos-bindings.md` (§2.1 ROM inspection, §10 D13), `docs/hardware/m0-inventory.md` (§6.2 ROM identities, §9 discrepancy log), `artifacts/m0/emulator/M0-RESULTS.txt`, `artifacts/m1/neg-contract-drafts.txt`, `artifacts/m2/run-m2-console.txt`
 - **Methods**: `strings -t x`, `xxd` (hexdump), `sha256sum`, `cmp` (byte comparison), `grep` (byte patterns), `comm` (set differences). No emulator runs; no builds; no source modifications.
 - **Licence compliance**: Version facts + byte offsets recorded; long message strings paraphrased/identified (not pasted verbatim). ROMs themselves are not committed (hashes only).

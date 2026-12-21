@@ -82,7 +82,7 @@ Master family; Model B differences are flagged where stated.
 
 ### 2.1 ROM inspection (measured, `os12.rom`)
 
-- ROM: `~/Workspace/github/stardot/b-em/roms/os/os12.rom`, 16384 bytes,
+- ROM: B-Em repo `roms/os/os12.rom` (stardot upstream, user workspace), 16384 bytes,
   sha256 `2d9fea69017864f6962704481829f95fee08446c8c3a13826d5d4e44000ac9de`
   (matches the `2d9fea690178` prefix in `docs/hardware/m0-inventory.md`:192).
 - Mapping assumption: &C000–&FFFF (16 KiB; standard Model B MOS position;

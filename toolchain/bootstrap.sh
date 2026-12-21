@@ -19,7 +19,7 @@
 #   - Idempotent: safe to re-run; verifies checksums/commits and skips work
 #     already done. Fails loudly (exit 1) on any mismatch — never improvises.
 #   - Repo-relative paths only (prefix derives from this script's location).
-#     Never touches ~/.local/bin (broken symlinks there; not on PATH).
+#     Never touches the user's local bin (broken symlinks there; not on PATH).
 #   - Offline-friendly: reuses a previously downloaded asset in
 #     build/toolchain/ after re-verifying its SHA-256. (The SDK clone and the
 #     cmake build need the network/tooling only on first run.)
