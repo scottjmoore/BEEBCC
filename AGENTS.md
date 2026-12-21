@@ -112,8 +112,12 @@ changes:
   + the Makefile VERSION mirror): **+0.0.1 for minor** (fixes, docs,
   hygiene), **+0.1.0 for feature**. The PR author classifies; the
   director adjudicates disputes; the bump rides in the PR.
-- Enforcement of the bump (convention/checklist vs a CI check on PRs)
-  per the owner's decision (recorded when made).
+- **Enforcement: CI check on PRs** (owner decision 2026-12-21) — a
+  GitHub Actions workflow verifies BEEBCC_VERSION (+ Makefile mirror)
+  differs from main by exactly +0.0.1 or +0.1.0; classification
+  (minor vs feature) stays a judgment call (PR author classifies,
+  director adjudicates). The workflow is authored + tested at
+  activation, together with the branch protection.
 - Until sign-off: director works directly on main (current model
   unchanged). Activation is the re-tag itself.
 

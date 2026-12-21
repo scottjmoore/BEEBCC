@@ -6382,3 +6382,10 @@ integrates into recon §7 + design on landing.
   private, no workflows yet — branch protection via gh api ready.
 - Open: bump enforcement mechanism (checklist vs CI check) — owner
   decision requested.
+
+## Bump-enforcement decision recorded (2026-12-21)
+
+- Owner: CI check on PRs — GitHub Actions workflow verifies the
+  version bump (+0.0.1 / +0.1.0 vs main); classification stays a
+  judgment call. AGENTS.md governance section updated. Workflow
+  authored + tested at activation (with the branch protection).
