@@ -6370,3 +6370,15 @@ integrates into recon §7 + design on landing.
   UNCHANGED — owner decision 2026-12-21: KEEP the 1.0.0 strings
   (the code IS the 1.0 content; the release LABEL is what's
   withdrawn; re-tag at owner sign-off). No test/doc churn.
+
+## Release/branch governance policy recorded (2026-12-21, owner directive)
+
+- Owner: after v1.0.0 is final — all future development in its own
+  branch; pushes to main locked; merges only via pull request; version
+  bumped per merge (+0.0.1 minor / +0.1.0 feature).
+- Recorded in AGENTS.md (new "Release and branch governance" section).
+- Activation = the sign-off re-tag (until then: director on main as
+  now). Prep verified: gh CLI authenticated (scottjmoore), repo
+  private, no workflows yet — branch protection via gh api ready.
+- Open: bump enforcement mechanism (checklist vs CI check) — owner
+  decision requested.

@@ -97,6 +97,26 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    (§9) — never waived; leg outcomes from the frozen snapshot remain
    valid as data, the verdict stays FAIL until a clean rerun.
 
+## Release and branch governance (owner directive 2026-12-21)
+
+After the v1.0.0 sign-off (re-tag), the release/development model
+changes:
+
+- **All future development happens in its own branch** (e.g.
+  `feature/<topic>`, `fix/<topic>`); main is the release branch only.
+- **Pushes to main are locked** — merges happen ONLY via pull request
+  (branch protection via `gh api .../branches/main/protection`;
+  gh authenticated as scottjmoore, repo private; enforce admins per
+  the owner's "lock pushes to main").
+- **Every merge bumps the version** (BEEBCC_VERSION in driver/beebcc.py
+  + the Makefile VERSION mirror): **+0.0.1 for minor** (fixes, docs,
+  hygiene), **+0.1.0 for feature**. The PR author classifies; the
+  director adjudicates disputes; the bump rides in the PR.
+- Enforcement of the bump (convention/checklist vs a CI check on PRs)
+  per the owner's decision (recorded when made).
+- Until sign-off: director works directly on main (current model
+  unchanged). Activation is the re-tag itself.
+
 ## Owner interaction — question formatting (owner directive, 2026-12-20)
 
 - ANY information required from the owner — decisions, approvals,
