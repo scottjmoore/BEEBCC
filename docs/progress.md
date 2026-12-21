@@ -6491,3 +6491,18 @@ integrates into recon §7 + design on landing.
   cleanly). NMI unexercised (structural caveat).
 - Design §5 updated (destination decision pending: &0400-&07FF sound
   vs &0400-&0CFF caveated). Owner decision requested.
+
+## Self-relocation — owner destination decision (2026-12-21)
+
+- Owner: "The end user of the compiler decides where to relocate to,
+  the compiler can produce a warning if it wants to inform the user.
+  The warning should be short and concise." — design updated:
+  -mrelocate=<0xHEX> accepts any E >= &0400 below L; driver emits ONE
+  compact caveat warning on footprint overlap with sweep/recon zones
+  (LIVE pages, conditional &0800-&0CFF, paged-ROM &0E00, live-content
+  &1300-&18FF); warnings inform, never block. Sound guidance range
+  &0400-&07FF documented, not enforced.
+- Implementation package dispatching (driver flag + stub .S + link.ld
+  symbols + relocated-crt0 reset-exit + manifest reloc.floor/caveat
+  zones + memory-report plan + docs + tests: reloc fixture,
+  byte-identity, warning cases, reset-exit verification).

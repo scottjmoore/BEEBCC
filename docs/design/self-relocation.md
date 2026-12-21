@@ -74,21 +74,28 @@ explicit `__bbc_relocate_exit()`. Documented in the feature contract.
 
 ## 4. Flags and validation
 
-- `-mrelocate=<0xHEX>` — execution base E. Link base = E (the existing
-  `__bbc_load_base` defsym carries E); L = the manifest load.base.
-  Bounds (loud rejection, §2:39 conventions):
-  - E ≥ `reloc.floor` (new manifest key, per target — §5),
+- `-mrelocate=<0xHEX>` — the **end user chooses** the destination
+  execution base E (owner decision 2026-12-21: "the end user of the
+  compiler decides where to relocate to"). Link base = E; L = the
+  manifest load.base. Validation (loud rejection, §2:39 conventions):
+  - E ≥ `reloc.floor` (&0400 — manifest key),
   - E < L (move lower only),
-  - image extent at E fits the ram region (the linker already enforces
-    E..ceiling — the region ORIGIN simply becomes E),
-  - rejected for tube-6502 (out of scope) and with -S/-c/.rom (same
-    geometry rules as -mload-base).
-- Memory report: records the relocation plan (L, E, extent, stub bytes,
-  floor compliance, `governed_by` breadcrumb).
-- Launcher (ABI §4): validates the plan — E ≥ floor, extent fits,
-  E < L — refusal = diagnostic + load NOTHING (existing doctrine).
-- Default builds: byte-identical (the stub exists only with -mrelocate;
-  same discipline as -mstack-size / -mload-base).
+  - rejected for tube-6502 (out of scope) and with -S/-c/.rom.
+- **Concave caveat warning (short + concise, owner directive)**: when
+  the footprint [E, E+extent) overlaps a per-target caveat zone from
+  the page-sweep/recon records, the driver emits ONE compact warning
+  naming the zones, e.g. `warning: reloc footprint overlaps
+  &0D00-&0DFF (NMI workspace — Break/NMI may crash)`. Zones (sweep +
+  recon): LIVE pages (BBC B &0D00, &1000-&1200; Master &0D00),
+  conditionally-released &0800-&0CFF (sound/RS423/soft-key/font/
+  Econet — inert only if unused), &0E00 BBC B paged-ROM, &1300-&18FF
+  live content. The warning informs; it never blocks (user decides).
+- Memory report: records the relocation plan (L, E, extent, stub
+  bytes, footprint zones, warnings emitted, `governed_by` breadcrumb).
+- Launcher (ABI §4): validates the disc metadata (E field = L — the
+  stub entry); refusal = diagnostic + load NOTHING (existing doctrine).
+- Default builds: byte-identical (the stub exists only with
+  -mrelocate; same discipline as -mstack-size / -mload-base).
 
 ## 5. Destination — page-sweep results 2026-12-21 (owner range decision pending)
 
@@ -113,13 +120,14 @@ page &0400..below-default on both machines (MOS-free clobber+survival):
 - **Exit contract** (§2): relocated programs exit by SOFT RESET
   (&FFFC), not RTS — run-and-reset artefact.
 
-**Destination decision (owner)**: sound range &0400-&07FF (1024 B,
-cleanly released, phase-2 verified, no contract dependency) vs
-caveated extension to &0400-&0CFF (2304 B, standalone-contract-
-dependent) — design picks per the owner's answer; footprint
-(code+data+bss+stack) must fit the chosen range (-mstack-size sizes
-the stack). Manifest keys: reloc.floor=&0400, reloc.ceil = the
-chosen range top.
+**Destination (owner decision 2026-12-21): the END USER chooses** —
+`-mrelocate=<0xHEX>` accepts any E ≥ &0400 below L; the driver warns
+(one compact line) on footprint overlap with caveat zones (the sweep
+map above); warnings inform, never block. Sound guidance range
+&0400-&07FF (cleanly released, phase-2 verified) documented, not
+enforced. Manifest keys: `reloc.floor`=&0400 + per-target caveat-zone
+table (warning source). Footprint (code+data+bss+stack) sizing is the
+user's (-mstack-size).
 
 ## 6. Test plan (when implemented)
 
@@ -143,13 +151,13 @@ chosen range top.
    contract; Master holes (&0840-&087F sound, &0D92-&0D9E trackerball,
    &0D9F-&0DEF extended vectors, &0DF0-&0DFF paged ROM) documented as
    inert-under-contract.
-4. **Destination space: ANY address &0400 up to below the default
-   base** (owner, 2026-12-21, superseding the single &0400-&06FF
-   window): a per-page safety sweep (256-byte boundaries, &0400..
-   &1800 BBC B / &0400..&0D00 Master, contract-compliant clobber
-   tests) defines the safe ranges; the design picks a destination
-   base whose full footprint (code+data+bss+stack) fits within a
-   contiguous safe range (stack via -mstack-size); NMI caveat
-   structural. Sweep dispatched (emulator agent).
+4. **Destination: the END USER chooses** (owner, 2026-12-21 —
+   "the end user of the compiler decides where to relocate to, the
+   compiler can produce a warning if it wants to inform the user. The
+   warning should be short and concise"): `-mrelocate=<0xHEX>` accepts
+   any E ≥ &0400 below L; the driver warns (one compact line) when the
+   footprint overlaps caveat zones (sweep/recon map); warnings inform,
+   never block. The sound guidance range &0400-&07FF (cleanly released,
+   phase-2 verified) is documented, not enforced.
 
 Implementation proceeds when the re-probe verdicts land.
