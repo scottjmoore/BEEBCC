@@ -6735,3 +6735,21 @@ integrates into recon §7 + design on landing.
   (m1-build/m2-core/m2-bindings/m2-files/m2-rtin): 4 PASS, m2-files
   PARTIAL = documented M8 known-partial (NAUG OSFILE-A=5 divergence, ADR
   0003; INFO_PL there is a dead var — unaffected). No regression.
+
+## v1.0.0 sign-off + activation (2026-12-21)
+
+- Owner: v1.0.0 sign-off + re-tag; make repo public + full activation
+  (branch governance). The main lock needs the repo public (branch
+  protection 403 on private free tier) — owner approved the flip.
+- Repo PRIVATE→PUBLIC (gh repo edit --visibility public); branch
+  protection now reachable (GET 404 not-protected, was 403).
+- Version-bump CI authored + tested at activation: tools/
+  check-version-bump.py + .github/workflows/version-bump.yml. PRs to
+  main must keep the Makefile VERSION mirror == BEEBCC_VERSION and bump
+  it by exactly +0.0.1 (patch) or +0.1.0 (feature). Implementer
+  unit-tested (9 cases + git-ref + real-repo extraction); director
+  independently spot-checked (patch/minor PASS exit 0; no-bump /
+  mirror-mismatch / wrong-bump FAIL exit 1).
+- Re-tag v1.0.0 = activation; main locked via branch protection
+  (enforce admins). Future development on feature branches, merges via
+  PR only; every merge bumps the version.

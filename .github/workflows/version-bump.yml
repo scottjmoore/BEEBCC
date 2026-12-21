@@ -1,0 +1,25 @@
+# Branch governance (AGENTS.md, owner directive 2026-12-21, v1.0.0
+# activation): every PR targeting main must bump BEEBCC_VERSION
+# (driver/beebcc.py) + the Makefile VERSION mirror by exactly +0.0.1
+# (fixes/docs/hygiene) or +0.1.0 (feature). See tools/check-version-bump.py.
+name: version-bump
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  version-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # fetch-depth: 0 normally fetches all refs; make origin/main
+      # availability explicit so the check never depends on that detail.
+      - name: Ensure origin/main is available
+        run: git fetch --no-tags origin main:refs/remotes/origin/main
+
+      - name: Check version bump vs main
+        run: python3 tools/check-version-bump.py --repo-root .
