@@ -40,7 +40,7 @@ Evidence labelling used throughout:
 | b2 | — | — | — | **UNAVAILABLE** (only unrelated cache files matched) |
 | dfsutil | — | — | — | **UNAVAILABLE** |
 | hfdutils | — | — | — | **UNAVAILABLE** |
-| SearXNG | service up, engines timing out | http://localhost:8081 | — | DEGRADED (§7) |
+| SearXNG | service up, engines timing out | local metasearch service | — | DEGRADED (§7) |
 | llvm-mos-sdk upstream | main @ 2026-12-15 | github.com/llvm-mos/llvm-mos-sdk | — | **No BBC platform** (§8) |
 
 ## 2. Repository state — [F]
@@ -244,7 +244,7 @@ Full sha256+sizes in `artifacts/m0/disk-images.txt` and `artifacts/m0/user-proje
 
 ## 7. Research tooling (SearXNG) — [F]
 
-`GET http://localhost:8081/search?q=bbc+micro&format=json` → HTTP 200, but
+`GET /search?q=bbc+micro&format=json` against the local SearXNG service → HTTP 200, but
 `results: []` and **all five engines timed out** (brave, duckduckgo, google cse,
 wikidata, wikipedia). Service is up; search quality currently unusable. Raw output:
 `artifacts/m0/searxng.txt`. Fallback for §14 research: direct URL fetches per reference.
