@@ -6635,3 +6635,11 @@ integrates into recon §7 + design on landing.
 - OPEN decisions for owner: (1) driver check L−E >= extent (reject /
   warn / none)? (2) sweep-master gates `all` (4 expected failures ->
   rc=1) or stands as exploratory report? (3) design §3 refinement text.
+
+- Owner decision (question tool): sweep-master = EXPLORATORY REPORT —
+  it maps usable destinations and does NOT gate the `all` wave verdict
+  (the 4 unusable destinations are findings, not bugs). Runner change
+  (make sweep-master non-gating in `all`) queued for package
+  finalization. Self-overwrite guard decision: owner asked for detail;
+  explained (write head overwrites executing stub when gap < extent);
+  re-asked.
