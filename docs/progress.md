@@ -6572,3 +6572,19 @@ integrates into recon §7 + design on landing.
   &FEE2 diagnosis, full `all` re-run, docs pass. WIP uncommitted
   (12 files + stub fix). Pending directive: &0800..base 256-step test
   scope ("don't do this yet").
+
+## Self-relocation — stub fix CONFIRMED by owner disasm (2026-12-21)
+
+- Owner independently disassembled R1 (BBC B reloc fixture, L=&1900) and
+  confirmed the fix: clean MOS-free PI stub (ldy #0; zp src=&1900 /
+  dst=&0400 / len=&0391=913), loop-back = backward RELATIVE BNE
+  (0x194d: d0 d9), the only absolute jmp = final jmp __reloc_stub_end
+  (= __bbc_crt0_init, E &0452). Resume chain cld → init-stack
+  (SP=&0F91) → call main (&0468); exit __after_main (&045e) →
+  jmp bbc_reset (&0462) → jmp ($FFFC). Copy extent &0400..&0790
+  (913 B) inside the clean &0400-&07FF guidance range. adc inside main
+  safe (cld ran at resume). FIX CONFIRMED — the absolute-JMP bug is gone.
+- Open (queued; owner said stop): master &FEE2 diagnosis → reloc-master
+  green; full run-reloc-impl.sh all re-run; docs pass (README /
+  feature-table / memory-guide). Pending directive: &0800..base 256-step
+  test scope ("don't do this yet"). WIP uncommitted (package not green).
