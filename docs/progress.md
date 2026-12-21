@@ -6455,3 +6455,21 @@ integrates into recon §7 + design on landing.
   &0400..&0D00; contract-compliant clobber + survival; contiguous
   safe ranges = the destination space; phase-2 execution test on the
   largest range if budget allows). Design §7-4 updated.
+
+## Self-relocation — exit contract (2026-12-21, owner directive)
+
+- Owner: "A relocated program should probably exit by resetting the
+  machine, it's not safe to just RTS with the memory in an unsafe
+  state." — AGREED + recorded as the design exit contract: relocated
+  programs exit via SOFT RESET (&FFFC reset vector), not RTS.
+  Rationale: the footprint occupies MOS-owned live structures by
+  design (NMI workspace etc.); standalone run leaves hardware unknown;
+  RTS returns to BASIC with corrupted NMI workspace → Break crash
+  later. Relocated program = RUN-AND-RESET artefact (no return to
+  BASIC); crt0 exit path for relocated builds must reset-exit.
+- PROBE distinction (sweep unaffected): the page-sweep probe KEEPS
+  RTS-exit + RET-OK observation deliberately — it is a safety TEST
+  whose verdict depends on exposing clobber-induced MOS corruption
+  (a reset-exit would always "succeed" via the ROM reset vector →
+  false SAFE verdicts). The probe is not a relocated program.
+- Design §2 exit-contract paragraph added. Sweep running (unchanged).

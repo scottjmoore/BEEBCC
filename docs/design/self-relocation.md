@@ -48,6 +48,19 @@ D-independent). JSR/RTS are not needed (pure loop + JMP).
   stub — the resume point at E). The stub's assembler immediates are
   built from these symbols; nothing is hardcoded.
 
+**Exit contract (owner directive 2026-12-21): a relocated program
+exits by RESETTING the machine (soft reset via the &FFFC reset vector),
+NOT by RTS.** Rationale: the relocated program's footprint occupies
+MOS-owned live structures BY DESIGN (NMI workspace &0D00-&0DFF, etc.)
+and its standalone run leaves hardware in an unknown state — RTS-ing
+back to BASIC/MOS returns control with memory in an unsafe state
+(corrupted NMI workspace → Break/NMI crash later; unknown VIA/VDU
+state). Reset = clean MOS re-initialization, no residue. Consequence:
+a relocated program is a RUN-AND-RESET artefact — it does not return
+to BASIC; the crt0 exit path for relocated builds must reset-exit
+(not `__exit_return` RTS), e.g. via a relocated-crt0 variant or an
+explicit `__bbc_relocate_exit()`. Documented in the feature contract.
+
 ## 3. Copy safety
 
 - Destination E < load base L always (the design is "move lower"; a
