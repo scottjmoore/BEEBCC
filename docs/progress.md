@@ -6520,3 +6520,29 @@ integrates into recon §7 + design on landing.
   — *RUN load rejection, stub never ran; clobber is a downstream
   concern; stub debug markers can be clobber-side-effected mid-copy —
   missing late markers ≠ stub bug).
+
+## STATUS SNAPSHOT + pending directive (2026-12-21 — Basalt engine restart)
+
+- Owner: stop work, status report, Basalt engine needs restarting.
+  Debug agent (implementer session) will be interrupted by the restart.
+- UNCOMMITTED WIP (12 files — implementation, on disk, survives
+  restart): driver/beebcc.py (-mrelocate), lib/include/bbc/lib.h
+  (bbc_reset), lib/src/bbc-reset.S, targets/platform/bbc/{reloc-stub.S
+  (HAS DEBUG MARKERS — not reverted), reloc-exit.S, link.ld},
+  targets/{model-b,master128}/manifest.txt (reloc.floor + caveat
+  zones), tools/memory-report.py, tests/reloc/{reloc-fixture.c,
+  reset-direct.c, run-reloc-impl.sh}.
+- Package state: design FINAL + committed; probes/sweep DONE +
+  committed; implementation ~85% built (byte-identity PASS,
+  reset-exit + bbc_reset verified, manifests/driver/report done);
+  reloc INTEGRATION TEST FAILING ("Bad program" at *RUN — disc
+  metadata hypothesis; stub never ran — no 'S' marker); docs NOT
+  done; debug markers in stub NOT reverted.
+- Resume point (post-restart): debug agent's narrowed scope — disc
+  metadata fix → marker revert → green tests both machines → docs
+  (README/feature-table/memory-guide) → final report.
+- PENDING OWNER DIRECTIVE (not started): "Only test from &0800 to
+  base in 256 byte steps" — reloc destination testing scope changes
+  from &0400..base to &0800..base (256-byte steps). Await owner go.
+- Repo: HEAD 1020eb3 (warn-only reconfirm); suite NOT running;
+  release-check PASS pre-WIP.
