@@ -77,31 +77,37 @@ D-independent). JSR/RTS are not needed (pure loop + JMP).
 - Default builds: byte-identical (the stub exists only with -mrelocate;
   same discipline as -mstack-size / -mload-base).
 
-## 5. Floors — PROBE-CONTRADICTED 2026-12-21 (docs/hardware/self-relocation-recon.md probe-wave section)
+## 5. Floors — owner window decision 2026-12-21: &0400-&06FF (re-probe pending)
 
-The &0400-floor hypothesis (owner hardware fact + recon support) was
-PROBED and CONTRADICTED for the clobber case on BOTH machines:
+Probe wave (docs/hardware/self-relocation-recon.md) contradicted the
+&0400-floor hypothesis for the clobber case: BBC B &0800-&18FF
+destructive (live: NMI &0D00-&0DFF, paged-ROM &0E00-&0EFF, RS423 o/p
+&0900-&09FF; &0800 pattern-resistant bytes; probe reported via OSWRCH —
+a MOS call — so the pure standalone case wasn't isolated); Master
+&0400-&0D7F destructive (NMI/Econet &0D00-&0D7F live; fill superset of
+&0400-&07FF — not isolated); &0F00-&18FF live content confirmed (not
+font RAM); page-1 deltas promoted (ARM p77).
 
-- **BBC B &0800-&18FF: destructive** — clobber crashes/resets the
-  machine. Region LIVE: &0800 pattern-resistant bytes; NMI &0D00-
-  &0DFF, paged-ROM &0E00-&0EFF, RS423 o/p &0900-&09FF inside the fill.
-  Entry SP outside the fill (not a stack collision). Caveat: the probe
-  reported via OSWRCH (a MOS call); the pure MOS-free standalone case
-  is NOT isolated — but NMI is non-maskable (Break-key danger is
-  structural, independent of the program's MOS calls).
-- **Master &0400-&0D7F: destructive** — clobber crashes/resets. LIVE:
-  NMI/Econet &0D00-&0D7F. Fill was a superset of &0400-&07FF (crash
-  not isolated to the sub-range).
-- **&0F00-&18FF (BBC B): live content confirmed** (12-28 bytes/page) —
-  OSHWM=&1900 genuinely claims it; NOT font RAM.
-- Below &0400: MOS/OS-owned both machines (unchanged).
-- Page-1 deltas PROMOTED (real, large; ARM p77 confirmed).
+**Owner decision 2026-12-21: destination window &0400-&06FF (768 B),
+BOTH machines** — the Master-clobber-survived range (I04-I06 clean in
+probe2), applied conservatively to BBC B.
 
-**Status: the relocation floor is NOT established — the design is
-BLOCKED pending owner decision** (isolation probes vs abandon vs
-owner hardware knowledge on which sub-ranges are truly safe). The
-mechanism (§§1-4: link-at-exec-base + copy stub, zero fixups) remains
-sound — it is the DESTINATION that the evidence rejects.
+- **Re-probe (pending)**: contract-compliant — NO MOS service calls in
+  the probe (clobber window + readback + RTS-exit; the boot chain's
+  trailing `PRINT "RET-"+"OK"` proves survival; a reset = no RET-OK +
+  re-boot banner). Phase 2 (stronger): copy a tiny routine INTO the
+  window, JSR into it, verify clean return + RET-OK — execution from
+  the window, not just clobber-tolerance.
+- **Sizing consequence**: the FULL footprint (code+data+bss+stack)
+  must fit 768 B — the software stack (.noinit, normally 2 KiB) must
+  shrink via -mstack-size (min 0x40); tiny-program scope (owner:
+  "size the relocation design around what survives").
+- **NMI caveat stands structurally**: NMI is non-maskable — a Break
+  key during a relocated run hits the NMI handler reading clobbered
+  workspace; recorded, not tested (probe avoids Break).
+- Mechanism (§§1-4: link-at-exec-base + copy stub, zero fixups)
+  unchanged; destination window-governed (`reloc.floor`=&0400,
+  `reloc.ceil`=&0700 — manifest keys pending re-probe).
 
 ## 6. Test plan (when implemented)
 
@@ -125,5 +131,10 @@ sound — it is the DESTINATION that the evidence rejects.
    contract; Master holes (&0840-&087F sound, &0D92-&0D9E trackerball,
    &0D9F-&0DEF extended vectors, &0DF0-&0DFF paged ROM) documented as
    inert-under-contract.
+4. **Destination window: &0400-&06FF (768 B), BOTH machines** (owner,
+   2026-12-21 — after the probe wave contradicted the broader &0400
+   floor): re-probe contract-compliant + phase-2 execution test;
+   sizing = full footprint <= 768 B (stack via -mstack-size); NMI
+   caveat structural.
 
-Design commits to implementation when the probe results land.
+Implementation proceeds when the re-probe verdicts land.
