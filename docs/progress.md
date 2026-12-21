@@ -6355,3 +6355,17 @@ integrates into recon §7 + design on landing.
   programmer-managed memory with memory-map visibility (docs/
   memory-guide.md + feature-table already document the model).
 - No doc/code change required — the existing records govern.
+
+## v1.0.0 tag withdrawn (2026-12-21, owner decision)
+
+- Owner: "Is it possible to remove the current 1.0 release tag, I
+  don't feel happy labeling it as 1.0 yet." — tag v1.0.0 REMOVED
+  locally + on origin (private repo; annotated tag + peel deleted;
+  git tag -l empty). Reversible: re-add at owner sign-off.
+- References synced: PLAN.md banner + intro + current-task line
+  (withdrawal recorded; release content/evidence stand);
+  docs/release-notes-1.0.0.md header status note. m8-plan/
+  release-evidence left as history.
+- Version STRINGS (driver BEEBCC_VERSION / Makefile VERSION = 1.0.0)
+  UNCHANGED — asserted by tests/m8 + release-check version leg;
+  demotion is a separate owner decision/work package (asked).

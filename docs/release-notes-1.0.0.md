@@ -1,6 +1,12 @@
 # BeebCC 1.0.0 release notes
 
-Release: **v1.0.0** (annotated tag on the release commit). Release gate:
+> **Status 2026-12-21**: the `v1.0.0` tag was REMOVED at the owner's
+> direction ("not yet comfortable labelling it as 1.0"). The release
+> content, evidence, and gate results below stand; the label is
+> withdrawn pending owner sign-off. Version strings unchanged.
+
+Release: **v1.0.0** (annotated tag on the release commit — tag removed
+2026-12-21, see status above). Release gate:
 `make release-check` VERDICT **PASS** (version/doctor/bootstrap/smoke/
 manifest fast offline gate). Manifest: **381 tracked files**, sha256
 (`tools/mkrelease.py`; `--check` re-verified on the release tree).

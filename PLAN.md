@@ -1,8 +1,8 @@
 # BeebCC — C cross-compiler and SDK for the BBC Micro family
 
-**Revision 4 · 20 December 2026 · Implementation plan — M0–M8 CLOSED, v1.0.0 TAGGED**
+**Revision 4 · 20 December 2026 · Implementation plan — M0–M8 CLOSED; 1.0.0 release label WITHDRAWN (2026-12-21, owner: not yet comfortable labelling it 1.0)**
 
-BeebCC is a working name. M0–M8 are CLOSED with recorded evidence (docs/progress.md; decisions 0001–0016); v1.0.0 is tagged (release notes: docs/release-notes-1.0.0.md; support matrix: docs/m8-support-matrix.md); post-1.0 work proceeds under the §13 queue (soft-float Phase 1, Tube IPC contract, paged ROM images + language tooling). The §5/§7 checklists are checked off (milestone evidence recorded); §12 release criteria are met (M8 closed, 1.0.0 tagged). Commands describe the implemented interface — README.md is authoritative for usage.
+BeebCC is a working name. M0–M8 are CLOSED with recorded evidence (docs/progress.md; decisions 0001–0016). The `v1.0.0` tag was REMOVED 2026-12-21 at the owner's direction ("I don't feel happy labeling it as 1.0 yet") — release content and evidence stand (release notes: docs/release-notes-1.0.0.md; support matrix: docs/m8-support-matrix.md); the version STRINGS (BEEBCC_VERSION/Makefile VERSION = 1.0.0) are unchanged pending a separate owner decision. Post-1.0 work proceeds under the §13 queue (soft-float Phase 1, Tube IPC contract, paged ROM images + language tooling). The §5/§7 checklists are checked off (milestone evidence recorded); §12 release criteria are met (M8 closed). Commands describe the implemented interface — README.md is authoritative for usage.
 
 ## 1. Product and first decision
 
@@ -295,7 +295,7 @@ Prioritise unused-library removal, zero-page pressure, addressing modes, call ov
 6. If using the optional single QA subagent, give it the public contract and reproduction steps. Have it test independently and report failures. The primary implementer owns fixes and retesting.
 7. Update `docs/progress.md` with the milestone, changed files, exact commands, passing, failing and unavailable cases, memory and cycle deltas, remaining risks and next action. Check off work only when its evidence exists.
 
-**Current implementation task** — post-1.0 queue in progress (§13, owner go-ahead given per item). M0–M8 CLOSED — 1.0.0 tagged (`v1.0.0`, 2026-12-19); repo PRIVATE, publication gated. §13.3 paged ROM: Phase 1 closed (mkrom + driver `-o FILE.rom` + beebjit-verified; language-ROM tooling scoped — decision 0014). §13.1 soft-float: Phase 0 evidence closed (decision 0013); Phase 1 implementation pending owner go-ahead. §13.2 Tube IPC: contract only (decision 0011). External code review (owner, 2026-12-19): waves 1–3 in progress (wave 1 P0 fixes + hygiene landed). M0 decision rule passed (decision 0001); milestone history in docs/progress.md.
+**Current implementation task** — post-1.0 queue in progress (§13, owner go-ahead given per item). M0–M8 CLOSED; the `v1.0.0` tag was REMOVED 2026-12-21 (owner: not yet comfortable labelling it 1.0 — release content/evidence stand; version strings unchanged pending decision); repo PRIVATE, publication gated. §13.3 paged ROM: Phase 1 closed (mkrom + driver `-o FILE.rom` + beebjit-verified; language-ROM tooling scoped — decision 0014). §13.1 soft-float: Phase 0 evidence closed (decision 0013); Phase 1 implementation pending owner go-ahead. §13.2 Tube IPC: contract only (decision 0011). External code review (owner, 2026-12-19): waves 1–3 in progress (wave 1 P0 fixes + hygiene landed). M0 decision rule passed (decision 0001); milestone history in docs/progress.md.
 
 ## 12. Release criteria
 
