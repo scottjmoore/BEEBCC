@@ -6389,3 +6389,17 @@ integrates into recon §7 + design on landing.
   version bump (+0.0.1 / +0.1.0 vs main); classification stays a
   judgment call. AGENTS.md governance section updated. Workflow
   authored + tested at activation (with the branch protection).
+
+## README: multi-file build workflow documented (2026-12-21)
+
+- Owner query surfaced a gap: the multi-source workflow wasn't
+  documented (only the usage-line `inputs...` + the -c passthrough
+  row). Added a "Multi-file builds" subsection to the README:
+  single-pass multi-source example (LTO route), per-source -c compile
+  + .o link workflow (build-system pattern; crt/stack auto-added),
+  the -fno-lto byte-difference caveat between routes, beebdisc
+  cross-reference for multi-file discs.
+- All claims verified by scratch build this session: single-pass
+  multi-source ✓, -c → .o ✓, .o link ✓ (symbols present), byte
+  difference LTO vs object route ✓ (hello.bin ≠ hello2.bin, same
+  flags), crt/stack auto-add ✓.

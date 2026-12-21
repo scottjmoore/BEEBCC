@@ -118,6 +118,28 @@ beebcc -mtarget=master128 -mmode=2 -mshadow -O2 examples/master128/demo.c -o dem
 beebcc -mtarget=tube-6502 -Os examples/fileutil.c -o fileutil.ssd
 ```
 
+**Multi-file builds**: several inputs compile and link in one pass
+(`-flto` is the default optimization route):
+
+```sh
+beebcc -mtarget=model-b -mmode=7 -O2 main.c util.c driver.c -o prog.ssd
+```
+
+Build systems that compile per source and link objects work too —
+pre-built `.o` inputs link directly, and the driver adds the platform
+crt/stack automatically. Note: `-c` compiles add `-fno-lto`, so the
+object route produces different bytes than the single-pass LTO route
+(both valid; pick one route for reproducible builds):
+
+```sh
+beebcc -mtarget=model-b -c main.c -o main.o
+beebcc -mtarget=model-b -c util.c -o util.o
+beebcc -mtarget=model-b -O2 main.o util.o -o prog.bin   # link
+```
+
+For multi-file discs (program + assets + your own `!BOOT`), assemble
+with `beebdisc package` — the `.inf` sidecars below are its input.
+
 **Soft float**: float/double programs link `build/fp/libfp.a` (built
 with `sh tools/build-libfp.sh`) at the user link position; the driver
 appends it when present and reports an FP-specific error when a symbol
