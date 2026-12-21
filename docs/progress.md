@@ -6367,5 +6367,6 @@ integrates into recon §7 + design on landing.
   docs/release-notes-1.0.0.md header status note. m8-plan/
   release-evidence left as history.
 - Version STRINGS (driver BEEBCC_VERSION / Makefile VERSION = 1.0.0)
-  UNCHANGED — asserted by tests/m8 + release-check version leg;
-  demotion is a separate owner decision/work package (asked).
+  UNCHANGED — owner decision 2026-12-21: KEEP the 1.0.0 strings
+  (the code IS the 1.0 content; the release LABEL is what's
+  withdrawn; re-tag at owner sign-off). No test/doc churn.
