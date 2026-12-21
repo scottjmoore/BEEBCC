@@ -69,6 +69,15 @@ explicit `__bbc_relocate_exit()`. Documented in the feature contract.
   before its destination address is ever written — safe EVEN WHEN the
   image extent overlaps the L−E gap (large images: the write head
   trails the read head by L−E and never clobbers unread source).
+  - **Measured limit (2026-12-21 Master destination sweep)**: the
+    trailing guarantee protects unread SOURCE bytes, not the EXECUTING
+    stub. The stub runs from L; when the gap L−E is smaller than the
+    image extent, the write head (E+i) reaches L mid-copy and
+    overwrites the stub's own code → crash. Safe destinations require
+    **L−E ≥ image extent** (the copy extent `__reloc_len`, not the
+    stack-inclusive footprint). The guidance range &0400-&07FF satisfies
+    this for typical L (BBC B &1900, Master &0E00); destinations close
+    to L do not (Master sweep, extent 918: &0900/&0A00 OK, &0B00+ fail).
 - No self-modifying code exists in lib/ (checked 2026-12-20: 0 hits) —
   the copied image is static instructions.
 

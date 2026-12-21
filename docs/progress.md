@@ -6604,3 +6604,34 @@ integrates into recon §7 + design on landing.
   Master re-boot detection N/A (reset exit -> &FEE2 beebjit trap, known
   limitation, NOT a reloc failure), (3) reloc-bbc regression with the
   marker. Evidence under artifacts/, rule 7, no commits.
+
+## Self-relocation — Master relocation-destination sweep RESULTS (2026-12-21)
+
+- Owner directive (question tool): relocation-destination sweep, Master
+  128, E=&0800..&0D00 (256-byte steps), OSWRCH at stub entry before the
+  copy ("always safe as the memory has not changed yet"). Implementer
+  (Basalt ses_d6800b4c) delivered: stub entry marker 'S' ($53,
+  lda #$53/jsr $FFEE before any store) + sweep-master leg + reloc-bbc
+  regression. NO commits (WIP package remains uncommitted).
+- Sweep (L=&0E00, copy extent=0x396=918 B, all rc=0):
+  &0800 CRASH (gap 1536 — NOT self-overwrite; footprint clobber, and
+  non-monotonic with &0900/&0A00 passing — open question);
+  &0900 RELOC-OK (gap 1280); &0A00 RELOC-OK (gap 1024, MARGINAL — 106 B
+  headroom); &0B00/&0C00/&0D00 COPY-RESUME-FAILED (gap 768/512/256 <
+  extent).
+- DESIGN FINDING (§3 refinement): the forward copy's "write head trails
+  the read head" protects unread SOURCE bytes, but when gap (L−E) <
+  image extent the write head reaches L mid-copy and OVERWRITES the
+  EXECUTING stub's own code → crash. Safe destinations require
+  L−E >= image extent. Measured; recorded in each verdict.txt.
+- Extent is fixture-specific: larger programs shrink the safe E range.
+- &FEE2: Master re-boot detection N/A (reset exit writes &FEE0-&FEFF
+  tube region -> beebjit exit trap -> clean rc=0); verdict = stub-ran +
+  program-ran + clean exit. Known Master limitation, not a reloc failure.
+- Regressions: reloc-bbc PASS (RELOC-OK + RESET-EXIT-OK, marker present),
+  identity PASS (both goldens unchanged).
+- Evidence: artifacts/self-relocation-impl/reloc-sweep-master/
+  (E0800..E0D00 verdicts + bjj captures + sweep-summary.txt).
+- OPEN decisions for owner: (1) driver check L−E >= extent (reject /
+  warn / none)? (2) sweep-master gates `all` (4 expected failures ->
+  rc=1) or stands as exploratory report? (3) design §3 refinement text.
