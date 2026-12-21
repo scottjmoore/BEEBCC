@@ -6403,3 +6403,31 @@ integrates into recon §7 + design on landing.
   multi-source ✓, -c → .o ✓, .o link ✓ (symbols present), byte
   difference LTO vs object route ✓ (hello.bin ≠ hello2.bin, same
   flags), crt/stack auto-add ✓.
+
+## Self-relocation probe wave — verdicts (2026-12-21, emulator agent)
+
+- Evidence: artifacts/self-relocation-probes/REPORT.txt (gitignored
+  local; verdicts recorded here + recon + design). Fixtures
+  tests/reloc/ COMMITTED this entry (rev-pinned).
+- **Verdict matrix**: probe1 (BBC B &0800-&18FF clobber) RUN-FAILED
+  — CRASH/RESET; probe2 (Master &0400-&0D7F) RUN-FAILED — CRASH/RESET;
+  probe3 (&0F00-&18FF contents) PASS; probe4 (page-1 extent) PASS both
+  legs (master via one ASLR-bail retry — host anomaly). No timeouts;
+  rc=0-but-crashed fails the run, never passes (§9).
+- **§7 closures**: 7-2 CONTRADICTED (region LIVE: NMI &0D00-&0DFF,
+  paged-ROM &0E00-&0EFF, RS423 o/p &0900-&09FF; &0800 pattern-
+  resistant bytes; entry SP outside fill → not stack collision;
+  caveat: probe used OSWRCH — pure MOS-free case not isolated; NMI
+  non-maskable → Break danger structural). 7-5 CLOSED (live content
+  12-28 B/page; OSHWM=&1900 genuinely claims; NOT font RAM — font
+  >= &2c00). 7-6 CLOSED-promoted (page-1 deltas real/large: 254 vs
+  54 nonzero; ARM p77 confirmed; *FX-residue confounder noted).
+  7-7 CLOSED-negative (Master clobber crashes; NMI/Econet &0D00-&0D7F
+  live; fill superset of &0400-&07FF — not isolated).
+- **Design impact**: the &0400 floor is NOT established — the
+  self-relocation design is BLOCKED pending owner decision (design
+  §5 updated: mechanism §§1-4 sound; the DESTINATION is what the
+  evidence rejects). Recon §7 integration appended to the recon doc.
+- Anomalies/deviations flagged: probe3 gate &2400→&2c00 (measured
+  extent __stack=&2be6); probe3 assertion typo + runner hex-in-test
+  bugs (fixed, re-run); probe4-master ASLR bail (host, retried once).

@@ -342,3 +342,13 @@ If the mechanism ever changes back to load-at-base + fixup, this recon's
   STANDALONE-mode candidate only.
 - Eight contradictions/unknowns are recorded in §7 — none silently dropped;
   four are closable by the measurement probes in §9.
+## Probe-wave verdicts (2026-12-21, emulator agent — evidence: artifacts/self-relocation-probes/REPORT.txt)
+
+| §7 item | probe | verdict |
+|---|---|---|
+| 7-2 (BBC B &0800-&18FF) | 1 | **CONTRADICTED — destructive**: clobber crashes/resets the machine. Region LIVE: &0800 has 19 pattern-resistant bytes; NMI &0D00-&0DFF, paged-ROM &0E00-&0EFF, RS423 o/p &0900-&09FF inside the fill. Entry SP &00F8 outside the fill → not a stack collision. Caveat: probe reported via OSWRCH (a MOS call — the contract being tested forbids it), so the crash is for "clobber+output"; the pure MOS-free case is NOT isolated. NMI is non-maskable → Break-key danger is structural, independent of the program's own MOS calls. |
+| 7-5 (BBC B &0F00-&18FF) | 3 | **CLOSED**: live content (lower pages 12-28 nonzero bytes/page) — OSHWM=&1900 genuinely claims it; NOT exploded-font RAM (P3B identical; font landed >= &2c00). |
+| 7-6 (page-1 deltas) | 4 | **CLOSED (confounded)**: PROMOTED — real large deltas (page-1 nonzero: model-b=254 vs master128=54; &00D0-&00FF differs; ARM p77 confirmed). Entry SP both BELOW-PG1 (&00F8/&00F4). Confounder: Master *FX boot residue differs by construction. |
+| 7-7 (Master &0400-&0D7F) | 2 | **CLOSED, negative**: clobber crashes/resets — region LIVE (NMI/Econet &0D00-&0D7F incl &0D60). Fill was a SUPERSET of &0400-&07FF — crash not isolated to the sub-range; discriminators uncollected (crash prevented). |
+
+Anomalies: probe4-master ASLR-bail-and-retry (host anomaly, not probe failure); probe3 gate &2400→&2c00 (measured extent __stack=&2be6); probe3 assertion typo + runner hex-in-test bugs (fixed, re-run). Probe1/2 rc=0 but CRASHED before report completion — fails the run, never passes (§9). No timeouts.

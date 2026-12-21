@@ -77,43 +77,31 @@ D-independent). JSR/RTS are not needed (pure loop + JMP).
 - Default builds: byte-identical (the stub exists only with -mrelocate;
   same discipline as -mstack-size / -mload-base).
 
-## 5. Floors — recon VERIFIED 2026-12-20 (docs/hardware/self-relocation-recon.md)
+## 5. Floors — PROBE-CONTRADICTED 2026-12-21 (docs/hardware/self-relocation-recon.md probe-wave section)
 
-Owner fact: "below &0E00 usable down to &0400 once loaded — especially
-if no MOS routines are called and the code writes directly to the
-hardware." Assumption-check verdicts (full citations in the recon):
+The &0400-floor hypothesis (owner hardware fact + recon support) was
+PROBED and CONTRADICTED for the clobber case on BOTH machines:
 
-- **Two-tier floor (A3) VERIFIED**: MOS-calling programs → floor =
-  OSHWM = the CURRENT manifest design (BBC B &1900, Master &E00) —
-  relocation is a STANDALONE-MODE feature (no MOS calls during the
-  relocated run; the stub itself calls nothing).
-- **Master: &0400 floor SUPPORTED (conditional)** — the Watford ARM
-  releases most of &0400-&0D7F under exactly the contract conditions
-  (buffers "if not used", Econet "if not connected", &D80-&D91 user).
-  Holes recorded: &0840-&087F (sound buffers), &0D92-&0D9E
-  (trackerball), &0D9F-&0DEF (extended vectors), &0DF0-&0DFF (paged
-  ROM) — inert under the contract (unused), documented.
-- **BBC B: &0400 floor PARTIALLY SUPPORTED** — &0400-&07FF = language
-  workspace, free under two conditions that hold (BASIC absent per
-  ADR 0005; no Tube). **&0800-&18FF has NO recorded release** (NAUG:
-  sound/CFS/RS423/speech/soft-soft/char-defs/NMI/Econet/paged-ROM
-  workspace; OSHWM=&1900 claims it all) — the floor there rests on the
-  no-MOS CONTRACT argument (physically inert), not a recorded grant.
-  The key asymmetry vs the Master.
-- **Below &0400**: MOS/OS-owned on both machines (ZP, page-1 stack +
-  error buffer, vectors, &0300-&03FF VDU/CFS/keyboard) — never claimed.
-- **A2 contract SUPPORTED**: every recorded release is conditional on
-  MOS features unused — exactly the contract. NAUG §2.10 is recorded
-  only for &0-&6F; the page-level extension is supported by ARM grants
-  + NAUG §17.3.3 + one physical measurement (wp2 P6a: &0400-&07FF
-  writes landed) — post-clobber OS consistency UNAVAILABLE (BRK probe).
-- Original "&0E00 destination" on BBC B: CONTRADICTED by the recorded
-  map (&0E00 page = paged-ROM workspace; OSHWM=&1900) — superseded by
-  the &0400 ask; recorded in recon §7.
-- Manifest governance: `reloc.floor` key (&0400 candidate) under the
-  standalone contract; `memory.excl.low` stays as the load-base
-  contract. Four measurement probes (recon §9) would close the BBC B
-  &0800-&18FF gap + related unknowns — director/owner decision.
+- **BBC B &0800-&18FF: destructive** — clobber crashes/resets the
+  machine. Region LIVE: &0800 pattern-resistant bytes; NMI &0D00-
+  &0DFF, paged-ROM &0E00-&0EFF, RS423 o/p &0900-&09FF inside the fill.
+  Entry SP outside the fill (not a stack collision). Caveat: the probe
+  reported via OSWRCH (a MOS call); the pure MOS-free standalone case
+  is NOT isolated — but NMI is non-maskable (Break-key danger is
+  structural, independent of the program's MOS calls).
+- **Master &0400-&0D7F: destructive** — clobber crashes/resets. LIVE:
+  NMI/Econet &0D00-&0D7F. Fill was a superset of &0400-&07FF (crash
+  not isolated to the sub-range).
+- **&0F00-&18FF (BBC B): live content confirmed** (12-28 bytes/page) —
+  OSHWM=&1900 genuinely claims it; NOT font RAM.
+- Below &0400: MOS/OS-owned both machines (unchanged).
+- Page-1 deltas PROMOTED (real, large; ARM p77 confirmed).
+
+**Status: the relocation floor is NOT established — the design is
+BLOCKED pending owner decision** (isolation probes vs abandon vs
+owner hardware knowledge on which sub-ranges are truly safe). The
+mechanism (§§1-4: link-at-exec-base + copy stub, zero fixups) remains
+sound — it is the DESTINATION that the evidence rejects.
 
 ## 6. Test plan (when implemented)
 
