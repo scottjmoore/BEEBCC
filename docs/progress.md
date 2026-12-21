@@ -6774,3 +6774,37 @@ integrates into recon §7 + design on landing.
   recorded: the private window wiped branch protection (404); main lock
   re-armed identically (strict version-bump check, enforce_admins,
   review count 0, no force-push/delete).
+
+## FP §13.1 declared-delta owner sign-off (2026-12-21)
+
+- Owner sign-off (question tool): P1 float core +1,686 B over the 2,048 B
+  target (1.8x; 28.7% under libcrt same-set 5,239 B); P2 double+conversions
+  +5,979 B over 5,120 B (2.2x; 64% under libcrt same-set 31,641 B); scratch
+  37→48 B (sanctioned PLAN:441-442). FP Phase 1 = fully closed. Remaining
+  FP items: integration-suite rerun (below), ZP dynamic probe (deferred
+  optional).
+
+## Full-suite rerun (b05c48b, in-project B-Em) — VERDICT FAIL (integrity); diagnosis + fix
+
+- Run m3-suite-20261221-214236 (jobs 1; HEAD b05c48b, tree clean): 31 legs —
+  16 PASS / 15 PARTIAL / 0 FAIL. Integrity: tree-drift CLEAN, no-overwrite
+  INTACT (21242/21242), contamination CONTAMINATED — 1 file:
+  build/upstream/beebjit/beebjit_frame_0.bgra (beebjit defaults: frames-dir
+  "." × max_frames 1; one leg ran beebjit with cwd in the real-tree
+  build/upstream/beebjit). §9: VIOLATED = suite FAIL, never waived; leg
+  outcomes stand as data. Stray file removed (not evidence; listed in
+  contamination.txt).
+- Baseline comparison (111210 @ 5e7cd61: 25 PASS / 6 PARTIAL): 9 flips —
+  (a) INFO_PL sanitisation effect ×4 (m1-build/m2-core/m2-bindings/m2-rtin:
+  BEEBCC_INFO_PL override-only — external-tool sections UNAVAILABLE by
+  design on a clean/public tree, §9 not-passes; baseline predates
+  sanitisation); (b) isolated B-Em home missing (/tmp/opencode/bem-home
+  cleaned) ×5 (m2-runtime/launcher/m5-build/m5-shadow/m5-demo: B-Em
+  sections UNAVAILABLE — correct §9 behaviour). Home RESTORED per
+  bem-headless.md §3 (clone cfg, model=3).
+- Fix + clean rerun dispatched: identify the frame-writing invocation
+  (consoles/replay + m0run CWD logic), redirect frame output to the leg
+  evidence dir; rerun to CLEAN integrity. Expected post-fix: baseline
+  PARTIALs (known dispositions) + INFO_PL-by-design PARTIALs only —
+  all-legs-green is unattainable on a clean public tree by design
+  (external tool not referenced; §9 UNAVAILABLE ≠ pass).
