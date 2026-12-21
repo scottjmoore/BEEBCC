@@ -6643,3 +6643,19 @@ integrates into recon §7 + design on landing.
   finalization. Self-overwrite guard decision: owner asked for detail;
   explained (write head overwrites executing stub when gap < extent);
   re-asked.
+
+## Self-relocation — owner directive: stub to END of image (2026-12-21)
+
+- Owner (guard question): "place the stub at the end of the program and
+  start execution there either with the file EXEC value or a JMP."
+- Mechanism: the stub executes from the image head, so the forward-copy
+  write head (E+i) reaches it at i=gap when gap < extent (self-overwrite,
+  measured &0B00+). At the image END the write head reaches it only at
+  i=gap+extent-stubsize >= extent once gap >= stubsize (~82 B) — true for
+  any real destination. Constraint relaxes gap >= extent (918) -> gap >=
+  stubsize (~82); E may climb to L-82. Copy completes, stub jumps to the
+  code head E+0 (crt0). Exec address = stub's end-of-image location
+  (EXEC-value route) or a head JMP; link.ld places the stub section last.
+  Non-reloc builds keep crt0 at head (byte-identity preserved).
+- Guard (warn/reject L-E>=extent) superseded by this redesign; a guard
+  for the residual gap>=stubsize is optional (rarely fires).
