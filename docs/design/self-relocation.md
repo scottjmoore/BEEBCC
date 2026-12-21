@@ -90,37 +90,36 @@ explicit `__bbc_relocate_exit()`. Documented in the feature contract.
 - Default builds: byte-identical (the stub exists only with -mrelocate;
   same discipline as -mstack-size / -mload-base).
 
-## 5. Floors — owner window decision 2026-12-21: &0400-&06FF (re-probe pending)
+## 5. Destination — page-sweep results 2026-12-21 (owner range decision pending)
 
-Probe wave (docs/hardware/self-relocation-recon.md) contradicted the
-&0400-floor hypothesis for the clobber case: BBC B &0800-&18FF
-destructive (live: NMI &0D00-&0DFF, paged-ROM &0E00-&0EFF, RS423 o/p
-&0900-&09FF; &0800 pattern-resistant bytes; probe reported via OSWRCH —
-a MOS call — so the pure standalone case wasn't isolated); Master
-&0400-&0D7F destructive (NMI/Econet &0D00-&0D7F live; fill superset of
-&0400-&07FF — not isolated); &0F00-&18FF live content confirmed (not
-font RAM); page-1 deltas promoted (ARM p77).
+The per-page safety sweep (recon: page-sweep section; evidence:
+artifacts/self-relocation-probes/page-sweep/) tested every 256-byte
+page &0400..below-default on both machines (MOS-free clobber+survival):
 
-**Owner decision 2026-12-21: destination window &0400-&06FF (768 B),
-BOTH machines** — the Master-clobber-survived range (I04-I06 clean in
-probe2), applied conservatively to BBC B.
+- **LIVE pages**: BBC B &0D00, &1000, &1100, &1200; Master &0D00
+  (all reproduced on re-run).
+- **Contiguous SAFE ranges**: BBC B &0400-&0CFF (2304 B, largest),
+  &0E00-&0FFF (512 B), &1300-&18FF (1536 B); Master &0400-&0CFF
+  (2304 B, only range).
+- **CRITICAL caveat**: SAFE = survived this clobber, NOT released for
+  use. The cleanly-released subrange on BOTH machines is
+  **&0400-&07FF** (language workspace, 1024 B). &0800-&0CFF survived
+  but is MOS-owned/conditionally-released (sound/RS423/soft-key/font/
+  Econet — inert under the standalone contract); &0E00 BBC B =
+  paged-ROM (false-safe); &1300-&18FF survived but carries live
+  content (condition-dependent use).
+- **Phase-2 verified**: code executed FROM &0400 returns cleanly
+  (EXEC-OK both machines).
+- **Exit contract** (§2): relocated programs exit by SOFT RESET
+  (&FFFC), not RTS — run-and-reset artefact.
 
-- **Re-probe (pending)**: contract-compliant — NO MOS service calls in
-  the probe (clobber window + readback + RTS-exit; the boot chain's
-  trailing `PRINT "RET-"+"OK"` proves survival; a reset = no RET-OK +
-  re-boot banner). Phase 2 (stronger): copy a tiny routine INTO the
-  window, JSR into it, verify clean return + RET-OK — execution from
-  the window, not just clobber-tolerance.
-- **Sizing consequence**: the FULL footprint (code+data+bss+stack)
-  must fit 768 B — the software stack (.noinit, normally 2 KiB) must
-  shrink via -mstack-size (min 0x40); tiny-program scope (owner:
-  "size the relocation design around what survives").
-- **NMI caveat stands structurally**: NMI is non-maskable — a Break
-  key during a relocated run hits the NMI handler reading clobbered
-  workspace; recorded, not tested (probe avoids Break).
-- Mechanism (§§1-4: link-at-exec-base + copy stub, zero fixups)
-  unchanged; destination window-governed (`reloc.floor`=&0400,
-  `reloc.ceil`=&0700 — manifest keys pending re-probe).
+**Destination decision (owner)**: sound range &0400-&07FF (1024 B,
+cleanly released, phase-2 verified, no contract dependency) vs
+caveated extension to &0400-&0CFF (2304 B, standalone-contract-
+dependent) — design picks per the owner's answer; footprint
+(code+data+bss+stack) must fit the chosen range (-mstack-size sizes
+the stack). Manifest keys: reloc.floor=&0400, reloc.ceil = the
+chosen range top.
 
 ## 6. Test plan (when implemented)
 

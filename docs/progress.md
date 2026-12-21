@@ -6473,3 +6473,21 @@ integrates into recon §7 + design on landing.
   (a reset-exit would always "succeed" via the ROM reset vector →
   false SAFE verdicts). The probe is not a relocated program.
 - Design §2 exit-contract paragraph added. Sweep running (unchanged).
+
+## Self-relocation page-sweep — verdicts (2026-12-21, emulator agent)
+
+- 31 MOS-free clobber+survival runs (beebjit; reprobe-page.c; verdict
+  = RET-OK/*RUN-echo). Evidence: artifacts/self-relocation-probes/
+  page-sweep/REPORT.txt. Fixtures committed this entry (rev-pinned).
+- LIVE pages: BBC B &0D00/&1000/&1100/&1200; Master &0D00 (all
+  reproduced). SAFE ranges: BBC B &0400-&0CFF (2304B largest) /
+  &0E00-&0FFF / &1300-&18FF; Master &0400-&0CFF.
+- CRITICAL caveat: SAFE = survived clobber, NOT released-for-use.
+  Cleanly-released subrange BOTH machines: &0400-&07FF (1024B).
+  &0800-&0CFF conditionally-released (sound/RS423/soft-key/font/
+  Econet — inert under standalone contract); &0E00 BBC B paged-ROM
+  false-safe; &1300-&18FF live content (probe3).
+- Phase-2 EXEC-OK both machines (code executed from &0400 returns
+  cleanly). NMI unexercised (structural caveat).
+- Design §5 updated (destination decision pending: &0400-&07FF sound
+  vs &0400-&0CFF caveated). Owner decision requested.

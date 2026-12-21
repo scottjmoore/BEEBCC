@@ -29,6 +29,14 @@ OD="$ROOT/build/toolchain/llvm-mos/bin/llvm-objdump"
 SUM="$EV/summary.txt"
 WHICH=${1:-all}
 
+# --- page-sweep config (owner 2026-12-21 expanded window: &0400..below base) ---
+# BBC B / MOS 1.20: pages &0400..&1800 (21 pages, base &1900).
+# Master / MOS 3.20: pages &0400..&0D00 (10 pages, base &0E00).
+SWEEP_EVS="$EV/page-sweep"
+BBC_PAGES="0400 0500 0600 0700 0800 0900 0A00 0B00 0C00 0D00 0E00 0F00 1000 1100 1200 1300 1400 1500 1600 1700 1800"
+MASTER_PAGES="0400 0500 0600 0700 0800 0900 0A00 0B00 0C00 0D00"
+SWEEP_ONLY=${SWEEP_ONLY:-}   # optional single-page filter (smoke testing)
+
 BJJFAST=""
 if [ "${BEEBCC_BEEBJIT_FAST:-0}" = "1" ]; then
     BJJFAST="-fast -accurate -opt bbc:cycles-per-run=4000"
@@ -714,17 +722,234 @@ PYEOF
 }
 
 # ============================================================================
-# probe4 runs FIRST in `all`: its entry-SP (TSX at .init.040) is the empirical
-# cross-check for probes 1/2 fill-region stack safety (belt-and-braces; the
-# structural argument — fill below load address, soft stack at __stack — is
-# primary and stands alone if probe4 data is absent).
+# PAGE SWEEP — per-page MOS-free clobber+survival test (&0400..below base)
+# Owner 2026-12-21 expanded window. One independent run per page; verdict from
+# survival (boot-chain RET-OK + single boot). Fixture: tests/reloc/reprobe-page.c
+# (NO MOS service calls — clobber+readback+RTS-exit only). Extent guard: the
+# probe footprint must sit ABOVE the sweep region (fail-fast, skip launch).
+# ============================================================================
+
+# extent guard: load base (and hence the whole footprint, which grows up from it)
+# must be strictly above the sweep region's top page byte. Returns 0 if safe.
+verify_extent() {
+    local elf="$1" top="$2" start heap
+    start=$("$NM" "$elf" 2>/dev/null | awk '$3=="_start"{print $1}')
+    heap=$("$NM" "$elf" 2>/dev/null | awk '$3=="__heap_start"{print $1}')
+    [ -z "$start" ] && return 1
+    [ $((0x$start)) -le $((top)) ] && return 1
+    if [ -n "$heap" ] && [ $((0x$heap)) -le $((top)) ]; then return 1; fi
+    return 0
+}
+
+# sweep_one <page-hex> <target> <extra-flags> <cycles> <timeout> <load> <top> <mach>
+sweep_one() {
+    local page="$1" target="$2" extra="$3" cycles="$4" timeout="$5" load="$6" top="$7" mach="$8"
+    local P="$SWEEP_EVS/$mach/page-$page"
+    mkdir -p "$P"
+    local hex="0x$page"
+
+    # rule-7 build: fail-fast, no launch on build failure
+    if ! python3 "$ROOT/driver/beebcc.py" -mtarget="$target" -mmode=7 -O0 \
+            -DSWEEP_PAGE="$hex" "$ROOT/tests/reloc/reprobe-page.c" \
+            -o "$P/probe.bin" < /dev/null > "$P/build.txt" 2>&1; then
+        fail "sweep $mach &$page build (launch skipped)"
+        sed 's/^/   /' "$P/build.txt" 2>/dev/null >> "$SUM"
+        echo "$page UNAVAILABLE build-fail" >> "$SWEEP_EVS/$mach/matrix.txt"
+        return
+    fi
+
+    # extent guard: footprint above sweep region (fail-fast, skip launch)
+    if ! verify_extent "$P/probe.elf" "$top"; then
+        fail "sweep $mach &$page extent — footprint not above &$(printf '%04X' "$top") (launch skipped)"
+        echo "$page UNAVAILABLE extent-fail" >> "$SWEEP_EVS/$mach/matrix.txt"
+        return
+    fi
+
+    # disc build + read-back + rule-7 validate (skip launch on any failure)
+    local NAME=S
+    local BOOT
+    if [ "$mach" = "master" ]; then
+        BOOT=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN %s\rPRINT "RET-"+"OK"' "$NAME")
+    else
+        BOOT=$(printf '*BASIC\rMODE 7\r*RUN %s\rPRINT "RET-"+"OK"' "$NAME")
+    fi
+    if ! python3 "$ROOT/tools/mkssd.py" build -o "$P/$NAME.ssd" -t "RELOC SWEEP" \
+            --boot "$BOOT" "$NAME:$load:$load:$P/probe.bin" \
+            > "$P/disc.txt" 2>&1 \
+        || ! python3 "$ROOT/tools/mkssd.py" read "$P/$NAME.ssd" >> "$P/disc.txt" 2>&1; then
+        fail "sweep $mach &$page disc build/read-back (launch skipped)"
+        sed 's/^/   /' "$P/disc.txt" >> "$SUM"
+        echo "$page UNAVAILABLE disc-fail" >> "$SWEEP_EVS/$mach/matrix.txt"
+        return
+    fi
+    if [ ! -s "$P/$NAME.ssd" ]; then
+        fail "sweep $mach &$page disc missing/empty (launch skipped)"
+        echo "$page UNAVAILABLE disc-empty" >> "$SWEEP_EVS/$mach/matrix.txt"
+        return
+    fi
+
+    # run (ASLR retry-once, meta recorded by run_probe)
+    run_probe "$P/bjj" "$timeout" "$cycles" "$extra" "$P/$NAME.ssd" \
+        "sweep $mach page &$page (MOS-free clobber+survival)"
+
+    # survival verdict: RET-OK present + single boot = SAFE; reboot/missing = LIVE
+    local run_ct ret_ct verdict
+    run_ct=$(grep -aoF '>*RUN' "$RUNDIR/stdout-assert.txt" 2>/dev/null | wc -l)
+    ret_ct=$(grep -aoF 'RET-OK' "$RUNDIR/stdout-assert.txt" 2>/dev/null | wc -l)
+    if [ "$RC" -eq 124 ]; then
+        if [ "$ret_ct" -ge 1 ] && [ "$run_ct" -le 1 ]; then
+            verdict="RUN-FAILED-TIMEOUT"   # §9: timeout fails; RET-OK present = survived (provisional)
+        else
+            verdict="MOS-HEALTH-BROKEN"    # hung, no clean return
+        fi
+    elif [ "$run_ct" -ge 2 ] || [ "$ret_ct" -eq 0 ]; then
+        verdict="LIVE"                     # crash/reset: re-boot or missing RET-OK
+    elif [ "$RC" -eq 0 ] && [ "$ret_ct" -eq 1 ] && [ "$run_ct" -eq 1 ]; then
+        verdict="SAFE"
+    else
+        verdict="UNAVAILABLE"
+    fi
+
+    {
+        echo "# sweep $mach page &$page verdict — $(date -u +%FT%TZ)"
+        echo "run: $RUNDIR (rc=$RC)"
+        echo "repro: SWEEP_ONLY=$page sh tests/reloc/run-reloc.sh sweep-$mach  (full cmd in $RUNDIR/meta.txt)"
+        echo "rc=$RC  *RUN-count=$run_ct  RET-OK-count=$ret_ct"
+        echo "VERDICT: $verdict"
+    } > "$P/verdict.txt"
+    echo "$page $verdict rc=$RC RUN=$run_ct RET=$ret_ct" >> "$SWEEP_EVS/$mach/matrix.txt"
+    note "sweep $mach &$page -> $verdict (rc=$RC RUN=$run_ct RET=$ret_ct)"
+}
+
+sweep_machine() {
+    local mach="$1" pages="$2" target="$3" extra="$4" cycles="$5" timeout="$6" load="$7" top="$8"
+    echo >> "$SUM"
+    echo "== page sweep: $mach ($target), pages &$pages.., base &$(printf '%04X' "$load") ==" | tee -a "$SUM"
+    mkdir -p "$SWEEP_EVS/$mach"
+    : > "$SWEEP_EVS/$mach/matrix.txt"
+    {
+        echo "# page-sweep matrix — $mach — $(date -u +%FT%TZ)"
+        echo "# beebjit: $(sed -n 's/#define BEEBJIT_VERSION \"\(.*\)\"/\1/p' "$BJJ/version.h" 2>/dev/null || echo unknown)"
+        echo "# ROM hashes: $ROMHASH (pinned-match verified at prereq; see file)"
+        echo "# format: <page-hex> <verdict> rc=<rc> RUN=<*RUN-count> RET=<RET-OK-count>"
+    } >> "$SWEEP_EVS/$mach/matrix.txt"
+    for page in $pages; do
+        if [ -n "$SWEEP_ONLY" ] && [ "$page" != "$SWEEP_ONLY" ]; then continue; fi
+        sweep_one "$page" "$target" "$extra" "$cycles" "$timeout" "$load" "$top" "$mach"
+    done
+}
+
+sweep() {
+    mkdir -p "$SWEEP_EVS"
+    {
+        echo "# tree: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+        echo "# dirty paths: $(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+    } >> "$SWEEP_EVS/tree-state.txt"
+    sweep_machine "bbc"      "$BBC_PAGES"    model-b    ""           20000000 60 0x1900 0x18FF
+    sweep_machine "master"   "$MASTER_PAGES" master128  "-master"    40000000 90 0x0E00 0x0DFF
+}
+
+# ============================================================================
+# PHASE-2 — execution-from-safe-page: copy a benign routine into a selected safe
+# page and JSR into it; clean return (RET-OK) proves execution works there.
+# Fixture: tests/reloc/exec-from-page.c. Runs on the first page of each machine's
+# largest contiguous safe range (cleanly-released language workspace &0400).
+# ============================================================================
+phase2_one() {
+    local page="$1" target="$2" extra="$3" cycles="$4" timeout="$5" load="$6" mach="$7"
+    local P="$EV/phase2-exec/$mach/page-$page"
+    mkdir -p "$P"
+    local hex="0x$page"
+
+    if ! python3 "$ROOT/driver/beebcc.py" -mtarget="$target" -mmode=7 -O0 \
+            -DEXEC_PAGE="$hex" "$ROOT/tests/reloc/exec-from-page.c" \
+            -o "$P/probe.bin" < /dev/null > "$P/build.txt" 2>&1; then
+        fail "phase2 $mach &$page build (launch skipped)"
+        sed 's/^/   /' "$P/build.txt" 2>/dev/null >> "$SUM"
+        echo "$mach &$page UNAVAILABLE build-fail" >> "$EV/phase2-exec/matrix.txt"
+        return
+    fi
+    # guard: footprint (load base) above EXEC_PAGE so the 3-byte copy can't clobber
+    # the running program.
+    if ! verify_extent "$P/probe.elf" "$((0x$page))"; then
+        fail "phase2 $mach &$page extent — footprint not above exec page (launch skipped)"
+        echo "$mach &$page UNAVAILABLE extent-fail" >> "$EV/phase2-exec/matrix.txt"
+        return
+    fi
+
+    local NAME=S BOOT
+    if [ "$mach" = "master" ]; then
+        BOOT=$(printf '*FX2,1\r*FX3,5\r*BASIC\rMODE 7\r*RUN %s\rPRINT "RET-"+"OK"' "$NAME")
+    else
+        BOOT=$(printf '*BASIC\rMODE 7\r*RUN %s\rPRINT "RET-"+"OK"' "$NAME")
+    fi
+    if ! python3 "$ROOT/tools/mkssd.py" build -o "$P/$NAME.ssd" -t "RELOC P2X" \
+            --boot "$BOOT" "$NAME:$load:$load:$P/probe.bin" \
+            > "$P/disc.txt" 2>&1 \
+        || ! python3 "$ROOT/tools/mkssd.py" read "$P/$NAME.ssd" >> "$P/disc.txt" 2>&1; then
+        fail "phase2 $mach &$page disc build/read-back (launch skipped)"
+        sed 's/^/   /' "$P/disc.txt" >> "$SUM"
+        echo "$mach &$page UNAVAILABLE disc-fail" >> "$EV/phase2-exec/matrix.txt"
+        return
+    fi
+    if [ ! -s "$P/$NAME.ssd" ]; then
+        fail "phase2 $mach &$page disc missing/empty (launch skipped)"
+        echo "$mach &$page UNAVAILABLE disc-empty" >> "$EV/phase2-exec/matrix.txt"
+        return
+    fi
+
+    run_probe "$P/bjj" "$timeout" "$cycles" "$extra" "$P/$NAME.ssd" \
+        "phase2 $mach: JSR into &$page (exec-from-safe-page), clean return"
+
+    local run_ct ret_ct verdict
+    run_ct=$(grep -aoF '>*RUN' "$RUNDIR/stdout-assert.txt" 2>/dev/null | wc -l)
+    ret_ct=$(grep -aoF 'RET-OK' "$RUNDIR/stdout-assert.txt" 2>/dev/null | wc -l)
+    if [ "$RC" -eq 124 ]; then
+        verdict="RUN-FAILED-TIMEOUT"
+    elif [ "$run_ct" -ge 2 ] || [ "$ret_ct" -eq 0 ]; then
+        verdict="LIVE"
+    elif [ "$RC" -eq 0 ] && [ "$ret_ct" -eq 1 ] && [ "$run_ct" -eq 1 ]; then
+        verdict="EXEC-OK"
+    else
+        verdict="UNAVAILABLE"
+    fi
+    {
+        echo "# phase2 $mach exec from &$page — $(date -u +%FT%TZ)"
+        echo "run: $RUNDIR (rc=$RC)"
+        echo "repro: sh tests/reloc/run-reloc.sh phase2  (full cmd in $RUNDIR/meta.txt)"
+        echo "rc=$RC  *RUN-count=$run_ct  RET-OK-count=$ret_ct"
+        echo "VERDICT: $verdict"
+    } > "$P/verdict.txt"
+    echo "$mach &$page $verdict rc=$RC RUN=$run_ct RET=$ret_ct" >> "$EV/phase2-exec/matrix.txt"
+    note "phase2 $mach &$page -> $verdict (rc=$RC RUN=$run_ct RET=$ret_ct)"
+}
+
+phase2() {
+    mkdir -p "$EV/phase2-exec"
+    : > "$EV/phase2-exec/matrix.txt"
+    {
+        echo "# phase2 execution-from-safe-page matrix — $(date -u +%FT%TZ)"
+        echo "# format: <machine> <page> <verdict> rc=<rc> RUN=<n> RET=<n>"
+    } >> "$EV/phase2-exec/matrix.txt"
+    phase2_one 0400 model-b    ""       20000000 60 0x1900 bbc
+    phase2_one 0400 master128  "-master" 40000000 90 0x0E00 master
+}
+
+# ============================================================================
+# dispatch — probe4 runs FIRST in `all`/probe1 (entry-SP cross-check for the
+# fill-region stack-safety argument). Sweep branches run ONLY the sweep.
+# ============================================================================
 case "$WHICH" in
-    all)     probe4; probe1; probe2; probe3 ;;
-    probe1)  probe1 ;;
-    probe2)  probe2 ;;
-    probe3)  probe3 ;;
-    probe4)  probe4 ;;
-    *)       echo "usage: run-reloc.sh [probe1|probe2|probe3|probe4|all]" >&2; exit 2 ;;
+    all)          probe4; probe1; probe2; probe3 ;;
+    probe1)       probe1 ;;
+    probe2)       probe2 ;;
+    probe3)       probe3 ;;
+    probe4)       probe4 ;;
+    sweep)        sweep ;;
+    sweep-bbc)    sweep_machine "bbc"    "$BBC_PAGES"    model-b    ""       20000000 60 0x1900 0x18FF ;;
+    sweep-master) sweep_machine "master" "$MASTER_PAGES" master128 "-master" 40000000 90 0x0E00 0x0DFF ;;
+    phase2)       phase2 ;;
+    *)            echo "usage: run-reloc.sh [probe1|probe2|probe3|probe4|sweep|sweep-bbc|sweep-master|phase2|all]" >&2; exit 2 ;;
 esac
 
 echo >> "$SUM"

@@ -352,3 +352,36 @@ If the mechanism ever changes back to load-at-base + fixup, this recon's
 | 7-7 (Master &0400-&0D7F) | 2 | **CLOSED, negative**: clobber crashes/resets — region LIVE (NMI/Econet &0D00-&0D7F incl &0D60). Fill was a SUPERSET of &0400-&07FF — crash not isolated to the sub-range; discriminators uncollected (crash prevented). |
 
 Anomalies: probe4-master ASLR-bail-and-retry (host anomaly, not probe failure); probe3 gate &2400→&2c00 (measured extent __stack=&2be6); probe3 assertion typo + runner hex-in-test bugs (fixed, re-run). Probe1/2 rc=0 but CRASHED before report completion — fails the run, never passes (§9). No timeouts.
+
+## Page-sweep verdicts (2026-12-21, emulator agent — evidence: artifacts/self-relocation-probes/page-sweep/REPORT.txt)
+
+31 independent MOS-free clobber+survival runs (beebjit v0.9.8; fixture
+reprobe-page.c: clobber page [A,A+0xFF] 0xA5^i + readback + RTS-exit,
+zero MOS service calls; verdict = RET-OK/*RUN-echo, not rc):
+
+| Machine | SAFE | LIVE | LIVE pages |
+|---|---|---|---|
+| BBC B | 17 | 4 | &0D00, &1000, &1100, &1200 |
+| Master | 9 | 1 | &0D00 |
+
+All 5 LIVE pages reproduced LIVE on re-run; &0C00/&1800 edge SAFE
+re-confirmed. Contiguous SAFE ranges (survival-based):
+- BBC B: &0400-&0CFF (9p/2304B, largest), &0E00-&0FFF (2p/512B),
+  &1300-&18FF (6p/1536B). Gaps: &0D00, &1000-&1200.
+- Master: &0400-&0CFF (9p/2304B, only range).
+
+**Critical caveat**: SAFE = survived THIS clobber, NOT "released for
+use". The cleanly-released subrange on BOTH machines is &0400-&07FF
+(language workspace, 1024B). &0800-&0CFF survived but is MOS-owned/
+conditionally-released (sound/RS423/soft-key/font/Econet); &0E00 BBC B
+= paged-ROM (false-safe risk). &1300-&18FF survived but probe3 showed
+live content (12-28 B/page) — condition-dependent use.
+
+Phase-2 (execution from safe page): &0400 benign LDA #$2A; RTS via
+function pointer — EXEC-OK both machines (code in a safe page executes
++ returns cleanly).
+
+Anomalies: NMI not exercised (structural caveat; &0D00 LIVE anyway);
+&1000-&1200 LIVE refines recon (&0F00-&18FF not uniformly safe);
+Master no-banner → *RUN count = universal re-boot detector; B-Em leg
+not run (beebjit = evidence platform); no rc=124.
