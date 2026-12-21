@@ -6431,3 +6431,16 @@ integrates into recon §7 + design on landing.
 - Anomalies/deviations flagged: probe3 gate &2400→&2c00 (measured
   extent __stack=&2be6); probe3 assertion typo + runner hex-in-test
   bugs (fixed, re-run); probe4-master ASLR bail (host, retried once).
+
+## Self-relocation — owner window decision (2026-12-21)
+
+- Owner: common window &0400-&06FF (768 B) BOTH machines — the
+  Master-clobber-survived range, applied conservatively to BBC B.
+  Re-probe contract-compliant (no MOS service calls: clobber window +
+  readback + RTS-exit; boot-chain PRINT proves survival) + phase 2
+  (execute a routine FROM the window). NMI/Break caveat structural,
+  recorded not tested.
+- Sizing consequence recorded: full footprint (code+data+bss+stack)
+  <= 768 B — stack shrunk via -mstack-size; tiny-program scope.
+- Design §5 updated (window-governed reloc.floor/ceil keys pending
+  re-probe). Re-probe dispatched (emulator agent, session retained).
