@@ -6588,3 +6588,19 @@ integrates into recon §7 + design on landing.
   green; full run-reloc-impl.sh all re-run; docs pass (README /
   feature-table / memory-guide). Pending directive: &0800..base 256-step
   test scope ("don't do this yet"). WIP uncommitted (package not green).
+
+## Self-relocation — relocation-destination sweep dispatched (2026-12-21)
+
+- Owner (question tool): RELOCATION-DESTINATION SWEEP on Master 128,
+  E=&0800..&0D00 in 256-byte steps, with an OSWRCH at stub entry before
+  the copy ("always safe as the memory has not changed yet" — MOS intact
+  pre-copy). NOTE: the committed run-reloc.sh "sweep" is a MOS-free
+  clobber probe (no relocation copy) — distinct; this is the -mrelocate
+  destination sweep, confirmed by the owner over that ambiguity.
+- Dispatched implementer (Basalt ses_d6800b4c): (1) stub entry OSWRCH
+  (reloc-stub.S, before any store; header-comment exception noted),
+  (2) Master destination sweep &0800..&0D00 (load &0E00, -master,
+  *FX2,1/*FX3,5 boot) — verdict = stub-ran + program-ran + clean exit;
+  Master re-boot detection N/A (reset exit -> &FEE2 beebjit trap, known
+  limitation, NOT a reloc failure), (3) reloc-bbc regression with the
+  marker. Evidence under artifacts/, rule 7, no commits.
