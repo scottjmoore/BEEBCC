@@ -6546,3 +6546,29 @@ integrates into recon §7 + design on landing.
   from &0400..base to &0800..base (256-byte steps). Await owner go.
 - Repo: HEAD 1020eb3 (warn-only reconfirm); suite NOT running;
   release-check PASS pre-WIP.
+
+## Reloc debug — ROOT CAUSE found + fixed (2026-12-21, debug agent wrap-up)
+
+- ROOT CAUSE: the stub's copy loop ended `jmp .reloc_test` — JMP is
+  ALWAYS ABSOLUTE → targeted the E-linked address (&042A) while the
+  stub executes at L (&1900); iteration 1 jumped to uncopied garbage
+  → machine died. Evidence: markers 'S'/'p' emitted then silence
+  (the earlier tail-only read missed them — the owner's OSWRCH
+  question was the right probe); vonly+RTS returned cleanly; copytest
+  worked only because a normal build has E=L.
+- FIX (reloc-stub.S rewritten clean, markers removed): bottom-tested
+  loop, loop-back via backward RELATIVE BNE (position-independent);
+  only absolute jump = final `jmp __reloc_stub_end` (intentionally
+  E-based, taken after the copy lands). Header records the PI rule +
+  NMOS indexed-indirect deviation.
+- Results: reloc-bbc PASS (RELOC-OK + RESET-EXIT-OK: R1-START=1,
+  R1-DONE=1, banner=2 re-boot, bytes-at-E == image head). reloc-master:
+  reloc WORKS (markers + bytes-at-E) but RESET-EXIT-FAILED — beebjit
+  maps &FEE2 to its own exit trap; the master reset path (vector
+  &E364) writes the &FEE0-&FEFF tube region → beebjit exits instead
+  of re-booting (master-emulation limitation candidate). identity/
+  warnings/rejects/reset legs PASS.
+- Remaining (NOT started — owner said stop; awaiting go): master
+  &FEE2 diagnosis, full `all` re-run, docs pass. WIP uncommitted
+  (12 files + stub fix). Pending directive: &0800..base 256-step test
+  scope ("don't do this yet").
