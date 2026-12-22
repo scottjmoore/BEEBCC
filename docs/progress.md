@@ -6808,3 +6808,50 @@ integrates into recon §7 + design on landing.
   PARTIALs (known dispositions) + INFO_PL-by-design PARTIALs only —
   all-legs-green is unattainable on a clean public tree by design
   (external tool not referenced; §9 UNAVAILABLE ≠ pass).
+
+## Clean full-suite rerun — VERDICT PARTIAL, INTEGRITY CLEAN (2026-12-21→22)
+
+- Run m3-suite-20261221-234201 (HEAD 4099ee1, version 1.0.2, tree clean;
+  window 2026-12-21T23:42:01Z → 2026-12-22T00:27:42Z, ~45.7 min):
+  31 legs — **21 PASS / 0 FAIL / 10 PARTIAL / 0 MISSING**.
+  **M3 INTEGRITY: CLEAN** — tree-drift CLEAN, no-overwrite INTACT
+  (21348/21348), contamination CLEAN (0 files). Verdict PARTIAL (exit 3)
+  — recorded, not passes (§9).
+- Baseline comparison (111210 @ 5e7cd61: 25 PASS / 6 PARTIAL): delta fully
+  explained — the 5 B-Em-home legs back to PASS (m2-runtime, launcher,
+  m5-build, m5-shadow, m5-demo); the 6 baseline PARTIALs stand
+  (m2-files, m2-exitbrk, m5-sideways, m5-adfs, m8-release, rom1); the 4
+  INFO_PL legs PARTIAL BY DESIGN (m1-build, m2-core, m2-bindings, m2-rtin
+  — BEEBCC_INFO_PL override-only; external tool not referenced on a clean
+  public tree; 25−4=21 PASS). Zero unexplained anomalies.
+- Prior run (m3-suite-20261221-214236 @ b05c48b) VERDICT FAIL (integrity
+  CONTAMINATED) — attribution CLOSED:
+  * Writer: EXTERNAL — ../BEEBCC-Test ("my-bbc-app" Mandelbrot workspace,
+    Master 128 MODE 129) ad-hoc beebjit runs with `-frame-cycles` and
+    default frames-dir "."; its session CWD was this tree's
+    build/upstream/beebjit (Makefile `cd $(BJJ_DIR) && … ./beebjit`).
+    Session outputs show frame captures at 21:48:45 / 21:50:50, matching
+    the contamination mtime (~21:50) inside the suite window (anchor
+    21:42:37).
+  * Suite legs EXONERATED (negative evidence): all 62 m0run beebjit
+    invocations + 1 direct run pass no frame-cycles/frames-dir (zero hits
+    across meta.txt / consoles / replay / snapshot); beebjit v0.9.8 saves
+    a frame ONLY when frame_cycles > 0 (main.c:677-680; default 0 at
+    :138) — verified empirically against the pinned binary (sha
+    12ddf575…): plain run → no .bgra; -frame-cycles 1 → writes.
+  * Premise correction (implementer): suite beebjit CWD is
+    $SNAP/build/upstream/beebjit, which SYMLINKS to the real tree
+    (run-m3-suite.sh:152) — CWD resolves into this tree, but no leg run
+    could produce the file (no frame flag). BEEBCC-Test's Makefile itself
+    carries no frame flags — the captures were ad-hoc runs.
+  * Resolution (owner decision 2026-12-21): BEEBCC-Test to use its own
+    private BEEBCC copy — the cross-tree interaction is removed at the
+    root; suite windows stay clean regardless of that workspace's
+    activity.
+  * Residual risk (implementer): recurrence possible if any external
+    session runs `cd BEEBCC/build/upstream/beebjit && beebjit
+    -frame-cycles …` during a future suite window — the strict check
+    catches it (worked as designed here); the fix is scheduling, not code.
+- No code change, tests/ untouched — the strict integrity check working
+  as designed is the correct behaviour. This PR is the record + the
+  governance bump (1.0.2 → 1.0.3, +0.0.1 minor).
