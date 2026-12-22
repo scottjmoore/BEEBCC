@@ -36,7 +36,10 @@ Schema v1 (versioned for additive M6 extension):
               contributors[] top-N (the §6:153 verbatim requirements)
   relocation  post-1.0 self-relocation only (driver -mrelocate, additive
               schema v1): L, E, extent, stub bytes, footprint zones,
-              warnings, governed_by (docs/design/self-relocation.md §4)
+              warnings, governed_by (docs/design/self-relocation.md §4);
+              audit BEEBCC-Audit-1.0.4 finding 2 additive: source_interval
+              [L, L+file_size) with ceiling bound — BOTH lifetimes (source
+              + destination footprint) gate the FITS verdict
 
 Exit: 0 = FITS, 1 = OVERFLOW (diagnostics printed), 2 = usage problem.
 Prose addresses use Acorn hex (§2:39); JSON machine values are 0x-strings.
@@ -545,6 +548,22 @@ def build_report(args):
         overlaps = [{"class": cls, "start": f"0x{lo:x}", "end": f"0x{hi:x}"}
                     for (cls, lo, hi) in zones
                     if reloc_E <= hi and lo < footprint_end]
+        # Audit BEEBCC-Audit-1.0.4 finding 2: the SOURCE interval [L,
+        # L+file_size) — the loaded image + stub entry live at L, a
+        # SEPARATE lifetime from the destination footprint measured from
+        # E. Both intervals are emitted; the FITS verdict below bounds
+        # BOTH against the mode ceiling.
+        source_interval = None
+        if img_size is not None:
+            src_end = reloc_L + img_size
+            source_interval = {
+                "start": f"0x{reloc_L:x}",
+                "end": f"0x{src_end:x}",
+                "extent_bytes": img_size,
+                "ceiling": f"0x{ceiling:x}",
+                "ok": src_end <= ceiling,
+                "excess_bytes": max(0, src_end - ceiling),
+            }
         report["relocation"] = {
             "load_base": f"0x{reloc_L:x}",
             "exec_base": f"0x{reloc_E:x}",
@@ -553,10 +572,15 @@ def build_report(args):
                      "is LINKED at E and LOADED at L; the end-of-image "
                      "stub copies L->E forward (dst<src — safe under "
                      "overlap) then JMPs to the code head E+0 (crt0); "
-                     "disc LOAD = L, EXEC = L + stub_offset; zero fixups"),
+                     "disc LOAD = L, EXEC = L + stub_offset; zero fixups. "
+                     "BOTH lifetimes bounded (audit BEEBCC-Audit-1.0.4 "
+                     "finding 2): source interval [L, L+file_size) + "
+                     "stub entry, and destination footprint incl. BSS + "
+                     "stack, against the mode ceiling"),
             "extent_bytes": footprint,
             "extent_interval": {"start": f"0x{reloc_E:x}",
                                 "end": f"0x{footprint_end:x}"},
+            "source_interval": source_interval,
             "stub_offset_bytes": stub_off,
             "stub_bytes": (stub_end - stub)
                           if stub is not None and stub_end is not None
@@ -578,6 +602,11 @@ def build_report(args):
         }
 
     fits = footprint_end <= ceiling
+    src_violation = None
+    rl_src = (report.get("relocation") or {}).get("source_interval")
+    if rl_src is not None and not rl_src["ok"]:
+        fits = False
+        src_violation = rl_src
     report["checks"] = {
         "non_overlap": {
             "enforced_by": ["lld MEMORY regions (link.ld): zp LENGTH=0, "
@@ -594,17 +623,37 @@ def build_report(args):
     if fits:
         report["overflow"] = None
     else:
-        excess = footprint_end - ceiling
         by_size = sorted((s for s in secs if s["start"] >= load_base),
                          key=lambda s: -s["size"])
-        report["overflow"] = {
-            "source": "driver-side mode-ceiling check (link succeeded)",
-            "failing_interval": {"start": f"0x{ceiling:x}",
-                                 "end": f"0x{footprint_end:x}"},
-            "excess_bytes": excess,
-            "contributors": [{"name": s["name"], "bytes": s["size"]}
-                             for s in by_size[:TOP_CONTRIBUTORS]],
-        }
+        if src_violation is not None:
+            # Audit finding 2: the SOURCE interval overran the ceiling (the
+            # destination may fit on its own — the excess/interval reported
+            # here are the source's; both lifetimes are in the report).
+            report["overflow"] = {
+                "source": ("self-relocation source interval exceeds the "
+                           "mode ceiling (audit BEEBCC-Audit-1.0.4 "
+                           "finding 2)"),
+                "failing_interval": {"start": f"0x{ceiling:x}",
+                                     "end": src_violation["end"]},
+                "excess_bytes": src_violation["excess_bytes"],
+                "contributors": [{"name": s["name"], "bytes": s["size"]}
+                                 for s in by_size[:TOP_CONTRIBUTORS]],
+                "note": (f"loaded image at {src_violation['start']} "
+                         f"({src_violation['extent_bytes']:,} B); "
+                         f"destination footprint_end "
+                         f"0x{footprint_end:x} "
+                         f"{'also exceeds' if not (footprint_end <= ceiling) else 'fits'}"),
+            }
+        else:
+            excess = footprint_end - ceiling
+            report["overflow"] = {
+                "source": "driver-side mode-ceiling check (link succeeded)",
+                "failing_interval": {"start": f"0x{ceiling:x}",
+                                     "end": f"0x{footprint_end:x}"},
+                "excess_bytes": excess,
+                "contributors": [{"name": s["name"], "bytes": s["size"]}
+                                 for s in by_size[:TOP_CONTRIBUTORS]],
+            }
     return report
 
 
@@ -636,6 +685,13 @@ def human_summary(report):
               f"{rl['extent_bytes']:,} B; stub@end "
               f"{rl['stub_bytes'] if rl['stub_bytes'] is not None else '?'} B; "
               f"exit = soft reset (run-and-reset)")
+        si = rl.get("source_interval")
+        if si:
+            print(f"    source interval {si['start']}..{si['end']} "
+                  f"({si['extent_bytes']:,} B loaded at L) vs ceiling "
+                  f"{si['ceiling']}: "
+                  + ("ok" if si["ok"] else
+                     f"EXCEEDS by {si['excess_bytes']:,} B"))
         for z in rl["footprint_zones"]:
             print(f"    caveat zone overlap: {z['start']}-{z['end']} "
                   f"({z['class']})")

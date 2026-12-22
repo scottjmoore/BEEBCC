@@ -107,8 +107,8 @@ docstring.
 | `-mfs=dfs\|adfs` | Disc format, independent of target; must agree with the `-o` extension. |
 | `-mstack-size=N` | Software-stack budget (min 0x40; manifest ram region is the ceiling). Default builds stay byte-identical. |
 | `-mload-base=0xHEX` | Override the manifest load base (for example, overriding tube-6502's default `&0800`). Bounds-validated against the manifest geometry (loud rejection outside); flows into the link + disc metadata. Rejected with `-S`/`-c` (no link) and `.rom` (image-format-governed geometry). |
-| `-mrelocate=0xHEX` | Self-relocation (post-1.0): link as if executing at destination base E, load at the platform load base L; a stub at the image END copies L→E at load time, then jumps to the code head (no fixups). User-chosen E (≥ `reloc.floor` &0400, < L; sound guidance &0400-&07FF). One concise caveat-zone warning (informs, never blocks). Relocated programs exit by soft reset (`&FFFC`) — a run-and-reset artefact. Rejected for tube-6502 and with `-S`/`-c`/`.rom`. Non-reloc builds byte-identical. Design: [docs/design/self-relocation.md](docs/design/self-relocation.md). |
-| `-o FILE.ssd/.adl/.bin/.rom` | Output kind. Disc builds place ELF + listing + raw image + disk metadata + memory report alongside. |
+| `-mrelocate=0xHEX` | Self-relocation (post-1.0): link as if executing at destination base E, load at the platform load base L; a stub at the image END copies L→E at load time, then jumps to the code head (no fixups). User-chosen E (≥ `reloc.floor` &0400, < L; sound guidance &0400-&07FF). One concise caveat-zone warning (informs, never blocks). Bounds checked before packaging: source image [L, L+size), stub + entry, and destination footprint (BSS+stack) must fit the active MODE ceiling — invalid images are rejected with the interval + excess and no bootable artefact is promoted; the memory report emits both intervals. Relocated programs exit by soft reset (`&FFFC`) — a run-and-reset artefact. Rejected for tube-6502 and with `-S`/`-c`/`.rom`. Non-reloc builds byte-identical. Design: [docs/design/self-relocation.md](docs/design/self-relocation.md). |
+| `-o FILE.ssd/.adl/.bin/.rom` | Output kind. Disc builds place ELF + listing + raw image + disk metadata + memory report alongside. Outputs are preflight-checked before stale-output removal: directories, symlinks, input aliases and conflicting outputs are refused loudly and nothing is deleted on a collision; builds sharing an output directory serialise via a lock. |
 | `-mrom-workspace=<base>:<size>` | `.rom` only: move writable sections (.data/.bss/stack) to a main-RAM workspace below `&8000-&BFFF` → EPROM/socket-safe. Without it: own-page layout + loud sideways-RAM-only warning. |
 | `-mrom-lang` | Language-ROM header (bbc-rom hook contract: `bbc_rom_lang` required, `bbc_rom_svc` optional). Bypasses crt0 — see Caveats. Recipe: [docs/wp3-language-rom-recipe.md](docs/wp3-language-rom-recipe.md). |
 | `-O*`, `-S`, `-c` | Passthrough; no implicit `-O` default. `-fno-lto` added automatically (platform configs default to `-flto`). |
@@ -207,7 +207,9 @@ beebdisc opt4 prog.ssd 4
   build path); `tests/m7-time/run-time.sh` (clock/TIME);
   `tests/driver/run-inf.sh` (.inf sidecars + disc-less paths,
   builder-only); `tests/reloc/run-reloc-impl.sh` (self-relocation
-  `-mrelocate` implementation wave).
+  `-mrelocate` implementation wave); `tests/reloc/run-reloc-audit.sh`
+  (audit BEEBCC-Audit-1.0.4 fixes 1–2: stale-output preflight +
+  relocation bounds, 34 checks).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
 
