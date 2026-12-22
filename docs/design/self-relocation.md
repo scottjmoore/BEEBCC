@@ -112,6 +112,18 @@ explicit `__bbc_relocate_exit()`. Documented in the feature contract.
   - E ≥ `reloc.floor` (&0400 — manifest key),
   - E < L (move lower only),
   - rejected for tube-6502 (out of scope) and with -S/-c/.rom.
+- **Correction (audit BEEBCC-Audit-1.0.4 finding 2, 2026-12-22)**: the
+  original validation bounded only the destination (from E). The SOURCE
+  image interval [L, L+file_size), the stub span + entry (L +
+  `__reloc_stub_off`), and the destination footprint incl. BSS + stack
+  are now independently bounded BEFORE packaging (driver imports the
+  MODE-ceiling table from tools/memory-report.py — one table, one
+  owner). The memory report emits both intervals (`source_interval` +
+  destination footprint); FITS requires both in bounds; invalid images
+  are rejected without promoting any bootable artefact. Acceptance:
+  tests/reloc/run-reloc-audit.sh leg f2 (exact fit, one-byte excess,
+  default/overridden L, modes, both machines; safe small cases stay
+  green).
 - **Concave caveat warning (short + concise, owner directive)**: when
   the footprint [E, E+extent) overlaps a per-target caveat zone from
   the page-sweep/recon records, the driver emits ONE compact warning
