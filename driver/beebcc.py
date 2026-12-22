@@ -46,6 +46,14 @@ D2 MUST surface:
     recon map); informs, never blocks. Disc metadata + .inf sidecars
     carry load = L and exec = L + stub_offset (the stub's end-of-image
     location — *RUN jumps straight to the stub; no head trampoline).
+    Audit BEEBCC-Audit-1.0.4 finding 2 — independent bounds BEFORE
+    packaging against the active MODE ceiling (single table:
+    tools/memory-report.py): (a) the SOURCE interval [L, L+file_size)
+    (the disc loads + *RUNs the image at L — the link only bounds the
+    destination at E), (b) the stub span + entry (L + stub_offset),
+    (c) the destination runtime footprint incl. BSS + stack. Any
+    violation is rejected loudly with interval + excess; no bootable
+    artefact is promoted; the memory report emits BOTH intervals.
     Default builds: byte-identical (stub linked only with the flag).
     Sound guidance range &0400-&07FF documented, not enforced
     (docs/memory-guide.md).
@@ -122,7 +130,15 @@ D2 MUST surface:
     is built in a staging directory, promoted only on success, and all
     staging + partials are cleaned up on failure. Previous outputs for the
     same -o target are removed BEFORE building, so a failed build can
-    never leave a previous success looking current.
+    never leave a previous success looking current. Audit
+    BEEBCC-Audit-1.0.4 finding 1: the COMPLETE destination list is
+    preflighted before ANY removal — directories, symlinks, input aliases
+    and conflicting outputs are refused with a clear error and NOTHING
+    deleted; staging is a unique PRIVATE mkdtemp directory (recursive
+    cleanup limited to this invocation's own directory); builds sharing
+    an output directory are SERIALISED (flock on a temp-dir lock file —
+    the fixed-name memory-report.json is otherwise ambiguous under
+    simultaneous builds).
   - Command echo on by default (§3:54): every external command is printed
     before execution (satisfies §3:65 "verbose commands" with no extra flag).
   - Platform wrapping: the pinned clang wrapper (mos-bbc-clang, which
@@ -179,6 +195,7 @@ Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         REJECTED for tube-6502 — the display is host-owned, 0006)
 """
 
+import hashlib
 import json
 import os
 import re
@@ -186,6 +203,12 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+
+try:
+    import fcntl          # POSIX flock — output-directory serialisation
+except ImportError:       # non-POSIX host: best effort, noted at use
+    fcntl = None
 
 # Report-tool exit contract (tools/memory-report.py): 0 = FITS,
 # 1 = OVERFLOW (diagnostics in the report), 2 = tool/usage error.
@@ -612,23 +635,127 @@ def parse_args(argv):
             ext)
 
 
-def remove_previous(paths):
+def preflight_outputs(paths, inputs, primary):
+    """Audit BEEBCC-Audit-1.0.4 finding 1 — validate the COMPLETE destination
+    list BEFORE any removal: a collision must return a clear error while
+    NOTHING has been deleted yet (a failed preflight must not cost the user
+    siblings). Refused, loudly:
+      - directories — the old cleaner rmtree'd ANY directory in the list,
+        including derived paths (e.g. <stem>.map) the user never named;
+      - symlinks — an unexpected link is never removed or written through;
+      - non-regular existing files (fifo/device/socket);
+      - input aliases — a destination equal to one of the input files;
+      - conflicting outputs — two destinations mapping to the same file
+        (identical canonical paths other than the primary -o, or distinct
+        paths sharing one inode).
+    Returns the deduplicated canonical paths to remove, in list order.
+    The primary -o legitimately also appears in the derived finals list —
+    it is removed ONCE (deduplicated), never a conflict."""
+    def canon(p):
+        return os.path.abspath(p)
+
+    primary_c = canon(primary)
+    input_set = {canon(p) for p in inputs}
+    seen = {}        # canonical path -> the path string it first arrived as
+    inodes = {}      # (dev, ino) -> canonical path (existing entries only)
+    accepted = []
+    for p in paths:
+        c = canon(p)
+        if c in input_set:
+            die(f"output destination {p!r} aliases an input file — refusing "
+                f"to build over the source (input/output alias)")
+        if c in seen:
+            if c != primary_c:
+                die(f"conflicting outputs: {seen[c]!r} and {p!r} map to the "
+                    f"same file {c} — two destinations, one file (refusing "
+                    f"before any deletion)")
+            continue        # the primary -o in the derived list: already queued
+        if os.path.islink(c):
+            die(f"output destination {p!r} is a symlink — refusing to remove "
+                f"or write through an unexpected link (the stale-output "
+                f"discipline covers regular artifact files only)")
+        if os.path.isdir(c):
+            die(f"output destination {p!r} is a DIRECTORY — refusing to "
+                f"delete it: the stale-output cleaner removes regular "
+                f"artifact files only, never directory trees (audit "
+                f"BEEBCC-Audit-1.0.4 finding 1)")
+        if os.path.exists(c) and not os.path.isfile(c):
+            die(f"output destination {p!r} is not a regular file — refusing "
+                f"to remove it")
+        if os.path.exists(c):
+            st = os.stat(c)
+            key = (st.st_dev, st.st_ino)
+            if key in inodes and inodes[key] != c:
+                die(f"conflicting outputs: {p!r} and {inodes[key]!r} are the "
+                    f"same file (shared inode) — refusing")
+            inodes[key] = c
+        seen[c] = p
+        accepted.append(c)
+    return accepted
+
+
+def remove_previous(paths, inputs, primary):
     """Stale-output discipline (§3:65): remove everything a build of this
     -o target could have left behind BEFORE building, so a failure can
-    never leave stale output looking like a success."""
+    never leave stale output looking like a success. Audit BEEBCC-Audit-
+    1.0.4 finding 1: the COMPLETE list is preflighted first (directories,
+    symlinks, input aliases and conflicting outputs are refused with
+    NOTHING deleted); recursive cleanup is never used here — removal is
+    limited to this invocation's own regular artifact files."""
+    targets = preflight_outputs(paths, inputs, primary)
     removed = []
-    for p in paths:
-        if os.path.isdir(p):
-            shutil.rmtree(p)
-            removed.append(p)
-        elif os.path.exists(p):
-            os.remove(p)
-            removed.append(p)
+    for c in targets:
+        if os.path.exists(c):
+            os.remove(c)
+            removed.append(c)
     if removed:
         print("beebcc: removed previous outputs for this -o target "
               "(stale-output discipline, §3:65):")
         for p in removed:
             print(f"  - {os.path.relpath(p, ROOT)}")
+
+
+def acquire_outdir_lock(outdir):
+    """Serialise builds sharing an output directory (audit BEEBCC-Audit-
+    1.0.4 finding 1, concurrency half): memory-report.json is a FIXED name
+    in the artifact set (§3:65), so simultaneous builds in one directory
+    would race on it (and on every shared derived path). Chosen remedy:
+    SERIALISE — flock a lock file keyed by the canonical outdir path, held
+    until process exit. The lock file lives in the system temp dir, NEVER
+    inside outdir (the artifact listing stays clean — the m4 stale-
+    discipline 'dir contains ONLY ...' checks). Best effort: without
+    fcntl (non-POSIX) or if the lock file cannot be opened, the build
+    proceeds with a note."""
+    if fcntl is None:
+        print("beebcc: note: no fcntl on this host — concurrent builds "
+              "sharing an output directory are NOT serialised",
+              file=sys.stderr)
+        return
+    key = hashlib.sha1(outdir.encode("utf-8")).hexdigest()[:16]
+    lock_path = os.path.join(tempfile.gettempdir(), f"beebcc-outlock-{key}")
+    try:
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o666)
+    except OSError as e:
+        print(f"beebcc: note: output-directory lock unavailable ({e}) — "
+              f"concurrent builds in this directory are NOT serialised",
+              file=sys.stderr)
+        return
+    fcntl.flock(fd, fcntl.LOCK_EX)   # held until process exit (fd close)
+
+
+def load_mode_ceiling_table():
+    """MODE_CEILINGS from tools/memory-report.py — the SINGLE SOURCE of the
+    mode-ceiling table (driver docstring: 'one table, one owner'). Loaded
+    by file path (tools/ is not a package; the load_mkrom precedent) so the
+    driver never duplicates the table. Used by the -mrelocate source/
+    entry/footprint bounds (audit BEEBCC-Audit-1.0.4 finding 2)."""
+    import importlib.util
+    path = os.path.join(ROOT, "tools", "memory-report.py")
+    spec = importlib.util.spec_from_file_location("beebcc_memory_report",
+                                                  path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.MODE_CEILINGS
 
 
 def dfs_name(stem):
@@ -982,7 +1109,15 @@ def main():
     outdir = os.path.abspath(os.path.dirname(out)) or "."
     os.makedirs(outdir, exist_ok=True)
     stem = os.path.splitext(os.path.basename(out))[0]
-    stage = os.path.join(outdir, f".beebcc-{stem}.stage")
+    # Audit BEEBCC-Audit-1.0.4 finding 1: serialise builds sharing an
+    # output directory (the fixed-name memory-report.json is ambiguous
+    # otherwise); the lock file lives in the system temp dir, never here.
+    acquire_outdir_lock(outdir)
+    # Staging is a UNIQUE PRIVATE temp directory (mkdtemp below, after the
+    # destination preflight) — the old deterministic .beebcc-<stem>.stage
+    # path could collide with a user directory and was rmtree'd by the
+    # stale-output cleaner. Recursive cleanup is limited to this
+    # invocation's own mkdtemp directory (cleanup_stage).
 
     def rel(p):
         """Display path: repo-relative inside the repo, absolute outside."""
@@ -993,8 +1128,10 @@ def main():
     # ---- compile-only passthrough (-S / -c): no link, no packaging --------
     if compile_only:
         # Stale-output discipline (§3:65): a failed compile must never
-        # leave a previous output looking current.
-        remove_previous([out])
+        # leave a previous output looking current. Audit finding 1: the
+        # destination is preflighted (directory/symlink/alias/conflict ->
+        # clear error, NOTHING deleted) before any removal.
+        remove_previous([out], inputs, out)
         rc, _, _ = run([cc] + opts + ["-I", lib_include] + inputs +
                        ["-o", out], capture=False)
         if rc == 0:
@@ -1054,16 +1191,6 @@ def main():
     if rom and rom_workspace is not None:
         ramws_base, ramws_size = rom_workspace
 
-    stage_img = os.path.join(stage, f"{stem}.img")
-    stage_elf = stage_img + ".elf"
-    stage_map = os.path.join(stage, f"{stem}.map")
-    stage_report = os.path.join(stage, "memory-report.json")
-    stage_meta = os.path.join(stage, f"{stem}.meta.json")
-    stage_ssd = os.path.join(stage, f"{stem}.ssd")
-    stage_adl = os.path.join(stage, f"{stem}.adl")
-    stage_gw = os.path.join(stage, f"{stem}-gw.img")
-    stage_lld = os.path.join(stage, "lld-error.txt")
-
     elf_final = os.path.join(outdir, f"{stem}.elf")
     map_final = os.path.join(outdir, f"{stem}.map")
     finals = {
@@ -1098,19 +1225,36 @@ def main():
                  os.path.join(outdir, f"{stem}.inf"),
                  os.path.join(outdir, f"{stem}.rom.inf")],
     }[ext]
-    remove_previous(finals + [os.path.join(outdir, "memory-report.json"),
-                              stage])
-    os.makedirs(stage, exist_ok=True)
+    report_final = os.path.join(outdir, "memory-report.json")
+    # Audit BEEBCC-Audit-1.0.4 finding 1: preflight the COMPLETE destination
+    # list (finals + the fixed-name report) BEFORE any removal — directories,
+    # symlinks, input aliases and conflicting outputs are refused with
+    # NOTHING deleted. Staging then moves into a UNIQUE PRIVATE mkdtemp
+    # directory: no user path can collide with it, and cleanup_stage's
+    # rmtree is limited to this invocation's own directory.
+    remove_previous(finals + [report_final], inputs, out)
+    stage = tempfile.mkdtemp(prefix=f".beebcc-{stem}.", dir=outdir)
+
+    stage_img = os.path.join(stage, f"{stem}.img")
+    stage_elf = stage_img + ".elf"
+    stage_map = os.path.join(stage, f"{stem}.map")
+    stage_report = os.path.join(stage, "memory-report.json")
+    stage_meta = os.path.join(stage, f"{stem}.meta.json")
+    stage_ssd = os.path.join(stage, f"{stem}.ssd")
+    stage_adl = os.path.join(stage, f"{stem}.adl")
+    stage_gw = os.path.join(stage, f"{stem}-gw.img")
+    stage_lld = os.path.join(stage, "lld-error.txt")
 
     def cleanup_stage():
+        # Audit finding 1: recursive cleanup is limited to THIS invocation's
+        # own private mkdtemp directory — never a user-named path.
         if os.path.isdir(stage):
             shutil.rmtree(stage)
 
     def promote_report():
         """The memory report is promoted on BOTH success and overflow —
         status OVERFLOW inside it is the diagnostic, never 'a success'."""
-        shutil.copyfile(stage_report,
-                        os.path.join(outdir, "memory-report.json"))
+        shutil.copyfile(stage_report, report_final)
 
     # 1. Compile + link (platform wrapper applies clang.cfg; manifest
     #    governs geometry: load.base flows to lld as --defsym=__bbc_load_base
@@ -1325,6 +1469,25 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
             die("-mrelocate internal error: the linked image does not "
                 "define __reloc_stub_off (link.ld reloc symbols missing) "
                 "— the disc EXEC address cannot be resolved", rc=1)
+        # Stub span symbols (VMA, E-based): the stub SIZE bounds the entry
+        # check below; link.ld places the stub at the image END, so the
+        # loaded span is [L + off, L + off + size).
+        stub_vma = stub_end_vma = None
+        for ln in nmout.splitlines():
+            parts = ln.split()
+            if len(parts) >= 3 and parts[2] in ("__bbc_reloc_stub",
+                                                "__reloc_stub_end"):
+                try:
+                    v = int(parts[0], 16)
+                except ValueError:
+                    continue
+                if parts[2] == "__bbc_reloc_stub":
+                    stub_vma = v
+                else:
+                    stub_end_vma = v
+        stub_size = (stub_end_vma - stub_vma
+                     if stub_vma is not None and stub_end_vma is not None
+                     else None)
         fp_end = max(stack_top or 0, load_base + os.path.getsize(stage_img))
         overlaps = [(lo, hi, cls) for (cls, lo, hi) in caveat_zones
                     if load_base <= hi and lo < fp_end]
@@ -1342,6 +1505,54 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                              "overlaps caveat zones: %s"
                              % (load_base, fp_end, ztext))
             print(reloc_warning, file=sys.stderr)
+
+        # ---- Audit BEEBCC-Audit-1.0.4 finding 2 — independent bounds -------
+        # The link bounds only the DESTINATION (ram region starts at E); the
+        # disc LOADS the image at L and *RUN jumps to the stub entry
+        # (L + stub_offset). Before packaging, bound INDEPENDENTLY against
+        # the active MODE ceiling (the screen constraint for this
+        # machine/mode — the single ceiling table owner is
+        # tools/memory-report.py; every supported mode ceiling is <= the
+        # main-RAM end &8000, so the ceiling is the binding bound):
+        #   (a) the source interval [L, L + file_size),
+        #   (b) the entire stub and its entry point,
+        #   (c) the destination runtime footprint INCLUDING BSS + stack.
+        # The permitted source/destination overlap for the forward copy is
+        # untouched (dst < src is enforced at flag validation). Reject
+        # loudly; promote no bootable artefact.
+        ceiling = load_mode_ceiling_table()[mode]
+        img_size = os.path.getsize(stage_img)
+        src_end = reloc_src + img_size
+        if src_end > ceiling:
+            cleanup_stage()
+            die(f"-mrelocate image REJECTED — source interval does not "
+                f"fit: the image loads at L=&{reloc_src:04X} and spans "
+                f"[&{reloc_src:04X},&{src_end:04X}) ({img_size} bytes), "
+                f"exceeding the MODE {mode} ceiling &{ceiling:04X} by "
+                f"{src_end - ceiling} bytes — the LOADED image, not just "
+                f"the destination, must stay below the screen/main-RAM "
+                f"boundary ({manifest_rel}; audit BEEBCC-Audit-1.0.4 "
+                f"finding 2)")
+        entry = reloc_src + reloc_stub_off
+        if entry >= ceiling:
+            cleanup_stage()
+            die(f"-mrelocate image REJECTED — stub entry L+stub_offset "
+                f"=&{entry:04X} is not below the MODE {mode} ceiling "
+                f"&{ceiling:04X}: *RUN would enter outside safe memory "
+                f"(source interval [&{reloc_src:04X},&{src_end:04X}))")
+        if stub_size is not None and entry + stub_size > ceiling:
+            cleanup_stage()
+            die(f"-mrelocate image REJECTED — the stub span "
+                f"[&{entry:04X},&{entry + stub_size:04X}) crosses the "
+                f"MODE {mode} ceiling &{ceiling:04X} by "
+                f"{entry + stub_size - ceiling} bytes")
+        if fp_end > ceiling:
+            cleanup_stage()
+            die(f"-mrelocate image REJECTED — destination runtime footprint "
+                f"[&{load_base:04X},&{fp_end:04X}) (code+data+BSS+stack) "
+                f"exceeds the MODE {mode} ceiling &{ceiling:04X} by "
+                f"{fp_end - ceiling} bytes (audit BEEBCC-Audit-1.0.4 "
+                f"finding 2)")
 
     # Disc/payload identity: LOAD = L for a relocated build (the link
     # base otherwise); EXEC = the stub's end-of-image location
@@ -1634,7 +1845,7 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
     print("beebcc: build OK — artifacts:")
     listed = list(finals)
     if not rom:
-        listed.append(os.path.join(outdir, "memory-report.json"))
+        listed.append(report_final)
     for p in listed:
         print(f"  - {rel(p)}")
     sys.exit(0)
