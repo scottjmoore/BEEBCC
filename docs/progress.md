@@ -7018,3 +7018,33 @@ integrates into recon §7 + design on landing.
   (qualification, this work package) — includes the three new legs.
 - Version 1.0.8 → 1.0.9 (+0.0.1 minor — single maintenance PR per
   WP7; no tag without owner sign-off).
+
+## Integrity incident 3 — suite 20261223-062326 FAIL (systematic pycache) + fix
+
+- Qualification suite @ 8488bae (34 legs): 24 PASS / 0 FAIL / 10 PARTIAL
+  — ALL THREE NEW LEGS GREEN in-suite (alias-preflight 4.5s,
+  release-gate-test 70.5s, reloc-audit 9.1s) — WP3 integration
+  verified; dev-run contamination conversion complete (legs valid).
+  Verdict FAIL — integrity CONTAMINATED: 3 files in REAL-tree
+  tools/__pycache__ (streamcheck 06:52:08, beebdisc 06:59:12,
+  mkrom 07:01:36 — all in-window).
+- Root cause (systematic, NOT director-caused): leg runners import
+  tools/ modules (beebdisc via sys.argv[1], streamcheck via M42_ROOT,
+  mkrom likewise); inside a .git-less snapshot, root-derivation can
+  walk up to the REAL tree → Python bytecode caches land in
+  tools/__pycache__ → newer than the contamination anchor → VIOLATED
+  every run with tools-importing legs. (Snapshot-local pycache is
+  harmless — build/m3 declared.) Prior CLEAN runs predate the import
+  pattern surfacing; drift/overwrite unaffected (pycache gitignored).
+- Fix: TOP-LEVEL export PYTHONDONTWRITEBYTECODE=1 (inherited by every
+  runner child — bytecode caches impossible regardless of path
+  resolution). Placement lesson: the first attempt (run_slot_worker)
+  missed the DEFAULT sequential dispatch (JOBS<=1 calls run_leg
+  directly, not via the worker) — caught by a pre-check leg run
+  (beebdisc leg, m3-suite-20261223-070835: VERDICT PASS, no pycache
+  regenerated). Residue removed (not evidence; listed in
+  integrity/contamination.txt).
+- Finding recorded (not fixed here, out of scope): legs resolving
+  tools/ to the real tree — latent suite-hygiene issue; snapshot-local
+  resolution would be the deeper fix (future work package).
+- Clean re-run: qualification suite window #2 on the fixed branch.
