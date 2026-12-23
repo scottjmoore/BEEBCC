@@ -7080,3 +7080,13 @@ integrates into recon §7 + design on landing.
     model-b emulator-only per 0010).
 - WP7: single maintenance PR fix/audit-followup → main; version
   1.0.8 → 1.0.9 (+0.0.1 minor); NO tag without owner sign-off.
+
+## Audit doc tracked (2026-12-23, owner: "Everything commited and merged")
+
+- BEEBCC-Audit-1.0.4.md (repo root, untracked) → docs/audits/
+  2026-12-22-independent-audit-1.0.4.md (repo audit-doc convention).
+  Evidence chain: the follow-up remediation (WP1-WP7, PR #10) answers
+  this audit; the follow-up findings themselves are recorded in the
+  WP1-WP7 entries above.
+- Version 1.0.9 -> 1.0.10 (+0.0.1 minor — governance: every merge
+  bumps; doc-only merge).
