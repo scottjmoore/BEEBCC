@@ -7298,3 +7298,78 @@ integrates into recon §7 + design on landing.
   reachable.
 - Version 1.0.13 → 1.0.14 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.15 — compiler compatibility and dependency safety (2026-12-23,
+## independent external validation of v1.0.14 @ 5891af8)
+
+- Defects: F-19 (CRITICAL) — v1.0.14 unconditional discovery rejected
+  legitimate empty-dep operations: README object-only linking (rc=2
+  "produced no dependencies") + plain .s assembly (rc=2). F-20 (HIGH) —
+  existence ≠ verified identity: clang's LOSSY Makefile representation
+  maps one legitimate filename onto ANOTHER EXISTING filename (literal
+  a\b.map + decoy a/b.map → include DELETED by stale cleanup; TAB name +
+  both split fragments existing → DELETED).
+- Corrections: F-19 — MEASURED input classification (dep sources
+  .c/.cc/.cp/.cxx/.cpp/.C/.c++/.m/.mm/.M/.S + -x c/c++/objc/objc-c++/
+  c-header/assembler-with-cpp; non-dep .i/.ii/.mi/.s/.asm/.o/.a/.so/
+  unknown-ext; -x none → extension fallback; unknown -x → fail-closed);
+  discovery runs ONLY with ≥1 dep-source input; empty accepted ONLY
+  then — F-16 untouched (dep sources always emit ≥ target line,
+  oracle-measured). Latent -x parse bug fixed (value leaked into
+  inputs). F-20 — GENERAL ambiguity detection (owner directive, no
+  narrow special-cases): per decoded token, pre-normalisation variants
+  (backslash at any / position: k≤2 subsets, k>2 single positions;
+  TAB-joined fragment runs) checked against conservative candidate set
+  {CWD, input dirs, -I dirs}; any existing different variant →
+  AMBIGUOUS → die fail-closed BEFORE any destructive op; -MG existence
+  exemption kept. Lossless channels measured and rejected (-M/-MD/-MM
+  lossy; -MJ compdb; -E quote ambiguity). Assembler .include/.incbin
+  INVISIBLE to -M (measured, .s AND .S) → best-effort literal scan
+  (scan_asm_includes), documented limitation.
+- QA-FOUND remediation (91cdf5e): uppercase/mixed-case .INCLUDE/.INCBIN
+  bypassed the lowercase-only scan regex → reproducible deletion
+  (director + QA reproduced). Fix: IGNORECASE on the directive-name
+  alternation ONLY (oracle-measured: directive name fully
+  case-insensitive, included FILENAME case-sensitive — captures
+  untouched; bare arg invalid in assembler — scan's bare branch is
+  over-protection, kept). F182-F185; suite 194 → 201 PASS / 0 FAIL.
+- QA (independent, oracle-driven): APPROVE + delta CLOSED — F-19
+  classification 100% oracle-confirmed; F-20 18/18 (residual: k≥3
+  multi-backslash, no single-position variant — narrow, documented
+  class); F141/F142 change STRONGER (ambiguity before existence); -x
+  adversarial pass (INFO: -x c link-mode sticks into appended libfp.a —
+  loud rc=1, no corruption); negctl REF15 8/8 (N-F19a/b + N-F20a/b
+  reproduce vs 5891af8); boundary table pass; pubif 24/0/1 (tube
+  permanent UNAV → PARTIAL doctrine); delta QA: gap closed fail-before/
+  pass-after, no over-reach, 201/0/0.
+- WP3 pubif suite (NEW): tests/driver/run-pubif.sh — 24 PASS / 0 FAIL /
+  1 UNAV (tube run, permanent — beebjit has no Tube, m7-tube precedent,
+  recorded never a pass) → leg PARTIAL (exit-3 doctrine); README
+  quick-start VERBATIM (P01 == README quick-start); artifact validity
+  via llvm-nm/beebdisc/beebjit guest output/ROM size/-master/B-Em
+  responder (rc alone insufficient); real make + incremental rebuild;
+  installed-SDK-outside-tree; 3 target routes; -O/LTO. Leg wired:
+  legs.conf 35 → 36 (pubif, m5-5, beebjit, 240s). No README-contract
+  discrepancies found.
+- fs-safety suite: 165 → 201 PASS lines / 0 FAIL / 0 UNAV (+2 F-19
+  family 9, F-20 family 8, asm-scan 4+4, negctl REF15 8; F141/F142
+  fragment expected-value change documented — stronger check,
+  acceptance unchanged).
+- Clean-window full suite (director, rule 8, m3-suite-20261223-214127):
+  **36 legs — 25 PASS / 0 FAIL / 11 PARTIAL / 0 MISSING** (10 baseline
+  by-design PARTIALs + pubif permanent tube UNAV; recorded not passes);
+  M3 INTEGRITY: CLEAN (drift CLEAN, no-overwrite INTACT 22264/22264,
+  contamination CLEAN 0 files).
+- Golden byte-identity ×4 vs 5891af8: EXACT both trees (bin 04e77de0… /
+  ssd 14cf8f9a… / adl master128 -mmode=7 -O0 1f39fed7… / rom master128
+  -O0 -mrom-workspace=0x4000:0x4000 1822e3ac…). No ABI/codegen/
+  toolchain deltas (driver-side only).
+- Suite hygiene INFO (recorded): pubif P15 b-emlog append-mode —
+  unique PUBIF_RUN path discipline if reused.
+- Residual risks: k≥3 multi-backslash include (documented class);
+  TOCTOU accepted model; .include scan best-effort (unusual syntax/
+  out-of-candidate-set documented); -x link-mode stickiness edge
+  (loud); closure completeness probed, not exhaustive. NOT claiming
+  complete filesystem safety.
+- Version 1.0.14 → 1.0.15 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).

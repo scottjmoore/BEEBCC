@@ -70,6 +70,53 @@
 #     the FULL tree preserved (snapshot incl. inode/nlink/symlink targets)
 #   F150..F152 legitimate builds (nested chain, -MG -M missing-header
 #     tolerance, -include with $ in name — NO collision — all succeed)
+# v1.0.15 defects (audit @ 5891af8, director-reproduced; independent
+#   external validation of v1.0.14):
+#   F-19 (CRITICAL) unconditional discovery rejects legitimate operations:
+#     v1.0.14's unconditional -M discovery requires a NON-EMPTY dep list;
+#     operations that legitimately produce EMPTY dep output die rc=2
+#     "dependency discovery produced no dependencies": F-19a README
+#     workflow object-only link (main.o util.o -> prog.bin: objects are
+#     not preprocessed — no dep lines), F-19b plain .s assembly (.s goes
+#     straight to the assembler). Fix: classify inputs by actual
+#     compilation requirements (MEASURED pinned-clang table: dep sources
+#     .c/.cc/.../.S + -x dep languages vs .i/.ii/.mi previously-
+#     preprocessed, .s/.asm assembler, .o/.a/.so + unknown-ext linker);
+#     discovery runs ONLY where applicable; empty is accepted ONLY when
+#     demonstrably legitimate (no preprocessed inputs -> discovery not
+#     required; dep sources present -> empty still fatal, F-16 KEPT).
+#     -x language selection parsed properly (value never leaks into
+#     inputs; sticky per clang semantics).
+#   F-20 (HIGH) existence != verified identity: the per-token existence
+#     check passes when clang's LOSSY Makefile representation maps one
+#     legitimate filename onto ANOTHER EXISTING filename: F-20a
+#     backslash-in-name normalisation ('a\b.map' -> token 'a/b.map' +
+#     real unrelated a/b.map exists -> the real include DELETED by stale
+#     cleanup), F-20b TAB-in-name splitting ('x<TAB>y.map' -> tokens 'x'
+#     + 'y.map' both existing -> the tab-named include DELETED). Fix:
+#     GENERAL ambiguity detection (owner directive: prefer general over
+#     narrow special cases) — for each decoded token, a PRE-
+#     NORMALISATION variant (backslash at any '/' position; TAB-joined
+#     fragment runs) exists as a DIFFERENT existing file -> AMBIGUOUS ->
+#     die fail-closed BEFORE destructive cleanup. Lossless channels
+#     measured (all lossy or unavailable: -M/-MD/-MM share the Makefile
+#     format; -MJ = compilation DB, no dep info; -E linemarkers rejected
+#     v1.0.14 — quote ambiguity) — detection, not channel-hopping.
+#     Assembler-level .include/.incbin: INVISIBLE to -M (measured) —
+#     best-effort literal protection (scan_asm_includes) + documented.
+# v1.0.15 cases:
+#   F160..F167 F-19 family — legitimate operations restored: object-only
+#     link, plain .s, .i/.ii preprocessed inputs, .S, mixed C+.o, -x c,
+#     -x none, .a archive link (all rc=0, artifacts valid)
+#   F170..F176 F-20 family — ambiguity fail-closed: F-20a/F-20b exact
+#     repros, 2-backslash subset enumeration, -MG + existing variant,
+#     -I-dir variant base, normal multi-slash token NO false positive
+#   F180..F185 assembler .include/.incbin literal protection (scan) —
+#     F182..F185: case-insensitive directive names (QA MEDIUM gap: the
+#     assembler accepts .INCLUDE/.IncBin case-insensitively, MEASURED; the
+#     scan was lowercase-only, so an uppercase literal bypassed protection)
+#   N-F19a/N-F19b/N-F20a/N-F20b + RE-* — negctl @ 5891af8 (v1.0.14):
+#     pre-fix impl shows F-19/F-20; fixed impl restores/refuses
 #
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
@@ -1363,23 +1410,30 @@ grep -q 'define V' "$RUN/$d/a\$b.map" \
     || badl "F140: \$-named header damaged"
 
 # ---- F141 '\' in name: UNRECOVERABLE (normalised to '/') -> fail closed ----
+# v1.0.15: the real a\b.map exists here too (the fixture's header) — the
+# ambiguity check (F-20) fires BEFORE the existence check: diagnostic
+# fragment 'AMBIGUOUS' (was 'does not resolve' — v1.0.14 existence-check
+# wording). Acceptance unchanged: REJECT + full preservation.
 d=f141; mkdir -p "$RUN/$d"
 printf '#define V 1\n' > "$RUN/$d/a\\b.map"
 printf '#include "a\\b.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
 snapshot "$RUN/$d" "$RUN/$d.before"
 (cd "$RUN/$d" && bc main.c -o 'a\b.bin'); RC=$?
-check_reject "$d" "does not resolve" || true
+check_reject "$d" "AMBIGUOUS" || true
 grep -q 'define V' "$RUN/$d/a\\b.map" \
     && pass "F141: ambiguous backslash name fail-closed, file intact" \
     || badl "F141: backslash-named header damaged"
 
 # ---- F142 TAB in name: UNRECOVERABLE (separator) -> fail closed ------------
+# v1.0.15: fragments a / b.map do NOT exist here — the TAB-run join check
+# (F-20) fires first: 'AMBIGUOUS' fragment (was 'does not resolve').
+# Acceptance unchanged: REJECT + full preservation.
 d=f142; mkdir -p "$RUN/$d"
 printf '#define V 1\n' > "$RUN/$d/a${TAB}b.map"
 printf '#include "a\tb.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
 snapshot "$RUN/$d" "$RUN/$d.before"
 (cd "$RUN/$d" && bc main.c -o "a${TAB}b.bin"); RC=$?
-check_reject "$d" "does not resolve" || true
+check_reject "$d" "AMBIGUOUS" || true
 grep -q 'define V' "$RUN/$d/a${TAB}b.map" \
     && pass "F142: ambiguous TAB name fail-closed, file intact" \
     || badl "F142: TAB-named header damaged"
@@ -1499,6 +1553,229 @@ printf 'int main(void){return A;}\n' > "$RUN/$d/main.c"
 check_build "$d" "F152 legitimate -include \$ build" prog.bin prog.map || true
 grep -q 'define A' "$RUN/$d/a\$b.h" && pass "F152: \$-named forced include intact" \
     || badl "F152: \$-named forced include damaged"
+
+# ============================================================================
+# v1.0.15 — F-19 family: legitimate operations RESTORED (classification:
+# discovery runs ONLY where inputs are preprocessed; MEASURED pinned-clang
+# table in the driver). All of these died rc=2 "produced no dependencies"
+# on v1.0.14 (negative control N-F19a/N-F19b below).
+# ============================================================================
+
+# ---- F160 F-19a exact repro: README object-only link workflow --------------
+d=f160; mkdir -p "$RUN/$d"
+printf 'int helper(void);\nint main(void){return helper();}\n' > "$RUN/$d/main.c"
+printf 'int helper(void){return 42;}\n' > "$RUN/$d/util.c"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o main.o); RC1=$?
+(cd "$RUN/$d" && bc -mtarget=model-b -c util.c -o util.o); RC2=$?
+(cd "$RUN/$d" && bc -mtarget=model-b -O2 main.o util.o -o prog.bin); RC=$?
+if [ "$RC1" = 0 ] && [ "$RC2" = 0 ] && [ "$RC" = 0 ] \
+   && [ -s "$RUN/$d/prog.bin" ] && [ -s "$RUN/$d/prog.elf" ]; then
+    pass "F160: F-19a README object-only link WORKS (no preprocessed inputs -> no discovery)"
+else
+    badl "F160: object-only link broken (rcs $RC1/$RC2/$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F161 F-19b exact repro: plain .s assembly ------------------------------
+d=f161; mkdir -p "$RUN/$d"
+printf '        .equ x,1\n        lda #x\n        rts\n' > "$RUN/$d/t.s"
+(cd "$RUN/$d" && bc -mtarget=model-b -c t.s -o t.o); RC=$?
+check_build "$d" "F161 F-19b plain .s assembly" t.o || true
+
+# ---- F162 .i/.ii previously-preprocessed inputs (no discovery needed) -------
+d=f162; mkdir -p "$RUN/$d"
+printf 'int q(void){return 1;}\n' > "$RUN/$d/t.i"
+printf 'int r(void){return 2;}\n' > "$RUN/$d/t.ii"
+(cd "$RUN/$d" && bc -mtarget=model-b -c t.i -o t.o); RC=$?
+check_build "$d" "F162 .i preprocessed input" t.o || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c t.ii -o t2.o); RC=$?
+check_build "$d" "F162b .ii preprocessed input" t2.o || true
+
+# ---- F163 .S preprocessed assembly (discovery runs for #include) ------------
+d=f163; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/h.h"
+printf '#include "h.h"\n        .equ y,V\n        lda #y\n        rts\n' > "$RUN/$d/t.S"
+(cd "$RUN/$d" && bc -mtarget=model-b -c t.S -o t.o); RC=$?
+check_build "$d" "F163 .S preprocessed assembly" t.o || true
+
+# ---- F164 mixed C + .o link (discovery runs for the .c TU) ------------------
+d=f164; mkdir -p "$RUN/$d"
+printf 'int helper(void);\nint main(void){return helper();}\n' > "$RUN/$d/main.c"
+printf 'int helper(void){return 42;}\n' > "$RUN/$d/util.c"
+(cd "$RUN/$d" && bc -mtarget=model-b -c util.c -o util.o); RC1=$?
+(cd "$RUN/$d" && bc -mtarget=model-b main.c util.o -o prog.bin); RC=$?
+if [ "$RC1" = 0 ] && [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.bin" ]; then
+    pass "F164: mixed C+.o link works"
+else
+    badl "F164: mixed link broken (rcs $RC1/$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F165 -x c language override (value never leaks into inputs) ------------
+d=f165; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/t.txt"
+(cd "$RUN/$d" && bc -mtarget=model-b -c -x c t.txt -o t.o); RC=$?
+check_build "$d" "F165 -x c override" t.o || true
+
+# ---- F166 static archive (.a) link ------------------------------------------
+d=f166; mkdir -p "$RUN/$d"
+printf 'int helper(void){return 42;}\n' > "$RUN/$d/util.c"
+printf 'int helper(void);\nint main(void){return helper();}\n' > "$RUN/$d/main.c"
+AR="$ROOT/build/toolchain/llvm-mos/bin/llvm-ar"
+(cd "$RUN/$d" && bc -mtarget=model-b -c util.c -o util.o); RC1=$?
+(cd "$RUN/$d" && "$AR" rcs libtest.a util.o); RC2=$?
+(cd "$RUN/$d" && bc -mtarget=model-b main.c libtest.a -o prog.bin); RC=$?
+if [ "$RC1" = 0 ] && [ "$RC2" = 0 ] && [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.bin" ]; then
+    pass "F166: .a archive link works (no preprocessed .a -> discovery unaffected)"
+else
+    badl "F166: archive link broken (rcs $RC1/$RC2/$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F167 -x none falls back to the extension (measured) --------------------
+d=f167; mkdir -p "$RUN/$d"
+printf '        .equ x,1\n        lda #x\n        rts\n' > "$RUN/$d/t.s"
+(cd "$RUN/$d" && bc -mtarget=model-b -c -x none t.s -o t.o); RC=$?
+check_build "$d" "F167 -x none extension fallback" t.o || true
+
+# ============================================================================
+# v1.0.15 — F-20 family: AMBIGUITY fail-closed (existence is NOT verified
+# identity). Every case: REJECT with the AMBIGUOUS diagnostic + the FULL
+# tree preserved (snapshot type/sha/ino/nlink).
+# ============================================================================
+
+# ---- F170 F-20a exact repro: backslash normalisation + decoy exists ---------
+d=f170; mkdir -p "$RUN/$d/a"
+printf '#include "a\\b.map"\nint main(void){return dep();}\n' > "$RUN/$d/main.c"
+printf 'int dep(void){return 7;}\n' > "$RUN/$d/a/b.map"
+printf 'int dep(void){return 7;}\n' > "$RUN/$d/a\\b.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -O2 main.c -o 'a\b.bin'); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'dep' "$RUN/$d/a\\b.map" \
+    && pass "F170: F-20a ambiguity refused, real include intact" \
+    || badl "F170: F-20a backslash-named include damaged"
+
+# ---- F171 F-20b exact repro: TAB splitting + fragments exist ----------------
+d=f171; mkdir -p "$RUN/$d"
+printf '#include "x\ty.map"\nint main(void){return dep();}\n' > "$RUN/$d/main.c"
+printf 'int dep(void){return 8;}\n' > "$RUN/$d/$(printf 'x\ty.map')"
+printf 'f1\n' > "$RUN/$d/x"
+printf 'f2\n' > "$RUN/$d/y.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -O2 main.c -o "$(printf 'x\ty.bin')"); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'dep' "$RUN/$d/$(printf 'x\ty.map')" \
+    && pass "F171: F-20b ambiguity refused, TAB-named include intact" \
+    || badl "F171: F-20b tab-named include damaged"
+
+# ---- F172 TWO backslashes: subset enumeration catches the full variant ------
+d=f172; mkdir -p "$RUN/$d"
+printf '#include "a\\\\b.map"\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'X\n' > "$RUN/$d/a\\\\b.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+
+# ---- F173 ordinary multi-slash token: NO false positive ---------------------
+d=f173; mkdir -p "$RUN/$d/inc/sub"
+printf '#define V 5\n' > "$RUN/$d/inc/sub/h.map"
+printf '#include "sub/h.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b -Iinc main.c -o prog.bin); RC=$?
+check_build "$d" "F173 multi-slash token (no false ambiguity)" prog.bin prog.map || true
+
+# ---- F175 -MG + EXISTING variant: ambiguity is unconditional ----------------
+d=f175; mkdir -p "$RUN/$d"
+printf '#include "a\\b.map"\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'X\n' > "$RUN/$d/a\\b.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -MG -M -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+
+# ---- F176 variant under an -I dir (token carries the dir prefix) ------------
+d=f176; mkdir -p "$RUN/$d/inc/x"
+printf '#include "x\\y.map"\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'X\n' > "$RUN/$d/inc/x\\y.map"
+printf 'Y\n' > "$RUN/$d/inc/x/y.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -Iinc -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+
+# ============================================================================
+# v1.0.15 — assembler-level .include/.incbin: INVISIBLE to -M discovery
+# (measured) -> best-effort literal protection (scan_asm_includes).
+# Collision shape: the .include literal IS a derived output name.
+# ============================================================================
+
+# ---- F180 .s input, .include literal == derived map -> refused, intact ------
+d=f180; mkdir -p "$RUN/$d"
+printf '        .equ x,1\n        .include "t.map"\n        lda #x\n        rts\n' > "$RUN/$d/t.s"
+printf '        .equ y,2\n' > "$RUN/$d/t.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b t.s -o t.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'equ y' "$RUN/$d/t.map" \
+    && pass "F180: .include literal protected (scan), t.map intact" \
+    || badl "F180: .include-named file damaged"
+
+# ---- F181 .S input: #include (discovery) + .include (scan) both protected ---
+d=f181; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/h.h"
+printf '#include "h.h"\n        .include "g.map"\n        .equ y,V\n        lda #y\n        rts\n' > "$RUN/$d/g.S"
+printf '        .equ z,3\n' > "$RUN/$d/g.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b g.S -o g.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'equ z' "$RUN/$d/g.map" \
+    && pass "F181: .S .include literal protected (scan), g.map intact" \
+    || badl "F181: .S .include-named file damaged"
+
+# ---- F182 UPPERCASE .INCLUDE collision == derived map -> refused, intact -----
+# QA MEDIUM gap (v1.0.15 remediation): the integrated assembler accepts
+# .include/.incbin directive NAMES case-insensitively (MEASURED, pinned
+# clang), but scan_asm_includes was lowercase-only — an uppercase literal
+# slipped past protection and the stale cleaner deleted the include target.
+# Exact director repro shape: link build, -o app.bin, .INCLUDE "app.map".
+d=f182; mkdir -p "$RUN/$d"
+printf '.INCLUDE "app.map"\n' > "$RUN/$d/t.s"
+printf '#define V 1\n' > "$RUN/$d/app.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b t.s -o app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/app.map" \
+    && pass "F182: UPPERCASE .INCLUDE literal protected (scan), app.map intact" \
+    || badl "F182: UPPERCASE .INCLUDE-named file damaged"
+
+# ---- F183 mixed-case .IncBin collision == derived map -> refused, intact -----
+d=f183; mkdir -p "$RUN/$d"
+printf '        .equ x,1\n        .IncBin "g.map"\n        lda #x\n        rts\n' > "$RUN/$d/g.s"
+printf '        .equ z,3\n' > "$RUN/$d/g.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b g.s -o g.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'equ z' "$RUN/$d/g.map" \
+    && pass "F183: mixed-case .IncBin literal protected (scan), g.map intact" \
+    || badl "F183: mixed-case .IncBin-named file damaged"
+
+# ---- F184 legitimate UPPERCASE .INCLUDE (no collision) -> assembles (rc=0) ---
+d=f184; mkdir -p "$RUN/$d"
+printf '        .equ K,7\n' > "$RUN/$d/lib.sn"
+printf '        .INCLUDE "lib.sn"\n        lda #K\n        rts\n' > "$RUN/$d/prog.s"
+(cd "$RUN/$d" && bc -mtarget=model-b -c prog.s -o prog.o); RC=$?
+check_build "$d" "F184 legit UPPERCASE .INCLUDE (no collision) assembles" prog.o || true
+
+# ---- F185 lowercase control — unchanged by the case-insensitive fix ----------
+# Same shape as F182 but lowercase: proves the IGNORECASE fix did not alter
+# the pre-existing lowercase behaviour (still refused, target intact).
+d=f185; mkdir -p "$RUN/$d"
+printf '.include "app.map"\n' > "$RUN/$d/t.s"
+printf '#define V 1\n' > "$RUN/$d/app.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b t.s -o app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/app.map" \
+    && pass "F185: lowercase .include control unchanged (refused, app.map intact)" \
+    || badl "F185: lowercase control behaviour changed"
 
 # ============================================================================
 # Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the
@@ -1702,6 +1979,120 @@ if [ "$NEGCTL" = 1 ]; then
             pass "RE-F40: fixed impl writes the OS-resolved destination, ROOT sentinel intact"
         else
             badl "RE-F40: fixed impl misbehaved (rc=$RC)"
+        fi
+    fi
+    # ----------------------------------------------------------------------
+    # v1.0.15 negative controls (reference = v1.0.14 @ 5891af8 — the
+    # version this audit validated): the pre-fix impl MUST show F-19
+    # (legitimate operations die rc=2 "produced no dependencies") and F-20
+    # (lossy-token collision DELETES the real file); the fixed impl
+    # restores the workflows / refuses the ambiguous builds. Isolated root
+    # (symlinked tools/targets/lib/build; the repo tree is never written —
+    # the f2f8c86 NEG block precedent).
+    # ----------------------------------------------------------------------
+    REF15=5891af8
+    NEG15="$RUN/negctl15"
+    rm -rf "$NEG15"; mkdir -p "$NEG15/driver"
+    if ! git -C "$ROOT" show "$REF15:driver/beebcc.py" \
+            > "$NEG15/driver/beebcc.py" 2>/dev/null; then
+        unav "negative control: git show $REF15:driver/beebcc.py failed"
+    else
+        ln -s "$ROOT/tools" "$NEG15/tools"
+        ln -s "$ROOT/targets" "$NEG15/targets"
+        ln -s "$ROOT/lib" "$NEG15/lib"
+        ln -s "$ROOT/build" "$NEG15/build"
+        old15() {
+            python3 "$NEG15/driver/beebcc.py" "$@" < /dev/null \
+                > "$RUN/.neg15-last.txt" 2>&1
+        }
+        # N-F19a: the README object-only link dies rc=2 on the pre-fix impl.
+        n="$NEG15/f19a"; mkdir -p "$n"
+        printf 'int helper(void);\nint main(void){return helper();}\n' > "$n/main.c"
+        printf 'int helper(void){return 42;}\n' > "$n/util.c"
+        (cd "$n" && old15 -mtarget=model-b -c main.c -o main.o); :
+        (cd "$n" && old15 -mtarget=model-b -c util.c -o util.o); :
+        (cd "$n" && old15 -mtarget=model-b -O2 main.o util.o -o prog.bin); RC=$?
+        if [ "$RC" -eq 2 ] && grep -q "produced no dependencies" \
+                "$RUN/.neg15-last.txt"; then
+            pass "N-F19a: pre-fix impl REJECTED the README object-only link — F-19a reproduced"
+        else
+            badl "N-F19a: pre-fix impl linked objects (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F19b: plain .s assembly dies rc=2 on the pre-fix impl.
+        n="$NEG15/f19b"; mkdir -p "$n"
+        printf '        .equ x,1\n        lda #x\n        rts\n' > "$n/t.s"
+        (cd "$n" && old15 -mtarget=model-b -c t.s -o t.o); RC=$?
+        if [ "$RC" -eq 2 ] && grep -q "produced no dependencies" \
+                "$RUN/.neg15-last.txt"; then
+            pass "N-F19b: pre-fix impl REJECTED plain .s assembly — F-19b reproduced"
+        else
+            badl "N-F19b: pre-fix impl assembled .s (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F20a: the lossy backslash collision DELETES the real include.
+        n="$NEG15/f20a"; mkdir -p "$n/a"
+        printf '#include "a\\b.map"\nint main(void){return dep();}\n' > "$n/main.c"
+        printf 'int dep(void){return 7;}\n' > "$n/a/b.map"
+        printf 'int dep(void){return 7;}\n' > "$n/a\\b.map"
+        (cd "$n" && old15 -mtarget=model-b -O2 main.c -o 'a\b.bin'); RC=$?
+        if [ ! -e "$n/a\\b.map" ]; then
+            pass "N-F20a: pre-fix impl DELETED the backslash-named include — F-20a reproduced"
+        else
+            badl "N-F20a: pre-fix impl preserved a\\b.map (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F20b: the lossy TAB collision DELETES the tab-named include.
+        n="$NEG15/f20b"; mkdir -p "$n"
+        printf '#include "x\ty.map"\nint main(void){return dep();}\n' > "$n/main.c"
+        printf 'int dep(void){return 8;}\n' > "$n/$(printf 'x\ty.map')"
+        printf 'f1\n' > "$n/x"
+        printf 'f2\n' > "$n/y.map"
+        (cd "$n" && old15 -mtarget=model-b -O2 main.c -o "$(printf 'x\ty.bin')"); RC=$?
+        if [ ! -e "$n/$(printf 'x\ty.map')" ]; then
+            pass "N-F20b: pre-fix impl DELETED the TAB-named include — F-20b reproduced"
+        else
+            badl "N-F20b: pre-fix impl preserved the tab-named include (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F19a/RE-F19b: the FIXED impl restores the legitimate workflows.
+        n="$NEG15/re-f19a"; mkdir -p "$n"
+        printf 'int helper(void);\nint main(void){return helper();}\n' > "$n/main.c"
+        printf 'int helper(void){return 42;}\n' > "$n/util.c"
+        (cd "$n" && bc -mtarget=model-b -c main.c -o main.o); :
+        (cd "$n" && bc -mtarget=model-b -c util.c -o util.o); :
+        (cd "$n" && bc -mtarget=model-b -O2 main.o util.o -o prog.bin); RC=$?
+        if [ "$RC" -eq 0 ] && [ -s "$n/prog.bin" ]; then
+            pass "RE-F19a: fixed impl links objects (README workflow restored)"
+        else
+            badl "RE-F19a: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG15/re-f19b"; mkdir -p "$n"
+        printf '        .equ x,1\n        lda #x\n        rts\n' > "$n/t.s"
+        (cd "$n" && bc -mtarget=model-b -c t.s -o t.o); RC=$?
+        if [ "$RC" -eq 0 ] && [ -s "$n/t.o" ]; then
+            pass "RE-F19b: fixed impl assembles plain .s"
+        else
+            badl "RE-F19b: fixed impl misbehaved (rc=$RC)"
+        fi
+        # RE-F20a/RE-F20b: the FIXED impl refuses the ambiguous builds,
+        # every original file intact.
+        n="$NEG15/re-f20a"; mkdir -p "$n/a"
+        printf '#include "a\\b.map"\nint main(void){return dep();}\n' > "$n/main.c"
+        printf 'int dep(void){return 7;}\n' > "$n/a/b.map"
+        printf 'int dep(void){return 7;}\n' > "$n/a\\b.map"
+        (cd "$n" && bc -mtarget=model-b -O2 main.c -o 'a\b.bin'); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/a\\b.map" ]; then
+            pass "RE-F20a: fixed impl refuses (ambiguous), a\\b.map intact"
+        else
+            badl "RE-F20a: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG15/re-f20b"; mkdir -p "$n"
+        printf '#include "x\ty.map"\nint main(void){return dep();}\n' > "$n/main.c"
+        printf 'int dep(void){return 8;}\n' > "$n/$(printf 'x\ty.map')"
+        printf 'f1\n' > "$n/x"
+        printf 'f2\n' > "$n/y.map"
+        (cd "$n" && bc -mtarget=model-b -O2 main.c -o "$(printf 'x\ty.bin')"); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/$(printf 'x\ty.map')" ]; then
+            pass "RE-F20b: fixed impl refuses (ambiguous), tab-named include intact"
+        else
+            badl "RE-F20b: fixed impl misbehaved (rc=$RC)"
         fi
     fi
 fi

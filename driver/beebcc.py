@@ -247,7 +247,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.14"
+BEEBCC_VERSION = "1.0.15"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -322,6 +322,12 @@ LDD_OVERFLOW_RE = re.compile(
 # extracted, so non-FP images stay byte-identical. If a link fails on an
 # undefined FP symbol and libfp.a is absent, the error is FP-specific
 # (libcrt is the fallback only when it is itself linked in).
+#
+# QA INFO (v1.0.15, recorded for the record — NOT a defect): a user `-x c`
+# is STICKY per clang semantics and reaches the appended libfp.a too; clang
+# then treats the archive as C source and fails LOUDLY (rc=1, diagnostic
+# names the archive) — no silent mis-compile, no filesystem corruption.
+# Same class as the documented `-x` stickiness cases (F165/F167).
 FP_LIBCALLS = (
     "__addsf3", "__subsf3", "__mulsf3", "__divsf3",
     "__eqsf2", "__nesf2", "__ltsf2", "__lesf2", "__gtsf2", "__gesf2",
@@ -331,6 +337,132 @@ FP_LIBCALLS = (
     "__fp_mcmp24", "__fp_mcmp48", "__fp_topn", "__fp_expR", "__fp_rnd3",
     "__fp_packr", "__fp_outnan", "__fp_mul8", "__fp_divcore",
 )
+
+
+# ---- v1.0.15 F-19: input classification (MEASURED against the pinned
+# mos-bbc-clang — the table below is the compiler's OWN behaviour, never a
+# driver guess). Dependency discovery (-M) only yields dep lines for inputs
+# clang PREPROCESSES; operations whose inputs are never preprocessed (plain
+# .s assembly, .o/.a link inputs, previously-preprocessed .i/.ii)
+# legitimately produce EMPTY dep output — v1.0.14's unconditional discovery
+# rejected those legitimate workflows (F-19a object-only link, F-19b plain
+# .s). Classification drives discovery APPLICABILITY only; the fail-closed
+# protocol (F-16/F-17/F-20) is UNCHANGED wherever discovery applies.
+# Measured 2026-12-23 (pinned clang):
+#   dep sources (emit -M dep lines): .c .cc .cp .cxx .cpp .C .c++ .m .mm
+#       .M .S   (-x c/c++/objective-c/objective-c++/c-header/
+#       assembler-with-cpp — measured DEPS)
+#   no dep lines (NEVER emit -M dep lines): .i .ii .mi ("previously
+#       preprocessed input unused"), .s .asm ("assembler input unused"),
+#       .o .a .so + ANY unknown extension ("linker input unused";
+#       measured — clang treats unknown extensions as linker inputs),
+#       -x assembler / -x c++-cpp-output
+#   -x none: measured to FALL BACK to the extension mapping.
+# Unknown -x language: clang rejects it (measured rc=1) — the driver
+# classifies it as a dep source (fail-closed: discovery runs, clang's loud
+# rejection stands; zero mutation).
+DEP_SRC_EXT = frozenset((
+    ".c", ".cc", ".cp", ".cxx", ".cpp", ".C", ".c++", ".m", ".mm", ".M", ".S",
+))
+DEP_SRC_LANG = frozenset((
+    "c", "c++", "objective-c", "objective-c++", "c-header",
+    "assembler-with-cpp",
+))
+NON_DEP_LANG = frozenset(("assembler", "c++-cpp-output"))
+# Assembler-level file-bearing directives (.include/.incbin) are INVISIBLE
+# to -M discovery (measured: .s inputs are ignored under -M; .S #include
+# deps ARE enumerated but assembler .include/.incbin directives pass through
+# the preprocessor UNEXPANDED — no dep line). Inputs in this set reach the
+# assembler, so their .include/.incbin literals get best-effort literal
+# protection (scan_asm_includes) on top of discovery.
+ASM_SCAN_EXT = frozenset((".s", ".S", ".asm", ".i", ".ii", ".mi"))
+
+
+def classify_input_dep_source(path, xlang):
+    """v1.0.15 F-19: does THIS input make clang emit -M dep lines? True =
+    dep source (discovery applies to the build); False = the input is never
+    preprocessed (.s/.asm assembler, .o/.a/.so + unknown-ext linker inputs,
+    .i/.ii/.mi previously-preprocessed) — discovery has nothing to discover
+    for it and EMPTY dep output is legitimate when NO input is a dep source.
+    xlang = the effective -x language for this input (None = extension).
+    MEASURED tables: DEP_SRC_EXT / DEP_SRC_LANG / NON_DEP_LANG above."""
+    if xlang is not None:
+        if xlang in DEP_SRC_LANG:
+            return True
+        if xlang in NON_DEP_LANG:
+            return False
+        if xlang == "none":
+            pass            # measured: -x none falls back to the extension
+        else:
+            return True     # unknown language: fail closed (discovery runs;
+                            # clang rejects invalid languages loudly, rc!=0)
+    ext = os.path.splitext(path)[1]
+    return ext in DEP_SRC_EXT
+
+
+def scan_asm_includes(inputs, opts):
+    """v1.0.15 F-19 mitigation (assembler-level deps — BEST EFFORT,
+    documented limitation): the integrated assembler's .include/.incbin
+    files are INVISIBLE to compiler-native -M discovery (MEASURED: .s
+    inputs are ignored under -M; .S #include deps ARE enumerated but
+    assembler directives pass through the preprocessor unexpanded). The
+    F-15 lesson (never PREDICT a search-path location as the primary
+    protection) is honoured: this scan does NOT model the assembler's
+    search order — it protects every LITERAL that exists under a
+    conservative candidate set {CWD, each scanned input's directory, each
+    -I-family directory}. Protecting extra (unread) files is the
+    driver-stricter SAFE class; a literal outside the candidate set (or in
+    unmodelled syntax) is a documented residual limitation, same class as
+    the TOCTOU accepted model."""
+    found = []
+    # Directive NAME is case-insensitive (MEASURED, pinned llvm-mos clang:
+    # .include/.INCLUDE/.IncBin/.INCBIN and every case permutation assemble
+    # rc=0); the scan must match the assembler's accepted spellings or an
+    # uppercase .INCLUDE literal slips past protection (QA MEDIUM gap: the
+    # stale cleaner then deletes the include target). re.IGNORECASE scopes
+    # case-folding to the directive name only — the filename capture groups
+    # stay case-SENSITIVE, which matches the assembler (MEASURED: the file
+    # lookup is case-sensitive, .INCLUDE "APP.MAP" fails when only app.map
+    # exists). Bare-arg fallback kept: the assembler requires a quoted
+    # string, so the bare branch is pure over-protection (SAFE class).
+    inc_re = re.compile(
+        r"""^\s*\.(?:include|incbin)\s+(?:"([^"]+)"|(\S+))""",
+        re.IGNORECASE)
+    idirs = []
+    i = 0
+    n = len(opts)
+    while i < n:
+        o = opts[i]
+        if o in ("-I", "-iquote", "-isystem", "-idirafter") and i + 1 < n:
+            idirs.append(opts[i + 1])
+            i += 2
+            continue
+        for pre in ("-I", "-iquote", "-isystem", "-idirafter"):
+            if o.startswith(pre) and len(o) > len(pre):
+                idirs.append(o[len(pre):])
+        i += 1
+    for p in inputs:
+        ext = os.path.splitext(p)[1]
+        if ext not in ASM_SCAN_EXT:
+            continue
+        try:
+            with open(p, "r", encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    m = inc_re.match(line)
+                    if not m:
+                        continue
+                    lit = m.group(1) if m.group(1) is not None else m.group(2)
+                    if not lit:
+                        continue
+                    cands = [lit, os.path.join(os.path.dirname(p), lit)]
+                    cands += [os.path.join(d, lit) for d in idirs]
+                    for c in cands:
+                        if os.path.isfile(c) and c not in found:
+                            found.append(c)
+        except OSError:
+            pass    # unreadable input: the real build's clang diagnostic
+                    # stands (zero-mutation discipline)
+    return found
 
 
 def die(msg, rc=2):
@@ -429,6 +561,13 @@ def parse_args(argv):
     dep_file_mode = False   # -MD/-MMD present (file-WRITING dep modes)
     dep_mods = False        # -MG/-MP/-MV present (dep modifiers)
     forced_files = []       # -include/-imacros values (READ files -> inputs)
+    # v1.0.15 F-19: -x language selection (clang-owned; the driver records
+    # the EFFECTIVE language per input for dependency-discovery
+    # classification — separated '-x <lang>' AND joined '-x<lang>' both
+    # measured working on the pinned clang). xlang is STICKY (clang
+    # semantics: -x applies to all following inputs until the next -x).
+    xlang = None
+    input_kinds = []        # parallel to inputs: True = dep source (F-19)
     i = 0
     n = len(argv)
     while i < n:
@@ -685,6 +824,24 @@ def parse_args(argv):
                         "option, §2:39 — clang silently takes the last, "
                         "which is ambiguous; rejecting)")
                 dep_dests.append(a[3:])
+        elif a == "-x":
+            # v1.0.15 F-19: explicit language selection — clang-owned
+            # flag, recorded here so the VALUE never leaks into inputs
+            # (the pre-v1.0.15 catch-all left it there: '-x c t.c' parsed
+            # 'c' as an input file). Sticky until the next -x (clang
+            # semantics); classification uses it (classify_input_dep_source).
+            i += 1
+            if i >= n:
+                die("-x requires a language value (clang surface: c, c++, "
+                    "assembler, assembler-with-cpp, none, ...)")
+            opts.append(a)
+            opts.append(argv[i])
+            xlang = argv[i]
+        elif re.fullmatch(r"-x\S+", a):
+            # v1.0.15 F-19: joined spelling '-x<lang>' (measured working on
+            # the pinned clang, e.g. -xc).
+            opts.append(a)
+            xlang = a[2:]
         elif a.startswith(("-MJ", "-save-temps", "-index-store-path",
                            "-fmodules-cache-path")):
             # v1.0.12 option sweep: these clang options WRITE files outside
@@ -740,6 +897,10 @@ def parse_args(argv):
             opts.append(a)      # clang-owned: -O*, -I, -D, -W, -Wl,...
         else:
             inputs.append(a)
+            # v1.0.15 F-19: record whether THIS input makes clang emit -M
+            # dep lines (discovery applicability — the effective -x language
+            # wins over the extension; xlang is sticky per clang semantics).
+            input_kinds.append(classify_input_dep_source(a, xlang))
         i += 1
 
     if target is None:
@@ -826,6 +987,10 @@ def parse_args(argv):
         "dep_gen": dep_gen,             # dep generation active (-M* modes)
         "dep_file_mode": dep_file_mode, # -MD/-MMD (file-writing modes)
         "dep_dests": dep_dests,         # explicit -MF destinations
+        # v1.0.15 F-19: parallel to inputs — True = dep source (clang
+        # preprocesses it; -M discovery applies to the build when ANY input
+        # is a dep source; empty dep output is legitimate only when none is).
+        "input_kinds": input_kinds,
     }
 
 
@@ -955,7 +1120,11 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
         failure)  -> die BEFORE any destructive op; clang's diagnostic is
         replayed by run() first, so the user sees the underlying cause;
       - rc == 0 but no dep lines / an unparseable dep line -> die
-        (malformed output == incomplete knowledge);
+        (malformed output == incomplete knowledge). v1.0.15 F-19: this
+        function is only CALLED when at least one input is a dep source
+        (clang will preprocess it) — operations with no preprocessed
+        inputs skip discovery entirely (empty output is legitimate there,
+        not a failure); with dep sources present, empty is STILL fatal;
       - every decoded token must resolve to an EXISTING file — a token
         that does not means the Makefile escaping was ambiguous or
         unrecoverable for that name (measured: backslash-in-name is
@@ -963,6 +1132,37 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
         so the closure cannot be trusted -> die (F-17). The -MG exception:
         under -MG missing headers are declared GENERATED (never read), so
         a non-existent token is legitimate there, not ambiguous.
+
+    v1.0.15 F-20 — EXISTENCE IS NOT VERIFIED IDENTITY. The v1.0.14
+    per-token existence check passes when clang's LOSSY representation
+    maps one legitimate filename onto ANOTHER EXISTING filename:
+      - a name containing a backslash is NORMALISED to '/' (measured), so
+        the token 'a/b.map' can stand for the real file 'a\\b.map' — and
+        'a/b.map' may equally be a real, unrelated file (F-20a: the real
+        include was DELETED by stale cleanup because its normalised
+        spelling resolved to a different existing file);
+      - a name containing a raw TAB is SPLIT into fragments (measured), so
+        'x<TAB>y.map' yields tokens 'x' + 'y.map' — each may resolve to a
+        different existing file while the joined name is the real include
+        (F-20b: the tab-named include was DELETED the same way).
+    The GENERAL detection (owner directive: prefer general ambiguity
+    detection over narrow special cases): for each decoded token, a
+    PRE-NORMALISATION variant exists as a DIFFERENT existing file ->
+    AMBIGUOUS -> die fail-closed before any destructive op. Variants:
+      - backslash: every '/' position in the token may have been '\\' in
+        the real name (measured: each backslash normalises to one slash —
+        1-2 backslashes: ALL position subsets, ≤3 variants; ≥3: every
+        single position — the general rule; multi-backslash names beyond
+        that are a documented residual, same class as the unrecoverable-
+        name restrictions);
+      - TAB: every consecutive join of TAB-separated fragments may be the
+        real name (all sub-joins of each TAB run, O(k²) within the run).
+    Variant existence is checked against a conservative candidate set
+    {CWD, each input's directory, each -I-family directory} — the real
+    include may sit in any of them; an existing variant anywhere is a
+    fail-closed signal. Ordinary names (no '/', no TAB, no existing
+    variant) are UNAFFECTED; the check is O(tokens × variants) stat calls
+    (measured: negligible vs the -M pass itself).
     The caller keeps literal -include/-imacros values as belt-and-braces
     protection on top of the (now validated) closure."""
     cmd = ([cc, "-M"] + strip_dep_opts(opts) +
@@ -981,12 +1181,95 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
             f"authorises destructive cleanup; the underlying diagnostic "
             f"is above)")
     deps = []
+    # v1.0.15 F-20 candidate bases for variant-existence checks: CWD
+    # ("") + each input's directory + each -I-family directory (the real
+    # include may sit in any of them; conservative union — an existing
+    # variant ANYWHERE is the fail-closed signal).
+    bases = [""]
+    for p in inputs:
+        d = os.path.dirname(p)
+        if d and d not in bases:
+            bases.append(d)
+    j = 0
+    while j < len(opts):
+        o = opts[j]
+        if o in ("-I", "-iquote", "-isystem", "-idirafter") and j + 1 < len(opts):
+            d = opts[j + 1]
+            if d not in bases:
+                bases.append(d)
+            j += 2
+            continue
+        for pre in ("-I", "-iquote", "-isystem", "-idirafter"):
+            if o.startswith(pre) and len(o) > len(pre):
+                d = o[len(pre):]
+                if d not in bases:
+                    bases.append(d)
+        j += 1
+
+    def variant_exists(v):
+        """Does the pre-normalisation variant v exist under any candidate
+        base? (v always differs from the token — one char replaced.)"""
+        for b in bases:
+            if os.path.exists(os.path.join(b, v) if b else v):
+                return True
+        return False
+
+    def die_ambiguous(tok, variant, how):
+        die(f"dependency discovery yielded {tok!r}, whose name is "
+            f"AMBIGUOUS under clang's lossy Makefile dep representation "
+            f"(v1.0.15 F-20: existence is NOT verified identity) — "
+            f"{how}: the pre-normalisation variant {variant!r} exists as "
+            f"a DIFFERENT file, so the real read file cannot be resolved "
+            f"from the dep list; refusing to build and preserving every "
+            f"file (fail closed before destructive cleanup)")
+
+    def check_backslash_ambiguity(tok):
+        """Each '\\' in a real name normalises to one '/' (measured): every
+        '/' position in the token is a candidate backslash position. 1-2
+        candidates: all position subsets (≤3 variants); ≥3: every single
+        position (the general rule — deeper multi-backslash names are a
+        documented residual, same class as the unrecoverable-name
+        restrictions)."""
+        pos = [i for i, c in enumerate(tok) if c == "/"]
+        k = len(pos)
+        if k == 0:
+            return
+        if k <= 2:
+            variants = []
+            for mask in range(1, 1 << k):
+                v = list(tok)
+                for b in range(k):
+                    if mask & (1 << b):
+                        v[pos[b]] = "\\"
+                variants.append("".join(v))
+        else:
+            variants = [tok[:p] + "\\" + tok[p + 1:] for p in pos]
+        for v in variants:
+            if variant_exists(v):
+                die_ambiguous(tok, v, "backslash-in-name normalisation "
+                             "('\\\\' reported as '/')")
+
+    def check_tab_run(run):
+        """A raw TAB in a name stays a separator (measured): the name was
+        SPLIT into the run's fragments. Every consecutive TAB-joined join
+        of the fragments may be the real name — if any exists as a
+        different file, the token stream is ambiguous."""
+        k = len(run)
+        for i in range(k):
+            for jj in range(i + 1, k):
+                joined = "\t".join(run[i:jj + 1])
+                if variant_exists(joined):
+                    die_ambiguous(run[i], joined, "TAB-in-name splitting "
+                                 "(a raw tab separates the fragments)")
+
     # Makefile dep shape: 'TARGET: dep1 dep2 ...' — the list may wrap over
     # multiple lines with trailing-backslash continuations (measured: -MD
     # with a system header). Join continuations FIRST, then split each
     # line on the first UNESCAPED colon FOLLOWED BY whitespace (the
     # separator; a colon INSIDE a target or dep name is not a separator —
     # measured: clang does not escape colons, 'a:b.o: a:b.c' parses).
+    # v1.0.15 F-20: the separator TYPE before each token is tracked (raw
+    # TAB vs space) — a TAB separator is the lossy split signal.
     out = re.sub(r"\\\n[ \t]*", " ", out)
     for line in out.splitlines():
         if not line.strip():
@@ -996,14 +1279,38 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
             die(f"dependency discovery output is malformed (unparseable "
                 f"dep line {line!r}) — refusing to build: never assume a "
                 f"parsed dep list is complete (v1.0.14 F-17)")
-        for tok in re.split(r"(?<!\\)[ \t]+", parts[1].strip()):
+        # Interleaved capture split: [tok, sep, tok, sep, ..., tok] —
+        # pieces[2m+1] is the separator AFTER token m.
+        pieces = re.split(r"((?<!\\)[ \t]+)", parts[1].strip())
+        tab_run = []      # maximal run of TAB-separated fragments
+        for m in range(0, len(pieces), 2):
+            tok = pieces[m]
+            sep_before = pieces[m - 1] if m > 0 else None
             if not tok or tok == "\\":
+                tab_run = []
                 continue
-            deps.append(decode_make_dep_token(tok))
+            dec = decode_make_dep_token(tok)
+            deps.append(dec)
+            if sep_before == "\t":
+                tab_run.append(dec)
+            else:
+                if len(tab_run) >= 2:
+                    check_tab_run(tab_run)
+                tab_run = [dec]
+        if len(tab_run) >= 2:
+            check_tab_run(tab_run)
     if not deps:
         die("dependency discovery produced no dependencies (clang rc=0) — "
-            "refusing to build: empty discovery output is incomplete "
-            "knowledge (v1.0.14 F-16)")
+            "refusing to build: discovery APPLIES to this operation (at "
+            "least one input is preprocessed — v1.0.15 F-19), so empty "
+            "output is incomplete knowledge (v1.0.14 F-16); legitimate "
+            "empty discovery happens only when the build has NO "
+            "preprocessed inputs, and the driver skips discovery there")
+    # v1.0.15 F-20: ambiguity detection BEFORE the existence check (a
+    # lossy-normalised name can resolve to a different existing file —
+    # existence alone does not verify identity).
+    for d in deps:
+        check_backslash_ambiguity(d)
     # F-17 fail closed: every decoded dep must resolve to a real file.
     for d in deps:
         if not os.path.exists(d) and "-MG" not in opts:
@@ -1065,12 +1372,26 @@ def plan_filesystem(a, have_libfp):
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
     cc = os.path.join(tc, "bin", "mos-bbc-clang")
     lib_include = os.path.join(ROOT, "lib", "include")
-    # v1.0.14 F-16: discovery is UNCONDITIONAL — there is no silent-skip
-    # path any more (the old `if os.path.isfile(cc)` guard would proceed
-    # with an unprotected closure; main() already dies on a missing cc
-    # before this point, and a cc that cannot be executed raises inside
-    # discover_dep_closure, which dies fail-closed).
-    protected += discover_dep_closure(a["opts"], a["inputs"], cc, lib_include)
+    # v1.0.15 F-19: discovery is CONDITIONAL on the inputs actually being
+    # PREPROCESSED (MEASURED classification — DEP_SRC_EXT/DEP_SRC_LANG;
+    # classify_input_dep_source): operations with no dep-source inputs
+    # (.o/.a link, plain .s assembly, .i/.ii previously-preprocessed)
+    # legitimately produce EMPTY dep output — the v1.0.14 UNCONDITIONAL
+    # discovery rejected them (F-19a README object-only link / F-19b plain
+    # .s). Empty is accepted ONLY where demonstrably legitimate: no
+    # preprocessed inputs at all -> discovery not required. With dep
+    # sources present, discovery runs and the v1.0.14 fail-closed protocol
+    # is UNCHANGED (F-16: empty still fatal; F-17/F-20: existence +
+    # ambiguity validated before any destructive op).
+    if any(a["input_kinds"]):
+        protected += discover_dep_closure(a["opts"], a["inputs"], cc,
+                                          lib_include)
+    # v1.0.15 F-19 mitigation: assembler-level .include/.incbin files are
+    # INVISIBLE to -M discovery (measured — .s ignored under -M; .S
+    # assembler directives pass the preprocessor unexpanded): best-effort
+    # literal protection (scan_asm_includes — conservative candidate set,
+    # documented limitation; NEVER a replacement for discovery).
+    protected += scan_asm_includes(a["inputs"], a["opts"])
     # Driver-referenced platform files (mirrors main()'s implicit-input
     # wiring; union in BOTH modes — a compile-only -o pointing at a repo
     # file must be refused just like a link one).
