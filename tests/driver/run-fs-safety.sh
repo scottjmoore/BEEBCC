@@ -38,6 +38,39 @@
 #     value (CWD-relative), so -Iinc -include app.map -o inc/app.bin
 #     DELETED the resolved inc/app.map and the compile then failed.
 #
+# v1.0.14 defects (audit @ f2f8c86, director-reproduced; oracle = pinned
+# mos-bbc-clang run DIRECTLY — expectations never derived from the driver):
+#   F-16 (HIGH) failed discovery authorised input deletion — the -M
+#     discovery run's rc was IGNORED: a fatal preprocessor error (missing
+#     header) yielded an EMPTY closure, and the stale cleaner then deleted
+#     the resolved forced include (a derived output name) before the build
+#     failed. Exact repro: -Iinc -include app.map main.c(+missing.h)
+#     -o inc/app.bin DELETED inc/app.map. Owner core invariant: incomplete
+#     dependency discovery must NEVER authorise destructive filesystem
+#     operations.
+#   F-17 (MED-HIGH) Makefile dep decoding unreliable — MEASURED oracle
+#     escaping: '$' -> '$$' (the v1.0.13 blanket-backslash strip passed it
+#     through unchanged), ' ' -> '\ ' and '#' -> '\#' (handled), a
+#     backslash INSIDE a name is NORMALISED to '/' and a raw TAB stays a
+#     separator — both UNRECOVERABLE from the dep list. Ordinary #include
+#     of 'a$b.map' / 'a\b.map' / 'a<TAB>b.map' + derived-name collision
+#     DELETED the real file (the -include variant was caught by the
+#     literal belt-and-braces; the gap was the decoded closure).
+#   F-18 (LOW, doc) -M/-MM WITH -o: clang writes the dep output INTO the
+#     -o file (measured, driver AND oracle agree) — README wording fix,
+#     drafted in the v1.0.14 report (README is director-owned).
+# v1.0.14 cases:
+#   F130..F138 F-16 family — fail-closed on incomplete discovery:
+#     -include/-imacros shapes, EMPTY enumeration (single TU fatal) vs
+#     PARTIAL enumeration (multi-TU, first TU's deps emitted), #error
+#     preprocess failure, compiler invocation failure (non-executable cc),
+#     malformed + empty discovery output (fake toolchain), missing input
+#   F140..F149 F-17 family — $, \, TAB, space, #, :, Unicode, combination,
+#     -include, nested header-includes-header: every shape REJECTED with
+#     the FULL tree preserved (snapshot incl. inode/nlink/symlink targets)
+#   F150..F152 legitimate builds (nested chain, -MG -M missing-header
+#     tolerance, -include with $ in name — NO collision — all succeed)
+#
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
 # fixture material and copied into the run dir):
@@ -88,18 +121,18 @@
 # (WP1/alias-preflight precedent).
 #
 # NEGATIVE CONTROLS (FS_NEGCTL=1, default on): the PRE-FIX implementation
-# (git show $FS_REF:driver/beebcc.py — v1.0.12 @ fa47c19, the v1.0.13
-# audit reference) runs the F70/F71/F100 fixtures in an ISOLATED
+# (git show $FS_REF:driver/beebcc.py — v1.0.13 @ f2f8c86, the v1.0.14
+# audit reference) runs the F130/F133/F140/F141 fixtures in an ISOLATED
 # disposable /tmp root (symlinked tools/targets/lib/build; the repo tree
-# is NEVER modified) and MUST show the defects (F-14A source-side .d
-# deletion / F-14B symlink write-through clobber / F-15 resolved-include
+# is NEVER modified) and MUST show the defects (F-16 empty-closure
+# deletion / F-133 partial-enumeration deletion / F-17 '$' + '\'
 # deletion); the same fixtures re-run on the FIXED driver must
-# reject/preserve. The v1.0.12 suite's legacy negctl cases (N-F01/N-F02/
-# N-F20/N-F40/N-F06c — v1.0.11 @ 2e37e5f defects) are RETIRED with this
-# version change: their defects do NOT exist in the v1.0.13 reference
-# (fixed by v1.0.12), so they cannot demonstrate anything against it;
-# their POSITIVE fixtures (F01/F02/F20/F40/F06c) and the RE-* fixed-impl
-# cases remain as regression coverage.
+# reject/preserve. The v1.0.13-era N-F70/N-F71/N-F100 defect-repro cases
+# are RETIRED with this version change (v1.0.13 precedent): their defects
+# (F-14A/F-14B/F-15) do NOT exist in the v1.0.14 reference f2f8c86
+# (fixed by v1.0.13), so they cannot demonstrate anything against it;
+# their POSITIVE fixtures and the RE-F70/RE-F71/RE-F100 fixed-impl cases
+# remain as regression coverage.
 #
 # Exit conventions (repo doctrine): 0 PASS / 1 FAIL / 3 PARTIAL
 # (recorded UNAVAILABLE, never a pass). Builder-only: no emulator legs.
@@ -114,7 +147,7 @@ STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${FS_RUN:-/tmp/opencode/beebcc-check/fs-safety-dev-$STAMP}"
 case "$RUN" in /*) ;; *) RUN="$ROOT/$RUN";; esac
 NEGCTL="${FS_NEGCTL:-1}"
-FS_REF="${FS_REF:-fa47c19}"
+FS_REF="${FS_REF:-f2f8c86}"
 SUM="$RUN/summary.txt"
 mkdir -p "$RUN"
 : > "$SUM"
@@ -997,8 +1030,17 @@ oracle_dep_case f90g "-S -MD -MF obj/custom.d src/a.c -o obj/b.s" \
     "-S -fno-lto -MD -MF obj/custom.d src/a.c -o obj/b.s" || true
 oracle_dep_case f90h "-S -MMD -MF obj/custom.d src/a.c -o obj/b.s" \
     "-S -fno-lto -MMD -MF obj/custom.d src/a.c -o obj/b.s" || true
+# v1.0.14 re-key (recorded justification, NOT a weakening): f90i passed
+# SRC=x, which CREATED src/x (no .c) while the build referenced src/x.c —
+# a MISSING-input case that accidentally compared rc-equality on a
+# doomed build (old driver forwarded clang's rc=1). The v1.0.14 F-16
+# contract deliberately diverges there: the driver now REJECTS at
+# discovery (rc=2, clean diagnostic, zero mutation) instead of forwarding
+# a failure — that shape is covered positively by F138 below. f90i is
+# re-keyed to its evident intent: the diffSTEM SUCCESS comparison
+# (src/x.c -> obj/y.o), oracle-driven.
 oracle_dep_case f90i "-c -MD src/x.c -o obj/y.o" \
-    "-c -fno-lto -MD src/x.c -o obj/y.o" x || true
+    "-c -fno-lto -MD src/x.c -o obj/y.o" x.c || true
 oracle_dep_case f90j "-c -MD -MT TT -MQ QQ src/a.c -o obj/b.o" \
     "-c -fno-lto -MD -MT TT -MQ QQ src/a.c -o obj/b.o" || true
 oracle_dep_case f90k "-c -MM -MF b.d src/a.c -o b.o" \
@@ -1168,6 +1210,297 @@ check_reject "$d" "response files" || true
     || badl "F120: response-file expansion happened"
 
 # ============================================================================
+# v1.0.14 — F-16 family: INCOMPLETE discovery must NEVER authorise
+# destructive cleanup. Every case: the -M discovery run cannot produce a
+# trustworthy closure -> the driver rejects BEFORE any destructive op,
+# clang's underlying diagnostic is replayed, the FULL tree is preserved.
+# ============================================================================
+
+# ---- F130 F-16 exact repro: -include shape, EMPTY enumeration -------------
+# main.c fatal-errors on missing.h -> -M stdout EMPTY (measured: single-TU
+# fatal emits no dep line) -> v1.0.13 ignored the rc, protected nothing,
+# and the cleaner DELETED the resolved forced include (a derived output
+# name). Fixed: fail closed, inc/app.map preserved.
+d=f130; mkdir -p "$RUN/$d/inc"
+printf '#define V 1\n' > "$RUN/$d/inc/app.map"
+printf 'int main(void){return V;}\n#include "missing.h"\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc -include app.map main.c -o inc/app.bin); RC=$?
+check_reject "$d" "discovery failed" || true
+grep -q 'define V' "$RUN/$d/inc/app.map" \
+    && pass "F130: F-16 fixed — failed discovery rejected, inc/app.map intact" \
+    || badl "F130: resolved forced include damaged"
+
+# ---- F131 F-16 -imacros variant --------------------------------------------
+d=f131; mkdir -p "$RUN/$d/inc"
+printf '#define V 1\n' > "$RUN/$d/inc/app.map"
+printf 'int main(void){return V;}\n#include "missing.h"\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc -imacros app.map main.c -o inc/app.bin); RC=$?
+check_reject "$d" "discovery failed" || true
+grep -q 'define V' "$RUN/$d/inc/app.map" \
+    && pass "F131: -imacros variant fail-closed, inc/app.map intact" \
+    || badl "F131: -imacros variant damaged the resolved include"
+
+# ---- F132 missing SECONDARY header, single TU (EMPTY enumeration) ----------
+# k.map is enumerated before the failure ONLY in multi-TU shape; single TU
+# fatal -> no dep line at all. Collision shape: -o inc/k.bin derives
+# inc/k.map (the ordinary #include target). LINK build so the derived .map
+# is a real cleanup candidate.
+d=f132; mkdir -p "$RUN/$d/inc"
+printf '#define K 7\n' > "$RUN/$d/inc/k.map"
+printf '#include "k.map"\n#include "gone.h"\nint main(void){return K;}\n' \
+    > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc main.c -o inc/k.bin); RC=$?
+check_reject "$d" "discovery failed" || true
+grep -q 'define K' "$RUN/$d/inc/k.map" \
+    && pass "F132: empty-enumeration fail-closed, inc/k.map intact" \
+    || badl "F132: secondary-include collision target damaged"
+
+# ---- F133 PARTIAL enumeration: multi-TU, SECOND TU fatal -------------------
+# MEASURED: '-M p.c q.c' with q.c fatal emits p.o's line, THEN fails
+# (rc=1) — deps enumerated before the failure are STILL incomplete (q.map
+# never enumerated). v1.0.13 used the partial list and DELETED q.map.
+d=f133; mkdir -p "$RUN/$d"
+printf '#define P 1\n' > "$RUN/$d/p.map"
+printf '#define Q 2\n' > "$RUN/$d/q.map"
+printf '#include "p.map"\nint f(void){return P;}\n' > "$RUN/$d/p.c"
+printf '#include "q.map"\n#include "gone.h"\nint g(void){return Q;}\n' \
+    > "$RUN/$d/q.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc p.c q.c -o q.bin); RC=$?
+check_reject "$d" "discovery failed" || true
+grep -q 'define Q' "$RUN/$d/q.map" && grep -q 'define P' "$RUN/$d/p.map" \
+    && pass "F133: partial-enumeration fail-closed, q.map + p.map intact" \
+    || badl "F133: partial-discovery target damaged"
+
+# ---- F134 preprocess failure other than a missing header (#error) ----------
+d=f134; mkdir -p "$RUN/$d"
+printf '#error boom\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL\n' > "$RUN/$d/keep.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o keep.bin); RC=$?
+check_reject "$d" "discovery failed" || true
+grep -q SENTINEL "$RUN/$d/keep.map" \
+    && pass "F134: #error preprocess failure fail-closed, keep.map intact" \
+    || badl "F134: preprocess-failure target damaged"
+
+# ---- F135 compiler invocation failure (cc present, NOT executable) ---------
+# Fake toolchain: bin/mos-bbc-clang exists but is not executable ->
+# discovery cannot run -> clean fail-closed rejection (no traceback, no
+# mutation). The stale m.o must survive.
+d=f135; mkdir -p "$RUN/$d" "$RUN/fake-tc-135/bin"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'OLD\n' > "$RUN/$d/m.o"
+printf '#!/bin/sh\nexit 0\n' > "$RUN/fake-tc-135/bin/mos-bbc-clang"
+chmod 644 "$RUN/fake-tc-135/bin/mos-bbc-clang"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && BEEBCC_TOOLCHAIN="$RUN/fake-tc-135" \
+    python3 "$DRIVER" -c main.c -o m.o > "$BCLOG" 2>&1); RC=$?
+check_reject "$d" "could not run the pinned compiler" || true
+grep -q OLD "$RUN/$d/m.o" \
+    && pass "F135: invocation failure fail-closed, stale m.o preserved" \
+    || badl "F135: stale output damaged on invocation failure"
+
+# ---- F136 MALFORMED discovery output (fake cc, rc=0, garbage) --------------
+d=f136; mkdir -p "$RUN/$d" "$RUN/fake-tc-136/bin"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'OLD\n' > "$RUN/$d/m.o"
+printf '#!/bin/sh\necho "garbage line without any colon"\nexit 0\n' \
+    > "$RUN/fake-tc-136/bin/mos-bbc-clang"
+chmod +x "$RUN/fake-tc-136/bin/mos-bbc-clang"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && BEEBCC_TOOLCHAIN="$RUN/fake-tc-136" \
+    python3 "$DRIVER" -c main.c -o m.o > "$BCLOG" 2>&1); RC=$?
+check_reject "$d" "malformed" || true
+grep -q OLD "$RUN/$d/m.o" \
+    && pass "F136: malformed discovery output fail-closed, m.o preserved" \
+    || badl "F136: malformed-output target damaged"
+
+# ---- F137 EMPTY discovery output (fake cc, rc=0, nothing) ------------------
+d=f137; mkdir -p "$RUN/$d" "$RUN/fake-tc-137/bin"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'OLD\n' > "$RUN/$d/m.o"
+printf '#!/bin/sh\nexit 0\n' > "$RUN/fake-tc-137/bin/mos-bbc-clang"
+chmod +x "$RUN/fake-tc-137/bin/mos-bbc-clang"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && BEEBCC_TOOLCHAIN="$RUN/fake-tc-137" \
+    python3 "$DRIVER" -c main.c -o m.o > "$BCLOG" 2>&1); RC=$?
+check_reject "$d" "no dependencies" || true
+grep -q OLD "$RUN/$d/m.o" \
+    && pass "F137: empty discovery output fail-closed, m.o preserved" \
+    || badl "F137: empty-output target damaged"
+
+# ---- F138 missing INPUT file (discovery fatal on the TU itself) ------------
+d=f138; mkdir -p "$RUN/$d"
+printf 'OLD\n' > "$RUN/$d/m.o"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c nosuch.c -o m.o); RC=$?
+check_reject "$d" "discovery failed" || true
+grep -q OLD "$RUN/$d/m.o" \
+    && pass "F138: missing input fail-closed at discovery, stale m.o preserved" \
+    || badl "F138: stale output damaged on missing input"
+
+# ============================================================================
+# v1.0.14 — F-17 family: Makefile dep escaping (MEASURED against the pinned
+# compiler: '$'->'$$', ' '->'\ ', '#'->'\#', backslash-in-name normalised to
+# '/', raw TAB kept as separator). Collision shape in every case: the
+# ordinary #include target IS a derived output name. Fixed decoder + the
+# existence check (unrecoverable shapes) => every file preserved.
+# ============================================================================
+TAB=$(printf '\t')
+
+# ---- F140 '$' in name: correct $$ decode -> protected -> alias reject ------
+d=f140; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a\$b.map"
+printf '#include "a$b.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'a$b.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/a\$b.map" \
+    && pass "F140: \$\$ decode correct — a\$b.map protected, collision refused" \
+    || badl "F140: \$-named header damaged"
+
+# ---- F141 '\' in name: UNRECOVERABLE (normalised to '/') -> fail closed ----
+d=f141; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a\\b.map"
+printf '#include "a\\b.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'a\b.bin'); RC=$?
+check_reject "$d" "does not resolve" || true
+grep -q 'define V' "$RUN/$d/a\\b.map" \
+    && pass "F141: ambiguous backslash name fail-closed, file intact" \
+    || badl "F141: backslash-named header damaged"
+
+# ---- F142 TAB in name: UNRECOVERABLE (separator) -> fail closed ------------
+d=f142; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a${TAB}b.map"
+printf '#include "a\tb.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o "a${TAB}b.bin"); RC=$?
+check_reject "$d" "does not resolve" || true
+grep -q 'define V' "$RUN/$d/a${TAB}b.map" \
+    && pass "F142: ambiguous TAB name fail-closed, file intact" \
+    || badl "F142: TAB-named header damaged"
+
+# ---- F143/F144/F145/F146 space / # / : / Unicode (decodable, protected) ----
+d=f143; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a b.map"
+printf '#include "a b.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'a b.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/a b.map" && pass "F143: space name protected" \
+    || badl "F143: space-named header damaged"
+
+d=f144; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a#b.map"
+printf '#include "a#b.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'a#b.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/a#b.map" && pass "F144: # name protected" \
+    || badl "F144: #-named header damaged"
+
+d=f145; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a:b.map"
+printf '#include "a:b.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'a:b.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/a:b.map" && pass "F145: : name protected" \
+    || badl "F145: colon-named header damaged"
+
+d=f146; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/aé.map"
+printf '#include "aé.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'aé.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/aé.map" && pass "F146: Unicode name protected" \
+    || badl "F146: Unicode-named header damaged"
+
+# ---- F147 combination '$' + space + '#' + Unicode in ONE name --------------
+d=f147; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a \$b#cé.map"
+printf '#include "a $b#cé.map"\nint main(void){return V;}\n' \
+    > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o 'a $b#cé.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/a \$b#cé.map" \
+    && pass "F147: combination name decoded + protected" \
+    || badl "F147: combination-named header damaged"
+
+# ---- F148 -include variant with '$' (belt-and-braces + closure) ------------
+d=f148; mkdir -p "$RUN/$d"
+printf '#define V 1\n' > "$RUN/$d/a\$b.map"
+printf 'int main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -include 'a$b.map' main.c -o 'a$b.bin'); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/a\$b.map" \
+    && pass "F148: -include \$ variant protected" \
+    || badl "F148: -include \$ variant damaged"
+
+# ---- F149 NESTED dependencies: header includes header, collision on the
+# outer name; the INNER (transitively-read) file is protected too ------------
+d=f149; mkdir -p "$RUN/$d/inc"
+printf '#define B 2\n' > "$RUN/$d/inc/b.map"
+printf '#define A 1\n#include "b.map"\n' > "$RUN/$d/inc/a.map"
+printf '#include "a.map"\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc main.c -o inc/a.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define A' "$RUN/$d/inc/a.map" && grep -q 'define B' "$RUN/$d/inc/b.map" \
+    && pass "F149: nested closure (a.map + b.map) protected" \
+    || badl "F149: nested closure damaged"
+
+# ============================================================================
+# v1.0.14 — legitimate builds that MUST keep working (no over-rejection).
+# ============================================================================
+
+# ---- F150 legitimate nested include chain, NO collision --------------------
+d=f150; mkdir -p "$RUN/$d/inc"
+printf '#define B 2\n#include "dep.h"\n' > "$RUN/$d/inc/h1.h"
+printf '#define C 3\n' > "$RUN/$d/inc/dep.h"
+printf '#include "h1.h"\nint main(void){return B+C;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -Iinc -c main.c -o m.o); RC=$?
+check_build "$d" "F150 nested-chain compile" m.o || true
+grep -q 'define B' "$RUN/$d/inc/h1.h" && grep -q 'define C' "$RUN/$d/inc/dep.h" \
+    && grep -q 'include' "$RUN/$d/main.c" \
+    && pass "F150: sources intact after legitimate nested build" \
+    || badl "F150: sources damaged"
+
+# ---- F151 legitimate -MG -M build: missing header TOLERATED (rc=0) ---------
+# -MG is kept in the discovery command (preprocessing semantics) and the
+# non-existent dep token is legitimate there (declared generated, never
+# read). Real build: dep text lands in the -o file (F-18 measured shape).
+d=f151; mkdir -p "$RUN/$d"
+printf '#include "nothere.h"\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -MG -M -c main.c -o m.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F151: legitimate -MG build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    grep -q 'nothere\.h' "$RUN/$d/m.o" 2>/dev/null \
+        || { ok=0; badl "F151: m.o missing dep text: $(head -1 "$RUN/$d/m.o" 2>/dev/null)"; }
+    grep -q 'nothere' "$RUN/$d/main.c" || { ok=0; badl "F151: source damaged"; }
+    [ "$ok" = 1 ] && pass "F151: -MG missing-header tolerance preserved (rc=0, dep text in m.o)" || true
+fi
+
+# ---- F152 legitimate -include with '$' in the name, NO collision -----------
+d=f152; mkdir -p "$RUN/$d"
+printf '#define A 1\n' > "$RUN/$d/a\$b.h"
+printf 'int main(void){return A;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -include 'a$b.h' main.c -o prog.bin); RC=$?
+check_build "$d" "F152 legitimate -include \$ build" prog.bin prog.map || true
+grep -q 'define A' "$RUN/$d/a\$b.h" && pass "F152: \$-named forced include intact" \
+    || badl "F152: \$-named forced include damaged"
+
+# ============================================================================
 # Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the
 # v1.0.13 defects (F-14A deletion / F-14B clobber / F-15 deletion); the
 # fixed impl must reject/preserve on the same fixtures.
@@ -1194,37 +1527,99 @@ if [ "$NEGCTL" = 1 ]; then
                 > "$RUN/.neg-last.txt" 2>&1
         }
         # ------------------------------------------------------------------
-        # v1.0.13 negative controls (reference = v1.0.12 @ fa47c19):
-        # the pre-fix impl MUST show F-14A / F-14B / F-15.
+        # v1.0.14 negative controls (reference = v1.0.13 @ f2f8c86):
+        # the pre-fix impl MUST show F-16 / F-17. (The v1.0.13-era
+        # N-F70/N-F71/N-F100 are retired: their defects F-14A/F-14B/F-15
+        # are FIXED in this reference — v1.0.13 re-key precedent — and
+        # RE-F70/RE-F71/RE-F100 below keep the scenarios as fixed-impl
+        # regression coverage.)
         # ------------------------------------------------------------------
-        # N-F70: F-14A — old impl DELETES the source-side src/a.d.
-        n="$NEG/fix-f70"; mkdir -p "$n/src" "$n/obj"
-        printf 'int x;\n' > "$n/src/a.c"; echo KEEP > "$n/src/a.d"
-        (cd "$n" && oldbc -c -MMD src/a.c -o obj/b.o); RC=$?
-        if [ "$RC" -eq 0 ] && [ ! -e "$n/src/a.d" ]; then
-            pass "N-F70: pre-fix impl rc=0 and DELETED the source-side src/a.d — F-14A reproduced"
-        else
-            badl "N-F70: pre-fix impl preserved src/a.d (rc=$RC) — defect NOT reproduced"
-        fi
-        # N-F71: F-14B — old impl writes THROUGH the symlinked real dest.
-        n="$NEG/fix-f71"; mkdir -p "$n/src" "$n/obj"
-        printf 'int x;\n' > "$n/src/a.c"
-        ln -s ../src/a.c "$n/obj/b.d"
-        (cd "$n" && oldbc -c -MMD src/a.c -o obj/b.o); RC=$?
-        if [ "$RC" -eq 0 ] && ! grep -q 'int x' "$n/src/a.c" 2>/dev/null; then
-            pass "N-F71: pre-fix impl rc=0 and CLOBBERED src/a.c through the symlinked implicit dest — F-14B reproduced"
-        else
-            badl "N-F71: pre-fix impl did NOT clobber src/a.c (rc=$RC) — defect NOT reproduced"
-        fi
-        # N-F100: F-15 — old impl DELETES the search-path-resolved include.
-        n="$NEG/fix-f100"; mkdir -p "$n/inc"
+        # N-F16: F-16 — old impl DELETES the resolved forced include after
+        # a failed discovery run (empty closure, rc ignored).
+        n="$NEG/fix-f130"; mkdir -p "$n/inc"
         printf '#define V 1\n' > "$n/inc/app.map"
-        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'int main(void){return V;}\n#include "missing.h"\n' > "$n/main.c"
         (cd "$n" && oldbc -Iinc -include app.map main.c -o inc/app.bin); RC=$?
         if [ ! -e "$n/inc/app.map" ]; then
-            pass "N-F100: pre-fix impl DELETED the resolved inc/app.map (compile fails) — F-15 reproduced"
+            pass "N-F16: pre-fix impl DELETED the resolved inc/app.map after failed discovery — F-16 reproduced"
         else
-            badl "N-F100: pre-fix impl preserved inc/app.map — defect NOT reproduced"
+            badl "N-F16: pre-fix impl preserved inc/app.map (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F133: F-16 partial-enumeration shape — old impl uses the
+        # partial dep list (p.o's line only; q.map never enumerated) and
+        # DELETES q.map.
+        n="$NEG/fix-f133"; mkdir -p "$n"
+        printf '#define P 1\n' > "$n/p.map"
+        printf '#define Q 2\n' > "$n/q.map"
+        printf '#include "p.map"\nint f(void){return P;}\n' > "$n/p.c"
+        printf '#include "q.map"\n#include "gone.h"\nint g(void){return Q;}\n' > "$n/q.c"
+        (cd "$n" && oldbc p.c q.c -o q.bin); RC=$?
+        if [ ! -e "$n/q.map" ]; then
+            pass "N-F133: pre-fix impl DELETED q.map on PARTIAL enumeration — F-16 partial shape reproduced"
+        else
+            badl "N-F133: pre-fix impl preserved q.map (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F17a: F-17 '$' — old impl decodes 'a$$b.map' wrong (blanket
+        # backslash strip passes $$ through), deletes the real a$b.map.
+        n="$NEG/fix-f140"; mkdir -p "$n"
+        printf '#define V 1\n' > "$n/a\$b.map"
+        printf '#include "a$b.map"\nint main(void){return V;}\n' > "$n/main.c"
+        (cd "$n" && oldbc main.c -o 'a$b.bin'); RC=$?
+        if [ ! -e "$n/a\$b.map" ]; then
+            pass "N-F17a: pre-fix impl DELETED the \$-named header — F-17 reproduced"
+        else
+            badl "N-F17a: pre-fix impl preserved a\$b.map (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F17b: F-17 '\' — old impl's decoded/normalised path != real
+        # name, deletes a\b.map.
+        n="$NEG/fix-f141"; mkdir -p "$n"
+        printf '#define V 1\n' > "$n/a\\b.map"
+        printf '#include "a\\b.map"\nint main(void){return V;}\n' > "$n/main.c"
+        (cd "$n" && oldbc main.c -o 'a\b.bin'); RC=$?
+        if [ ! -e "$n/a\\b.map" ]; then
+            pass "N-F17b: pre-fix impl DELETED the backslash-named header — F-17 reproduced"
+        else
+            badl "N-F17b: pre-fix impl preserved a\\b.map (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F16/RE-F133/RE-F17a/RE-F17b: the FIXED impl on the same
+        # fixtures — reject, preserve EVERY original file.
+        n="$NEG/re-f130"; mkdir -p "$n/inc"
+        printf '#define V 1\n' > "$n/inc/app.map"
+        printf 'int main(void){return V;}\n#include "missing.h"\n' > "$n/main.c"
+        (cd "$n" && bc -Iinc -include app.map main.c -o inc/app.bin); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/inc/app.map" ]; then
+            pass "RE-F16: fixed impl refuses, inc/app.map intact"
+        else
+            badl "RE-F16: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG/re-f133"; mkdir -p "$n"
+        printf '#define P 1\n' > "$n/p.map"
+        printf '#define Q 2\n' > "$n/q.map"
+        printf '#include "p.map"\nint f(void){return P;}\n' > "$n/p.c"
+        printf '#include "q.map"\n#include "gone.h"\nint g(void){return Q;}\n' > "$n/q.c"
+        (cd "$n" && bc p.c q.c -o q.bin); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/q.map" ] && [ -e "$n/p.map" ]; then
+            pass "RE-F133: fixed impl refuses, q.map + p.map intact"
+        else
+            badl "RE-F133: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG/re-f140"; mkdir -p "$n"
+        printf '#define V 1\n' > "$n/a\$b.map"
+        printf '#include "a$b.map"\nint main(void){return V;}\n' > "$n/main.c"
+        (cd "$n" && bc main.c -o 'a$b.bin'); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/a\$b.map" ]; then
+            pass "RE-F17a: fixed impl refuses, a\$b.map intact"
+        else
+            badl "RE-F17a: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG/re-f141"; mkdir -p "$n"
+        printf '#define V 1\n' > "$n/a\\b.map"
+        printf '#include "a\\b.map"\nint main(void){return V;}\n' > "$n/main.c"
+        (cd "$n" && bc main.c -o 'a\b.bin'); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/a\\b.map" ]; then
+            pass "RE-F17b: fixed impl refuses, a\\b.map intact"
+        else
+            badl "RE-F17b: fixed impl misbehaved (rc=$RC)"
         fi
         # RE-F70/RE-F71/RE-F100: the FIXED impl on the same fixtures.
         n="$NEG/re-f70"; mkdir -p "$n/src" "$n/obj"

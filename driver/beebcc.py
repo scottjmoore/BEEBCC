@@ -383,13 +383,19 @@ def echo(argv):
     sys.stdout.flush()
 
 
-def run(argv, capture):
+def run(argv, capture, encoding=None, errors=None):
     """Echo then run; capture=True returns (rc, stdout, stderr) with the
-    child's stderr replayed to ours (diagnosable), else inherited stdio."""
+    child's stderr replayed to ours (diagnosable), else inherited stdio.
+    v1.0.14: optional encoding/errors for capture (dependency discovery
+    decodes clang's dep output as UTF-8 explicitly — locale-independent;
+    errors='replace' keeps invalid bytes from crashing the diagnostic
+    replay, and a mangled dep path then simply fails the discovery
+    existence check — fail closed)."""
     argv = [str(a) for a in argv]
     echo(argv)
     if capture:
-        p = subprocess.run(argv, capture_output=True, text=True)
+        p = subprocess.run(argv, capture_output=True, text=True,
+                           encoding=encoding, errors=errors)
         if p.stderr:
             sys.stderr.write(p.stderr)
             sys.stderr.flush()
@@ -848,7 +854,14 @@ def strip_dep_opts(opts):
     driver supplies its own -M). Separated -MF/-MT/-MQ consume their value
     token too (a leftover value would be classified as an input file).
     -c/-S are dropped as well: under -M clang reports them as unused
-    (measured) — the discovery pass is preprocess-only, mode-independent."""
+    (measured) — the discovery pass is preprocess-only, mode-independent.
+    v1.0.14 F-17: -MG is KEPT (it changes PREPROCESSING semantics —
+    missing headers are treated as generated instead of fatal — so the
+    discovery pass must mirror the real build's include context; without
+    it a legitimate -MG build would fail discovery). -MP/-MV are dropped:
+    they only alter the dep OUTPUT FORMAT (phony-target lines / version
+    comments), never which files are read, and the driver's own -M needs
+    the canonical shape to parse."""
     out = []
     i = 0
     n = len(opts)
@@ -860,20 +873,59 @@ def strip_dep_opts(opts):
         if o in ("-S", "-c"):
             i += 1          # compile mode — irrelevant to -M discovery
             continue
+        if o == "-MG":
+            out.append(o)   # v1.0.14: preprocessing-semantics modifier — keep
+            i += 1
+            continue
         if o.startswith("-M"):
-            i += 1          # -M/-MM/-MD/-MMD/-MG/-MP/-MV + joined forms
+            i += 1          # -M/-MM/-MD/-MMD/-MP/-MV + joined forms
             continue
         out.append(o)
         i += 1
     return out
 
 
+def decode_make_dep_token(tok):
+    """Decode ONE Makefile dependency token (v1.0.14 F-17 — the escaping
+    is MEASURED against the pinned compiler, not assumed):
+      '$'        -> emitted as '$$'   (a literal '$' is doubled)
+      ' '        -> emitted as '\\ '  (backslash-escaped)
+      '#'        -> emitted as '\\#'  (backslash-escaped)
+      '\\' IN A NAME -> normalised to '/' by clang (MEASURED: 'a\\b.map'
+                        reports as 'a/b.map') — UNRECOVERABLE, and a raw
+      TAB            in a name stays a raw tab — a separator, so tokens
+                        split — also UNRECOVERABLE.
+    The v1.0.13 decoder's blanket `\\\\X -> X` strip passed '$$' through
+    unchanged (F-17: 'a$$b.map' decoded to the wrong name, the real file
+    went unprotected and the cleaner deleted it). This single left-to-
+    right pass decodes '\\X' -> X and '$$' -> $; the UNRECOVERABLE
+    shapes are caught by the caller's existence check (a token that does
+    not resolve to an existing file means the dep list cannot be trusted
+    — fail closed), never guessed."""
+    out = []
+    i = 0
+    n = len(tok)
+    while i < n:
+        c = tok[i]
+        if c == "\\" and i + 1 < n:
+            out.append(tok[i + 1])       # \X -> X (space, #, \, : ...)
+            i += 2
+        elif c == "$" and i + 1 < n and tok[i + 1] == "$":
+            out.append("$")              # $$ -> $
+            i += 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 def discover_dep_closure(opts, inputs, cc, lib_include):
-    """Compiler-native dependency discovery (v1.0.13 F-15 architecture):
-    ask the PINNED compiler ITSELF which files a build will READ — one
-    '-M' (deps to STDOUT; measured: no object/dep file is written) run in
-    the SAME include context as the real build (user opts incl. -I/-D/
-    forced includes + the driver-injected -I lib/include + the inputs).
+    """Compiler-native dependency discovery (v1.0.13 F-15 architecture;
+    v1.0.14 F-16/F-17 hardening — audit of v1.0.13): ask the PINNED
+    compiler ITSELF which files a build will READ — one '-M' (deps to
+    STDOUT; measured: no object/dep file is written) run in the SAME
+    include context as the real build (user opts incl. -I/-D/forced
+    includes + the driver-injected -I lib/include + the inputs).
     Returns the list of dependency paths clang enumerated, relative to
     the CWD exactly as clang opened them.
 
@@ -890,31 +942,77 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
     #include headers AND the TUs) is protected, closing the ordinary-
     include collision exposure in the same mechanism.
 
-    Cost: one preprocess-only pass (measured ~9 ms on a small TU).
-    Best effort: a failing run still yields the deps clang enumerated
-    before the failure (measured: syntax errors after preprocessing keep
-    the dep list); the caller adds literal -include/-imacros values as
-    belt-and-braces protection regardless."""
+    COST: one preprocess-only pass (measured ~9 ms on a small TU).
+
+    v1.0.14 FAIL-CLOSED PROTOCOL (owner core invariant: incomplete
+    dependency discovery must NEVER authorise destructive filesystem
+    operations). The v1.0.13 'best effort' stance (ignore the -M rc, use
+    whatever deps were enumerated) is REMOVED: it authorised cleanup on
+    an EMPTY closure when the -M run fatal-errored (F-16: a resolved
+    forced include — a derived output name — was deleted, then the build
+    failed). Now:
+      - clang rc != 0 (missing header, preprocess failure, invocation
+        failure)  -> die BEFORE any destructive op; clang's diagnostic is
+        replayed by run() first, so the user sees the underlying cause;
+      - rc == 0 but no dep lines / an unparseable dep line -> die
+        (malformed output == incomplete knowledge);
+      - every decoded token must resolve to an EXISTING file — a token
+        that does not means the Makefile escaping was ambiguous or
+        unrecoverable for that name (measured: backslash-in-name is
+        normalised to '/', raw TAB is a separator — neither recoverable),
+        so the closure cannot be trusted -> die (F-17). The -MG exception:
+        under -MG missing headers are declared GENERATED (never read), so
+        a non-existent token is legitimate there, not ambiguous.
+    The caller keeps literal -include/-imacros values as belt-and-braces
+    protection on top of the (now validated) closure."""
     cmd = ([cc, "-M"] + strip_dep_opts(opts) +
            ["-I", lib_include] + list(inputs))
-    rc, out, _ = run(cmd, capture=True)
+    try:
+        rc, out, _ = run(cmd, capture=True, encoding="utf-8",
+                         errors="replace")
+    except OSError as e:
+        die(f"dependency discovery could not run the pinned compiler ({e}) "
+            f"— refusing to build: incomplete discovery NEVER authorises "
+            f"destructive cleanup (v1.0.14 F-16)")
+    if rc != 0:
+        die(f"dependency discovery failed (clang rc={rc}) — the read "
+            f"closure is INCOMPLETE; refusing to build and preserving "
+            f"every file (v1.0.14 F-16: incomplete discovery never "
+            f"authorises destructive cleanup; the underlying diagnostic "
+            f"is above)")
     deps = []
     # Makefile dep shape: 'TARGET: dep1 dep2 ...' — the list may wrap over
     # multiple lines with trailing-backslash continuations (measured: -MD
-    # with a system header). Join continuations FIRST, then split on the
-    # first UNESCAPED colon (paths may contain escaped colons).
+    # with a system header). Join continuations FIRST, then split each
+    # line on the first UNESCAPED colon FOLLOWED BY whitespace (the
+    # separator; a colon INSIDE a target or dep name is not a separator —
+    # measured: clang does not escape colons, 'a:b.o: a:b.c' parses).
     out = re.sub(r"\\\n[ \t]*", " ", out)
     for line in out.splitlines():
-        parts = re.split(r"(?<!\\):", line, maxsplit=1)
-        if len(parts) != 2:
+        if not line.strip():
             continue
+        parts = re.split(r"(?<!\\):[ \t]", line, maxsplit=1)
+        if len(parts) != 2:
+            die(f"dependency discovery output is malformed (unparseable "
+                f"dep line {line!r}) — refusing to build: never assume a "
+                f"parsed dep list is complete (v1.0.14 F-17)")
         for tok in re.split(r"(?<!\\)[ \t]+", parts[1].strip()):
             if not tok or tok == "\\":
                 continue
-            # Un-escape make-style escapes (\space, \#, \: ...).
-            tok = re.sub(r"\\(.)", r"\1", tok)
-            if tok:
-                deps.append(tok)
+            deps.append(decode_make_dep_token(tok))
+    if not deps:
+        die("dependency discovery produced no dependencies (clang rc=0) — "
+            "refusing to build: empty discovery output is incomplete "
+            "knowledge (v1.0.14 F-16)")
+    # F-17 fail closed: every decoded dep must resolve to a real file.
+    for d in deps:
+        if not os.path.exists(d) and "-MG" not in opts:
+            die(f"dependency discovery yielded {d!r}, which does not "
+                f"resolve to an existing file — the Makefile dep escaping "
+                f"is ambiguous/unrecoverable for this name (measured: "
+                f"backslash inside a name is normalised to '/', a raw tab "
+                f"is a separator); refusing to build and preserving every "
+                f"file (v1.0.14 F-17)")
     return deps
 
 
@@ -967,9 +1065,12 @@ def plan_filesystem(a, have_libfp):
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
     cc = os.path.join(tc, "bin", "mos-bbc-clang")
     lib_include = os.path.join(ROOT, "lib", "include")
-    if os.path.isfile(cc):
-        protected += discover_dep_closure(a["opts"], a["inputs"],
-                                          cc, lib_include)
+    # v1.0.14 F-16: discovery is UNCONDITIONAL — there is no silent-skip
+    # path any more (the old `if os.path.isfile(cc)` guard would proceed
+    # with an unprotected closure; main() already dies on a missing cc
+    # before this point, and a cc that cannot be executed raises inside
+    # discover_dep_closure, which dies fail-closed).
+    protected += discover_dep_closure(a["opts"], a["inputs"], cc, lib_include)
     # Driver-referenced platform files (mirrors main()'s implicit-input
     # wiring; union in BOTH modes — a compile-only -o pointing at a repo
     # file must be refused just like a link one).
