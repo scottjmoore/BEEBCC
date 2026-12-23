@@ -6910,3 +6910,30 @@ integrates into recon §7 + design on landing.
 - Version 1.0.6 → 1.0.7 (+0.0.1 minor — governance bump rides the PR).
 - Audit findings done: 1, 2, 3, 4. Remaining: 5 (landing next) + final
   clean-window suite + release matrix + per-profile checks.
+
+## Audit finding 5 landed — beebdisc boot-option preservation + atomic writes (2026-12-23)
+
+- BEEBCC-Audit-1.0.4 finding 5 (Medium): packaging unrelated files into
+  a disc with an existing !BOOT forced *OPT 4 to 3 (EXEC). Fixed: the
+  existing option is preserved (default 3 only when a NEW boot file is
+  supplied); mkssd --boot-file hard-forces opt=3 upstream, so the DFS
+  path restores the preserved option post-build via the cmd_opt4 byte
+  patch (0x106 bits 4-5); mkadfs honours --bootopt verbatim.
+- Atomic final writes: new atomic_write_image (sibling mkstemp temp →
+  write → flush+fsync → structural verify → os.replace; temp unlinked
+  on failure) applied to ALL final-image sites (package_dfs SSD+DSD,
+  package_adfs, cmd_title, cmd_opt4, cmd_blank); grep 'open(image,
+  "wb")' → zero remaining.
+- New leg I (tests/beebdisc/run-beebdisc.sh): I1 opt {0,1,2,3} ×
+  SSD/DSD/ADFS preserved across unrelated package (12/12); I1b new
+  !BOOT → default 3; I2 untouched-file bytes AND attributes deep-compare
+  (locked file + !Boot, all fields except sector start — pre-existing
+  re-allocation); I3 atomicity (success replace / verify-rejection /
+  replace-failure — original intact, no residue). Full leg 27 PASS,
+  0 FAIL (pre- and post-commit).
+- Pre-existing note: run-inf.sh PARTIAL/UNAVAILABLE in the bare
+  worktree (pinned toolchain not bootstrapped there) — env condition,
+  not a code result.
+- Version 1.0.7 → 1.0.8 (+0.0.1 minor — governance bump rides the PR).
+- Audit findings done: 1-5. Remaining: final clean-window suite +
+  release matrix + per-profile checks + support-matrix distinction.
