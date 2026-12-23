@@ -75,6 +75,16 @@ make doctor
 make install PREFIX=/usr/local
 ```
 
+**After `make install`:** the installed driver resolves its toolchain as
+`<prefix>/build/toolchain/llvm-mos` unless told otherwise — the generated
+`<prefix>/QUICKSTART` notes require exporting `BEEBCC_TOOLCHAIN` at the
+source checkout's toolchain (from step 2) before building through the
+installed tree:
+
+```sh
+export BEEBCC_TOOLCHAIN=<checkout>/build/toolchain/llvm-mos
+```
+
 `build/` and `artifacts/` are gitignored local products; copyrighted
 material (manuals, ROMs, disc images) stays out of version control
 (gitignored trees + the pre-commit hook enforce it). `BEEBCC_BEM`
@@ -178,7 +188,7 @@ beebdisc package prog.ssd main data assets/spr.bin
 beebdisc info prog.ssd                                 # effective *INFO
 beebdisc list prog.ssd $.MAIN                          # list a BASIC program
 beebdisc title prog.ssd NEWTITLE
-beebdisc opt4 prog.ssd 4
+beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte — valid values 0-3
 ```
 
 ### Make targets
@@ -188,10 +198,12 @@ beebdisc opt4 prog.ssd 4
 | `make doctor` | Environment check (explicit OK/FAIL/UNAVAILABLE). |
 | `make bootstrap` | Pinned toolchain acquisition (idempotent, checksum-verified). |
 | `make smoke TARGET=model-b MODE=7 OPT=-Os` | Quick build+run smoke. |
-| `make test TARGET=model-b` | Per-target test build. |
+| `make test TARGET=model-b` | Suite subset: legs with scope <= m4-3 ONLY (NOT every wired leg — see `tests/m3/legs.conf`). |
+| `make test-all TARGET=model-b` | Complete suite — every wired leg (`run-m3-suite.sh --all`); the full release command. |
 | `make install PREFIX=/usr/local` | SDK install (driver + tools + lib + targets + examples). |
 | `make bench [WORKLOADS=...]` | Benchmark suite (`bench/run-bench.sh`, protocol in `bench/README.md`). |
-| `make release-check` | Fast offline gate: version → doctor → bootstrap → smoke → manifest chain. |
+| `make release-check` | Fast offline gate: version → doctor → bootstrap → smoke → manifest. Three-state verdict: PASS exit 0 / PARTIAL exit 3 (explicit UNAVAILABLE leg) / FAIL exit 1. True rc needs direct invocation (`sh tools/release-gate.sh …`); make masks a failing recipe as rc 2 (prints `Error N`). A PASS here never claims runtime qualification — that is the dedicated suite run. |
+| `make release-check-build` | BUILD-ONLY subset (version + bootstrap + manifest; no execution legs) — NOT the release gate. |
 
 ### Tests
 

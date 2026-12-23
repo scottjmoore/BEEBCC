@@ -9,7 +9,11 @@
 # `release-check` (the §12 release gate — see the target comment).
 #
 # Missing tools/ROMs/machines are reported as EXPLICIT unavailable results
-# (§3:78) — never silent; unavailable is not a pass (§9).
+# (§3:78) — never silent; unavailable is not a pass (§9). Gate verdicts are
+# three-state (BEEBCC-Audit-1.0.4 finding 4): PASS (every leg rc 0) /
+# PARTIAL (no FAIL, >=1 leg rc 3 = explicit UNAVAILABLE) / FAIL (any other
+# rc). Exit codes: 0 PASS / 3 PARTIAL / 1 FAIL. Leg aggregation lives in
+# tools/mkgate.sh (sourced by tools/release-gate.sh).
 
 SHELL = /bin/sh
 
@@ -33,17 +37,19 @@ TEST_EVID ?= build/test-evidence
 # bench/workloads/ — bench/run-bench.sh default).
 WORKLOADS ?=
 
-.PHONY: help doctor bootstrap smoke test install bench release-check
+.PHONY: help doctor bootstrap smoke test test-all install bench release-check release-check-build
 
 help:
 	@echo "BeebCC repository commands (PLAN.md §3:67-78):"
 	@echo "  make doctor     environment check — explicit OK/FAIL/UNAVAILABLE per item"
 	@echo "  make bootstrap  pinned toolchain acquisition (delegates to toolchain/bootstrap.sh; idempotent, no rebuild)"
-	@echo "  make smoke      TARGET=model-b MODE=7 OPT=-Os — driver build + example run (m0run/beebjit; UNAVAILABLE if no test machine)"
-	@echo "  make test       TARGET=model-b — delegate to the suite (tests/m3/run-m3-suite.sh --milestone m4-3; evidence: \$\$TEST_EVID)"
+	@echo "  make smoke      TARGET=model-b MODE=7 OPT=-Os — driver build + example run (m0run/beebjit; exit 0 PASS / 3 PARTIAL if no test machine / 1 FAIL)"
+	@echo "  make test       TARGET=model-b — suite legs with scope <= m4-3 ONLY (NOT every wired leg — see tests/m3/legs.conf; complete set: make test-all); evidence: \$\$TEST_EVID"
+	@echo "  make test-all   TARGET=model-b — COMPLETE suite: every wired leg (--all); the full release command (rc 0 pass / 1 fail / 3 partial)"
 	@echo "  make install    PREFIX=/usr/local — install the SDK tree (delegates to tools/install.sh; offline, D1)"
 	@echo "  make bench      WORKLOADS=subset — bench/run-bench.sh (default all workloads; rc 0 pass / 1 fail / 3 partial)"
-	@echo "  make release-check  §12 fast offline gate: version+doctor+bootstrap+smoke+manifest (suite = dedicated D6 run)"
+	@echo "  make release-check  §12 fast offline gate: version+doctor+bootstrap+smoke+manifest — three-state verdict PASS exit 0 / PARTIAL exit 3 / FAIL exit 1 (suite = dedicated D6 run)"
+	@echo "  make release-check-build  BUILD-ONLY subset (version+bootstrap+manifest; no execution legs) — NOT the release gate"
 
 doctor:
 	@sh tools/doctor.sh
@@ -51,51 +57,29 @@ doctor:
 bootstrap:
 	@sh toolchain/bootstrap.sh
 
+# make smoke — body lives in tools/smoke.sh (audit 1.0.4 finding 4: make
+# masks a failing recipe as rc 2, so the gate needs the true 0/1/3 rc —
+# the script is the contract; this target is the convenience wrapper).
 smoke:
-	@T='$(TARGET)' M='$(MODE)' O='$(OPT)' sh -c '\
-	set -u; \
-	[ "$$T" = model-b ] || { echo "smoke: unsupported target $$T — only model-b exists at M4 (§3:59-63)"; exit 2; }; \
-	STAMP=$$(date -u +%Y%m%dT%H%M%SZ); RUN=build/smoke-$$STAMP; \
-	mkdir -p "$$RUN"; \
-	echo "smoke: $$RUN — TARGET=$$T MODE=$$M OPT=$${O:-<none>} (driver build + example run)"; \
-	if ./bin/beebcc -mtarget=$$T -mmode=$$M $${O:+$$O} examples/fileutil.c -o "$$RUN/fileutil.ssd" < /dev/null > "$$RUN/build.log" 2>&1; then \
-		echo "smoke: build OK (artifact set + memory report)"; \
-	else \
-		echo "smoke: BUILD FAIL (§3:65 — no stale output looks successful)"; \
-		sed "s/^/  /" "$$RUN/build.log"; exit 1; \
-	fi; \
-	if [ -x build/upstream/beebjit/beebjit ] && [ -f build/upstream/beebjit/roms/DFS-0.9.rom ]; then \
-		mkdir -p "$$RUN/disc"; cp "$$RUN/fileutil.ssd" "$$RUN/disc/FILEUTI.ssd"; \
-		RUNABS=$$(CDPATH= cd -- "$$RUN" && pwd); \
-		EXP=$$(cat examples/fileutil.expected); \
-		M0RUN_EXPECTED="smoke: FILEUTI round trip expected line once; negatives absent; exit 0" \
-		sh tools/m0run.sh "$$RUN/bjj" 90 build/upstream/beebjit -- \
-		./beebjit -headless -terminal -autoboot -disc0 "$$RUNABS/disc/FILEUTI.ssd" -cycles 40000000 -writeable \
-		> "$$RUN/bjj.wrap.log" 2>&1; RC=$$?; \
-		if [ "$$RC" -ne 0 ] && grep -aq BAILING "$$RUN/bjj/stderr.txt" 2>/dev/null; then \
-			echo "smoke: ASLR startup bail — retrying fresh RUNDIR"; \
-			M0RUN_EXPECTED="smoke retry" \
-			sh tools/m0run.sh "$$RUN/bjj2" 90 build/upstream/beebjit -- \
-			./beebjit -headless -terminal -autoboot -disc0 "$$RUNABS/disc/FILEUTI.ssd" -cycles 40000000 -writeable \
-			> "$$RUN/bjj2.wrap.log" 2>&1; RC=$$?; \
-		fi; \
-		RD="$$RUN/bjj"; [ -d "$$RUN/bjj2" ] && RD="$$RUN/bjj2"; \
-		sed -zE "s/(info|unimplemented):[a-z]+:[^\n]*\n?//g" "$$RD/stdout.txt" > "$$RD/stdout-assert.txt"; \
-		if [ "$$RC" -eq 0 ] && python3 tools/m1check.py "$$RD/stdout-assert.txt" "$$EXP:1" "R=00:0" "CAT-MISS a=01:0" > "$$RUN/m1check.txt" 2>&1; then \
-			echo "smoke: RUN PASS (beebjit; m1check expected x1 + negatives absent)"; \
-			echo "SMOKE VERDICT: PASS"; exit 0; \
-		fi; \
-		echo "smoke: RUN FAIL (§9: timeout/crash = FAILED)"; sed "s/^/  /" "$$RUN/m1check.txt" 2>/dev/null; \
-		echo "SMOKE VERDICT: FAIL"; exit 1; \
-	else \
-		echo "UNAVAILABLE: beebjit test machine missing — smoke RUN not performed (not a pass, §3:78/§9)"; \
-		echo "SMOKE VERDICT: PARTIAL (build verified; run UNAVAILABLE)"; exit 0; \
-	fi'
+	@T='$(TARGET)' M='$(MODE)' O='$(OPT)' sh tools/smoke.sh
 
+# make test — milestone-scoped suite subset ONLY (audit 1.0.4 finding 4:
+# the old "every wired leg" claim was wrong — --milestone m4-3 selects the
+# 21 legs whose scope is <= m4-3; the 10 later legs incl. beebdisc,
+# m8-release and the ROM legs are excluded, some profile-specific).
+# The complete command is `make test-all` (suite --all, every wired leg).
 test:
 	@[ '$(TARGET)' = model-b ] || { echo "test: unsupported target $(TARGET) — only model-b exists at M4 (§3:59-63)"; exit 2; }
-	@echo "test: delegating to the suite (D6): --milestone m4-3 (scope <= m4-3 = every wired leg), evidence $(TEST_EVID)"
+	@echo "test: delegating to the suite (D6): --milestone m4-3 = legs with scope <= m4-3 ONLY (NOT every wired leg — see tests/m3/legs.conf; complete set: make test-all), evidence $(TEST_EVID)"
 	@sh tests/m3/run-m3-suite.sh --milestone m4-3 --evidence-dir $(TEST_EVID)
+
+# make test-all — the complete release command: every wired leg
+# (tests/m3/run-m3-suite.sh --all; 31 legs). Suite rc: 0 pass / 1 fail /
+# 3 partial — propagated as-is (§9 doctrine).
+test-all:
+	@[ '$(TARGET)' = model-b ] || { echo "test-all: unsupported target $(TARGET) — only model-b exists at M4 (§3:59-63)"; exit 2; }
+	@echo "test-all: delegating to the suite (D6): --all = every wired leg (complete release command; rc 0 pass / 1 fail / 3 partial), evidence $(TEST_EVID)"
+	@sh tests/m3/run-m3-suite.sh --all --evidence-dir $(TEST_EVID)
 
 install:
 	@sh tools/install.sh --prefix $(PREFIX)
@@ -109,42 +93,38 @@ bench:
 	@sh bench/run-bench.sh $(WORKLOADS)
 
 # make release-check — M8 WP3 release gate (docs/m8-plan.md WP3; PLAN §12).
-# Offline, POSIX sh; missing tools/ROMs/machines => EXPLICIT unavailable
-# results (§3:78 doctrine — never silent; unavailable is not a pass, §9).
-# Legs (each logged to build/release-check-<stamp>/<leg>.log):
+# Body: tools/release-gate.sh (thin wrapper here; the script carries the
+# true exit codes — make masks a failing recipe as rc 2, printing
+# "Error N" with the inner N). Offline, POSIX sh; missing tools/ROMs/
+# machines => EXPLICIT unavailable results (§3:78 doctrine — never silent;
+# unavailable is not a pass, §9). Legs (each logged to
+# build/release-check-<stamp>/<leg>.log):
 #   version   driver --version carries the VERSION mirror above
 #   doctor    environment check (tools/doctor.sh; rc 0 = no FAIL)
 #   bootstrap pinned toolchain verification (toolchain/bootstrap.sh —
 #             idempotent skip path when already installed)
-#   smoke     driver build + example run (the `smoke` target as-is)
+#   smoke     driver build + example run (tools/smoke.sh as-is)
 #   manifest  tools/mkrelease.py emits build/release-manifest.txt and
 #             --check re-verifies it against the tracked tree
 # Deliberately NOT a leg: the test suite. This wrapper's own log writes
 # (build/release-check-*, build/smoke-*) are flagged by the embedded
 # suite's integrity check — a fast suite run would be self-contaminated;
 # suite correctness is a dedicated D6 clean-window run (separate gate).
-# Verdict: RELEASE-CHECK VERDICT: PASS only when every leg exits 0.
+# Verdict (three-state, audit 1.0.4 finding 4 — leg logic in
+# tools/mkgate.sh): every leg rc 0 => RELEASE-CHECK VERDICT: PASS (exit 0);
+# no FAIL but >=1 leg rc 3 (explicit UNAVAILABLE, e.g. smoke without a test
+# machine) => PARTIAL (exit 3); any other rc (build/run failure, missing
+# command 127, timeout 124) => FAIL (exit 1). A PASS here never claims
+# runtime qualification — that remains the dedicated D6 suite gate (§9/§12).
 # Evidence: build/release-check-<stamp>/ (gitignored; §9 archive at RC).
 release-check:
-	@T='$(TARGET)' M='$(MODE)' O='$(OPT)' V='$(VERSION)' sh -c '\
-	set -u; \
-	STAMP=$$(date -u +%Y%m%dT%H%M%SZ); RC=build/release-check-$$STAMP; \
-	mkdir -p "$$RC" || exit 1; \
-	echo "release-check: $$RC — offline gate (PLAN §12; §3:78 explicit-unavailable doctrine)"; \
-	verdict=PASS; \
-	leg() { \
-		name=$$1; shift; \
-		printf "  leg %-9s " "$$name"; \
-		if "$$@" > "$$RC/$$name.log" 2>&1; then \
-			echo "OK"; \
-		else \
-			rc=$$?; echo "rc=$$rc FAIL (log: $$RC/$$name.log)"; verdict=FAIL; \
-		fi; \
-	}; \
-	leg version sh -c "python3 driver/beebcc.py --version | grep -q \"beebcc $$V \""; \
-	leg doctor sh tools/doctor.sh; \
-	leg bootstrap sh toolchain/bootstrap.sh; \
-	leg smoke make smoke TARGET=$$T MODE=$$M OPT=$$O; \
-	leg manifest sh -c "python3 tools/mkrelease.py --out build/release-manifest.txt && python3 tools/mkrelease.py --check build/release-manifest.txt"; \
-	echo "RELEASE-CHECK VERDICT: $$verdict"; \
-	[ "$$verdict" = PASS ]'
+	@sh tools/release-gate.sh --target '$(TARGET)' --mode '$(MODE)' --opt '$(OPT)' --version '$(VERSION)'
+
+# make release-check-build — BUILD-ONLY subset (audit 1.0.4 finding 4: an
+# optional, clearly-named check that is unmistakably NOT the release gate):
+# version + bootstrap + manifest legs only — no doctor, no smoke, no
+# execution. Same three-state verdict mechanics (PASS 0 / PARTIAL 3 /
+# FAIL 1). The full gate remains `make release-check`; runtime
+# qualification remains the dedicated D6 suite run (§9/§12).
+release-check-build:
+	@sh tools/release-gate.sh --build-only --version '$(VERSION)'
