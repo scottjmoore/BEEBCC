@@ -7090,3 +7090,41 @@ integrates into recon §7 + design on landing.
   WP1-WP7 entries above.
 - Version 1.0.9 -> 1.0.10 (+0.0.1 minor — governance: every merge
   bumps; doc-only merge).
+
+## v1.0.11 — silent output corruption fix (2026-12-23, independent audit of v1.0.10)
+
+- Defect (HIGH): preflight_outputs() ran canonical-path dedup BEFORE
+  symlink rejection — a derived sidecar symlink (app.inf -> app.bin)
+  canonicalised to the primary, hit the dedup continue, bypassed the
+  symlink refusal → the .inf writer wrote THROUGH the link, clobbering
+  the primary with 31 bytes of text. All four output formats
+  (.bin/.ssd/.adl/.rom). (Audit repro + director first-hand + QA
+  independent.)
+- Fix (fix/v1.0.11-output-corruption @ 3d9dfc5): islink refusal before
+  dedup (every path incl. primary); dedup only for the primary's own
+  reappearance; distinct-path collisions still die (canonical + shared
+  inode); all WP1 layers preserved; derived-artifact sweep complete
+  (every writer's destinations preflighted; tool writers private-stage
+  only).
+- Tests: run-alias-preflight.sh + B01-B13 (.inf→primary ×4 formats,
+  sidecars .bin.inf/.img.inf/.rom.inf, chained, hardlink sidecar,
+  ordinary build + truthful CRC, primary-as-symlink, dangling sidecar);
+  fail-before/pass-after proven against the ee3051e impl in isolated
+  /tmp (corruption reproduced; fixed impl rejects rc=2).
+- QA (independent, qa agent): PASS — repro ×4 + chained rejected; all
+  eight suites green (alias 58/58; reloc-audit; reloc-impl identity;
+  run-inf 15/15; beebdisc 27/27; oracles 7/7; release-gate build-only
+  + full 5/5); byte-identity hello.bin 04e77de0… / hello.ssd 14cf8f9a…
+  == baseline; requirement review confirmed (ordering / dedup
+  semantics / preservation layers / sweep / validation-before-mutation).
+- Evidence: /tmp/opencode/qa-v1011/ + /tmp/opencode/beebcc-check/
+  (alias-dev-20261223T085930Z, inf-dev-20261223T085950Z) +
+  artifacts/host/host-oracle-summary-11.txt + build/release-check-*.
+- Pre-existing observation (LOW, out of scope): unwritable outdir →
+  PermissionError traceback (identical on ee3051e baseline; no
+  corruption).
+- Residual risks: TOCTOU preflight-vs-promotion race by an external
+  actor (accepted model, unchanged from WP1); parent-directory symlinks
+  on output paths resolved-and-accepted by design (WP1 canonicalisation).
+- Version 1.0.10 → 1.0.11 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).
