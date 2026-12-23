@@ -344,3 +344,53 @@ combined 165s. Per-leg wall_ms in each run's verdicts/.
 Combined (fast + jobs 4): 165s (−60%); same shift classes as (f) alone
 (parallelism adds no new shifts). NOT the steady-state recommendation:
 (f) legs are not adoptable — steady-state opt-in is --jobs.
+
+## Audit follow-up WP3 — audit regression suites integrated (2026-12-23)
+
+The three standalone audit regression runners (BEEBCC-Audit-1.0.4
+follow-ups; docs/audits/2026-12-20-test-toolchain.md F1) joined the
+manifest. Scope m5-5 = the beebdisc/m2-rtin precedent (latest wired
+vocabulary — `--milestone m5-5+` / `--all` select them; the m4-3-gated
+count stays 21, total 34). Post-evidence edit per backlog (c)
+convention. BEEBCC_BEEBJIT_FAST NOT adopted (default-off rule — no
+byte-identical capture gate measured for these workloads).
+
+| legid | runner | domains | scope | emulator | knob |
+|---|---|---|---|---|---|
+| alias-preflight | tests/driver/run-alias-preflight.sh | negative | m5-5 | none | ALIAS_RUN |
+| release-gate-test | tests/m8/test-release-gate.sh | infra | m5-5 | beebjit | — |
+| reloc-audit | tests/reloc/run-reloc-audit.sh | negative | m5-5 | none | — |
+
+- alias-preflight (WP1): 20 alias cases + negative controls, builder-only
+  filesystem fixtures. Evidence via the runner's OWN ALIAS_RUN knob
+  (suite-v3 relative→snapshot expansion) → `build/alias-leg/summary.txt`;
+  the /tmp default never fires inside the suite. Standard verdict mode
+  (RUNNER VERDICT: PASS/FAIL/PARTIAL).
+- release-gate-test (WP2): release-gate verdict-propagation harness —
+  unit + hide/restore mechanism + fixture e2e. Fixture-isolated
+  (per-invocation mktemp root; sources cp -RL copied; build/toolchain
+  symlinked ONLY behind a bootstrap-skip-condition mirror): the live tree
+  AND the live emulator installation are never written (matrix 5 symlinks
+  live beebjit read-only — dev-run verified byte-identical live-install
+  sha256). Emulator beebjit = the matrix-5 runs where a fully-configured
+  live install exists; otherwise SKIP recorded, never a pass (§9). No
+  summary file → verdict-mode `exit` over the console (`RESULT:` line +
+  rc). Never recursively invokes the suite (fixture runs tools/smoke.sh,
+  tools/release-gate.sh + make smoke/release-check* targets only).
+- reloc-audit (PR #6): audit findings 1+2 (stale-output preflight +
+  relocation bounds; 34 checks; builder-only — beebjit never launched).
+  Evidence stays at the runner's own declared dir
+  `artifacts/self-relocation-impl/reloc-audit` (fresh inside each
+  snapshot; the live dir is only touched by standalone runs). Standard
+  verdict mode; the runner's UNAVAILABLE (prereq-failure) line maps to
+  MISSING = fail-CLOSED (never a pass; raw line preserved verbatim).
+- PRE-EXISTING RISK (WP2 note 3, recorded not fixed): make_snapshot
+  symlinks build/upstream wholesale, so any leg running
+  toolchain/bootstrap.sh inside a snapshot rewrites into the live SDK
+  clone. The release-gate harness avoids it by fixture isolation
+  (skip-path mirror); no new bootstrap-running legs were added.
+
+No-duplication check (verified at wiring time): audit-3 string
+conformance rides m2-runtime (rt-str section); audit-5 boot preservation
++ atomicity rides the beebdisc leg (opt4 round-trip + atomic write
+coverage) — neither re-added here.
