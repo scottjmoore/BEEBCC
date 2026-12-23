@@ -408,6 +408,7 @@ def parse_args(argv):
     # option values (-include/-imacros) are recorded as protected inputs.
     dep_dests = []          # -MF values (dependency-file destinations)
     dep_gen = False         # -M/-MM/-MD/-MMD present (dep generation active)
+    dep_file_mode = False   # -MD/-MMD present (file-WRITING dep modes)
     dep_mods = False        # -MG/-MP/-MV present (dep modifiers)
     forced_files = []       # -include/-imacros values (READ files -> inputs)
     i = 0
@@ -620,12 +621,15 @@ def parse_args(argv):
                         forced_files.append(v)
                     break
         elif a in ("-M", "-MM", "-MD", "-MMD"):
-            # v1.0.12 F-11: dependency-generation mode flags. -M/-MM/-MD/
-            # -MMD activate dep generation (file destination: -MF value if
-            # given, else the clang default <input dir>/<input stem>.d —
-            # measured). Forwarded unchanged (Makefile semantics preserved);
-            # the PLAN registers the destination(s).
+            # v1.0.12 F-11: dependency-generation mode flags. -MD/-MMD
+            # WRITE dep files (destination: -MF value if given, else the
+            # clang default <input dir>/<input stem>.d — measured);
+            # -M/-MM write deps to STDOUT (measured) — no implicit file
+            # destination. Forwarded unchanged (Makefile semantics
+            # preserved); the PLAN registers the destination(s).
             dep_gen = True
+            if a in ("-MD", "-MMD"):
+                dep_file_mode = True
             opts.append(a)
         elif a in ("-MG", "-MP", "-MV"):
             # v1.0.12 F-11: dependency modifiers — no filesystem writes of
@@ -790,6 +794,7 @@ def parse_args(argv):
         # v1.0.12 filesystem-safety planning inputs:
         "forced_files": forced_files,   # -include/-imacros file values
         "dep_gen": dep_gen,             # dep generation active (-M* modes)
+        "dep_file_mode": dep_file_mode, # -MD/-MMD (file-writing modes)
         "dep_dests": dep_dests,         # explicit -MF destinations
     }
 
@@ -872,13 +877,21 @@ def plan_filesystem(a, have_libfp):
     if compile_only:
         dep_dests = []
         if a["dep_gen"]:
-            # -MF given -> the explicit destination(s); otherwise the
-            # clang default per input. -MF WITHOUT -M* is inert in clang
-            # (measured: 'argument unused' warning, no write) — not
-            # registered (registering it would delete a file this build
-            # never regenerates).
-            dep_dests = (list(a["dep_dests"]) if a["dep_dests"]
-                         else implicit_dep_paths(a["inputs"]))
+            # -MF given -> the explicit destination(s) (clang writes them
+            # for ANY dep mode incl. -M/-MM — measured). Otherwise the
+            # implicit default ONLY for the file-writing modes -MD/-MMD
+            # (clang writes <input dir>/<input stem>.d — measured): -M/-MM
+            # alone write deps to STDOUT (measured) — there is NO implicit
+            # file destination to plan, and planning one would delete a
+            # <stem>.d this build never regenerates (QA follow-up: the
+            # over-deletion mirror of the F-11 class). -MF WITHOUT -M*
+            # is inert in clang (measured: 'argument unused' warning, no
+            # write) — not registered (registering it would delete a file
+            # this build never regenerates).
+            if a["dep_dests"]:
+                dep_dests = list(a["dep_dests"])
+            elif a["dep_file_mode"]:
+                dep_dests = implicit_dep_paths(a["inputs"])
         primary_c = os.path.realpath(out)
         for d in dep_dests:
             if os.path.realpath(d) == primary_c:
@@ -1539,7 +1552,10 @@ def main():
         rc, _, _ = run([cc] + opts + ["-I", lib_include] + inputs +
                        ["-o", out], capture=False)
         if rc == 0:
-            print(f"beebcc: compile-only OK — {rel(out)}")
+            # v1.0.12 QA follow-up: report the OS-RESOLVED destination
+            # (the plan's identity — F-13), not the lexical user spelling.
+            print(f"beebcc: compile-only OK — "
+                  f"{rel(os.path.join(outdir, os.path.basename(out)))}")
         sys.exit(rc)
 
     # ---- link + package (staging -> promote on success) --------------------

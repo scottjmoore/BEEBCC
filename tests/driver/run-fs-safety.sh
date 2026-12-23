@@ -26,6 +26,10 @@
 #   F04 dep dest == primary -o                      F27 joined -include spelling
 #   F05 -MT/-MQ target names are not paths          F28 -I dirs are not file inputs
 #   F06 implicit dep default (<dir>/<stem>.d)       F30 -include == primary -o
+#   F06c implicit dest symlinked at an input        F06d implicit dest regenerated
+#       (F-11a via the implicit dest)               F06e implicit dest == input
+#   F06f implicit dest == primary output            F06g stdout modes (-M/-MM)
+#       leave an existing <stem>.d alone            F06h resolved-path success message
 #   F07 duplicate -MF rejected                      F40 F-13 exact repro
 #   F08 -MF without -M* inert (clang warns)         F41 chained symlink parents
 #   F09 -M* on a LINK build rejected                F42/F43 final-component links
@@ -43,10 +47,10 @@
 #
 # NEGATIVE CONTROLS (FS_NEGCTL=1, default on): the PRE-FIX implementation
 # (git show $FS_REF:driver/beebcc.py — v1.0.11 @ 2e37e5f) runs the
-# F01/F02/F20/F40/F45 fixtures in an ISOLATED disposable /tmp root
+# F01/F02/F06c/F20/F40 fixtures in an ISOLATED disposable /tmp root
 # (symlinked tools/targets/lib/build; the repo tree is NEVER modified) and
-# MUST show the defects (F-11a clobber / F-11b misclassification / F-12
-# deleted include / F-13 wrong destination / F-45 sentinel deleted); the
+# MUST show the defects (F-11a clobber / F-11b misclassification / F-11a-via-
+# implicit clobber / F-12 deleted include / F-13 wrong destination); the
 # same fixtures re-run on the FIXED driver must reject / resolve correctly.
 #
 # Exit conventions (repo doctrine): 0 PASS / 1 FAIL / 3 PARTIAL
@@ -256,6 +260,87 @@ printf 'STALE\n' > "$RUN/$d/sub/q.d"
 [ "$RC" -eq 0 ] && ! grep -q STALE "$RUN/$d/sub/q.d" 2>/dev/null \
     && pass "F06b: stale implicit dep replaced (discipline)" \
     || badl "F06b: stale implicit dep not replaced"
+
+# ---- F06c implicit dep dest is a SYMLINK -> refuse, target intact -----------
+# (QA follow-up: the F-11a pattern via the IMPLICIT destination — clang
+# writes <input>.d unguarded, GCC-consistent; the plan must refuse the
+# symlinked dest like every other output.)
+d=f06c; mkdir -p "$RUN/$d"
+printf 'int d;\n' > "$RUN/$d/dep.c"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+ln -s dep.c "$RUN/$d/main.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MD main.c -o main.o); RC=$?
+check_reject "$d" "symlink" || true
+grep -q 'int d' "$RUN/$d/dep.c" && [ -L "$RUN/$d/main.d" ] \
+    && pass "F06c: symlinked implicit dep dest refused, dep.c + link intact" \
+    || badl "F06c: implicit-dest target damaged"
+
+# ---- F06d regular implicit dest OVERWRITTEN + regenerated -------------------
+# (Makefile semantics preserved: dep generation is the whole point.)
+d=f06d; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'STALE\n' > "$RUN/$d/main.d"
+(cd "$RUN/$d" && bc -c -MD main.c -o main.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F06d: regular implicit-dest build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    grep -q '^main\.o: main\.c' "$RUN/$d/main.d" 2>/dev/null \
+        || { ok=0; badl "F06d: main.d not regenerated: $(head -1 "$RUN/$d/main.d" 2>/dev/null)"; }
+    [ "$ok" = 1 ] && pass "F06d: regular implicit dest overwritten + regenerated (Makefile semantics)" || true
+fi
+
+# ---- F06e implicit dest == input -> refuse -----------------------------------
+d=f06e; mkdir -p "$RUN/$d"
+printf 'int x;\n' > "$RUN/$d/main.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MD main.d -o main.o); RC=$?
+check_reject "$d" "input" || true
+
+# ---- F06f implicit dest collides with the primary output -> refuse -----------
+d=f06f; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MMD main.c -o main.d); RC=$?
+check_reject "$d" "primary" || true
+
+# ---- F06g stdout modes (-M/-MM alone) leave an existing <stem>.d alone -------
+# (MEASURED clang: -M/-MM write deps to STDOUT — there is no implicit file
+# dest to plan; planning one would delete a <stem>.d the build never
+# regenerates — the over-deletion mirror of the F-11 class.)
+for mode in -MM -M; do
+    d=f06g; mkdir -p "$RUN/$d"
+    printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+    printf 'KEEP\n' > "$RUN/$d/main.d"
+    (cd "$RUN/$d" && bc -c $mode main.c -o main.o); RC=$?
+    if [ "$RC" -ne 0 ]; then
+        badl "F06g($mode): build FAILED (rc=$RC)"
+        sed 's/^/   /' "$BCLOG" >> "$SUM"
+    elif [ "$(cat "$RUN/$d/main.d" 2>/dev/null)" = KEEP ]; then
+        pass "F06g($mode): stdout mode leaves an existing main.d untouched"
+    else
+        badl "F06g($mode): stdout mode deleted/rewrote main.d"
+    fi
+done
+
+# ---- F06h compile-only success message shows the OS-RESOLVED path -----------
+d=f06h; mkdir -p "$RUN/$d/actual/sub"
+ln -s actual/sub "$RUN/$d/alias"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -c main.c -o alias/../out.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F06h: build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    grep -q 'compile-only OK — .*/actual/out\.o' "$BCLOG" \
+        || { ok=0; badl "F06h: message lacks the resolved path: $(grep 'compile-only OK' "$BCLOG")"; }
+    [ -s "$RUN/$d/actual/out.o" ] \
+        || { ok=0; badl "F06h: resolved output actual/out.o missing"; }
+    [ "$ok" = 1 ] && pass "F06h: compile-only message reports the OS-resolved destination" || true
+fi
 
 # ---- F07 duplicate -MF rejected (clang silently takes the last) -------------
 d=f07; mkdir -p "$RUN/$d"; printf 'int main(void){return 0;}\n' > "$RUN/$d/m.c"
@@ -630,6 +715,30 @@ if [ "$NEGCTL" = 1 ]; then
         # (N-F45 deliberately absent: the F45 fixture is a PARITY case —
         # the pre-fix preflight canon (realpath) already caught that alias;
         # the true pre-fix defects are F-11a/F-11b/F-12/F-13 above.)
+        # N-F06c: implicit dep dest symlinked at an input — the pre-fix
+        # impl passes -MD through opaquely and clang writes THROUGH the
+        # link (the F-11a pattern via the implicit destination).
+        n="$NEG/fix-f06c"; mkdir -p "$n"
+        printf 'int d;\n' > "$n/dep.c"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        ln -s dep.c "$n/main.d"
+        (cd "$n" && oldbc -c -MD main.c -o main.o); RC=$?
+        if [ "$RC" -eq 0 ] && ! grep -q 'int d' "$n/dep.c" 2>/dev/null; then
+            pass "N-F06c: pre-fix impl rc=0 and CLOBBERED dep.c through the symlinked implicit dest — F-11a-via-implicit reproduced"
+        else
+            badl "N-F06c: pre-fix impl did NOT clobber dep.c (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F06c: fixed impl refuses, target intact.
+        n="$NEG/re-f06c"; mkdir -p "$n"
+        printf 'int d;\n' > "$n/dep.c"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        ln -s dep.c "$n/main.d"
+        (cd "$n" && bc -c -MD main.c -o main.o); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q 'int d' "$n/dep.c" 2>/dev/null; then
+            pass "RE-F06c: fixed impl refuses, dep.c intact"
+        else
+            badl "RE-F06c: fixed impl misbehaved (rc=$RC)"
+        fi
         # Same fixtures on the FIXED driver: correct behaviour.
         # F01: reject, source intact.
         n="$NEG/re-f01"; mkdir -p "$n"
