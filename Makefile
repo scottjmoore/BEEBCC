@@ -20,7 +20,7 @@ SHELL = /bin/sh
 # M8 WP3 version home: driver/beebcc.py BEEBCC_VERSION is the single source;
 # VERSION here is the build-side mirror (tests/m8/run-m8-release.sh asserts
 # the two agree; tools/mkrelease.py records the driver constant).
-VERSION = 1.0.8
+VERSION = 1.0.9
 
 # §3:72 invocation forms: make smoke TARGET=model-b MODE=7 OPT=-Os
 TARGET ?= model-b
@@ -65,8 +65,9 @@ smoke:
 
 # make test — milestone-scoped suite subset ONLY (audit 1.0.4 finding 4:
 # the old "every wired leg" claim was wrong — --milestone m4-3 selects the
-# 21 legs whose scope is <= m4-3; the 10 later legs incl. beebdisc,
-# m8-release and the ROM legs are excluded, some profile-specific).
+# 21 legs whose scope is <= m4-3; the 13 later legs incl. beebdisc,
+# m8-release, the ROM legs and the m5-5 audit regression suites are
+# excluded, some profile-specific).
 # The complete command is `make test-all` (suite --all, every wired leg).
 test:
 	@[ '$(TARGET)' = model-b ] || { echo "test: unsupported target $(TARGET) — only model-b exists at M4 (§3:59-63)"; exit 2; }
@@ -74,7 +75,7 @@ test:
 	@sh tests/m3/run-m3-suite.sh --milestone m4-3 --evidence-dir $(TEST_EVID)
 
 # make test-all — the complete release command: every wired leg
-# (tests/m3/run-m3-suite.sh --all; 31 legs). Suite rc: 0 pass / 1 fail /
+# (tests/m3/run-m3-suite.sh --all; 34 legs). Suite rc: 0 pass / 1 fail /
 # 3 partial — propagated as-is (§9 doctrine).
 test-all:
 	@[ '$(TARGET)' = model-b ] || { echo "test-all: unsupported target $(TARGET) — only model-b exists at M4 (§3:59-63)"; exit 2; }

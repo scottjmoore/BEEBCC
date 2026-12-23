@@ -132,6 +132,17 @@ LIST_ONLY=0
 # (parsed below). Default 1 = sequential = v3 behavior.
 JOBS="${BEEBCC_JOBS:-1}"
 
+# Suite-window hygiene (audit follow-up incident 3, 2026-12-23): leg
+# runners import tools/ modules (beebdisc/mkrom/streamcheck/...);
+# root-derivation inside a .git-less snapshot can walk up to the REAL
+# tree, and Python bytecode caches then land in tools/__pycache__ —
+# newer than the contamination anchor → integrity VIOLATED on every
+# run (sequential AND parallel dispatch — the sequential path calls
+# run_leg directly, not via run_slot_worker). Top-level export:
+# inherited by every runner child; bytecode caching impossible
+# regardless of path resolution.
+export PYTHONDONTWRITEBYTECODE=1
+
 usage()
 {
     sed -n '2,115p' "$0" | sed 's/^# \{0,1\}//'
