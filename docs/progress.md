@@ -6884,3 +6884,29 @@ integrates into recon §7 + design on landing.
   deduped — old contract retired.
 - Audit findings done: 1, 2, 3. Remaining: 4, 5 (queued) + final
   clean-window suite + release matrix + per-profile checks.
+
+## Audit finding 4 landed — release-gate verdict propagation (2026-12-23)
+
+- BEEBCC-Audit-1.0.4 finding 4 (High): smoke UNAVAILABLE exited 0 →
+  release-check leg() recorded OK → aggregate PASS despite no execution.
+  Fixed: three-state verdict propagation (rc 0 OK / rc 3 PARTIAL / other
+  FAIL; aggregate FAIL > PARTIAL > PASS; release-check exits 0/3/1).
+  KEY DISCOVERY: GNU make masks recipe rc to 2 — true-rc contract needs
+  scripts: tools/mkgate.sh (leg runner), tools/smoke.sh (smoke body,
+  UNAVAILABLE → exit 3), tools/release-gate.sh (gate body,
+  --build-only subset). Makefile targets are thin wrappers.
+- `make release-check-build` = BUILD-ONLY (clearly named, "NOT the
+  release gate"); `make test` wording fixed (scope <= m4-3 ONLY, 21 of
+  31 legs); new `make test-all` = complete suite (--all).
+- Path matrix: tests/m8/test-release-gate.sh — 19 cases (success /
+  unavailable / failed / missing / timeout / precedence; direct + make;
+  E2E FAIL-beats-PARTIAL) ALL PASS; run-m8-release.sh PASS 11/11 (F2
+  adapted to new wiring, intent preserved). Director re-ran the matrix:
+  ALL EXECUTED CASES PASS.
+- README: BEEBCC_TOOLCHAIN export note (install step 5); opt4 example
+  4 → 1 (valid 0-3, confirmed by finding-5 worker); make-targets table
+  (test scope, test-all, gate three-state + true-rc caveat,
+  release-check-build).
+- Version 1.0.6 → 1.0.7 (+0.0.1 minor — governance bump rides the PR).
+- Audit findings done: 1, 2, 3, 4. Remaining: 5 (landing next) + final
+  clean-window suite + release matrix + per-profile checks.

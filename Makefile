@@ -20,7 +20,7 @@ SHELL = /bin/sh
 # M8 WP3 version home: driver/beebcc.py BEEBCC_VERSION is the single source;
 # VERSION here is the build-side mirror (tests/m8/run-m8-release.sh asserts
 # the two agree; tools/mkrelease.py records the driver constant).
-VERSION = 1.0.6
+VERSION = 1.0.7
 
 # §3:72 invocation forms: make smoke TARGET=model-b MODE=7 OPT=-Os
 TARGET ?= model-b
