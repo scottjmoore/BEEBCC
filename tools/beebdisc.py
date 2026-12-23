@@ -128,6 +128,35 @@ def run_builder(args):
     return r.stdout
 
 
+def atomic_write_image(image, data, verify=None):
+    """Atomically replace `image` with `data` (audit-1.0.4 finding 5).
+
+    Writes a sibling temporary image in the destination directory, fsyncs
+    it, optionally runs a structural `verify(path)` callback, then
+    os.replace()s it over the original. There is no truncate-then-write
+    window on the destination: an interrupted or failed write (or a
+    verify rejection) leaves the original image untouched and removes the
+    temp. os.replace is atomic on the same filesystem (sibling => same)."""
+    img_dir = os.path.dirname(os.path.abspath(image))
+    fd, tmp = tempfile.mkstemp(dir=img_dir,
+                               prefix=f".{os.path.basename(image)}.",
+                               suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if verify is not None:
+            verify(tmp)
+        os.replace(tmp, image)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def kind_of(path):
     ext = os.path.splitext(path)[1].lower()
     if ext in (".ssd", ".dsd"):
@@ -256,6 +285,17 @@ def dfs_parse(img):
 
 def dfs_verify(path, tracks):
     run_builder([MKSSD, "read", path, "--tracks", str(tracks)])
+
+
+def _dsd_verify(path, tracks):
+    """Structural read-back of both sides of a DSD image (verify side for
+    the atomic final write)."""
+    with tempfile.TemporaryDirectory() as td:
+        for s in (0, 1):
+            sp = os.path.join(td, f"side{s}")
+            with open(sp, "wb") as f:
+                f.write(dsd_extract(open(path, "rb").read(), tracks, s))
+            dfs_verify(sp, tracks)
 
 
 # ---------------------------------------------------------------- ADFS
@@ -419,14 +459,43 @@ def collect_adds(paths, kind):
 def cmd_blank(image, title, tracks, fmt):
     kind = kind_of(image)
     validate_title(title, kind)
+    img_dir = os.path.dirname(os.path.abspath(image))
+
+    def _sibling_tmp():
+        # audit-1.0.4 finding 5: build/verify to a sibling temp, then
+        # os.replace over the image (no truncate-then-write window).
+        fd, tmp = tempfile.mkstemp(dir=img_dir,
+                                   prefix=f".{os.path.basename(image)}.",
+                                   suffix=".tmp")
+        os.close(fd)
+        return tmp
+
     if kind == "adl":
-        run_builder([MKADFS, "build", "-o", image, "-f", fmt,
-                     "-t", title, "-c", "1", "--bootopt", "3"])
-        adfs_verify(image, fmt)
+        tmp = _sibling_tmp()
+        try:
+            run_builder([MKADFS, "build", "-o", tmp, "-f", fmt,
+                         "-t", title, "-c", "1", "--bootopt", "3"])
+            adfs_verify(tmp, fmt)
+            os.replace(tmp, image)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
     elif kind == "ssd":
-        run_builder([MKSSD, "build", "-o", image, "-t", title,
-                     "-c", "1", "-opt", "0", "--tracks", str(tracks)])
-        dfs_verify(image, tracks)
+        tmp = _sibling_tmp()
+        try:
+            run_builder([MKSSD, "build", "-o", tmp, "-t", title,
+                         "-c", "1", "-opt", "0", "--tracks", str(tracks)])
+            dfs_verify(tmp, tracks)
+            os.replace(tmp, image)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
     else:  # dsd
         if tracks not in (40, 80):
             die(f"DSD --tracks {tracks}: use 40 or 80")
@@ -441,8 +510,7 @@ def cmd_blank(image, title, tracks, fmt):
                 sides.append(sp)
             data = dsd_combine(*[open(p, "rb").read() for p in sides],
                                tracks)
-        with open(image, "wb") as f:
-            f.write(data)
+        atomic_write_image(image, data)
         print(f"wrote {image}: DSD {tracks}-track, {len(data)} bytes "
               f"(2 x {tracks * DFS_TRACK_BYTES})")
 
@@ -501,8 +569,11 @@ def package_dfs(image, adds):
             if a["locked"]:
                 spec += ":L"
             specs.append(spec)
+        # audit-1.0.4 finding 5: preserve the disc's existing *OPT 4
+        # option when re-packaging an EXISTING boot file; the EXEC
+        # default (3) is defined ONLY when a NEW boot file is supplied.
         opt = p["opt"]
-        if boot_data is not None or new_boot is not None:
+        if new_boot is not None:
             opt = 3  # *OPT 4,3 — EXEC (builders' --boot convention)
         args = [MKSSD, "build", "-o", os.path.join(td, "side0"),
                 "-t", p["title"], "-c", str(p["cycle"]),
@@ -516,15 +587,22 @@ def package_dfs(image, adds):
             args += ["--boot-file", bp]
         args += specs
         run_builder(args)
-        dfs_verify(os.path.join(td, "side0"), tracks)
-        new_side0 = open(os.path.join(td, "side0"), "rb").read()
+        new_side0 = bytearray(open(os.path.join(td, "side0"), "rb").read())
+        if boot_data is not None and new_boot is None and opt != 3:
+            # mkssd --boot-file forces opt=3; restore the preserved
+            # option (cmd_opt4's byte patch) so unrelated additions do
+            # not re-enable autoboot.
+            new_side0[0x106] = (new_side0[0x106] & 0xCF) | ((opt & 3) << 4)
 
     if kind == "dsd":
-        data = dsd_combine(new_side0, side1, tracks)
+        data = dsd_combine(bytes(new_side0), side1, tracks)
+        verify = lambda pth: _dsd_verify(pth, tracks)
     else:
-        data = new_side0
-    with open(image, "wb") as f:
-        f.write(data)
+        data = bytes(new_side0)
+        verify = lambda pth: dfs_verify(pth, tracks)
+    # audit-1.0.4 finding 5: atomic final write (sibling temp -> verify
+    # -> os.replace); an interrupted write cannot truncate the original.
+    atomic_write_image(image, data, verify)
     n_new = sum(1 for a in adds if not a["boot"]) + (1 if any(
         a["boot"] for a in adds) else 0)
     print(f"packaged {n_new} file(s) onto {image} "
@@ -559,8 +637,12 @@ def package_adfs(image, adds):
             with open(fp, "wb") as f:
                 f.write(open(a["path"], "rb").read())
             specs.append(f"{a['name']}:{a['load']:#x}:{a['exec']:#x}:{fp}")
+        # audit-1.0.4 finding 5: preserve the disc's existing boot option
+        # when re-packaging an EXISTING boot file; the EXEC default (3)
+        # is defined ONLY when a NEW boot file is supplied. (mkadfs
+        # honours --bootopt; no post-build patch needed.)
         bootopt = p["bootopt"]
-        if boot_data is not None or new_boot is not None:
+        if new_boot is not None:
             bootopt = 3  # EXEC (builders' --boot convention)
         args = [MKADFS, "build", "-o", os.path.join(td, "out.adl"),
                 "-f", fmt, "-t", p["title"], "-c", str(p["cycle"]),
@@ -574,11 +656,11 @@ def package_adfs(image, adds):
             args += ["--boot-file", bp]
         args += specs
         run_builder(args)
-        adfs_verify(os.path.join(td, "out.adl"), fmt)
         new_img = open(os.path.join(td, "out.adl"), "rb").read()
 
-    with open(image, "wb") as f:
-        f.write(new_img)
+    # audit-1.0.4 finding 5: atomic final write (sibling temp -> verify
+    # -> os.replace); an interrupted write cannot truncate the original.
+    atomic_write_image(image, new_img, lambda pth: adfs_verify(pth, fmt))
     n_new = len([a for a in adds if not a["boot"]]) + (
         1 if any(a["boot"] for a in adds) else 0)
     print(f"packaged {n_new} file(s) onto {image} (ADFS-{fmt})")
@@ -736,9 +818,8 @@ def cmd_title(image, title):
         off = adl_offset(2, fmt) + 0x4D9
         t = title.encode("ascii")
         raw[off:off + 19] = (t + b"\x0d")[:19].ljust(19, b"\x00")
-        with open(image, "wb") as f:
-            f.write(raw)
-        adfs_verify(image, fmt)
+        atomic_write_image(image, bytes(raw),
+                           lambda pth: adfs_verify(pth, fmt))
     else:
         if kind == "dsd":
             sects = ((raw[0x106] & 0x07) << 8) | raw[0x107]
@@ -753,20 +834,12 @@ def cmd_title(image, title):
         side[0x100:0x104] = t[8:12].ljust(4, b" ")
         if kind == "dsd":
             data = dsd_combine(bytes(side), side1, tracks)
+            verify = lambda pth: _dsd_verify(pth, tracks)
         else:
             data = bytes(side)
             tracks = dfs_parse(bytes(side))["tracks"]
-        with open(image, "wb") as f:
-            f.write(data)
-        if kind == "dsd":
-            with tempfile.TemporaryDirectory() as td:
-                for s in (0, 1):
-                    sp = os.path.join(td, f"side{s}")
-                    with open(sp, "wb") as f:
-                        f.write(dsd_extract(data, tracks, s))
-                    dfs_verify(sp, tracks)
-        else:
-            dfs_verify(image, tracks)
+            verify = lambda pth: dfs_verify(pth, tracks)
+        atomic_write_image(image, data, verify)
     print(f"title of {image} set to '{title}'")
 
 
@@ -783,9 +856,8 @@ def cmd_opt4(image, n):
         off = adl_offset(1, fmt)
         raw[off + 0xFD] = n
         raw[off + 0xFF] = carry_sum_checksum(raw[off:off + 255])
-        with open(image, "wb") as f:
-            f.write(raw)
-        adfs_verify(image, fmt)
+        atomic_write_image(image, bytes(raw),
+                           lambda pth: adfs_verify(pth, fmt))
     else:
         if kind == "dsd":
             sects = ((raw[0x106] & 0x07) << 8) | raw[0x107]
@@ -798,20 +870,12 @@ def cmd_opt4(image, n):
         side[0x106] = (side[0x106] & 0xCF) | ((n & 3) << 4)
         if kind == "dsd":
             data = dsd_combine(bytes(side), side1, tracks)
+            verify = lambda pth: _dsd_verify(pth, tracks)
         else:
             data = bytes(side)
             tracks = dfs_parse(bytes(side))["tracks"]
-        with open(image, "wb") as f:
-            f.write(data)
-        if kind == "dsd":
-            with tempfile.TemporaryDirectory() as td:
-                for s in (0, 1):
-                    sp = os.path.join(td, f"side{s}")
-                    with open(sp, "wb") as f:
-                        f.write(dsd_extract(data, tracks, s))
-                    dfs_verify(sp, tracks)
-        else:
-            dfs_verify(image, tracks)
+            verify = lambda pth: dfs_verify(pth, tracks)
+        atomic_write_image(image, data, verify)
     print(f"*OPT 4,{n} set on {image}")
 
 

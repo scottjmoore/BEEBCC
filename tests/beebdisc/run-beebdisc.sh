@@ -28,6 +28,8 @@
 #      read back OK; dsd80 blank size
 #   H. list: tokenised BASIC listing (hand-crafted token stream) +
 #      negative on a non-BASIC file
+#   I. audit-1.0.4 finding 5: *OPT 4 preservation across package
+#      (0-3 x SSD/DSD/ADFS), untouched bytes+attributes, atomic write
 #
 # Usage: sh tests/beebdisc/run-beebdisc.sh   (override: BEEBDISC_RUN=...)
 set -u
@@ -344,13 +346,169 @@ else
     badl "N1: rejection unexplained"
 fi
 
+# ---- I. audit-1.0.4 finding 5 -------------------------------------------------------------
+note
+note "== I. audit-5: opt preservation (0-3 x SSD/DSD/ADFS) + untouched bytes/attrs + atomic write =="
+mkdir -p "$RUN/i"
+printf 'unrelated' > "$SRC/foo5"
+
+# I1: existing boot + unrelated add preserves *OPT 4 for every option value
+i1_ok=1
+for kind in ssd dsd adl; do
+    case $kind in
+        ssd) img="$RUN/i/opt.ssd" ;;
+        dsd) img="$RUN/i/opt.dsd" ;;
+        adl) img="$RUN/i/opt.adl" ;;
+    esac
+    for n in 0 1 2 3; do
+        bd blank -o "$img" -t T5
+        bd package "$img" "$SRC/!BOOT"
+        bd opt4 "$img" "$n"
+        bd package "$img" "$SRC/foo5"
+        bd info "$img"
+        if grep -qF "Boot Option: $n" "$RUN/.last-stdout.txt" \
+           && grep -q '!Boot' "$RUN/.last-stdout.txt"; then
+            :
+        else
+            badl "I1 $kind: opt $n not preserved by unrelated package"
+            i1_ok=0
+        fi
+    done
+done
+[ "$i1_ok" -eq 1 ] \
+    && pass "I1: *OPT 4 0-3 preserved on unrelated package (SSD/DSD/ADFS; !Boot retained)"
+
+# I1b: a NEW boot file supplied defines the default (3, EXEC)
+i1b_ok=1
+for kind in ssd adl; do
+    case $kind in
+        ssd) img="$RUN/i/nb.ssd" ;;
+        adl) img="$RUN/i/nb.adl" ;;
+    esac
+    bd blank -o "$img" -t T5
+    bd opt4 "$img" 0
+    bd package "$img" "$SRC/!BOOT"
+    bd info "$img"
+    grep -qF "Boot Option: 3" "$RUN/.last-stdout.txt" \
+        || { badl "I1b $kind: new !BOOT did not set default 3"; i1b_ok=0; }
+done
+[ "$i1b_ok" -eq 1 ] && pass "I1b: new !BOOT supplies default opt 3 (EXEC)"
+
+# I2: untouched file bytes AND attributes survive package (deep entry compare)
+if python3 - "$ROOT/tools" "$RUN/i" "$SRC" <<'PYEOF5'
+import os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import beebdisc
+
+BD = os.path.join(sys.argv[1], "beebdisc.py")
+RUNI = sys.argv[2]
+
+def bd(*a):
+    r = subprocess.run([sys.executable, BD] + list(a),
+                       capture_output=True, text=True)
+    assert r.returncode == 0, (a, r.stderr)
+
+def snapshot(img, kind):
+    raw = open(img, "rb").read()
+    if kind == "adl":
+        return beebdisc.adfs_parse(raw)["entries"]
+    if kind == "dsd":
+        sects = ((raw[0x106] & 0x07) << 8) | raw[0x107]
+        raw = beebdisc.dsd_extract(
+            raw, sects // beebdisc.DFS_SECTORS_PER_TRACK, 0)
+    return beebdisc.dfs_parse(raw)["entries"]
+
+keep = os.path.join(RUNI, "keep5")
+open(keep, "wb").write(b"KEEP\x00\xff\x01 binary\xfe")
+open(keep + ".inf", "w").write("$.KEEP 1900 1A00 Locked CRC=1234")
+foo = os.path.join(RUNI, "foo5")
+open(foo, "wb").write(b"unrelated5")
+boot = os.path.join(sys.argv[3], "!BOOT")
+
+for kind, ext in (("ssd", ".ssd"), ("dsd", ".dsd"), ("adl", ".adl")):
+    img = os.path.join(RUNI, "keep5" + ext)
+    bd("blank", "-o", img, "-t", "T5")
+    bd("package", img, keep, boot)
+    bd("opt4", img, "0")
+    before = {e["name"]: e for e in snapshot(img, kind)}
+    bd("package", img, foo)
+    after = {e["name"]: e for e in snapshot(img, kind)}
+    keep_name = "$.KEEP" if kind == "adl" else "KEEP"
+    for nm in (keep_name, "!Boot"):
+        assert nm in after, f"{ext}: {nm} lost"
+        b, a = before[nm], after[nm]
+        fields = (set(b) & set(a)) - {"start"}
+        assert "data" in fields and "load" in fields, f"{ext}: weak compare"
+        for f in sorted(fields):
+            assert b[f] == a[f], \
+                f"{ext}: {nm} {f} changed: {b[f]!r} -> {a[f]!r}"
+    assert len(after) == len(before) + 1, f"{ext}: add count wrong"
+print("I2 deep-compare OK")
+PYEOF5
+then
+    pass "I2: untouched file bytes + attributes preserved across package (deep entry compare, SSD/DSD/ADFS)"
+else
+    badl "I2: untouched bytes/attributes comparison failed"
+fi
+
+# I3: atomicity - interrupted write leaves the original intact (source level)
+if python3 - "$ROOT/tools" "$RUN/i" <<'PYEOF5'
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import beebdisc
+
+RUNI = sys.argv[2]
+img = os.path.join(RUNI, "atomic.ssd")
+open(img, "wb").write(b"ORIGINAL-DISC-BYTES-0123456789")
+
+def leftovers():
+    return [n for n in os.listdir(RUNI) if n.endswith(".tmp")]
+
+# (a) success path: replaced, no temp left
+beebdisc.atomic_write_image(img, b"NEW-DISC-BYTES")
+assert open(img, "rb").read() == b"NEW-DISC-BYTES"
+assert not leftovers(), leftovers()
+
+# (b) interrupted write: verify rejects after the temp was written
+def boom(_p):
+    raise RuntimeError("simulated interrupted write")
+try:
+    beebdisc.atomic_write_image(img, b"PARTIAL-GARBAGE", boom)
+    raise AssertionError("verify rejection did not propagate")
+except RuntimeError:
+    pass
+assert open(img, "rb").read() == b"NEW-DISC-BYTES", "original lost!"
+assert not leftovers(), leftovers()
+
+# (c) interrupted write: failure between temp write and replace
+real_replace = os.replace
+def fail_replace(_a, _b):
+    raise OSError("simulated interruption at replace")
+os.replace = fail_replace
+try:
+    beebdisc.atomic_write_image(img, b"PARTIAL-2")
+    raise AssertionError("replace failure did not propagate")
+except OSError:
+    pass
+finally:
+    os.replace = real_replace
+assert open(img, "rb").read() == b"NEW-DISC-BYTES", "original lost!"
+assert not leftovers(), leftovers()
+print("I3 atomicity OK")
+PYEOF5
+then
+    pass "I3: atomic write - interrupted write leaves original intact; no temp residue (source-level demo)"
+else
+    badl "I3: atomicity demonstration failed"
+fi
+
 # ---- verdict ----------------------------------------------------------------------------
 note
 note "emulator boot execution: NOT part of this leg's scope (builder-level"
 note "structural verification; m1-build precedent — boot OPTION + catalogue"
 note "structure verified above, execution not claimed)."
 if [ "$fail" -eq 0 ]; then
-    note "RUNNER VERDICT: PASS — beebdisc Phase 1: blank sizes (SSD 40/80, DSD 40/80, ADFS S/M/L), package+info round-trip (DFS+ADFS), 80-track geometry, .inf 32-bit/legacy/default validation, title/opt4, DSD side preservation, list."
+    note "RUNNER VERDICT: PASS — beebdisc Phase 1: blank sizes (SSD 40/80, DSD 40/80, ADFS S/M/L), package+info round-trip (DFS+ADFS), 80-track geometry, .inf 32-bit/legacy/default validation, title/opt4, DSD side preservation, list, audit-5 opt preservation + atomic write."
     rc=0
 else
     note "RUNNER VERDICT: FAIL — see FAIL lines above."
