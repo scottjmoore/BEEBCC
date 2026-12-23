@@ -221,7 +221,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.5"
+BEEBCC_VERSION = "1.0.6"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -1319,6 +1319,22 @@ def main():
                          "link-rom-ws.ld" if rom_workspace
                          else "link-rom.ld"),
             os.path.join(stage, "link.ld"))
+    # Audit-3 string overrides (BEEBCC-Audit-1.0.4 finding 3; OWNER
+    # DECISION 2026-12-23 — conformance BY DEFAULT): lib/src/bbc-strings.c
+    # is wired into EVERY link at the same user-link position as libfp.a
+    # (after inputs, before the implicit platform libs) together with
+    # -Wl,--wrap=strstr in the link opts below — every default build is
+    # conformant: strong strncat/strrchr beat the weak libc members
+    # (archive precedence), __wrap_strstr reaches strstr via the wrap (the
+    # pinned strstr is STRONG — a direct redefinition collides, measured
+    # in both LTO modes; decision record: header of lib/src/bbc-strings.c).
+    # Programs referencing none of the three routines dead-strip the
+    # object (--gc-sections) -> byte-identity gates unaffected (reloc
+    # identity leg; FP-wiring precedent). DEDUPE: an input list that
+    # already contains the file (explicit-wiring precedent, rt_build) is
+    # NOT compiled twice — same source twice = duplicate strong symbols.
+    strings_src = os.path.join(ROOT, "lib", "src", "bbc-strings.c")
+    strings_dupe = any(os.path.abspath(p) == strings_src for p in inputs)
     # FP runtime wiring (PLAN §13.1 P1): build/fp/libfp.a at the user link
     # position WHEN PRESENT (after inputs, before the implicit platform
     # libs) — archive precedence resolves the frozen float-core libcalls;
@@ -1327,7 +1343,9 @@ def main():
     # fallback; a failure naming an FP symbol is diagnosed below.
     libfp = os.path.join(ROOT, "build", "fp", "libfp.a")
     have_libfp = os.path.isfile(libfp)
-    link_inputs = list(inputs) + ([libfp] if have_libfp else [])
+    link_inputs = (list(inputs)
+                   + ([] if strings_dupe else [strings_src])
+                   + ([libfp] if have_libfp else []))
     # bbc-rom hook retention (§13.3 WP3, decision 0014): -mrom-lang roots
     # the hook symbols against --gc-sections/LTO dead-strip — an
     # unreferenced global C function would otherwise be dropped and the
@@ -1359,7 +1377,15 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         hook_ldflags = ["-Wl,-u,bbc_rom_lang", "-Wl,-u,bbc_rom_svc_root"]
     cc_cmd = ([cc] + opts + ["-I", lib_include] + link_inputs +
               ["-Wl,--defsym=__bbc_load_base=%d" % load_base,
-               "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling] +
+               "-Wl,--defsym=__bbc_display_ceiling=%d" % display_ceiling,
+               # Audit-3 wrap (audit finding 3; owner decision 2026-12-23):
+               # EVERY link wraps strstr -> __wrap_strstr (decision record:
+               # header of lib/src/bbc-strings.c). Unconditional + target-
+               # independent (tube-6502/ROM-profile links included — the
+               # wrap is a symbol-level lld feature, independent of the
+               # linker script); repetition is idempotent in lld, so a
+               # user-supplied --wrap=strstr is harmless.
+               "-Wl,--wrap=strstr"] +
                # -mrelocate: L for the stub's __reloc_src (link.ld maps
                # __reloc_src = __bbc_reloc_load_base; PROVIDE default =
                # no split). Default builds: defsym absent, symbols inert.

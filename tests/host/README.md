@@ -41,13 +41,17 @@ run. This discipline caught **6 fixture bugs in runtime-core** (M2 log,
      discipline that caught 6 fixture bugs pre-target in M2, made
      permanent.
   5. `rt-str` (runtime, M3-2) — `host-rtstr-stub.c` #includes the
-     ACTUAL `tests/m2/rt-str.c`. **Target-only deviation recorded
-     (ADR 0003)**: group 6b (strncat) reports STRNCAT-DEV on target —
-     the pinned llvm-mos libc appends NO NUL when strlen(src) >= n
-     (string.ll IR + on-target streams; runner II records it, not a
-     pass). Host glibc IS conformant, so this oracle pins the
-     CONFORMANT stream (STRNCAT-OK); it neither asserts nor hides the
-     deviation. Expected: all-groups-OK stream incl. `STRNCAT-OK`,
+     ACTUAL `tests/m2/rt-str.c`. **Audit-3 fix (BEEBCC-Audit-1.0.4
+     finding 3; decision record: header of `lib/src/bbc-strings.c`)**:
+     the three pinned-libc deviations (strncat missing NUL when
+     strlen(src) >= n, strrchr skipping the terminator, strstr empty
+     needle) are FIXED on target via the lib/src/bbc-strings.c
+     overrides + -Wl,--wrap=strstr; the old STRNCAT-DEV recorded
+     finding (ADR 0003 split) is retired — the conformant result is
+     REQUIRED on both sides. Host glibc is conformant natively, so
+     this oracle pins the conformant stream; the target legs assert
+     the same stream against the linked overrides. Expected:
+     all-groups-OK stream incl. `STRNCAT-OK`, `AUD3-OK`,
      `STRDONE f=0000 d=0000`, byte-exact.
   6. `rt-fmt` (runtime, M3-2) — `host-rtfmt-stub.c` #includes the
      ACTUAL `tests/m2/rt-fmt.c` + `lib/src/bbc-lib.c` (utoa/itoa — the
@@ -91,8 +95,10 @@ bitfield alignment — host aligns, target is packed.
 - rt-* runtime fixtures: stubbed console + **glibc comparison where the
   routine is standard** (mem*/str*/printf widths) — the exact recipe
   that caught the runtime-core bugs; keep the failing case when the
-  TARGET deviates (e.g. the strncat NUL deviation is target-only; host
-  glibc passes — recorded, not "fixed"). WIRED in M3-2: rt-mem, rt-str,
+  TARGET deviates (the strncat NUL deviation was such a case — fixed
+  on target since the audit-3 work package via lib/src/bbc-strings.c,
+  decision record in its header; the conformant stream is now REQUIRED
+  on both sides). WIRED in M3-2: rt-mem, rt-str,
   rt-fmt (per-fixture status above; rt-printf/rt-wide deferred with
   reasons recorded).
 - Every host-checkable fixture runs BEFORE its target run (banked

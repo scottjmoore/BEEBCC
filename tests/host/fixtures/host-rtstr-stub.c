@@ -5,14 +5,15 @@
  * fixture includes <bbc/mos.h> — declarations only (host-safe);
  * compile with -I targets/platform/bbc/include.
  *
- * TARGET-ONLY DEVIATION (recorded, NOT masked — ADR 0003): group 6b
- * (strncat) reports STRNCAT-DEV on target — the pinned llvm-mos libc
- * appends NO NUL when strlen(src) >= n (string.ll IR + on-target
- * streams, 2026-12-16; runner section II records it as RECORDED, not
- * a pass). Host glibc IS conformant (appends the NUL), so this oracle
- * pins the CONFORMANT stream (STRNCAT-OK). The conformant expectation
- * stays in the fixture; the target deviation is a recorded finding on
- * the target side — the host oracle neither asserts nor hides it.
+ * AUDIT-3 FIX (BEEBCC-Audit-1.0.4 finding 3; decision record: header
+ * of lib/src/bbc-strings.c): the three
+ * pinned-libc string deviations (strncat missing NUL, strrchr skipping
+ * the terminator, strstr empty-needle) are FIXED on target via the
+ * lib/src/bbc-strings.c overrides + -Wl,--wrap=strstr (runner rt_build).
+ * The STRNCAT-DEV recorded finding is retired — the conformant result
+ * is REQUIRED on both sides. Host glibc is conformant natively, so this
+ * oracle pins the conformant stream (STRNCAT-OK + AUD3-OK); the target
+ * legs assert the same stream against the linked overrides.
  *
  * Expected stream: rt-str.expected (byte-exact; the fixture emits NO
  * trailing newline).

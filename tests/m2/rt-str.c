@@ -18,11 +18,17 @@
  *
  * Stream (single line, ASCII-only via oswrch, no osnewl):
  *   <<<RTSTR-BEGIN>>> STRLEN-OK|FAIL STRCPY-OK|FAIL STRNCPY-OK|FAIL
- *   STRCMP-OK|FAIL STRNCMP-OK|FAIL STRCAT-OK|FAIL STRNCAT-OK|DEV|FAIL
- *   STRCHR-OK|FAIL STRSPN-OK|FAIL STRVEC-OK|FAIL STRDONE f=NNNN d=HHHH
- *   <<<RTSTR-END>>>
- * STRNCAT-DEV = the pinned libc's strncat appends no NUL when
- * strlen(src) >= n (group 6b comment; recorded finding, not a pass).
+ *   STRCMP-OK|FAIL STRNCMP-OK|FAIL STRCAT-OK|FAIL STRNCAT-OK|FAIL
+ *   AUD3-OK|FAIL STRCHR-OK|FAIL STRSPN-OK|FAIL STRVEC-OK|FAIL STRDONE
+ *   f=NNNN d=HHHH <<<RTSTR-END>>>
+ * AUD3 = the three-bit audit fixture (BEEBCC-Audit-1.0.4 finding 3:
+ * strncat sentinel, strrchr terminator, strstr empty needle) + the
+ * exact-length / zero-count / empty / terminator / guarded-buffer
+ * extension matrix. The image links lib/src/bbc-strings.c (strong
+ * strncat/strrchr overrides + __wrap_strstr under -Wl,--wrap=strstr;
+ * runner rt_build) — the pinned libc's three deviations are NOT
+ * acceptable results here (STRNCAT-DEV is retired; decision record:
+ * header of lib/src/bbc-strings.c).
  */
 #include <stdint.h>
 #include <stddef.h>
@@ -261,20 +267,17 @@ int main(void)
         else { putstr("STRCAT-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }
     }
 
-    /* ---- 6b. STRNCAT: append at most n chars + terminating NUL ----
-     * KNOWN LIBC DEVIATION (evidence: string.ll IR of the pinned libc.a +
-     * on-target streams, 2026-12-16): when strlen(src) >= n the
-     * implementation routes through strncpy, which writes exactly n bytes
-     * and NO terminator; C99 7.23.12.4 requires the appended NUL. The
-     * conformant expectation is PRESERVED below; the fixture detects this
-     * exact signature and reports STRNCAT-DEV (a recorded finding, NOT a
-     * pass claim and NOT counted in the failure tally). Any other mismatch
-     * is STRNCAT-FAIL. The strlen(src) < n branch (strcpy route) is
-     * conformant and asserted strictly. */
+    /* ---- 6b. STRNCAT: append at most n chars + ALWAYS a terminating NUL
+     * (C99 7.23.12.4) — STRICT since the audit-3 fix (BEEBCC-Audit-1.0.4
+     * finding 3): the pinned libc's no-NUL deviation (strlen(src) >= n
+     * routed through strncpy) is RETIRED — the image links the conformant
+     * lib/src/bbc-strings.c override; STRNCAT-DEV is no longer emitted.
+     * Cases: short-src / truncated-src (the old deviation signature, now
+     * required) / zero-count / exact-length / empty-src / empty-dst, each
+     * with a guarded sentinel byte past the write region. */
     {
         uint16_t gf = fails;
-        uint8_t ndev = 0;
-        /* strlen(src) < n: strcpy route — append all + NUL */
+        /* strlen(src) < n: append all + NUL, sentinel untouched */
         for (i = 0; i < 8; ++i) buf1[i] = (uint8_t)('a' + i);
         buf1[4] = 0;
         sbuf[0] = 'P'; sbuf[1] = 'Q'; sbuf[2] = 0;
@@ -282,24 +285,116 @@ int main(void)
         /* buf1[4..5]="PQ", buf1[6]=NUL, buf1[7]='h' untouched */
         if (buf1[4] != 'P' || buf1[5] != 'Q' || buf1[6] != 0 || buf1[7] != 'h')
             bad('P', buf1[4]);
-        /* strlen(src) >= n: strncpy route — the deviation signature */
+        /* strlen(src) >= n: truncate at n + MANDATORY NUL (the retired
+         * deviation signature — the pinned libc left buf1[6] = 'g') */
         for (i = 0; i < 12; ++i) buf1[i] = (uint8_t)('a' + i);
         buf1[4] = 0;
         sbuf[0] = 'P'; sbuf[1] = 'Q'; sbuf[2] = 'R'; sbuf[3] = 'S'; sbuf[4] = 0;
         strncat((char *)buf1, (const char *)sbuf, 2);
         /* conformant: buf1[4..5]="PQ", buf1[6]=NUL, buf1[7]='h' untouched */
-        if (buf1[4] != 'P' || buf1[5] != 'Q' || buf1[7] != 'h') {
-            bad('P', buf1[4]);          /* a real mismatch, not the signature */
-        } else if (buf1[6] != 0) {
-            ndev = 1;                   /* missing-NUL signature (recorded) */
-        }
-        if (fails != gf) {
-            putstr("STRNCAT-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" ");
-        } else if (ndev) {
-            putstr("STRNCAT-DEV ");
-        } else {
-            putstr("STRNCAT-OK ");
-        }
+        if (buf1[4] != 'P' || buf1[5] != 'Q' || buf1[6] != 0 || buf1[7] != 'h')
+            bad('P', buf1[6]);
+        /* zero count: only the terminating NUL is written; src untouched
+         * beyond the read of s2[0]; sentinel at buf1[2] untouched */
+        for (i = 0; i < 4; ++i) buf1[i] = (uint8_t)('a' + i);
+        buf1[1] = 0; buf1[2] = 0x7E;
+        sbuf[0] = 'X'; sbuf[1] = 'Y'; sbuf[2] = 0;
+        strncat((char *)buf1, (const char *)sbuf, 0);
+        if (buf1[0] != 'a' || buf1[1] != 0 || buf1[2] != 0x7E)
+            bad('a', buf1[1]);
+        /* exact length (strlen(src) == n): all n copied + NUL, sentinel
+         * at buf1[4] untouched */
+        for (i = 0; i < 6; ++i) buf1[i] = (uint8_t)('a' + i);
+        buf1[2] = 0; buf1[3] = 0x7E;
+        sbuf[0] = 'P'; sbuf[1] = 'Q'; sbuf[2] = 0;
+        strncat((char *)buf1, (const char *)sbuf, 2);
+        if (buf1[2] != 'P' || buf1[3] != 'Q' || buf1[4] != 0 || buf1[5] != 'f')
+            bad('P', buf1[3]);
+        /* empty src: dst keeps its content + NUL appended at the end */
+        buf1[0] = 'A'; buf1[1] = 0; buf1[2] = 0x7E;
+        sbuf[0] = 0;
+        strncat((char *)buf1, (const char *)sbuf, 3);
+        if (buf1[0] != 'A' || buf1[1] != 0 || buf1[2] != 0x7E)
+            bad('A', buf1[1]);
+        /* empty dst: src appended from position 0 + NUL */
+        buf1[0] = 0; buf1[1] = 0x7E;
+        sbuf[0] = 'Z'; sbuf[1] = 0;
+        strncat((char *)buf1, (const char *)sbuf, 5);
+        if (buf1[0] != 'Z' || buf1[1] != 0 || buf1[2] != 0x7E)
+            bad('Z', buf1[0]);
+        if (fails == gf) putstr("STRNCAT-OK ");
+        else { putstr("STRNCAT-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }
+    }
+
+    /* ---- 6c. AUD3: the three-bit audit fixture (BEEBCC-Audit-1.0.4
+     * finding 3) + the extension matrix (exact-length / zero-count /
+     * empty / terminator / guarded-buffer) for strncat/strrchr/strstr,
+     * against the lib/src/bbc-strings.c overrides linked in (runner
+     * rt_build: strong strncat/strrchr + __wrap_strstr under
+     * -Wl,--wrap=strstr). Bit 1: append one byte of "bc" to "a" — byte
+     * 2 must be zero. Bit 2: strrchr("bc", 0) must point at the final
+     * NUL. Bit 3: strstr(empty, empty) must return the first argument.
+     * The pinned libc fails all three bits (reproduced pre-fix); the
+     * conformant result is REQUIRED (STRNCAT-DEV retired; decision
+     * record: header of lib/src/bbc-strings.c). */
+    {
+        uint16_t gf = fails;
+        /* bit 1: strncat("a", "bc", 1) -> "ab" + NUL at index 2. s1 is a
+         * TERMINATED string ("a\0"); the sentinel guards byte 2+ (the
+         * fixture's first revision left s1 unterminated — the end-scan
+         * ran into BSS zeros; the host oracle reproduced the same
+         * f=0002/d=0003 signature before the target run, caught here). */
+        buf1[0] = 'a'; buf1[1] = 0; buf1[2] = 0x7E; buf1[3] = 0x7E;
+        sbuf[0] = 'b'; sbuf[1] = 'c'; sbuf[2] = 0;
+        strncat((char *)buf1, (const char *)sbuf, 1);
+        if (buf1[0] != 'a' || buf1[1] != 'b' || buf1[2] != 0 || buf1[3] != 0x7E)
+            bad('b', buf1[2]);
+        /* bit 1 extension: zero-count copies NOTHING from src — the
+         * terminator stays at index 1, the sentinel at 2 untouched */
+        buf1[0] = 'a'; buf1[1] = 0; buf1[2] = 0x7E;
+        strncat((char *)buf1, (const char *)sbuf, 0);
+        if (buf1[0] != 'a' || buf1[1] != 0 || buf1[2] != 0x7E)
+            bad('a', buf1[1]);
+        /* bit 2: strrchr("bc", 0) -> the final NUL (index 2) */
+        sbuf[0] = 'b'; sbuf[1] = 'c'; sbuf[2] = 0;
+        if (strrchr((const char *)sbuf, 0) != (const char *)sbuf + 2)
+            bad(2, 1);
+        /* bit 2 extension: empty string — the terminator IS index 0 */
+        sbuf[0] = 0;
+        if (strrchr((const char *)sbuf, 0) != (const char *)sbuf)
+            bad(0, 2);
+        /* bit 2 extension: last occurrence wins ('b' in "abcba" -> idx 3,
+         * not idx 0); absent non-NUL char -> NULL */
+        sbuf[0]='a'; sbuf[1]='b'; sbuf[2]='c'; sbuf[3]='b'; sbuf[4]='a'; sbuf[5]=0;
+        if (strrchr((const char *)sbuf, 'b') != (const char *)sbuf + 3)
+            bad(3, 3);
+        if (strrchr((const char *)sbuf, 'z') != NULL) bad(0, 4);
+        /* bit 3: strstr("", "") -> the FIRST argument */
+        sbuf[0] = 0;
+        tbuf[0] = 0;
+        if (strstr((const char *)sbuf, (const char *)tbuf) != (const char *)sbuf)
+            bad(0, 5);
+        /* bit 3 extension: empty needle in a non-empty haystack -> s1;
+         * empty haystack + non-empty needle -> NULL */
+        sbuf[0]='a'; sbuf[1]='b'; sbuf[2]='c'; sbuf[3]=0;
+        if (strstr((const char *)sbuf, (const char *)tbuf) != (const char *)sbuf)
+            bad(0, 6);
+        tbuf[0] = 0;
+        if (strstr((const char *)tbuf, (const char *)sbuf) != NULL)
+            bad(0, 7);
+        /* bit 3 extension: middle occurrence; needle longer than
+         * haystack -> NULL; guarded sentinel past the haystack untouched
+         * (strstr must not write) */
+        sbuf[3] = 0x7E;
+        tbuf[0]='b'; tbuf[1]='c'; tbuf[2]=0;
+        if (strstr((const char *)sbuf, (const char *)tbuf) != (const char *)sbuf + 1)
+            bad(1, 8);
+        tbuf[0]='a'; tbuf[1]='b'; tbuf[2]='c'; tbuf[3]='d'; tbuf[4]=0;
+        if (strstr((const char *)sbuf, (const char *)tbuf) != NULL)
+            bad(0, 9);
+        if (sbuf[3] != 0x7E) bad(0x7E, sbuf[3]);
+        if (fails == gf) putstr("AUD3-OK ");
+        else { putstr("AUD3-FAIL f="); puthex4((uint16_t)(fails - gf)); putstr(" "); }
     }
 
     /* ---- 7. STRCHR / STRRCHR / STRSTR: found / absent / NUL search ---- */

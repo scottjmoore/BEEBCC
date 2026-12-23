@@ -6855,3 +6855,32 @@ integrates into recon §7 + design on landing.
 - No code change, tests/ untouched — the strict integrity check working
   as designed is the correct behaviour. This PR is the record + the
   governance bump (1.0.2 → 1.0.3, +0.0.1 minor).
+
+## Audit finding 3 landed — string-library conformance (2026-12-23)
+
+- BEEBCC-Audit-1.0.4 finding 3 (three pinned-libc C99 violations:
+  strncat NUL, strrchr terminator, strstr empty haystack): fixed via
+  lib/src/bbc-strings.c overrides (strong strncat/strrchr beat the weak
+  libc members; strstr is STRONG in libc.a → collision →
+  -Wl,--wrap=strstr mechanism; ADR 0017) + owner decision 2026-12-23:
+  driver auto-wires into EVERY link (conformance by default; dead-strip
+  = zero cost when unreferenced; FP-wiring precedent position).
+- Branch fix/audit-3-strings: 6717776 (overrides + tests + contract;
+  verifier commit 05182ec rebased) + de0f658 (auto-wiring; b90a77e
+  rebased) + docs/bump commit.
+- Verification (implementer + director): identity goldens byte-identical;
+  default-conformance proof (plain build: STRNCAT-OK AUD3-OK STRDONE
+  f=0000 d=0000); dedupe byte-identical (lld wrap idempotent); matrix
+  8/8 post-wiring; negative control reproduces detection (STRNCAT-FAIL
+  f=0002, AUD3-FAIL f=0004 — tests enforce, not the wiring); rt-str
+  target section exit 0; host oracles 7/7; m1 PARTIAL (info.pl only,
+  zero FAIL); m7-tube byte-identity gates == baseline; rom1 driver .rom
+  gates PASS; tube-6502/.rom/-mrom-lang wiring verified by disassembly.
+- Docs: feature-table note 2 → RESOLVED conformant-by-default
+  (STRNCAT-DEV retired); ADR 0017 created; README Known-caveats line.
+- Version 1.0.5 → 1.0.6 (+0.0.1 minor — governance bump rides the PR).
+- Residual edge recorded (ADR 0017): dedupe is source-path-based; a
+  pre-built .o from bbc-strings.c (old-contract artifact) would not be
+  deduped — old contract retired.
+- Audit findings done: 1, 2, 3. Remaining: 4, 5 (queued) + final
+  clean-window suite + release matrix + per-profile checks.

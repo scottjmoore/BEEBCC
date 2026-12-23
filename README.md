@@ -234,6 +234,11 @@ surface is not established (see
 
 ## Known caveats
 
+- **String-library conformance**: the driver auto-wires conformant
+  `strncat`/`strrchr`/`strstr` overrides (`lib/src/bbc-strings.c` +
+  `-Wl,--wrap=strstr`) into every build — conformant by default;
+  programs not using them dead-strip at zero cost (audit finding 3;
+  ADR 0017).
 - **`getchar()` and Escape**: on the keyboard path, a pending escape
   condition (`&FF` bit 7, set via OSBYTE `&7D` / the Escape key) makes
   OSRDCH return `0x1B` immediately with `C=1` — the flag is discarded by
