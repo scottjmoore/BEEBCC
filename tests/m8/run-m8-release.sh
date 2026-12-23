@@ -194,12 +194,18 @@ if make -n bench < /dev/null > "$RUN/make-n-bench.txt" 2>&1 && \
 else
     badl "F1 make -n bench wiring missing (rc/log: $RUN/make-n-bench.txt)"
 fi
+# Audit 1.0.4 finding 4 moved the gate body into tools/release-gate.sh
+# (make masks a failing recipe rc, so the true 0/3/1 contract lives in the
+# script) — F2 keeps its intent: the wiring delegates to the gate script,
+# the doctor+manifest legs are present in it, the suite stays deliberately
+# absent.
 if make -n release-check < /dev/null > "$RUN/make-n-rc.txt" 2>&1 && \
-        grep -q 'RELEASE-CHECK VERDICT' "$RUN/make-n-rc.txt" && \
-        grep -q 'tools/doctor.sh' "$RUN/make-n-rc.txt" && \
-        grep -q 'mkrelease.py' "$RUN/make-n-rc.txt" && \
-        ! grep -q 'run-m3-suite.sh' "$RUN/make-n-rc.txt"; then
-    pass "F2 make -n release-check: rc 0 + legs wired (doctor+manifest; suite deliberately absent)"
+        grep -q 'tools/release-gate.sh' "$RUN/make-n-rc.txt" && \
+        grep -q 'RELEASE-CHECK VERDICT' tools/release-gate.sh && \
+        grep -q 'tools/doctor.sh' tools/release-gate.sh && \
+        grep -q 'mkrelease.py' tools/release-gate.sh && \
+        ! grep -q 'run-m3-suite.sh' tools/release-gate.sh; then
+    pass "F2 make -n release-check: rc 0 + gate wired via tools/release-gate.sh (doctor+manifest legs; suite deliberately absent)"
 else
     badl "F2 make -n release-check wiring missing (log: $RUN/make-n-rc.txt)"
 fi
