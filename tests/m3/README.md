@@ -418,6 +418,39 @@ byte-identical capture gate measured for these workloads).
   N-F17a/N-F17b reproduce; N-F70/71/100 retired per precedent, RE-*
   retained; f90i re-keyed — QA-scrutinised, not a weakening). Same leg
   `fs-safety` (leg count stays 35).
+- fs-safety v1.0.15 expansion (audit of v1.0.14 @ 5891af8): F-19
+  (CRITICAL — unconditional discovery rejected legitimate operations:
+  the README object-only link and plain .s assembly died rc=2 "produced
+  no dependencies") and F-20 (HIGH — existence ≠ verified identity:
+  clang's lossy Makefile representation let a backslash-normalised /
+  TAB-split dep token resolve to a DIFFERENT existing file, authorising
+  deletion of the real include). Corrections: MEASURED input
+  classification (discovery runs only where inputs are preprocessed;
+  empty is legitimate only when no dep source exists) + GENERAL
+  ambiguity detection (pre-normalisation variants — backslash positions,
+  TAB-joined fragment runs — checked against a conservative candidate
+  set before any destructive op) + best-effort .include/.incbin literal
+  protection + proper -x parsing. Suite 165 → 194 PASS lines; negctl
+  adds the 5891af8 reference block (N-F19a/N-F19b/N-F20a/N-F20b
+  reproduce; RE-F19*/RE-F20* fixed-impl coverage). F141/F142 diagnostic
+  fragment 'does not resolve' → 'AMBIGUOUS' (documented expected-value
+  change — detection moved to the stronger ambiguity check; acceptance
+  REJECT + full preservation UNCHANGED). Same leg `fs-safety` (leg
+  count stays 35 at this expansion).
+- pubif (v1.0.15 WP3): PUBLIC-INTERFACE regression suite
+  (tests/driver/run-pubif.sh) — README.md is the contract: quick-start
+  VERBATIM (build + the exact beebjit 10M-cycle run, guest output
+  asserted), separate compilation, object-only linking, plain .s, .S,
+  mixed C+asm, .a archive, real Makefile project + incremental rebuild,
+  explicit/implicit dep generation (-MF/-MT/-MQ/-MD/-MMD/-M/-MM),
+  BIN/SSD/ADL/ROM, installed-SDK build outside the source tree, all
+  three targets, -O/LTO routes. Artifact validity VERIFIED (llvm-nm,
+  beebdisc, beebjit guest output, ROM size, -master container, B-Em
+  responder) — zero exit code insufficient. Tube emulator execution:
+  beebjit has no Tube (m7-tube precedent) → explicit UNAVAILABLE, never
+  a pass → leg verdict PARTIAL (exit-3 doctrine, m4/m5 precedent).
+  Leg count 35 → 36 (m4-3-gated count stays 21); README.md/Makefile
+  count updates director-applied (rule 6).
 - PRE-EXISTING RISK (WP2 note 3, recorded not fixed): make_snapshot
   symlinks build/upstream wholesale, so any leg running
   toolchain/bootstrap.sh inside a snapshot rewrites into the live SDK
