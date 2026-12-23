@@ -360,6 +360,7 @@ byte-identical capture gate measured for these workloads).
 | alias-preflight | tests/driver/run-alias-preflight.sh | negative | m5-5 | none | ALIAS_RUN |
 | release-gate-test | tests/m8/test-release-gate.sh | infra | m5-5 | beebjit | — |
 | reloc-audit | tests/reloc/run-reloc-audit.sh | negative | m5-5 | none | — |
+| fs-safety | tests/driver/run-fs-safety.sh | negative | m5-5 | none | FS_RUN |
 
 - alias-preflight (WP1): 20 alias cases + negative controls, builder-only
   filesystem fixtures. Evidence via the runner's OWN ALIAS_RUN knob
@@ -384,6 +385,17 @@ byte-identical capture gate measured for these workloads).
   snapshot; the live dir is only touched by standalone runs). Standard
   verdict mode; the runner's UNAVAILABLE (prereq-failure) line maps to
   MISSING = fail-CLOSED (never a pass; raw line preserved verbatim).
+- fs-safety (v1.0.12, audit of v1.0.11 @ 2e37e5f): driver filesystem-
+  safety suite — the three HIGH data-loss defects (F-11 dependency
+  outputs over inputs, F-12 -include/-imacros files deletable, F-13
+  lexical '..' collapse through symlink parents) + the option-sweep
+  rejections, with negative controls proving the defects on the pre-fix
+  impl in an isolated /tmp root (repo never written). Builder-only.
+  Evidence via the runner's OWN FS_RUN knob (suite-v3 relative→snapshot
+  expansion) → `build/fs-safety-leg/summary.txt`; the /tmp default never
+  fires inside the suite. Standard verdict mode (RUNNER VERDICT:
+  PASS/FAIL/PARTIAL). Leg count 34 → 35 (m4-3-gated count stays 21);
+  README.md/Makefile count updates are director-applied (rule 6).
 - PRE-EXISTING RISK (WP2 note 3, recorded not fixed): make_snapshot
   symlinks build/upstream wholesale, so any leg running
   toolchain/bootstrap.sh inside a snapshot rewrites into the live SDK

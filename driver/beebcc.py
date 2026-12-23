@@ -159,8 +159,17 @@ D2 MUST surface:
 PASSTHROUGH (D2 tested-cheap set): -S, -c (the driver adds -fno-lto
 automatically — platform configs default to -flto, so bare -S/-c would
 emit IR; toolchain/pins.md), -I, -D, -Werror, dependency files
-(-M*, -MF, -MT, -MP), multiple input TUs (separate compilation =
+(-M*, -MF, -MT, -MP — compile-only: joined AND separated spellings are
+parsed, every dependency destination is planned/preflighted like any
+other output, v1.0.12 F-11), multiple input TUs (separate compilation =
 multi-TU link), other -W* / -Wl,* flags forwarded to clang.
+v1.0.12 filesystem-safety option sweep: -include/-imacros values
+(separated AND joined) are protected file inputs (F-12); file-WRITING
+clang options outside the plan (-MJ, -save-temps, -index-store-path,
+-fmodules-cache-path), the -Xclang/-Xassembler/-Xlinker escape hatches,
+joined -oFILE and -Wl,-o/--output are rejected explicitly (loud, never
+silent); dependency options on a LINK build are rejected (compile-only
+concept; clang rejects -M* with -o and multiple inputs anyway).
 -STRETCH landed: the listing artifact is the link map (-Wl,-Map), wired
 by the driver; a user-supplied map flag is rejected with an explanation
 (the driver reserves the flag so the artifact set stays deterministic).
@@ -226,7 +235,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.11"
+BEEBCC_VERSION = "1.0.12"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -391,6 +400,17 @@ def parse_args(argv):
     rom_workspace = None    # -mrom-workspace=<base>:<size> (0016: EPROM-safe workspace)
     rom_lang = False        # -mrom-lang (0014 WP3: language-ROM header, bbc-rom convention)
     compile_only = False    # -S / -c present
+    # ---- v1.0.12 filesystem-safety parsing (audit of v1.0.11) --------------
+    # F-11: dependency options parsed WITHOUT losing option-value
+    # associations (the old catch-all forwarded -M* opaquely, so a joined
+    # -MF<file> wrote its dependency file over an INPUT and a separated
+    # -MF <file> value was misclassified as an input TU). F-12: file-bearing
+    # option values (-include/-imacros) are recorded as protected inputs.
+    dep_dests = []          # -MF values (dependency-file destinations)
+    dep_gen = False         # -M/-MM/-MD/-MMD present (dep generation active)
+    dep_file_mode = False   # -MD/-MMD present (file-WRITING dep modes)
+    dep_mods = False        # -MG/-MP/-MV present (dep modifiers)
+    forced_files = []       # -include/-imacros values (READ files -> inputs)
     i = 0
     n = len(argv)
     while i < n:
@@ -547,6 +567,13 @@ def parse_args(argv):
             if out is not None:
                 die("duplicate -o (one canonical spelling per option, §2:39)")
             out = argv[i]
+        elif a.startswith("-o") and len(a) > 2:
+            # v1.0.12: the joined -oFILE spelling must NEVER reach clang —
+            # it would write an artifact the driver's plan does not know
+            # about (bypassing preflight/stale-output discipline entirely).
+            die(f"{a}: -o requires the separated spelling '-o FILE' — the "
+                "joined form would bypass the driver's output plan "
+                "(explicit rejection, never silent)")
         elif a.startswith("-mcpu") or a.startswith("-march") \
                 or a.startswith("-target") or a.startswith("--target"):
             die(f"{a}: CPU selection is derived from the target (model-b -> "
@@ -566,13 +593,121 @@ def parse_args(argv):
                 die(f"{a} requires a value")
             opts.append(a)
             opts.append(argv[i])
-        elif a.startswith("-Wl,") and re.search(r"(?:^|,)-{1,2}map(?:=|$)",
-                                                a, re.IGNORECASE):
-            die(f"{a}: the driver reserves the linker map flag for the "
-                f"listing artifact (§3:65 artifact rules); remove it from "
-                f"your flags")
+            # v1.0.12 F-12: -include/-imacros values are FILES THE BUILD
+            # READS — register them as protected inputs so the stale-output
+            # cleaner can never delete them (the defect: -o app.bin derived
+            # the name app.map, the cleaner removed the -include file, the
+            # compile then failed 'file not found'). -I/-iquote/-isystem/
+            # -idirafter/-isysroot/--sysroot values are search-path
+            # DIRECTORIES (never deletion targets); -D/-U are non-path
+            # macro values.
+            if a in ("-include", "-imacros"):
+                forced_files.append(argv[i])
+        elif a.startswith(("-include", "-imacros", "-iquote", "-isystem",
+                           "-idirafter")):
+            # v1.0.12 F-12: the JOINED spelling (-includeFILE etc.) carries
+            # the same file-bearing semantics — parse it explicitly rather
+            # than letting the catch-all forward it opaquely. (Exact
+            # separated spellings were consumed by the branch above, so
+            # startswith() here implies a joined value.)
+            for pre in ("-include", "-imacros", "-iquote", "-isystem",
+                        "-idirafter"):
+                if a.startswith(pre):
+                    v = a[len(pre):]
+                    if not v:
+                        die(f"{a}: empty value")
+                    opts.append(a)
+                    if pre in ("-include", "-imacros"):
+                        forced_files.append(v)
+                    break
+        elif a in ("-M", "-MM", "-MD", "-MMD"):
+            # v1.0.12 F-11: dependency-generation mode flags. -MD/-MMD
+            # WRITE dep files (destination: -MF value if given, else the
+            # clang default <input dir>/<input stem>.d — measured);
+            # -M/-MM write deps to STDOUT (measured) — no implicit file
+            # destination. Forwarded unchanged (Makefile semantics
+            # preserved); the PLAN registers the destination(s).
+            dep_gen = True
+            if a in ("-MD", "-MMD"):
+                dep_file_mode = True
+            opts.append(a)
+        elif a in ("-MG", "-MP", "-MV"):
+            # v1.0.12 F-11: dependency modifiers — no filesystem writes of
+            # their own (-MP phony targets, -MG missing-header assumption,
+            # -MV verbatim rules); forwarded unchanged.
+            dep_mods = True
+            opts.append(a)
+        elif a in ("-MF", "-MT", "-MQ"):
+            # v1.0.12 F-11: SEPARATED value form (-MF <file> — the old
+            # catch-all left the value to be misclassified as an input TU).
+            i += 1
+            if i >= n:
+                die(f"{a} requires a value")
+            v = argv[i]
+            if not v:
+                die(f"{a} requires a non-empty value")
+            opts.append(a)
+            opts.append(v)
+            if a == "-MF":
+                if dep_dests:
+                    die("duplicate -MF (one canonical destination per "
+                        "option, §2:39 — clang silently takes the last, "
+                        "which is ambiguous; rejecting)")
+                dep_dests.append(v)
+            # -MT/-MQ values are makefile TARGET NAMES, never filesystem
+            # paths — not registered as inputs/outputs.
+        elif re.fullmatch(r"-M[FTQ]\S+", a):
+            # v1.0.12 F-11: JOINED value form (-MF<file>, -MT<target>,
+            # -MQ<target>) — the old catch-all forwarded it opaquely, so
+            # -MFdep.c wrote its dependency file over the input dep.c.
+            opts.append(a)
+            if a.startswith("-MF"):
+                if dep_dests:
+                    die("duplicate -MF (one canonical destination per "
+                        "option, §2:39 — clang silently takes the last, "
+                        "which is ambiguous; rejecting)")
+                dep_dests.append(a[3:])
+        elif a.startswith(("-MJ", "-save-temps", "-index-store-path",
+                           "-fmodules-cache-path")):
+            # v1.0.12 option sweep: these clang options WRITE files outside
+            # the driver's staged artifact plan (-MJ compdb JSON, -save-temps
+            # .i/.s intermediates in the CWD, index store / module caches) —
+            # unsupported: loud rejection, never silent (§3:65).
+            die(f"{a}: unsupported file-writing option — the driver's "
+                "artifact plan is fixed (§3:65) and options that write "
+                "files outside it are rejected explicitly; for inspection "
+                "use -S/-c (pre-v1.0.12 these passed through opaquely)")
+        elif a.startswith("-M"):
+            die(f"{a}: unsupported dependency-generation option — the "
+                "supported set is -M, -MM, -MD, -MMD (modes), -MF/-MT/-MQ "
+                "(values, joined OR separated) and -MG/-MP/-MV (modifiers); "
+                "unknown -M* options are rejected explicitly (never silent, "
+                "§3:65)")
+        elif a.startswith(("-Xclang", "-Xassembler", "-Xlinker")):
+            # v1.0.12 option sweep: generic tool-argument escape hatches —
+            # they can smuggle file-writing/linker options past the driver
+            # plan. The documented passthrough surface is -W*/-Wl,* (and
+            # the -m* driver flags); anything else is rejected loudly.
+            die(f"{a}: generic tool-argument escape hatches are unsupported "
+                "(they can smuggle file-writing/linker options past the "
+                "driver's plan); use the documented passthrough surface "
+                "(-W*/-Wl,* flags, -I/-D include/define flags)")
+        elif a.startswith("-Wl,"):
+            if re.search(r"(?:^|,)-{1,2}map(?:=|$)", a, re.IGNORECASE):
+                die(f"{a}: the driver reserves the linker map flag for the "
+                    f"listing artifact (§3:65 artifact rules); remove it "
+                    f"from your flags")
+            # v1.0.12 option sweep: lld's own output flag must never compete
+            # with the driver-governed clang -o (an artifact the plan does
+            # not know about).
+            for t in a[4:].split(","):
+                if t == "-o" or (t.startswith("-o") and len(t) > 2) \
+                        or t.startswith("--output"):
+                    die(f"{a}: the driver reserves the linker OUTPUT flag "
+                        "(clang -o governs the artifact plan, §3:65); "
+                        "remove it from your flags")
         elif a.startswith("-"):
-            opts.append(a)      # clang-owned: -O*, -I, -D, -W, -M, -Wl,...
+            opts.append(a)      # clang-owned: -O*, -I, -D, -W, -Wl,...
         else:
             inputs.append(a)
         i += 1
@@ -635,9 +770,183 @@ def parse_args(argv):
         # bare -S/-c would emit IR. M1 convention: -fno-lto for per-TU
         # assembly/object inspection.
         opts.append("-fno-lto")
-    return (opts, inputs, target, mode, out, shadow, fs, stack_size,
-            load_base_ovr, relocate, rom_workspace, rom_lang, compile_only,
-            ext)
+    # v1.0.12 F-11: dependency generation is a COMPILE-TIME concept — the
+    # driver's link command always carries multiple inputs (platform TU
+    # injection), and clang rejects -M* together with -o in that shape
+    # ("cannot specify -o when generating multiple output files"); the
+    # link artifact set (§3:65) has no dependency-file slot either. Any
+    # dep option on a link build is REJECTED explicitly (loud, never
+    # silent — the pre-v1.0.12 catch-all forwarded it opaquely and clang
+    # could still write a dep file before failing).
+    if (dep_gen or dep_dests or dep_mods) and not compile_only:
+        die("dependency-generation options (-M/-MM/-MD/-MMD, -MF/-MT/-MQ, "
+            "-MG/-MP/-MV) are supported for compile-only (-c/-S) builds "
+            "only: the link artifact set has no dependency-file slot and "
+            "the driver's link command always carries multiple inputs "
+            "(clang rejects -M* with -o in that shape) — remove them from "
+            "the link build (explicit rejection, §3:65)")
+    return {
+        "opts": opts, "inputs": inputs, "target": target, "mode": mode,
+        "out": out, "shadow": shadow, "fs": fs, "stack_size": stack_size,
+        "load_base_ovr": load_base_ovr, "relocate": relocate,
+        "rom_workspace": rom_workspace, "rom_lang": rom_lang,
+        "compile_only": compile_only, "ext": ext,
+        # v1.0.12 filesystem-safety planning inputs:
+        "forced_files": forced_files,   # -include/-imacros file values
+        "dep_gen": dep_gen,             # dep generation active (-M* modes)
+        "dep_file_mode": dep_file_mode, # -MD/-MMD (file-writing modes)
+        "dep_dests": dep_dests,         # explicit -MF destinations
+    }
+
+
+def implicit_dep_paths(inputs):
+    """Default dependency-file destinations for -MD/-MMD WITHOUT -MF:
+    clang writes <input dir>/<input stem>.d (MEASURED: sub/b.c -> sub/b.d,
+    b.S -> b.d; an extension-less input is a 'linker input' under -c with
+    dep generation unused — measured — so it is skipped, never guessed).
+    Defensive enumeration: with multiple inputs clang rejects -M* + -o
+    before writing anything, so these destinations are planned only to be
+    validated/preflighted, not necessarily written."""
+    dests = []
+    for p in inputs:
+        d, name = os.path.split(p)
+        stem, ext = os.path.splitext(name)
+        if not ext:
+            continue
+        dests.append(os.path.join(d, stem + ".d"))
+    return dests
+
+
+def plan_filesystem(a, have_libfp):
+    """THE single build input/output planning stage (v1.0.12 consolidation
+    — audit of v1.0.11, defect CLASS F-11/F-12/F-13). ONE place enumerates
+    every filesystem contact of the build, in filesystem order:
+
+      inputs (READ):  user TUs + -include/-imacros values (F-12: file-
+        bearing options, separated AND joined) + the driver-referenced
+        platform files (tube-crt0/stack.S/reloc stubs/bbc-strings.c/
+        libfp.a/link-rom scripts) — so -o can never alias a file the
+        build reads, in ANY mode;
+      outputs (WRITE): the primary -o, the derived artifact set (finals +
+        memory-report.json) and — compile-only — the dependency
+        destinations (explicit -MF + implicit -MMD/-MD defaults, F-11);
+      outdir: resolved with realpath — filesystem order (symlink
+        components and '..' resolve in the order the OS sees them; F-13:
+        os.path.abspath collapsed 'alias/..' LEXICALLY before symlink
+        resolution and landed the build in the WRONG directory, silently
+        overwriting an unrelated file).
+
+    The returned plan feeds preflight_outputs (via remove_previous) — the
+    COMPLETE plan is validated BEFORE any destructive operation; staging
+    (mkdtemp), locking, cleanup, reporting and publication all consume
+    the SAME resolved identities."""
+    out = a["out"]
+    ext = a["ext"]
+    compile_only = a["compile_only"]
+    # F-13: filesystem-order directory resolution (open(2) semantics).
+    outdir = os.path.realpath(os.path.dirname(out) or ".")
+    stem = os.path.splitext(os.path.basename(out))[0]
+    # Inputs the build READS beyond the user's TUs.
+    protected = list(a["inputs"]) + list(a["forced_files"])
+    # Driver-referenced platform files (mirrors main()'s implicit-input
+    # wiring; union in BOTH modes — a compile-only -o pointing at a repo
+    # file must be refused just like a link one).
+    protected.append(os.path.join(ROOT, "lib", "src", "bbc-strings.c"))
+    if not compile_only:
+        if a["target"] == "tube-6502":
+            protected.append(os.path.join(ROOT, "targets", "tube-6502",
+                                          "tube-crt0.S"))
+        if a["stack_size"] is not None:
+            protected.append(os.path.join(ROOT, "targets", "platform",
+                                          "bbc", "stack.S"))
+        if a["relocate"] is not None:
+            protected += [
+                os.path.join(ROOT, "targets", "platform", "bbc",
+                             "reloc-stub.S"),
+                os.path.join(ROOT, "targets", "platform", "bbc",
+                             "reloc-exit.S"),
+                os.path.join(ROOT, "lib", "src", "bbc-reset.S"),
+            ]
+        if have_libfp:
+            protected.append(os.path.join(ROOT, "build", "fp", "libfp.a"))
+        if ext == ".rom":
+            protected.append(os.path.join(
+                ROOT, "targets", "platform", "bbc",
+                "link-rom-ws.ld" if a["rom_workspace"] else "link-rom.ld"))
+    # Outputs the build WRITES.
+    if compile_only:
+        dep_dests = []
+        if a["dep_gen"]:
+            # -MF given -> the explicit destination(s) (clang writes them
+            # for ANY dep mode incl. -M/-MM — measured). Otherwise the
+            # implicit default ONLY for the file-writing modes -MD/-MMD
+            # (clang writes <input dir>/<input stem>.d — measured): -M/-MM
+            # alone write deps to STDOUT (measured) — there is NO implicit
+            # file destination to plan, and planning one would delete a
+            # <stem>.d this build never regenerates (QA follow-up: the
+            # over-deletion mirror of the F-11 class). -MF WITHOUT -M*
+            # is inert in clang (measured: 'argument unused' warning, no
+            # write) — not registered (registering it would delete a file
+            # this build never regenerates).
+            if a["dep_dests"]:
+                dep_dests = list(a["dep_dests"])
+            elif a["dep_file_mode"]:
+                dep_dests = implicit_dep_paths(a["inputs"])
+        primary_c = os.path.realpath(out)
+        for d in dep_dests:
+            if os.path.realpath(d) == primary_c:
+                die(f"dependency destination {d!r} aliases the primary "
+                    f"output -o {out!r} — one file, two writers (clang "
+                    f"would write the dependency file and the object to "
+                    f"the same path; refusing; input/output alias)")
+        finals = []
+        report_final = None
+        outputs = [out] + dep_dests
+    else:
+        finals = {
+            ".ssd": [os.path.join(outdir, f"{stem}.ssd"),
+                     os.path.join(outdir, f"{stem}.img"),
+                     os.path.join(outdir, f"{stem}.elf"),
+                     os.path.join(outdir, f"{stem}.map"),
+                     os.path.join(outdir, f"{stem}.meta.json"),
+                     os.path.join(outdir, f"{stem}.inf"),
+                     os.path.join(outdir, f"{stem}.img.inf")],
+            # ADFS (.adl): the universal logical container + the
+            # byte-identical Greaseweazle acorn.adfs.640 image
+            # (<stem>-gw.img — the owner-testable artifact pair,
+            # tests/m5/adfs/HARDWARE-TEST.md).
+            ".adl": [os.path.join(outdir, f"{stem}.adl"),
+                     os.path.join(outdir, f"{stem}-gw.img"),
+                     os.path.join(outdir, f"{stem}.img"),
+                     os.path.join(outdir, f"{stem}.elf"),
+                     os.path.join(outdir, f"{stem}.map"),
+                     os.path.join(outdir, f"{stem}.meta.json"),
+                     os.path.join(outdir, f"{stem}.inf"),
+                     os.path.join(outdir, f"{stem}.img.inf")],
+            ".bin": [os.path.join(outdir, f"{stem}.bin"),
+                     os.path.join(outdir, f"{stem}.elf"),
+                     os.path.join(outdir, f"{stem}.map"),
+                     os.path.join(outdir, f"{stem}.inf"),
+                     os.path.join(outdir, f"{stem}.bin.inf")],
+            # ROM (§13.3 P1, decision 0012): the 16KB image + the disc-path
+            # byproducts (.img raw payload / .elf / .map). No memory report
+            # — RECORDED deviation (the ROM window is outside the manifest
+            # main-RAM profile; extent = lld region + mkrom read-back
+            # gate). No disk metadata (no disc).
+            ".rom": [os.path.join(outdir, f"{stem}.rom"),
+                     os.path.join(outdir, f"{stem}.img"),
+                     os.path.join(outdir, f"{stem}.elf"),
+                     os.path.join(outdir, f"{stem}.map"),
+                     os.path.join(outdir, f"{stem}.inf"),
+                     os.path.join(outdir, f"{stem}.rom.inf")],
+        }[ext]
+        report_final = os.path.join(outdir, "memory-report.json")
+        outputs = finals + [report_final]
+    return {
+        "outdir": outdir, "stem": stem, "finals": finals,
+        "report_final": report_final, "outputs": outputs,
+        "protected": protected, "primary": out,
+    }
 
 
 def preflight_outputs(paths, inputs, primary):
@@ -678,6 +987,13 @@ def preflight_outputs(paths, inputs, primary):
     in the derived finals list (its canonical form, not a symlink — links
     are refused first); distinct paths resolving to the same destination
     still die as conflicting outputs (canonical collision or shared inode).
+    v1.0.12 (filesystem-safety hardening, audit of 2e37e5f HIGH): the
+    destination/input lists feeding this function come from the ONE build
+    plan (plan_filesystem) — dependency destinations (F-11), -include/
+    -imacros file values (F-12) and driver-referenced platform files are
+    first-class plan members, and every path has already been resolved in
+    filesystem order (F-13). The validation layers themselves are
+    UNCHANGED; the plan simply feeds them the complete truth.
     Returns the deduplicated canonical paths to remove, in list order.
     The primary -o legitimately also appears in the derived finals list —
     it is removed ONCE (deduplicated), never a conflict."""
@@ -962,8 +1278,21 @@ def main():
     if not argv:
         print(__doc__.strip())
         sys.exit(2)
-    opts, inputs, target, mode, out, shadow, fs, stack_size, load_base_ovr, \
-        relocate, rom_workspace, rom_lang, compile_only, ext = parse_args(argv)
+    parsed = parse_args(argv)
+    opts = parsed["opts"]
+    inputs = parsed["inputs"]
+    target = parsed["target"]
+    mode = parsed["mode"]
+    out = parsed["out"]
+    shadow = parsed["shadow"]
+    fs = parsed["fs"]
+    stack_size = parsed["stack_size"]
+    load_base_ovr = parsed["load_base_ovr"]
+    relocate = parsed["relocate"]
+    rom_workspace = parsed["rom_workspace"]
+    rom_lang = parsed["rom_lang"]
+    compile_only = parsed["compile_only"]
+    ext = parsed["ext"]
 
     tc = os.environ.get("BEEBCC_TOOLCHAIN",
                         os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
@@ -983,6 +1312,18 @@ def main():
             f"BEEBCC_TOOLCHAIN to override the toolchain prefix")
     if not os.path.isfile(manifest):
         die(f"target manifest missing: {manifest_rel}")
+
+    # ---- v1.0.12: THE single build input/output plan -----------------------
+    # (audit of v1.0.11 — defect CLASS consolidation: F-11 dependency
+    # destinations, F-12 file-bearing option values, F-13 filesystem-order
+    # resolution). Computed from the parsed arguments BEFORE any
+    # destructive operation; every consumer below (lock, stale-output
+    # removal, staging, reporting, publication) uses the plan's resolved
+    # identities — no second lexical interpretation anywhere.
+    libfp = os.path.join(ROOT, "build", "fp", "libfp.a")
+    plan = plan_filesystem(parsed, os.path.isfile(libfp))
+    outdir = plan["outdir"]
+    stem = plan["stem"]
 
     # Manifest-governed geometry (§2:28): the link base and the exclusive
     # ceiling come from the target manifest, never hardcoded here.
@@ -1179,9 +1520,9 @@ def main():
                   "— requires an ADFS ROM + 1770 disc controller fitted "
                   "(decision 0007; DFS .ssd is the Model B native format)")
 
-    outdir = os.path.abspath(os.path.dirname(out)) or "."
+    # v1.0.12 F-13: outdir comes from the plan — resolved in FILESYSTEM
+    # ORDER (realpath), never os.path.abspath's lexical '..' collapse.
     os.makedirs(outdir, exist_ok=True)
-    stem = os.path.splitext(os.path.basename(out))[0]
     # Audit BEEBCC-Audit-1.0.4 finding 1: serialise builds sharing an
     # output directory (the fixed-name memory-report.json is ambiguous
     # otherwise); the lock file lives in the system temp dir, never here.
@@ -1202,13 +1543,19 @@ def main():
     if compile_only:
         # Stale-output discipline (§3:65): a failed compile must never
         # leave a previous output looking current. Audit finding 1: the
-        # destination is preflighted (directory/symlink/alias/conflict ->
-        # clear error, NOTHING deleted) before any removal.
-        remove_previous([out], inputs, out)
+        # COMPLETE plan (primary -o + dependency destinations, F-11) is
+        # preflighted against every protected input (user TUs +
+        # -include/-imacros + driver-referenced platform files, F-12)
+        # BEFORE any removal: directory/symlink/alias/conflict -> clear
+        # error, NOTHING deleted.
+        remove_previous(plan["outputs"], plan["protected"], out)
         rc, _, _ = run([cc] + opts + ["-I", lib_include] + inputs +
                        ["-o", out], capture=False)
         if rc == 0:
-            print(f"beebcc: compile-only OK — {rel(out)}")
+            # v1.0.12 QA follow-up: report the OS-RESOLVED destination
+            # (the plan's identity — F-13), not the lexical user spelling.
+            print(f"beebcc: compile-only OK — "
+                  f"{rel(os.path.join(outdir, os.path.basename(out)))}")
         sys.exit(rc)
 
     # ---- link + package (staging -> promote on success) --------------------
@@ -1264,48 +1611,19 @@ def main():
     if rom and rom_workspace is not None:
         ramws_base, ramws_size = rom_workspace
 
-    elf_final = os.path.join(outdir, f"{stem}.elf")
-    map_final = os.path.join(outdir, f"{stem}.map")
-    finals = {
-        ".ssd": [os.path.join(outdir, f"{stem}.ssd"),
-                 os.path.join(outdir, f"{stem}.img"),
-                 elf_final, map_final,
-                 os.path.join(outdir, f"{stem}.meta.json"),
-                 os.path.join(outdir, f"{stem}.inf"),
-                 os.path.join(outdir, f"{stem}.img.inf")],
-        # ADFS (.adl): the universal logical container + the byte-identical
-        # Greaseweazle acorn.adfs.640 image (<stem>-gw.img — the
-        # owner-testable artifact pair, tests/m5/adfs/HARDWARE-TEST.md).
-        ".adl": [os.path.join(outdir, f"{stem}.adl"),
-                 os.path.join(outdir, f"{stem}-gw.img"),
-                 os.path.join(outdir, f"{stem}.img"),
-                 elf_final, map_final,
-                 os.path.join(outdir, f"{stem}.meta.json"),
-                 os.path.join(outdir, f"{stem}.inf"),
-                 os.path.join(outdir, f"{stem}.img.inf")],
-        ".bin": [os.path.join(outdir, f"{stem}.bin"),
-                 elf_final, map_final,
-                 os.path.join(outdir, f"{stem}.inf"),
-                 os.path.join(outdir, f"{stem}.bin.inf")],
-        # ROM (§13.3 P1, decision 0012): the 16KB image + the disc-path
-        # byproducts (.img raw payload / .elf / .map). No memory report —
-        # RECORDED deviation (the ROM window is outside the manifest
-        # main-RAM profile; extent = lld region + mkrom read-back gate).
-        # No disk metadata (no disc).
-        ".rom": [os.path.join(outdir, f"{stem}.rom"),
-                 os.path.join(outdir, f"{stem}.img"),
-                 elf_final, map_final,
-                 os.path.join(outdir, f"{stem}.inf"),
-                 os.path.join(outdir, f"{stem}.rom.inf")],
-    }[ext]
-    report_final = os.path.join(outdir, "memory-report.json")
+    # v1.0.12: the derived artifact set (finals + fixed-name report) comes
+    # from the plan — built on the plan's FILESYSTEM-ORDER outdir (F-13),
+    # never a second lexical interpretation.
+    finals = plan["finals"]
+    report_final = plan["report_final"]
     # Audit BEEBCC-Audit-1.0.4 finding 1: preflight the COMPLETE destination
-    # list (finals + the fixed-name report) BEFORE any removal — directories,
-    # symlinks, input aliases and conflicting outputs are refused with
-    # NOTHING deleted. Staging then moves into a UNIQUE PRIVATE mkdtemp
-    # directory: no user path can collide with it, and cleanup_stage's
-    # rmtree is limited to this invocation's own directory.
-    remove_previous(finals + [report_final], inputs, out)
+    # list (finals + the fixed-name report) against every protected input
+    # (F-12) BEFORE any removal — directories, symlinks, input aliases and
+    # conflicting outputs are refused with a clear error and NOTHING
+    # deleted. Staging then moves into a UNIQUE PRIVATE mkdtemp directory:
+    # no user path can collide with it, and cleanup_stage's rmtree is
+    # limited to this invocation's own directory.
+    remove_previous(plan["outputs"], plan["protected"], out)
     stage = tempfile.mkdtemp(prefix=f".beebcc-{stem}.", dir=outdir)
 
     stage_img = os.path.join(stage, f"{stem}.img")
@@ -1418,7 +1736,7 @@ def main():
     # no FP symbols referenced -> nothing extracted -> non-FP images stay
     # byte-identical. Absent libfp.a: links proceed via the libcrt
     # fallback; a failure naming an FP symbol is diagnosed below.
-    libfp = os.path.join(ROOT, "build", "fp", "libfp.a")
+    # (libfp path computed once at the planning stage above.)
     have_libfp = os.path.isfile(libfp)
     link_inputs = (list(inputs)
                    + ([] if strings_dupe else [strings_src])
