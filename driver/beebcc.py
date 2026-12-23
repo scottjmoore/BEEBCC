@@ -226,7 +226,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.10"
+BEEBCC_VERSION = "1.0.11"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -668,6 +668,16 @@ def preflight_outputs(paths, inputs, primary):
     (os.stat) so hard links cannot hide behind differing paths either.
     Filesystem inspection errors are REJECTED with an actionable message
     (never proceed blind on a path whose type cannot be verified).
+    v1.0.11 (output-corruption defect, audit of ee3051e HIGH): the symlink
+    check runs BEFORE canonical-path deduplication for EVERY path. The
+    old ordering let a DERIVED sidecar symlink pointing at the primary
+    (`ln -s app.bin app.inf`) canonicalise to primary_c, hit the dedup
+    `continue`, and bypass the symlink refusal — the .inf writer then
+    wrote THROUGH the link and clobbered the primary (silent corruption,
+    exit 0). Deduplication now covers only the primary -o's own reappearance
+    in the derived finals list (its canonical form, not a symlink — links
+    are refused first); distinct paths resolving to the same destination
+    still die as conflicting outputs (canonical collision or shared inode).
     Returns the deduplicated canonical paths to remove, in list order.
     The primary -o legitimately also appears in the derived finals list —
     it is removed ONCE (deduplicated), never a conflict."""
@@ -713,19 +723,23 @@ def preflight_outputs(paths, inputs, primary):
         if c in input_set:
             die(f"output destination {p!r} aliases an input file — refusing "
                 f"to build over the source (input/output alias)")
+        # Symlink refusal BEFORE canonical dedup (v1.0.11 output-corruption
+        # fix): a derived sidecar symlink resolving to the primary used to
+        # canonicalise to primary_c and hit the dedup `continue` below,
+        # bypassing this check — the writer then wrote through the link
+        # (audit of ee3051e HIGH). lstat-based: a DANGLING link is refused
+        # just like a live one (audit follow-up WP1 item 5 — the link is
+        # never removed, written through, or followed).
+        if os.path.islink(p):
+            die(f"output destination {p!r} is a symlink — refusing to remove "
+                f"or write through an unexpected link (the stale-output "
+                f"discipline covers regular artifact files only)")
         if c in seen:
             if c != primary_c:
                 die(f"conflicting outputs: {seen[c]!r} and {p!r} map to the "
                     f"same file {c} — two destinations, one file (refusing "
                     f"before any deletion)")
             continue        # the primary -o in the derived list: already queued
-        if os.path.islink(p):
-            # lstat-based: a DANGLING link is refused just like a live one
-            # (audit follow-up WP1 item 5 — the link is never removed,
-            # written through, or followed).
-            die(f"output destination {p!r} is a symlink — refusing to remove "
-                f"or write through an unexpected link (the stale-output "
-                f"discipline covers regular artifact files only)")
         if os.path.isdir(c):
             die(f"output destination {p!r} is a DIRECTORY — refusing to "
                 f"delete it: the stale-output cleaner removes regular "
