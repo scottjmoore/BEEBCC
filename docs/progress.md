@@ -7048,3 +7048,35 @@ integrates into recon §7 + design on landing.
   tools/ to the real tree — latent suite-hygiene issue; snapshot-local
   resolution would be the deeper fix (future work package).
 - Clean re-run: qualification suite window #2 on the fixed branch.
+
+## Audit follow-up WP6-WP7 — release qualification + governance (2026-12-23)
+
+- WP6 qualification (candidate 774adfb, v1.0.9):
+  * Clean-window full suite m3-suite-20261223-071019 (make test-all
+    TARGET=model-b; 34 legs): **24 PASS / 0 FAIL / 10 PARTIAL /
+    0 MISSING** (SKIPPED: no suite category — runner UNAVAILABLE/SKIPs
+    recorded inside PARTIAL verdicts, never counted as passes).
+    **M3 INTEGRITY: CLEAN** (drift CLEAN / no-overwrite INTACT
+    22051/22051 / contamination CLEAN 0 files) — the bytecode fix
+    holds; incidents 1-3 converted. Verdict PARTIAL (exit 3) —
+    recorded, not passes.
+  * Release matrix (make release-check): **PASS 5/5** (version/doctor/
+    bootstrap/smoke/manifest; smoke genuinely executed).
+  * Reproducibility: hello -Os Model B, two separate output dirs →
+    identical sha256 52a94c39…f3003 — **matches the audit's recorded
+    reproducibility sha exactly**.
+  * Clean install: m4-clean-install leg PASS (suite) + QA standalone
+    run PASS (examples build AND run offline).
+  * Support matrix: distinctions visible/accurate (model-b emulator-only
+    unlabelled per 0010; master128+tube owner-hardware qualified; large
+    sideways out of proven surface) — remediation touches no support
+    surface (codegen byte-identical).
+  * PARTIAL dispositions: 10 = INFO_PL ×4 by design (external tool
+    override-only, §9 not-passes) + 6 baseline (m2-files, m2-exitbrk,
+    m5-sideways, m5-adfs, m8-release, rom1 —
+    docs/m8-partial-dispositions.md).
+  * Remaining real-hardware requirements: unchanged — no new hardware
+    claims; owner-hardware evidence stands (master128/tube qualified;
+    model-b emulator-only per 0010).
+- WP7: single maintenance PR fix/audit-followup → main; version
+  1.0.8 → 1.0.9 (+0.0.1 minor); NO tag without owner sign-off.
