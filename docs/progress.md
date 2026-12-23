@@ -6937,3 +6937,84 @@ integrates into recon §7 + design on landing.
 - Version 1.0.7 → 1.0.8 (+0.0.1 minor — governance bump rides the PR).
 - Audit findings done: 1-5. Remaining: final clean-window suite +
   release matrix + per-profile checks + support-matrix distinction.
+
+## Suite 20261223-043325 (9b650a9) — VERDICT FAIL (integrity); director-caused contamination (recorded)
+
+- Legs: 31 — 21 PASS / 0 FAIL / 10 PARTIAL / 0 MISSING — exactly the
+  predicted shape (5 B-Em-home legs green incl. m2-runtime rt-str
+  conformance; 4 INFO_PL-by-design PARTIAL; 6 baseline dispositions).
+  PRs #6-#9 introduced NO leg regressions.
+- Integrity: tree-drift CLEAN, no-overwrite INTACT (21847/21847),
+  contamination CONTAMINATED — 1 file: tools/__pycache__/
+  beebdisc.cpython-314.pyc. Cause: director ran the WP1 repro
+  (python3 driver/beebcc.py) INSIDE the suite window; the driver
+  imports tools/beebdisc.py → Python wrote the bytecode cache into the
+  repo (/tmp-scoped repro, unanticipated import side-effect). Rule 8
+  violation by the director — §9: VIOLATED = FAIL, never waived; leg
+  outcomes stand as data. Residue removed (not evidence; listed in
+  integrity/contamination.txt).
+- Repeat decision: the clean-window repeat is the WP6 QUALIFICATION
+  suite at the final (1.0.9) revision — re-running 9b650a9 now would be
+  superseded by the remediation PR within hours. This run's leg data
+  remains the intermediate (post-original-fixes) evidence.
+- Lesson recorded: repro scripts that run repo Python during a window
+  must set PYTHONDONTWRITEBYTECODE=1 (or run outside the window).
+
+## Audit follow-up remediation WP1-WP5 (2026-12-23, v1.0.8 @ 9b650a9)
+
+- Independent follow-up audit (v1.0.8, 9b650a9): all five original
+  reproductions pass; one remaining data-loss defect (WP1 HIGH), one
+  test-infrastructure defect (WP2 MEDIUM), suite-integration +
+  verification + qualification obligations (WP3-WP7).
+- WP1 (bb2b19f): preflight_outputs() canonicalisation upgraded from
+  os.path.abspath (lexical) to realpath + device/inode identity —
+  symlink/hardlink/parent-dir/chained aliases rejected before ANY
+  deletion; dangling links, directories, FIFOs, conflicting outputs
+  refused; all output kinds + derived artifacts covered; sibling
+  defect caught+fixed (strings_dupe abspath→realpath); residuals
+  recorded (TOCTOU external — flock-bounded; makedirs-on-file —
+  pre-existing; driver-internal inputs post-preflight — outside
+  contract). New suite tests/driver/run-alias-preflight.sh: A01-A20 +
+  negative controls (pre-fix impl reproduces deletion in isolated /tmp).
+- WP2 (5021645, cherry-picked from fix/audit-followup-2):
+  tests/m8/lib-hide-restore.sh — absent emulator = valid initial
+  condition (audit repro no longer dies); move-tracking; restore-only-
+  own; no-clobber backups; EXIT/INT/TERM traps (real-signal verified);
+  fixture isolation (cp -RL — caught cp -R symlink propagation that
+  would let snapshot bootstrap rewrite the live SDK clone); 12-case
+  matrix + make-wrapper rc-masking documented/tested.
+- WP3 (6f0f8bf + 251cea2 director docs): legs.conf +3 legs
+  (alias-preflight, release-gate-test, reloc-audit — scope m5-5,
+  unique ids, evidence paths, verdict modes; 34 legs total; m4-3 gate
+  stays 21); no duplication (audit-3 rides m2-runtime rt-str; audit-5
+  rides beebdisc leg I); no recursion; live installs untouched.
+  README/Makefile counts 31→34 (director-applied, rule 6).
+- WP4 (qa, independent): 17 commands green — host oracles 7/7; run-inf;
+  reloc-audit 34; beebdisc 27; alias-preflight 20+negctl; release-gate
+  matrix (skips 0); m8-release 11/11; release-gate --build-only + FULL
+  (real PASS, smoke genuinely executed); m4-1/m4-2/m4-3-install/
+  m4-3-clean; rom1 (rc=1 = UNAVAILABLE⇒PARTIAL convention, 0 FAIL,
+  pre-existing B-Em gap); rom2 12/0; m7-tube honest PARTIAL (2
+  pre-existing environmental); m2-runtime FULL PASS (rt-str STRNCAT-OK
+  AUD3-OK STRDONE f=0000 both variants). Three independent repros PASS
+  (WP1 alias rejection intact-fs; WP2 absent-emulator survival; WP5
+  byte-identity 619 B sha-identical). Requirements coverage: WP1 all,
+  WP2 all, WP3 static + legs 3/3. --legs dev-run: legs PASS, suite
+  FAIL (integrity — external contamination, see incident below).
+- WP5 (performance, Strata): NO REGRESSION — zero deltas on every
+  metric: sieve ×4 opts byte-identical (1356/690/619/651, sha ==
+  baseline), py65 cycles EXACT vs audit (Δ=0, cks 6998, oracle 309
+  primes), native bench REPEATS=5 window 504,000 spread 0 + 4-level
+  matrix identical both trees, hello ×4 byte-identical, goldens PASS,
+  oracles 7/7, maps + memory-report identical (FITS), nm sweep (no
+  string/libfp deps; __memset linked-uncalled, __mulhi3 baseline),
+  ABI intact. Honest self-disclosure: evidence copy 06:17:15Z landed
+  in the QA dev-run window → its CONTAMINATED verdict (their pre-check
+  stale; recorded in evidence README).
+- Integrity incidents (both recorded, never waived): (1) suite
+  20261223-043325 FAIL — director __pycache__ (see entry above);
+  (2) --legs dev-run 20261223-061444 FAIL — WP5 evidence files
+  (18) in-window. Conversion: clean-window full suite at 1.0.9
+  (qualification, this work package) — includes the three new legs.
+- Version 1.0.8 → 1.0.9 (+0.0.1 minor — single maintenance PR per
+  WP7; no tag without owner sign-off).
