@@ -23,7 +23,7 @@ linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
 | Facility | Status | Measured / notes |
 |---|---|---|
 | memory (memcpy/memmove/memcmp/memchr/memset) | PRESENT libc-weak; on-target PASS (II) | 173 B memcpy delta (O0-fno-lto); memmove 345, memset 123, memcmp 189, memchr 195 |
-| string (strcpy..strtok family) | PRESENT; **strncat NUL DEVIATION** | 158 B strlen delta; strcpy 177, strcmp 162. strncat appends NO NUL when strlen(src) ≥ n — measured, RECORDED, not a pass (see note 2) |
+| string (strcpy..strtok family) | PRESENT; strncat/strrchr/strstr **CONFORMANT via lib/ overrides** (driver auto-wired, all builds) | 158 B strlen delta; strcpy 177, strcmp 162. Pinned-libc deviations (strncat NUL, strrchr terminator, strstr empty haystack) overridden by lib/src/bbc-strings.c — driver auto-wires every link; unreferenced programs dead-strip at zero cost (ADR 0017, note 2) |
 | console output (printf family) | PRESENT; on-target PASS (III) model-b + master128 (2026-12-18: mkadfs multi-track truncation FIXED dcceca3 — master128 ADFS printf verified all sizes, OWNER-HARDWARE-VERIFIED on real Master 128 (hello world + %d); regressions straddle-roundtrip + adfs-printf) | 4927 B printf delta — ~19% of the 25,344 B budget (see note 1) |
 | console output (puts/putchar) | PRESENT (`__putchar`→oswrch, M0) | 305 B puts delta; putchar 177 B |
 | console input (getchar/fgetc/fgets) | **PRESENT — gap-fill ADDED** (2026-12-19, owner directive "we need input"); on-target PASS (rt-in emulator round, run 5 authoritative; runs 3/4 harness-bug FAILs preserved per §9) | platform `getchar.c` → `__getchar` → osrdch (tail jmp &FFE0; ~10 B in-image; 3,284 B raw obj); fixture images O0 2,966 / Os 1,366 B. **No-EOF contract**: blocking input has no end — returns (unsigned char)char; **NUL-via-RS423 first measurement: 0 delivered, not -1/EOF** (0x00-vs-EOF proven on target); ESC pass-through (D2); fgets size-1 stop + CR-as-data (`'\n'` stop UNTESTABLE on beebjit stdin — serial_ula.c:282-285 rewrites 0x0A→0x0D, source-verified; real-hardware candidate); keyboard path untestable (EMU#3). Suite leg `m2-rtin` wired |
@@ -45,14 +45,21 @@ linked-image delta vs the per-level bare baseline (O0-fno-lto, bare
    measurement (4927 B, RUNTIME2, reproduced) — **4927 B is
    authoritative** (final evidence run, same O0-fno-lto basis). The
    `lib/include/bbc/lib.h` comment citation is updated to match.
-2. **strncat deviation** (pinned libc): omits the mandatory NUL when
-   strlen(src) ≥ n — target-only, disassembly-confirmed; host glibc
-   passes. ADR 0003 discipline: both sides recorded; the STRNCAT-DEV
-   split preserves the conformant expectation and records the
-   deviation signature. NOT a pass. **Disposition (director,
-   2026-12-17): ACCEPT DEVIATION + RECORD** — no lib/ wrapper now
-   (the defect is upstream llvm-mos libc; a wrapper adds cost/scope);
-   M3+ candidate if a conformant strncat becomes needed.
+2. **strncat deviation — RESOLVED: conformant by default** (audit
+   BEEBCC-Audit-1.0.4 finding 3; owner decision 2026-12-23, ADR 0017).
+   Pinned-libc deviations: strncat omits the mandatory NUL when
+   strlen(src) ≥ n; strrchr never tests the terminator; strstr never
+   matches an empty haystack. lib/src/bbc-strings.c provides conformant
+   overrides (strong strncat/strrchr + __wrap_strstr under
+   -Wl,--wrap=strstr) and the DRIVER auto-wires them into EVERY link —
+   every default build is conformant; programs referencing none of the
+   routines dead-strip at zero cost (byte-identity gates hold).
+   Explicit wiring is redundant but accepted (driver dedupes the input;
+   repeated wrap flag idempotent). History: recorded 2026-12-17 as
+   ACCEPT DEVIATION + RECORD (director disposition, ADR 0003 discipline,
+   STRNCAT-DEV fixture split) while the defect sat upstream in llvm-mos
+   libc; the audit (2026-12-22) made conformance mandatory — deviation
+   retired, STRNCAT-OK + AUD3 three-bit fixture required on target.
 3. **SPEC conversions enabled**: §2 row 20 (standard profile), row 39
    (floating point — measured cost 13,423 B delta), row 40 (VLAs /
    atomics / wider arithmetic — measured above) have the data they
