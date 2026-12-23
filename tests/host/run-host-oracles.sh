@@ -77,10 +77,14 @@ ho_case_bytes rt-mem \
     -I "$ROOT/targets/platform/bbc/include" || fail=1
 
 # 5. rt-str oracle (runtime) — the ACTUAL tests/m2/rt-str.c wired
-#    READ-ONLY. HOST Glibc is strncat-CONFORMANT here: the pinned
-#    target libc's no-NUL deviation (STRNCAT-DEV on target) is a
-#    RECORDED target-side finding (ADR 0003) — the host oracle pins
-#    the conformant stream and neither asserts nor hides the deviation.
+#    READ-ONLY. AUDIT-3 FIX (BEEBCC-Audit-1.0.4 finding 3; decision
+#    record: header of lib/src/bbc-strings.c):
+#    the three pinned-libc deviations (strncat NUL, strrchr terminator,
+#    strstr empty needle) are fixed on target via lib/src/bbc-strings.c
+#    + -Wl,--wrap=strstr; STRNCAT-DEV is retired. Host glibc is
+#    conformant natively — the oracle pins the conformant stream
+#    (STRNCAT-OK + the AUD3 three-bit fixture) that BOTH sides now
+#    assert (target: linked overrides; host: glibc).
 ho_case_bytes rt-str \
     "$ROOT/tests/host/fixtures/host-rtstr-stub.c" \
     "$ROOT/tests/m2/rt-str.c" \
@@ -114,7 +118,7 @@ total=$((HO_PASS + HO_FAIL))
     echo ""
     echo "# cases: $total (PASS=$HO_PASS FAIL=$HO_FAIL)"
     if [ "$fail" -eq 0 ]; then
-        echo "HOST ORACLE VERDICT: PASS — $HO_PASS/$total host oracles match expected (enum ladder -fshort-enums; packed-layout hand-arithmetic == gcc-packed; oswrch-stub console byte-exact; rt-mem/rt-str/rt-fmt fixtures wired read-only, byte-exact; fmtx utoa/itoa exhaustive cross-check vs independent reference; strncat DEV is target-only, host glibc conformant)."
+        echo "HOST ORACLE VERDICT: PASS — $HO_PASS/$total host oracles match expected (enum ladder -fshort-enums; packed-layout hand-arithmetic == gcc-packed; oswrch-stub console byte-exact; rt-mem/rt-str/rt-fmt fixtures wired read-only, byte-exact; fmtx utoa/itoa exhaustive cross-check vs independent reference; strncat/strrchr/strstr conformant on both sides since the audit-3 fix — target links lib/src/bbc-strings.c overrides, decision record in its header)."
     else
         echo "HOST ORACLE VERDICT: FAIL — see HOST-CASE lines above."
     fi

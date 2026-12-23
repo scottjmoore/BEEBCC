@@ -186,6 +186,7 @@ fi
              "$ROOT/tests/m2/rt-printf.c" "$ROOT/tests/m2/rt-fmt.c" \
              "$ROOT/tests/m2/rt-wide.c" \
              "$ROOT/lib/include/bbc/lib.h" "$ROOT/lib/src/bbc-lib.c" \
+             "$ROOT/lib/src/bbc-strings.c" \
              "$ROOT/examples/filedemo.c"; do
         [ -f "$f" ] && sha256sum "$f"
     done 2>/dev/null | sed 's/^/   /'
@@ -1204,7 +1205,9 @@ else
 fi
 
 # rt_build FIX OPT LTO — compile tests/m2/FIX.c (rt-fmt additionally pulls
-# lib/src/bbc-lib.c + -I lib/include). Sets RT_IMG/RT_SZ/RT_D/RT_HELPERS on
+# lib/src/bbc-lib.c + -I lib/include; rt-str pulls lib/src/bbc-strings.c +
+# -Wl,--wrap=strstr — audit-3 fix; decision record: header of
+# lib/src/bbc-strings.c). Sets RT_IMG/RT_SZ/RT_D/RT_HELPERS on
 # success, RT_ERRLINE on failure. Records size + delta + NMOS/zp/rc31.
 rt_build() {
     rtf=$1; rto=$2; rtlto=$3
@@ -1220,6 +1223,19 @@ rt_build() {
         rtok=0
         "$CC" "-$rto" "$rtlto" -I "$ROOT/lib/include" \
             "$rtsrc" "$ROOT/lib/src/bbc-lib.c" \
+            -o "$rtimg" 2>"$RTFIX/$rtf-$rtag.err" && rtok=1
+    elif [ "$rtf" = "rt-str" ]; then
+        # audit-3 fix (BEEBCC-Audit-1.0.4 finding 3): the image links the
+        # conformant lib/src/bbc-strings.c overrides (strong strncat/
+        # strrchr beat the libc weak members; strstr is reached via
+        # -Wl,--wrap=strstr because the pinned libc's strstr is STRONG and
+        # string.c.obj is extracted for the other routines — a direct
+        # strong definition collides, duplicate symbol, in both LTO
+        # modes; decision record: header of lib/src/bbc-strings.c). The wrap
+        # flag is part of the contract.
+        rtok=0
+        "$CC" "-$rto" "$rtlto" "$rtsrc" "$ROOT/lib/src/bbc-strings.c" \
+            -Wl,--wrap=strstr \
             -o "$rtimg" 2>"$RTFIX/$rtf-$rtag.err" && rtok=1
     else
         rtok=0
@@ -1378,24 +1394,18 @@ if [ "$BJJ_OK" -eq 1 ]; then
             else
                 rt_check "II $rtname $tag" \
                     "<<<RTSTR-BEGIN>>> " "STRLEN-OK " "STRCPY-OK " "STRNCPY-OK " \
-                    "STRCMP-OK " "STRNCMP-OK " "STRCAT-OK " "STRCHR-OK " "STRSPN-OK " \
-                    "STRVEC-OK " "STRDONE f=0000 d=0000 " "<<<RTSTR-END>>>" \
+                    "STRCMP-OK " "STRNCMP-OK " "STRCAT-OK " "STRNCAT-OK " "AUD3-OK " \
+                    "STRCHR-OK " "STRSPN-OK " "STRVEC-OK " "STRDONE f=0000 d=0000 " "<<<RTSTR-END>>>" \
                     "STRLEN-FAIL:0" "STRCPY-FAIL:0" "STRNCPY-FAIL:0" "STRCMP-FAIL:0" \
-                    "STRNCMP-FAIL:0" "STRCAT-FAIL:0" "STRCHR-FAIL:0" "STRSPN-FAIL:0" \
-                    "STRVEC-FAIL:0" "STRNCAT-FAIL:0"
-                # strncat outcome is NOT a strict-OK assertion: the pinned
-                # libc has a demonstrated deviation (no NUL when
-                # strlen(src) >= n — string.ll IR + stream evidence). The
-                # fixture reports OK (conformant), DEV (the deviation
-                # signature) or FAIL; DEV is RECORDED, never counted as a
-                # pass, and the conformant expectation stays in the fixture.
-                if grep -aq "STRNCAT-DEV " "$SOA"; then
-                    note "RECORDED II $rtname $tag: libc strncat deviation — no NUL appended when strlen(src) >= n (evidence: string.ll IR of the pinned libc.a + this stream); expectation preserved in the fixture; NOT a pass claim"
-                elif grep -aq "STRNCAT-OK " "$SOA"; then
-                    note "PASS II $rtname $tag: strncat conformant on both branches (no deviation observed)"
-                else
-                    note "FAIL II $rtname $tag: no strncat outcome token in stream"; fail=1
-                fi
+                    "STRNCMP-FAIL:0" "STRCAT-FAIL:0" "STRNCAT-FAIL:0" "AUD3-FAIL:0" \
+                    "STRCHR-FAIL:0" "STRSPN-FAIL:0" "STRVEC-FAIL:0"
+                # strncat/strstr are STRICT-OK since the audit-3 fix: the
+                # image links lib/src/bbc-strings.c (+ -Wl,--wrap=strstr),
+                # so the pinned libc's three deviations are not reachable
+                # here; STRNCAT-DEV is retired (decision record: header of
+                # lib/src/bbc-strings.c). AUD3-OK is the
+                # three-bit audit fixture (strncat sentinel / strrchr
+                # terminator / strstr empty needle) + extension matrix.
             fi
         done
     done

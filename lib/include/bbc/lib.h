@@ -18,9 +18,22 @@
  *     O0 grows +19–35% (structural backend verbosity); decimal conversion
  *     is slower per digit (~320 divmod iterations vs the old
  *     divide-helper path — no bench workload measures utoa/itoa).
- *   - Everything else in the §7:188 surface (memory routines, string
- *     routines, console I/O via __putchar→OSWRCH) is provided by the
- *     pinned libc / platform and is reused as-is (tested by tests/m2/).
+ *   - Everything else in the §7:188 surface (memory routines, console
+ *     I/O via __putchar→OSWRCH) is provided by the pinned libc /
+ *     platform and is reused as-is (tested by tests/m2/).
+ *   - EXCEPTION (audit BEEBCC-Audit-1.0.4 finding 3; override-vs-pin
+ *     decision + measured weak/strong link mechanism: header of
+ *     lib/src/bbc-strings.c): three pinned-libc string routines
+ *     violate C99 — strncat (no NUL when strlen(src) >= n), strrchr
+ *     (terminator never tested), strstr (empty haystack never
+ *     matches). lib/src/bbc-strings.c provides conformant overrides:
+ *     strong strncat/strrchr + __wrap_strstr (link with
+ *     -Wl,--wrap=strstr; the pinned strstr is STRONG and collides
+ *     with a direct redefinition). Compile the file in per the
+ *     bbc-lib.c/bbc-reset.S convention; the wrap flag is part of the
+ *     contract — WITHOUT it the link still succeeds and __wrap_strstr
+ *     is gc-sectioned as unreferenced, so the pinned strstr silently
+ *     stays in effect (silent failure — hence contract, not option).
  *
  * CONVENTIONS:
  *   - C99 freestanding; no heap, no stdio dependency, no libc dependency
