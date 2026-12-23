@@ -198,8 +198,8 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 | `make doctor` | Environment check (explicit OK/FAIL/UNAVAILABLE). |
 | `make bootstrap` | Pinned toolchain acquisition (idempotent, checksum-verified). |
 | `make smoke TARGET=model-b MODE=7 OPT=-Os` | Quick build+run smoke. |
-| `make test TARGET=model-b` | Suite subset: legs with scope <= m4-3 ONLY (NOT every wired leg — see `tests/m3/legs.conf`). |
-| `make test-all TARGET=model-b` | Complete suite — every wired leg (`run-m3-suite.sh --all`); the full release command. |
+| `make test TARGET=model-b` | Suite subset: legs with scope <= m4-3 ONLY (21 legs — the m5-5 legs incl. the audit regression suites are excluded; see `tests/m3/legs.conf`). |
+| `make test-all TARGET=model-b` | Complete suite — every wired leg (34; `run-m3-suite.sh --all`); the full release command. |
 | `make install PREFIX=/usr/local` | SDK install (driver + tools + lib + targets + examples). |
 | `make bench [WORKLOADS=...]` | Benchmark suite (`bench/run-bench.sh`, protocol in `bench/README.md`). |
 | `make release-check` | Fast offline gate: version → doctor → bootstrap → smoke → manifest. Three-state verdict: PASS exit 0 / PARTIAL exit 3 (explicit UNAVAILABLE leg) / FAIL exit 1. True rc needs direct invocation (`sh tools/release-gate.sh …`); make masks a failing recipe as rc 2 (prints `Error N`). A PASS here never claims runtime qualification — that is the dedicated suite run. |
@@ -207,7 +207,8 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 
 ### Tests
 
-- Regression suite (31 legs, `tests/m3/legs.conf`):
+- Regression suite (34 legs incl. the audit regression suites
+  alias-preflight / release-gate-test / reloc-audit; `tests/m3/legs.conf`):
   `sh tests/m3/run-m3-suite.sh --milestone m3-1..m5-5 | --legs CSV | --all
   [--jobs N] [--evidence-dir DIR]` — per-leg verdicts + integrity checks;
   evidence-not-claims discipline (PLAN §9).
@@ -219,9 +220,7 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   build path); `tests/m7-time/run-time.sh` (clock/TIME);
   `tests/driver/run-inf.sh` (.inf sidecars + disc-less paths,
   builder-only); `tests/reloc/run-reloc-impl.sh` (self-relocation
-  `-mrelocate` implementation wave); `tests/reloc/run-reloc-audit.sh`
-  (audit BEEBCC-Audit-1.0.4 fixes 1–2: stale-output preflight +
-  relocation bounds, 34 checks).
+  `-mrelocate` implementation wave).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
 
