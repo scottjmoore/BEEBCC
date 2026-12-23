@@ -322,6 +322,12 @@ LDD_OVERFLOW_RE = re.compile(
 # extracted, so non-FP images stay byte-identical. If a link fails on an
 # undefined FP symbol and libfp.a is absent, the error is FP-specific
 # (libcrt is the fallback only when it is itself linked in).
+#
+# QA INFO (v1.0.15, recorded for the record — NOT a defect): a user `-x c`
+# is STICKY per clang semantics and reaches the appended libfp.a too; clang
+# then treats the archive as C source and fails LOUDLY (rc=1, diagnostic
+# names the archive) — no silent mis-compile, no filesystem corruption.
+# Same class as the documented `-x` stickiness cases (F165/F167).
 FP_LIBCALLS = (
     "__addsf3", "__subsf3", "__mulsf3", "__divsf3",
     "__eqsf2", "__nesf2", "__ltsf2", "__lesf2", "__gtsf2", "__gesf2",
@@ -409,8 +415,19 @@ def scan_asm_includes(inputs, opts):
     unmodelled syntax) is a documented residual limitation, same class as
     the TOCTOU accepted model."""
     found = []
+    # Directive NAME is case-insensitive (MEASURED, pinned llvm-mos clang:
+    # .include/.INCLUDE/.IncBin/.INCBIN and every case permutation assemble
+    # rc=0); the scan must match the assembler's accepted spellings or an
+    # uppercase .INCLUDE literal slips past protection (QA MEDIUM gap: the
+    # stale cleaner then deletes the include target). re.IGNORECASE scopes
+    # case-folding to the directive name only — the filename capture groups
+    # stay case-SENSITIVE, which matches the assembler (MEASURED: the file
+    # lookup is case-sensitive, .INCLUDE "APP.MAP" fails when only app.map
+    # exists). Bare-arg fallback kept: the assembler requires a quoted
+    # string, so the bare branch is pure over-protection (SAFE class).
     inc_re = re.compile(
-        r"""^\s*\.(?:include|incbin)\s+(?:"([^"]+)"|(\S+))""")
+        r"""^\s*\.(?:include|incbin)\s+(?:"([^"]+)"|(\S+))""",
+        re.IGNORECASE)
     idirs = []
     i = 0
     n = len(opts)

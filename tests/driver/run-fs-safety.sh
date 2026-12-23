@@ -111,7 +111,10 @@
 #   F170..F176 F-20 family — ambiguity fail-closed: F-20a/F-20b exact
 #     repros, 2-backslash subset enumeration, -MG + existing variant,
 #     -I-dir variant base, normal multi-slash token NO false positive
-#   F180..F181 assembler .include/.incbin literal protection (scan)
+#   F180..F185 assembler .include/.incbin literal protection (scan) —
+#     F182..F185: case-insensitive directive names (QA MEDIUM gap: the
+#     assembler accepts .INCLUDE/.IncBin case-insensitively, MEASURED; the
+#     scan was lowercase-only, so an uppercase literal bypassed protection)
 #   N-F19a/N-F19b/N-F20a/N-F20b + RE-* — negctl @ 5891af8 (v1.0.14):
 #     pre-fix impl shows F-19/F-20; fixed impl restores/refuses
 #
@@ -1726,6 +1729,53 @@ check_reject "$d" "input" || true
 grep -q 'equ z' "$RUN/$d/g.map" \
     && pass "F181: .S .include literal protected (scan), g.map intact" \
     || badl "F181: .S .include-named file damaged"
+
+# ---- F182 UPPERCASE .INCLUDE collision == derived map -> refused, intact -----
+# QA MEDIUM gap (v1.0.15 remediation): the integrated assembler accepts
+# .include/.incbin directive NAMES case-insensitively (MEASURED, pinned
+# clang), but scan_asm_includes was lowercase-only — an uppercase literal
+# slipped past protection and the stale cleaner deleted the include target.
+# Exact director repro shape: link build, -o app.bin, .INCLUDE "app.map".
+d=f182; mkdir -p "$RUN/$d"
+printf '.INCLUDE "app.map"\n' > "$RUN/$d/t.s"
+printf '#define V 1\n' > "$RUN/$d/app.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b t.s -o app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/app.map" \
+    && pass "F182: UPPERCASE .INCLUDE literal protected (scan), app.map intact" \
+    || badl "F182: UPPERCASE .INCLUDE-named file damaged"
+
+# ---- F183 mixed-case .IncBin collision == derived map -> refused, intact -----
+d=f183; mkdir -p "$RUN/$d"
+printf '        .equ x,1\n        .IncBin "g.map"\n        lda #x\n        rts\n' > "$RUN/$d/g.s"
+printf '        .equ z,3\n' > "$RUN/$d/g.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b g.s -o g.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'equ z' "$RUN/$d/g.map" \
+    && pass "F183: mixed-case .IncBin literal protected (scan), g.map intact" \
+    || badl "F183: mixed-case .IncBin-named file damaged"
+
+# ---- F184 legitimate UPPERCASE .INCLUDE (no collision) -> assembles (rc=0) ---
+d=f184; mkdir -p "$RUN/$d"
+printf '        .equ K,7\n' > "$RUN/$d/lib.sn"
+printf '        .INCLUDE "lib.sn"\n        lda #K\n        rts\n' > "$RUN/$d/prog.s"
+(cd "$RUN/$d" && bc -mtarget=model-b -c prog.s -o prog.o); RC=$?
+check_build "$d" "F184 legit UPPERCASE .INCLUDE (no collision) assembles" prog.o || true
+
+# ---- F185 lowercase control — unchanged by the case-insensitive fix ----------
+# Same shape as F182 but lowercase: proves the IGNORECASE fix did not alter
+# the pre-existing lowercase behaviour (still refused, target intact).
+d=f185; mkdir -p "$RUN/$d"
+printf '.include "app.map"\n' > "$RUN/$d/t.s"
+printf '#define V 1\n' > "$RUN/$d/app.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b t.s -o app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/app.map" \
+    && pass "F185: lowercase .include control unchanged (refused, app.map intact)" \
+    || badl "F185: lowercase control behaviour changed"
 
 # ============================================================================
 # Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the

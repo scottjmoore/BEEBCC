@@ -461,6 +461,10 @@ else
     # 124 — §9 FAIL basis); the disc-load responder line is logged before
     # the program runs. The responder check matches the CURRENT disc path
     # (b-emlog.txt is append-mode across runs — stale-line proof).
+    # QA INFO (v1.0.15, recorded — NOT a defect): b-emlog.txt is APPEND-mode
+    # across runs, so a leg that REUSES the same PUBIF_RUN path can match a
+    # STALE responder line from an earlier run. Discipline: unique PUBIF_RUN
+    # path per run (fresh log).
     cmdbuf="$RUN/p15-cmds.txt"
     printf 'q\n' > "$cmdbuf"
     rid="$RUN/p15-bem"; rm -rf "$rid"
