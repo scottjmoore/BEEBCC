@@ -138,7 +138,11 @@ D2 MUST surface:
     cleanup limited to this invocation's own directory); builds sharing
     an output directory are SERIALISED (flock on a temp-dir lock file —
     the fixed-name memory-report.json is otherwise ambiguous under
-    simultaneous builds).
+    simultaneous builds). Audit follow-up WP1 (alias data-loss defect):
+    preflight canonicalisation is os.path.realpath (symlinks resolved,
+    parent directories included) plus device+inode identity checks —
+    input/output symlink AND hard-link aliases are refused before ANY
+    removal; regression: tests/driver/run-alias-preflight.sh.
   - Command echo on by default (§3:54): every external command is printed
     before execution (satisfies §3:65 "verbose commands" with no extra flag).
   - Platform wrapping: the pinned clang wrapper (mos-bbc-clang, which
@@ -201,6 +205,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -642,20 +647,64 @@ def preflight_outputs(paths, inputs, primary):
     siblings). Refused, loudly:
       - directories — the old cleaner rmtree'd ANY directory in the list,
         including derived paths (e.g. <stem>.map) the user never named;
-      - symlinks — an unexpected link is never removed or written through;
-      - non-regular existing files (fifo/device/socket);
-      - input aliases — a destination equal to one of the input files;
+      - symlinks — an unexpected link is never removed or written through
+        (INCLUDING dangling ones: lstat-based, so a link to nothing is
+        refused just like a live link);
+      - non-regular existing files (fifo/device/socket) — classification
+        never opens the path, so a FIFO cannot block the check;
+      - input aliases — a destination equal to one of the input files, by
+        canonical path OR by filesystem identity (device+inode): covers
+        hard links and symlinks in BOTH directions, parent-directory
+        symlinks and chained symlinks;
       - conflicting outputs — two destinations mapping to the same file
         (identical canonical paths other than the primary -o, or distinct
         paths sharing one inode).
+    Audit follow-up WP1 (alias data-loss defect): canonicalisation is
+    os.path.realpath — symlinks resolved INCLUDING in parent directories —
+    NOT os.path.abspath, which is purely lexical: `ln -s real.c source.c;
+    beebcc -c source.c -o real.c` used to sail through (two distinct
+    lexical paths, one file) and the cleaner deleted the target, leaving
+    a dangling link. Identity is then double-checked with device+inode
+    (os.stat) so hard links cannot hide behind differing paths either.
+    Filesystem inspection errors are REJECTED with an actionable message
+    (never proceed blind on a path whose type cannot be verified).
     Returns the deduplicated canonical paths to remove, in list order.
     The primary -o legitimately also appears in the derived finals list —
     it is removed ONCE (deduplicated), never a conflict."""
     def canon(p):
-        return os.path.abspath(p)
+        # realpath: resolves symlinks INCLUDING parent directories; the
+        # lexical-only abspath let input->output symlink aliases through
+        # (audit follow-up WP1 data-loss defect).
+        return os.path.realpath(p)
+
+    def classify(p):
+        """Single-stat classification of p: ((dev, ino), is_regular) when
+        p exists, (None, None) when absent. os.stat never opens the path,
+        so a FIFO/device/socket is classified WITHOUT blocking; any other
+        inspection error (EACCES/ELOOP/...) is a LOUD rejection — never
+        proceed blind on a path whose type cannot be verified (audit
+        follow-up WP1 item 9)."""
+        try:
+            st = os.stat(p)
+        except FileNotFoundError:
+            return None, None
+        except OSError as e:
+            die(f"filesystem inspection failed for {p!r} ({e.strerror}) — "
+                f"refusing to build over a destination whose type cannot "
+                f"be verified")
+        return (st.st_dev, st.st_ino), stat.S_ISREG(st.st_mode)
 
     primary_c = canon(primary)
+    # Input identities: canonical paths (catch symlink/chained/parent-link
+    # aliases lexically) AND device+inode of existing inputs (catch hard
+    # links, which carry no lexical signature). os.stat on an input
+    # follows its symlinks — the identity a writer would actually hit.
     input_set = {canon(p) for p in inputs}
+    input_idents = {}
+    for p in inputs:
+        ident, _ = classify(p)
+        if ident is not None:
+            input_idents[ident] = p
     seen = {}        # canonical path -> the path string it first arrived as
     inodes = {}      # (dev, ino) -> canonical path (existing entries only)
     accepted = []
@@ -670,7 +719,10 @@ def preflight_outputs(paths, inputs, primary):
                     f"same file {c} — two destinations, one file (refusing "
                     f"before any deletion)")
             continue        # the primary -o in the derived list: already queued
-        if os.path.islink(c):
+        if os.path.islink(p):
+            # lstat-based: a DANGLING link is refused just like a live one
+            # (audit follow-up WP1 item 5 — the link is never removed,
+            # written through, or followed).
             die(f"output destination {p!r} is a symlink — refusing to remove "
                 f"or write through an unexpected link (the stale-output "
                 f"discipline covers regular artifact files only)")
@@ -679,16 +731,23 @@ def preflight_outputs(paths, inputs, primary):
                 f"delete it: the stale-output cleaner removes regular "
                 f"artifact files only, never directory trees (audit "
                 f"BEEBCC-Audit-1.0.4 finding 1)")
-        if os.path.exists(c) and not os.path.isfile(c):
+        ident, is_reg = classify(c)
+        if ident is None:
+            seen[c] = p
+            accepted.append(c)
+            continue        # absent destination: nothing to classify
+        if not is_reg:
             die(f"output destination {p!r} is not a regular file — refusing "
                 f"to remove it")
-        if os.path.exists(c):
-            st = os.stat(c)
-            key = (st.st_dev, st.st_ino)
-            if key in inodes and inodes[key] != c:
-                die(f"conflicting outputs: {p!r} and {inodes[key]!r} are the "
-                    f"same file (shared inode) — refusing")
-            inodes[key] = c
+        if ident in input_idents:
+            die(f"output destination {p!r} is the same file as input "
+                f"{input_idents[ident]!r} (device+inode identity — hard "
+                f"link or symlink alias) — refusing to build over the "
+                f"source (input/output alias)")
+        if ident in inodes and inodes[ident] != c:
+            die(f"conflicting outputs: {p!r} and {inodes[ident]!r} are the "
+                f"same file (shared inode) — refusing")
+        inodes[ident] = c
         seen[c] = p
         accepted.append(c)
     return accepted
@@ -1334,7 +1393,11 @@ def main():
     # already contains the file (explicit-wiring precedent, rt_build) is
     # NOT compiled twice — same source twice = duplicate strong symbols.
     strings_src = os.path.join(ROOT, "lib", "src", "bbc-strings.c")
-    strings_dupe = any(os.path.abspath(p) == strings_src for p in inputs)
+    # realpath (not abspath — audit follow-up WP1 item 11): a symlinked
+    # input pointing AT bbc-strings.c must dedupe too, or the file would
+    # compile twice -> duplicate strong symbols.
+    strings_real = os.path.realpath(strings_src)
+    strings_dupe = any(os.path.realpath(p) == strings_real for p in inputs)
     # FP runtime wiring (PLAN §13.1 P1): build/fp/libfp.a at the user link
     # position WHEN PRESENT (after inputs, before the implicit platform
     # libs) — archive precedence resolves the frozen float-core libcalls;
