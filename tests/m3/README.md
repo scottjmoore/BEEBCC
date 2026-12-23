@@ -407,6 +407,17 @@ byte-identical capture gate measured for these workloads).
   negative controls retired with QA-confirmed justification — their
   defects do not reproduce against fa47c19; positives + RE-* retained).
   Same leg `fs-safety` (leg count stays 35; m4-3 gate stays 21).
+- fs-safety v1.0.14 expansion (audit of v1.0.13 @ f2f8c86): F-16
+  (failed dependency discovery authorised input deletion — discovery rc
+  ignored, empty/partial closure unprotected the resolved includes) and
+  F-17 (Makefile dep decoding: `$$` undecoded; backslash/TAB names
+  unrecoverable — fail closed). Corrections: fail-closed discovery
+  protocol (every failure layer dies before any destructive op);
+  measured-escaping decoder; `-MG` kept in discovery. Suite 117 → 165
+  PASS lines / 156 case IDs; negctl re-keyed to f2f8c86 (N-F16/N-F133/
+  N-F17a/N-F17b reproduce; N-F70/71/100 retired per precedent, RE-*
+  retained; f90i re-keyed — QA-scrutinised, not a weakening). Same leg
+  `fs-safety` (leg count stays 35).
 - PRE-EXISTING RISK (WP2 note 3, recorded not fixed): make_snapshot
   symlinks build/upstream wholesale, so any leg running
   toolchain/bootstrap.sh inside a snapshot rewrites into the live SDK
