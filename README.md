@@ -170,6 +170,30 @@ disc-less outputs: no disc builder is ever
 invoked on those paths. `beebdisc package` consumes the sidecars
 directly (round-trip verified: tests/driver/run-inf.sh).
 
+### Filesystem safety (driver)
+
+The driver plans every filesystem contact before building (`plan_filesystem`
+in `driver/beebcc.py`): inputs (TUs, `-include`/`-imacros` — resolved via
+compiler-native closure discovery, so search-path aliases are protected —
+plus driver-injected SDK files), outputs (primary `-o`, derived finals,
+memory report, dependency destinations), and the output directory (OS
+resolution order, never lexical `..` collapse through symlinks). The
+complete plan is validated before any destructive stale-output cleanup;
+conflicting destinations (output↔input, output↔output, symlinked/dangling
+destinations) are rejected loudly with zero filesystem mutation.
+
+Dependency semantics (measured against the pinned clang): implicit
+destinations are OUTPUT-derived (`<dir of -o>/<stem>.d` under `-MD`/`-MMD`;
+stdout modes `-M`/`-MM` write nothing); the driver validates the
+destination and passes `-MF` explicitly so plan and reality always agree.
+Unsafe passthroughs (`-MJ`, `-save-temps`, `-index-store-path`,
+`-fmodules-cache-path`, `-Xclang`/`-Xassembler`/`-Xlinker`, `-Wl,-o*`,
+joined `-oFILE`, `@file`, unknown `-M*`) are rejected explicitly.
+Regression coverage: `tests/driver/run-fs-safety.sh` (suite leg `fs-safety`)
++ `tests/driver/run-alias-preflight.sh`. Known limitations: TOCTOU by an
+external actor between preflight and publication; `-W*`/`-Wl,*` trusted
+passthrough surface; discovery is best-effort (literal fallback).
+
 ### beebdisc (disc package/management)
 
 Standalone DFS/ADFS disc assembly for build systems: multi-file programs
@@ -199,7 +223,7 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 | `make bootstrap` | Pinned toolchain acquisition (idempotent, checksum-verified). |
 | `make smoke TARGET=model-b MODE=7 OPT=-Os` | Quick build+run smoke. |
 | `make test TARGET=model-b` | Suite subset: legs with scope <= m4-3 ONLY (21 legs — the m5-5 legs incl. the audit regression suites are excluded; see `tests/m3/legs.conf`). |
-| `make test-all TARGET=model-b` | Complete suite — every wired leg (34; `run-m3-suite.sh --all`); the full release command. |
+| `make test-all TARGET=model-b` | Complete suite — every wired leg (35; `run-m3-suite.sh --all`); the full release command. |
 | `make install PREFIX=/usr/local` | SDK install (driver + tools + lib + targets + examples). |
 | `make bench [WORKLOADS=...]` | Benchmark suite (`bench/run-bench.sh`, protocol in `bench/README.md`). |
 | `make release-check` | Fast offline gate: version → doctor → bootstrap → smoke → manifest. Three-state verdict: PASS exit 0 / PARTIAL exit 3 (explicit UNAVAILABLE leg) / FAIL exit 1. True rc needs direct invocation (`sh tools/release-gate.sh …`); make masks a failing recipe as rc 2 (prints `Error N`). A PASS here never claims runtime qualification — that is the dedicated suite run. |

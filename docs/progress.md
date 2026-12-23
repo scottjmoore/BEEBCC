@@ -7175,3 +7175,67 @@ integrates into recon §7 + design on landing.
   (standard stale-output discipline, planned dests only).
 - Version 1.0.11 → 1.0.12 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.13 — filesystem planning correctness (2026-12-23, independent audit of v1.0.12)
+
+- Defects (HIGH ×2, reproduced first-hand by director + QA; oracle =
+  pinned mos-bbc-clang run directly):
+  F-14 implicit dependency destinations mispredicted — v1.0.12 derived
+  them from the SOURCE; clang's measured rule is OUTPUT-derived
+  (<dir of -o>/<stem>.d). Repro A: existing src/a.d deleted by stale
+  cleanup for a build that never regenerates it (regression vs
+  v1.0.11). Repro B: symlinked obj/b.d → source; clang wrote through
+  the unplanned link, source clobbered (rc=0). All four combos
+  (-c/-S × -MD/-MMD). F-15: search-path-resolved forced includes
+  (-Iinc -include app.map) unprotected — literal arg registered,
+  RESOLVED file (a derived output name) deleted by stale cleanup;
+  also -imacros.
+- Corrections: F-14 — implicit_dep_dest(out) (output-derived,
+  measured) + EXPLICIT -MF forwarding → planned == actual always
+  (forwarding measured semantics-preserving in every mode; dep content
+  byte-identical native-vs-driver; -MT/-MQ inert; stdout modes -M/-MM
+  untouched). F-15 — compiler-native -M closure discovery (~9 ms):
+  full resolved read-closure protected before any destructive op;
+  search-order reimplementation deliberately not done (order made
+  moot). Additional defect fixed: @file response-file escape
+  (-save-temps via @file wrote unplanned files, rc=0) → rejected
+  loudly. Ordinary-#include exposure closed by closure protection.
+- @file policy (QA surfaced for director decision): ACCEPTED —
+  wholesale rejection is a documented restriction; response files are
+  not part of BeebCC's surface (driver-documented DEFERRED, M8
+  candidate; zero repo usage; loud rejection consistent with
+  -Xclang/-save-temps policy).
+- Oracle measurements recorded in code: dep naming (output-derived,
+  incl. extension-less -o); -MF forwarding equality per mode; -M -MF
+  = file write; make line-continuations; -MD/-MMD system-header
+  filtering; @file expansion; multi-input clang-rejects pre-write.
+  Policy divergence recorded (SAFE): multi-input without -o → driver
+  requires -o (clang would write per-TU .d files).
+- Tests: run-fs-safety.sh 65 → 117 cases (dep matrix F70s, include
+  matrix F100s, @file F120, oracle comparisons). Negctl re-keyed to
+  the fa47c19 reference (N-F70/N-F71/N-F100 reproduce F-14A/F-14B/
+  F-15 against v1.0.12 — QA independently confirmed all three;
+  v1.0.11-era N-F01/F02/F20/F40 retired with QA-confirmed
+  justification — those defects do not reproduce against fa47c19;
+  positive fixtures + RE-* retained). Same suite leg fs-safety (35
+  legs; m4-3 gate stays 21).
+- QA (independent, oracle-driven): PASS — F-14/F-15 oracle matrices;
+  architecture adversarial clean (discovery zero-writes, closure
+  complete across probed vectors, safe fallback, validate-before-
+  mutation holds); QA-devised boundary cases (dotted stems,
+  extension-less -o, trailing slashes, symlinked components,
+  spaces/Unicode) pass; 13/13 suite legs green (fs-safety 117/117,
+  alias 58/58, inf 15/15, reloc-audit FAIL=0 UNAV=0, beebdisc 27/27,
+  oracles 7/7, m4-1 29, m4-2 16+1 pre-recorded M4-2a UNAV, m8-gate,
+  m8-release 11, release-gate build-only + full PASS, m3 leg PASS
+  integrity CLEAN). Limitations recorded: TOCTOU accepted model;
+  auto-makedirs more permissive than raw clang (INFO, pre-existing);
+  closure completeness probed (macro/-D/chains/#include_next/
+  C_INCLUDE_PATH/symlinked dirs), not exhaustively enumerated.
+- Byte-identity vs fa47c19: hello.bin 04e77de0… / hello.ssd 14cf8f9a…
+  / hello.adl 1f39fed7… / hello.rom 1822e3ac… — EXACT on both trees
+  (rom recipe recovered by QA: -mtarget=master128 -O0
+  -mrom-workspace=0x4000:0x4000; implementer's "not recoverable"
+  flag FALSE — baseline confirmed true, no regression).
+- Version 1.0.12 → 1.0.13 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).

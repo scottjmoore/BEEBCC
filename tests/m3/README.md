@@ -396,6 +396,17 @@ byte-identical capture gate measured for these workloads).
   fires inside the suite. Standard verdict mode (RUNNER VERDICT:
   PASS/FAIL/PARTIAL). Leg count 34 → 35 (m4-3-gated count stays 21);
   README.md/Makefile count updates are director-applied (rule 6).
+- fs-safety v1.0.13 expansion (audit of v1.0.12 @ fa47c19): F-14
+  (implicit dep dests are OUTPUT-derived — the source-derived prediction
+  deleted unrelated .d files and allowed symlinked-dest clobbers) and
+  F-15 (search-path-resolved forced includes unprotected) + the @file
+  response-file escape. Corrections: output-derived implicit dests +
+  explicit -MF forwarding (planned == actual); compiler-native -M
+  closure discovery protects the full resolved read-closure. Suite
+  65 → 117 cases; negctl re-keyed to the fa47c19 reference (v1.0.11-era
+  negative controls retired with QA-confirmed justification — their
+  defects do not reproduce against fa47c19; positives + RE-* retained).
+  Same leg `fs-safety` (leg count stays 35; m4-3 gate stays 21).
 - PRE-EXISTING RISK (WP2 note 3, recorded not fixed): make_snapshot
   symlinks build/upstream wholesale, so any leg running
   toolchain/bootstrap.sh inside a snapshot rewrites into the live SDK

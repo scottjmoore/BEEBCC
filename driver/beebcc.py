@@ -170,6 +170,18 @@ clang options outside the plan (-MJ, -save-temps, -index-store-path,
 joined -oFILE and -Wl,-o/--output are rejected explicitly (loud, never
 silent); dependency options on a LINK build are rejected (compile-only
 concept; clang rejects -M* with -o and multiple inputs anyway).
+v1.0.13 filesystem-planning correctness (audit of v1.0.12, F-14/F-15):
+implicit dep destinations are OUTPUT-derived (<dir of -o>/<stem>.d —
+MEASURED, not guessed) and passed to clang explicitly as -MF so planned
+== actual always (F-14; multi-input: clang rejects before writing any
+dep — nothing is registered, nothing is removed). EVERY build runs a
+compiler-native dependency discovery (-M pass, ~9 ms): the full set of
+files clang will READ (forced includes resolved through the REAL search
+path + ordinary #include headers + TUs) is protected by resolved
+identity before any destructive operation (F-15 — closes the
+search-path-resolved -include/-imacros and ordinary-#include collision
+exposures). @file response files are rejected (clang would expand them
+into arbitrary options outside the plan).
 -STRETCH landed: the listing artifact is the link map (-Wl,-Map), wired
 by the driver; a user-supplied map flag is rejected with an explanation
 (the driver reserves the flag so the artifact set stays deterministic).
@@ -235,7 +247,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.12"
+BEEBCC_VERSION = "1.0.13"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -706,6 +718,18 @@ def parse_args(argv):
                     die(f"{a}: the driver reserves the linker OUTPUT flag "
                         "(clang -o governs the artifact plan, §3:65); "
                         "remove it from your flags")
+        elif a.startswith("@"):
+            # v1.0.13 architecture review (confirmed escape): clang expands
+            # @file response files (MEASURED: '@opts.rsp' carrying
+            # -save-temps wrote unplanned .i/.bc intermediates with rc=0 —
+            # a file-writing option surface outside the driver's plan, the
+            # same class as the -X*/-save-temps rejections above). The
+            # driver's documented surface has no response files: reject
+            # loudly, never expand, never forward.
+            die(f"{a}: response files (@file) are unsupported — clang would "
+                "expand them into arbitrary compiler options (including "
+                "file-writing ones) outside the driver's artifact plan "
+                "(explicit rejection, never silent, §3:65)")
         elif a.startswith("-"):
             opts.append(a)      # clang-owned: -O*, -I, -D, -W, -Wl,...
         else:
@@ -799,37 +823,120 @@ def parse_args(argv):
     }
 
 
-def implicit_dep_paths(inputs):
-    """Default dependency-file destinations for -MD/-MMD WITHOUT -MF:
-    clang writes <input dir>/<input stem>.d (MEASURED: sub/b.c -> sub/b.d,
-    b.S -> b.d; an extension-less input is a 'linker input' under -c with
-    dep generation unused — measured — so it is skipped, never guessed).
-    Defensive enumeration: with multiple inputs clang rejects -M* + -o
-    before writing anything, so these destinations are planned only to be
-    validated/preflighted, not necessarily written."""
-    dests = []
-    for p in inputs:
-        d, name = os.path.split(p)
-        stem, ext = os.path.splitext(name)
-        if not ext:
+def implicit_dep_dest(out):
+    """Clang's implicit dependency-file destination for -MD/-MMD WITHOUT
+    -MF (v1.0.13 F-14 — MEASURED against the pinned compiler, not derived):
+    <dir of -o>/<stem of -o>.d — OUTPUT-derived. The v1.0.12 guess
+    (<input dir>/<input stem>.d) was WRONG: it removed an UNRELATED
+    source-side <stem>.d this invocation never regenerates (F-14A) and
+    left clang's real OUTPUT-derived destination unguarded, so a symlink
+    planted there was written THROUGH (F-14B). Measured: identical rule
+    for -c/-S x -MD/-MMD; an extension-less -o (obj/b) still yields
+    obj/b.d; -MT/-MQ do not affect the destination; the destination is
+    written even when the compile later fails (dep emission follows
+    preprocessing). The driver PLANS this destination and passes it to
+    clang explicitly as -MF (plan == actual, always — the prediction
+    class is eliminated, not re-guessed)."""
+    d, name = os.path.split(out)
+    stem = os.path.splitext(name)[0]
+    return os.path.join(d, stem + ".d")
+
+
+def strip_dep_opts(opts):
+    """Drop EVERY -M* option (modes, values, joined forms, modifiers) from
+    an opts list — used to build a clean dependency-DISCOVERY command (the
+    driver supplies its own -M). Separated -MF/-MT/-MQ consume their value
+    token too (a leftover value would be classified as an input file).
+    -c/-S are dropped as well: under -M clang reports them as unused
+    (measured) — the discovery pass is preprocess-only, mode-independent."""
+    out = []
+    i = 0
+    n = len(opts)
+    while i < n:
+        o = opts[i]
+        if o in ("-MF", "-MT", "-MQ"):
+            i += 2          # flag + value
             continue
-        dests.append(os.path.join(d, stem + ".d"))
-    return dests
+        if o in ("-S", "-c"):
+            i += 1          # compile mode — irrelevant to -M discovery
+            continue
+        if o.startswith("-M"):
+            i += 1          # -M/-MM/-MD/-MMD/-MG/-MP/-MV + joined forms
+            continue
+        out.append(o)
+        i += 1
+    return out
+
+
+def discover_dep_closure(opts, inputs, cc, lib_include):
+    """Compiler-native dependency discovery (v1.0.13 F-15 architecture):
+    ask the PINNED compiler ITSELF which files a build will READ — one
+    '-M' (deps to STDOUT; measured: no object/dep file is written) run in
+    the SAME include context as the real build (user opts incl. -I/-D/
+    forced includes + the driver-injected -I lib/include + the inputs).
+    Returns the list of dependency paths clang enumerated, relative to
+    the CWD exactly as clang opened them.
+
+    WHY: the F-15 defect class is the driver PREDICTING a file location
+    (include search order) and protecting the prediction instead of the
+    file clang actually reads. Measured against the pinned compiler, the
+    -include/-imacros lookup is: CWD FIRST (before -iquote), the primary
+    file's directory is NOT searched, then -iquote > -I > -isystem >
+    C_INCLUDE_PATH > -idirafter > platform/built-in dirs — plus every
+    env/driver-injected dir participates. Reimplementing that order in
+    the driver would duplicate exactly the assumption class this audit
+    eliminates; discovery makes the order MOOT — clang answers with the
+    files it opened. The full closure (forced includes AND ordinary
+    #include headers AND the TUs) is protected, closing the ordinary-
+    include collision exposure in the same mechanism.
+
+    Cost: one preprocess-only pass (measured ~9 ms on a small TU).
+    Best effort: a failing run still yields the deps clang enumerated
+    before the failure (measured: syntax errors after preprocessing keep
+    the dep list); the caller adds literal -include/-imacros values as
+    belt-and-braces protection regardless."""
+    cmd = ([cc, "-M"] + strip_dep_opts(opts) +
+           ["-I", lib_include] + list(inputs))
+    rc, out, _ = run(cmd, capture=True)
+    deps = []
+    # Makefile dep shape: 'TARGET: dep1 dep2 ...' — the list may wrap over
+    # multiple lines with trailing-backslash continuations (measured: -MD
+    # with a system header). Join continuations FIRST, then split on the
+    # first UNESCAPED colon (paths may contain escaped colons).
+    out = re.sub(r"\\\n[ \t]*", " ", out)
+    for line in out.splitlines():
+        parts = re.split(r"(?<!\\):", line, maxsplit=1)
+        if len(parts) != 2:
+            continue
+        for tok in re.split(r"(?<!\\)[ \t]+", parts[1].strip()):
+            if not tok or tok == "\\":
+                continue
+            # Un-escape make-style escapes (\space, \#, \: ...).
+            tok = re.sub(r"\\(.)", r"\1", tok)
+            if tok:
+                deps.append(tok)
+    return deps
 
 
 def plan_filesystem(a, have_libfp):
     """THE single build input/output planning stage (v1.0.12 consolidation
-    — audit of v1.0.11, defect CLASS F-11/F-12/F-13). ONE place enumerates
-    every filesystem contact of the build, in filesystem order:
+    — audit of v1.0.11, defect CLASS F-11/F-12/F-13; v1.0.13 F-14/F-15 —
+    audit of v1.0.12). ONE place enumerates every filesystem contact of
+    the build, in filesystem order:
 
       inputs (READ):  user TUs + -include/-imacros values (F-12: file-
         bearing options, separated AND joined) + the driver-referenced
         platform files (tube-crt0/stack.S/reloc stubs/bbc-strings.c/
-        libfp.a/link-rom scripts) — so -o can never alias a file the
+        libfp.a/link-rom scripts) + — v1.0.13 F-15 — the FULL compiler-
+        discovered dependency closure (every file the pinned clang will
+        READ: forced includes resolved through the REAL search path,
+        ordinary #include headers) — so -o can never alias a file the
         build reads, in ANY mode;
       outputs (WRITE): the primary -o, the derived artifact set (finals +
         memory-report.json) and — compile-only — the dependency
-        destinations (explicit -MF + implicit -MMD/-MD defaults, F-11);
+        destinations (explicit -MF + implicit -MMD/-MD defaults, F-11;
+        v1.0.13 F-14: implicit dests are OUTPUT-derived — measured — and
+        forwarded to clang as -MF so planned == actual always);
       outdir: resolved with realpath — filesystem order (symlink
         components and '..' resolve in the order the OS sees them; F-13:
         os.path.abspath collapsed 'alias/..' LEXICALLY before symlink
@@ -848,6 +955,21 @@ def plan_filesystem(a, have_libfp):
     stem = os.path.splitext(os.path.basename(out))[0]
     # Inputs the build READS beyond the user's TUs.
     protected = list(a["inputs"]) + list(a["forced_files"])
+    # v1.0.13 F-15: COMPILER-NATIVE dependency discovery — every file the
+    # pinned clang will actually READ (forced includes resolved through
+    # the REAL search path, ordinary #include headers, the TUs) is
+    # protected by its resolved identity, never by a driver prediction.
+    # One -M run in the build's include context (measured ~9 ms; see
+    # discover_dep_closure). Literal -include/-imacros values stay in
+    # protected as belt-and-braces (they are valid v1.0.12 protections;
+    # a resolved file elsewhere is protected by the closure too).
+    tc = os.environ.get("BEEBCC_TOOLCHAIN",
+                        os.path.join(ROOT, "build", "toolchain", "llvm-mos"))
+    cc = os.path.join(tc, "bin", "mos-bbc-clang")
+    lib_include = os.path.join(ROOT, "lib", "include")
+    if os.path.isfile(cc):
+        protected += discover_dep_closure(a["opts"], a["inputs"],
+                                          cc, lib_include)
     # Driver-referenced platform files (mirrors main()'s implicit-input
     # wiring; union in BOTH modes — a compile-only -o pointing at a repo
     # file must be refused just like a link one).
@@ -876,22 +998,38 @@ def plan_filesystem(a, have_libfp):
     # Outputs the build WRITES.
     if compile_only:
         dep_dests = []
+        dep_forward = []    # -MF values the driver appends to the clang
+                            # command so planned == actual ALWAYS (F-14)
         if a["dep_gen"]:
             # -MF given -> the explicit destination(s) (clang writes them
             # for ANY dep mode incl. -M/-MM — measured). Otherwise the
             # implicit default ONLY for the file-writing modes -MD/-MMD
-            # (clang writes <input dir>/<input stem>.d — measured): -M/-MM
-            # alone write deps to STDOUT (measured) — there is NO implicit
-            # file destination to plan, and planning one would delete a
-            # <stem>.d this build never regenerates (QA follow-up: the
+            # (clang writes <OUTPUT dir>/<OUTPUT stem>.d — MEASURED
+            # v1.0.13 F-14, output-derived; the v1.0.12 input-derived
+            # guess deleted unrelated source-side .d files (F-14A) and
+            # left clang's real dest unguarded (F-14B)): -M/-MM alone
+            # write deps to STDOUT (measured) — there is NO implicit file
+            # destination to plan, and planning one would delete a file
+            # this build never regenerates (QA follow-up: the
             # over-deletion mirror of the F-11 class). -MF WITHOUT -M*
             # is inert in clang (measured: 'argument unused' warning, no
             # write) — not registered (registering it would delete a file
             # this build never regenerates).
             if a["dep_dests"]:
                 dep_dests = list(a["dep_dests"])
-            elif a["dep_file_mode"]:
-                dep_dests = implicit_dep_paths(a["inputs"])
+            elif a["dep_file_mode"] and len(a["inputs"]) == 1:
+                dep_dests = [implicit_dep_dest(out)]
+                # Pass the PLANNED destination to clang explicitly:
+                # planned and actual can no longer diverge (the v1.0.12
+                # prediction class). Measured: -MF is honoured identically
+                # in -c/-S x -MD/-MMD, with -MT/-MQ, in any position; the
+                # dep content/target is unchanged.
+                dep_forward = dep_dests
+            # elif dep_file_mode with MULTIPLE inputs: clang rejects
+            # '-o' + multiple output files BEFORE writing any dep (measured
+            # m10b) — the invocation will not generate an implicit dest;
+            # register NOTHING so the cleaner cannot remove a file it
+            # cannot regenerate (clang's own diagnostic stands).
         primary_c = os.path.realpath(out)
         for d in dep_dests:
             if os.path.realpath(d) == primary_c:
@@ -903,6 +1041,7 @@ def plan_filesystem(a, have_libfp):
         report_final = None
         outputs = [out] + dep_dests
     else:
+        dep_forward = []    # link builds: no dep destinations (rejected)
         finals = {
             ".ssd": [os.path.join(outdir, f"{stem}.ssd"),
                      os.path.join(outdir, f"{stem}.img"),
@@ -946,6 +1085,7 @@ def plan_filesystem(a, have_libfp):
         "outdir": outdir, "stem": stem, "finals": finals,
         "report_final": report_final, "outputs": outputs,
         "protected": protected, "primary": out,
+        "dep_forward": dep_forward,
     }
 
 
@@ -1549,8 +1689,15 @@ def main():
         # BEFORE any removal: directory/symlink/alias/conflict -> clear
         # error, NOTHING deleted.
         remove_previous(plan["outputs"], plan["protected"], out)
-        rc, _, _ = run([cc] + opts + ["-I", lib_include] + inputs +
-                       ["-o", out], capture=False)
+        # v1.0.13 F-14: the PLANNED implicit dep destination is passed to
+        # clang explicitly as -MF — planned and actual destinations always
+        # agree (the prediction class is eliminated; measured: -MF is
+        # honoured identically in every supported dep mode).
+        cc_args = ([cc] + opts + ["-I", lib_include] + inputs +
+                   ["-o", out])
+        for d in plan["dep_forward"]:
+            cc_args += ["-MF", d]
+        rc, _, _ = run(cc_args, capture=False)
         if rc == 0:
             # v1.0.12 QA follow-up: report the OS-RESOLVED destination
             # (the plan's identity — F-13), not the lexical user spelling.

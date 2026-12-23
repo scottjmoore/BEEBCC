@@ -1,9 +1,14 @@
 #!/bin/sh
-# tests/driver/run-fs-safety.sh — v1.0.12 driver filesystem-safety suite:
-# the three HIGH data-loss defects of the v1.0.11 audit (F-11/F-12/F-13)
-# + the option-sweep rejections + the single planning stage.
+# tests/driver/run-fs-safety.sh — BeebCC driver filesystem-safety suite.
+# v1.0.12: the three HIGH data-loss defects of the v1.0.11 audit
+# (F-11/F-12/F-13) + the option-sweep rejections + the single planning
+# stage. v1.0.13: the two HIGH data-loss defects of the v1.0.12 audit
+# (F-14 implicit-dep planning REGRESSION / F-15 forced-include deletion)
+# + the architecture-review escapes (F-14B-class unguarded writes,
+# @file response files) + INDEPENDENT ORACLE comparisons (raw pinned
+# clang — expected results are NEVER derived from the implementation).
 #
-# Defects (independent audit of v1.0.11 @ 2e37e5f, director-reproduced):
+# v1.0.11 defects (audit @ 2e37e5f, director-reproduced):
 #   F-11 dependency output overwrites source files — argument parsing lost
 #     option-value associations for -M*: joined -MFdep.c wrote its dep file
 #     OVER the input dep.c (rc=0); separated -MF main.d misclassified the
@@ -17,6 +22,22 @@
 #     -o alias/../app.ssd (alias -> actual/sub) overwrote the ROOT app.ssd
 #     while the OS-resolved destination actual/app.ssd stayed untouched.
 #
+# v1.0.12 defects (audit @ fa47c19, director-reproduced):
+#   F-14 implicit dep planning REGRESSION — the v1.0.12 implicit-dest guess
+#     (<input dir>/<input stem>.d) disagreed with clang's REAL behaviour
+#     (MEASURED: <dir of -o>/<stem of -o>.d, OUTPUT-derived):
+#     F-14A: an unrelated source-side <stem>.d was DELETED (rc=0, the build
+#       never regenerates it — v1.0.11 preserved it);
+#     F-14B: a symlink planted at the REAL dest (obj/b.d -> ../src/a.c) was
+#       written THROUGH by clang (src/a.c clobbered, rc=0) — the planned
+#       dest differed from the actual one, so no preflight guarded it.
+#   F-15 forced-include files deleted via the search path — -include
+#     app.map resolves through -I dirs (MEASURED order: CWD first, primary
+#     file's dir NOT searched, -iquote > -I > -isystem > C_INCLUDE_PATH >
+#     -idirafter > platform dirs); v1.0.12 protected only the LITERAL
+#     value (CWD-relative), so -Iinc -include app.map -o inc/app.bin
+#     DELETED the resolved inc/app.map and the compile then failed.
+#
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
 # fixture material and copied into the run dir):
@@ -25,11 +46,8 @@
 #   F03 joined -MF aliases second input             F22..F26 derived-type collisions
 #   F04 dep dest == primary -o                      F27 joined -include spelling
 #   F05 -MT/-MQ target names are not paths          F28 -I dirs are not file inputs
-#   F06 implicit dep default (<dir>/<stem>.d)       F30 -include == primary -o
-#   F06c implicit dest symlinked at an input        F06d implicit dest regenerated
-#       (F-11a via the implicit dest)               F06e implicit dest == input
-#   F06f implicit dest == primary output            F06g stdout modes (-M/-MM)
-#       leave an existing <stem>.d alone            F06h resolved-path success message
+#   F06 implicit dep default                        F30 -include == primary -o
+#   F06c-h implicit dest symlink/stale/==input/==primary/stdout/resolved-msg
 #   F07 duplicate -MF rejected                      F40 F-13 exact repro
 #   F08 -MF without -M* inert (clang warns)         F41 chained symlink parents
 #   F09 -M* on a LINK build rejected                F42/F43 final-component links
@@ -39,6 +57,30 @@
 #   F13 dep dest hard-linked to input
 #   F50..F54 option sweep: -save-temps/-X*/joined -o/-Wl,-o/cache paths
 #   F60 ordinary build + rebuild sanity
+# v1.0.13 — F-14 dependency matrix (MEASURED oracle semantics):
+#   F70 F-14A exact repro (source-side .d PRESERVED, obj/b.d created)
+#   F71/F71b implicit dest symlinked at an input / at a non-input
+#   F72..F75 same-dir diff stems / diff-dir same stems / diff-dir diff
+#       stems / absolute paths
+#   F76 nested output dirs            F77 symlink parent + '..' (output-derived)
+#   F78 -S implicit dest              F79 -MD vs -MMD system-header filtering
+#   F80 -S F-14A repro                F81 implicit dest == primary
+#   F82 implicit dest hard-linked     F83 implicit dest dangling
+#   F84 stdout modes leave obj/<stem>.d alone   F85 -MT/-MQ + implicit dest
+#   F86 -MM + explicit -MF (file mode via -MF)
+# v1.0.13 — INDEPENDENT ORACLE (raw pinned clang, disposable dirs):
+#   F90a..F90l -c/-S x -MD/-MMD x implicit/explicit -MF + multi-TU +
+#       stdout modes: driver result == raw-clang result (rc, file set,
+#       dep content, artifact bytes). Expected values come from the
+#       ORACLE ONLY.
+# v1.0.13 — F-15 include matrix (search-order resolved, compiler-native):
+#   F100 F-15 exact repro (-link, -Iinc)   F101 -imacros variant
+#   F102 joined -include, compile-only     F103 CWD-first order (oracle cmp)
+#   F104 -iquote > -I order (oracle cmp)   F105 symlinked include dir
+#   F107 legitimate search-path include    F109 CWD precedence over primary dir
+#   F110 ORDINARY #include collision (closure protection)
+#   F111 C_INCLUDE_PATH-resolved include
+#   F120 @file response-file rejection (architecture review)
 #
 # Every rejection case independently verifies: nonzero rc; correct
 # diagnostic fragment; FULL filesystem snapshot (entry types, SHA-256,
@@ -46,12 +88,18 @@
 # (WP1/alias-preflight precedent).
 #
 # NEGATIVE CONTROLS (FS_NEGCTL=1, default on): the PRE-FIX implementation
-# (git show $FS_REF:driver/beebcc.py — v1.0.11 @ 2e37e5f) runs the
-# F01/F02/F06c/F20/F40 fixtures in an ISOLATED disposable /tmp root
-# (symlinked tools/targets/lib/build; the repo tree is NEVER modified) and
-# MUST show the defects (F-11a clobber / F-11b misclassification / F-11a-via-
-# implicit clobber / F-12 deleted include / F-13 wrong destination); the
-# same fixtures re-run on the FIXED driver must reject / resolve correctly.
+# (git show $FS_REF:driver/beebcc.py — v1.0.12 @ fa47c19, the v1.0.13
+# audit reference) runs the F70/F71/F100 fixtures in an ISOLATED
+# disposable /tmp root (symlinked tools/targets/lib/build; the repo tree
+# is NEVER modified) and MUST show the defects (F-14A source-side .d
+# deletion / F-14B symlink write-through clobber / F-15 resolved-include
+# deletion); the same fixtures re-run on the FIXED driver must
+# reject/preserve. The v1.0.12 suite's legacy negctl cases (N-F01/N-F02/
+# N-F20/N-F40/N-F06c — v1.0.11 @ 2e37e5f defects) are RETIRED with this
+# version change: their defects do NOT exist in the v1.0.13 reference
+# (fixed by v1.0.12), so they cannot demonstrate anything against it;
+# their POSITIVE fixtures (F01/F02/F20/F40/F06c) and the RE-* fixed-impl
+# cases remain as regression coverage.
 #
 # Exit conventions (repo doctrine): 0 PASS / 1 FAIL / 3 PARTIAL
 # (recorded UNAVAILABLE, never a pass). Builder-only: no emulator legs.
@@ -61,11 +109,12 @@ set -u
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd) || exit 1
 DRIVER="$ROOT/driver/beebcc.py"
+CC="$ROOT/build/toolchain/llvm-mos/bin/mos-bbc-clang"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 RUN="${FS_RUN:-/tmp/opencode/beebcc-check/fs-safety-dev-$STAMP}"
 case "$RUN" in /*) ;; *) RUN="$ROOT/$RUN";; esac
 NEGCTL="${FS_NEGCTL:-1}"
-FS_REF="${FS_REF:-2e37e5f}"
+FS_REF="${FS_REF:-fa47c19}"
 SUM="$RUN/summary.txt"
 mkdir -p "$RUN"
 : > "$SUM"
@@ -154,6 +203,38 @@ check_build() {
     return "$ok"
 }
 
+# oracle_dep_case CASE DRIVER_ARGS ORACLE_ARGS [SRC]
+# INDEPENDENT ORACLE (v1.0.13 audit requirement): build the SAME
+# dependency fixture in two disposable trees — tree d runs the driver,
+# tree o runs the RAW pinned clang (the oracle) — and compare exit
+# status, the created/modified file set, every dep file's content and
+# every artifact's bytes. Expected values come from the ORACLE ONLY
+# (raw clang, measured) — never from the implementation under test.
+# SRC names the fixture source (default a.c; created in src/).
+oracle_dep_case() {
+    c=$1; dargs=$2; oargs=$3; src=${4:-a.c}
+    base="$RUN/$c"; rm -rf "$base"; mkdir -p "$base/d/src" "$base/d/obj" \
+        "$base/o/src" "$base/o/obj"
+    for t in d o; do printf 'int x;\n' > "$base/$t/src/$src"; done
+    (cd "$base/d" && bc $dargs > "$base/d.log" 2>&1); drc=$?
+    (cd "$base/o" && "$CC" $oargs > "$base/o.log" 2>&1); orc=$?
+    ok=1
+    [ "$drc" -eq "$orc" ] \
+        || { ok=0; badl "$c: rc differs (driver=$drc oracle=$orc)"; }
+    dl=$(cd "$base/d" && find . -type f | LC_ALL=C sort)
+    ol=$(cd "$base/o" && find . -type f | LC_ALL=C sort)
+    [ "$dl" = "$ol" ] \
+        || { ok=0; badl "$c: file sets differ: driver=[$dl] oracle=[$ol]"; }
+    for f in $(cd "$base/o" && find . \( -name '*.d' -o -name '*.o' \
+              -o -name '*.s' \) | LC_ALL=C sort); do
+        cmp -s "$base/d/$f" "$base/o/$f" \
+            || { ok=0; badl "$c: $f differs from the oracle"; }
+    done
+    [ "$ok" -eq 1 ] \
+        && pass "$c: driver == raw-clang oracle (rc, file set, dep content, artifact bytes)"
+    return "$ok"
+}
+
 {
     echo "# fs-safety runner — $(date -u +%FT%TZ)"
     echo "# driver: $DRIVER; ref for negative control: $FS_REF"
@@ -239,7 +320,9 @@ else
     [ "$ok" = 1 ] && pass "F05: -MT/-MQ target names in dep content, no path side-effects" || true
 fi
 
-# ---- F06 implicit dep default: <input dir>/<input stem>.d -------------------
+# ---- F06 implicit dep default: <OUTPUT dir>/<OUTPUT stem>.d ------------------
+# (v1.0.13 F-14: output-derived — measured; this fixture's input and
+# output share dir+stem, so the path coincides with the old guess.)
 d=f06; mkdir -p "$RUN/$d/sub"; printf 'int q;\n' > "$RUN/$d/sub/q.c"
 snapshot "$RUN/$d" "$RUN/$d.before"
 (cd "$RUN/$d" && bc -MMD -c sub/q.c -o sub/q.o); RC=$?
@@ -262,9 +345,9 @@ printf 'STALE\n' > "$RUN/$d/sub/q.d"
     || badl "F06b: stale implicit dep not replaced"
 
 # ---- F06c implicit dep dest is a SYMLINK -> refuse, target intact -----------
-# (QA follow-up: the F-11a pattern via the IMPLICIT destination — clang
-# writes <input>.d unguarded, GCC-consistent; the plan must refuse the
-# symlinked dest like every other output.)
+# (QA follow-up: the F-11a pattern via the implicit destination — clang
+# writes the implicit dest unguarded, GCC-consistent; the plan must
+# refuse the symlinked dest like every other output.)
 d=f06c; mkdir -p "$RUN/$d"
 printf 'int d;\n' > "$RUN/$d/dep.c"
 printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
@@ -648,8 +731,446 @@ check_build f60 F60-rebuild out/t.bin out/t.bin.inf out/t.elf out/t.map \
     out/memory-report.json || true
 
 # ============================================================================
-# Negative controls: the PRE-FIX impl (v1.0.11 @ $FS_REF) must SHOW the
-# defects; the fixed impl must reject/resolve correctly on the same fixtures.
+# v1.0.13 F-14 — implicit dep destinations: OUTPUT-derived (measured) and
+# forwarded to clang as -MF (planned == actual). The source side of the
+# input tree is NEVER a destination any more.
+# ============================================================================
+
+# ---- F70 F-14A exact repro: source-side .d PRESERVED, obj/b.d created -------
+d=f70; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"; echo KEEP > "$RUN/$d/src/a.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MMD src/a.c -o obj/b.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F70: legitimate build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    [ "$(cat "$RUN/$d/src/a.d" 2>/dev/null)" = KEEP ] \
+        || { ok=0; badl "F70: source-side src/a.d DELETED (the F-14A defect)"; }
+    grep -q '^obj/b\.o: src/a\.c' "$RUN/$d/obj/b.d" 2>/dev/null \
+        || { ok=0; badl "F70: obj/b.d missing/wrong: $(head -1 "$RUN/$d/obj/b.d" 2>/dev/null)"; }
+    [ -s "$RUN/$d/obj/b.o" ] || { ok=0; badl "F70: obj/b.o missing"; }
+    grep -q 'int x' "$RUN/$d/src/a.c" || { ok=0; badl "F70: source damaged"; }
+    [ "$ok" = 1 ] && pass "F70: F-14A fixed — src/a.d preserved, obj/b.d='obj/b.o: src/a.c', obj/b.o built" || true
+fi
+
+# ---- F71 implicit dest symlinked AT AN INPUT -> refuse, target intact -------
+d=f71; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"
+ln -s ../src/a.c "$RUN/$d/obj/b.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MMD src/a.c -o obj/b.o); RC=$?
+check_reject "$d" "input" || true
+grep -q 'int x' "$RUN/$d/src/a.c" && [ -L "$RUN/$d/obj/b.d" ] \
+    && pass "F71: F-14B fixed — symlinked implicit dest refused at the input-alias layer, src/a.c intact" \
+    || badl "F71: implicit-dest target damaged"
+
+# ---- F71b implicit dest symlinked at a NON-input -> symlink refusal ---------
+d=f71b; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"
+printf 'SENTINEL\n' > "$RUN/$d/keep.txt"
+ln -s ../keep.txt "$RUN/$d/obj/b.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MMD src/a.c -o obj/b.o); RC=$?
+check_reject "$d" "symlink" || true
+grep -q SENTINEL "$RUN/$d/keep.txt" \
+    && pass "F71b: symlinked implicit dest refused, link target intact" \
+    || badl "F71b: link target damaged"
+
+# ---- F72 same dir, different stems: obj dest .d only ------------------------
+d=f72; mkdir -p "$RUN/$d/src"
+printf 'int x;\n' > "$RUN/$d/src/a.c"; echo KEEP > "$RUN/$d/src/a.d"
+(cd "$RUN/$d" && bc -c -MD src/a.c -o src/b.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F72: build FAILED (rc=$RC)"
+else
+    ok=1
+    [ "$(cat "$RUN/$d/src/a.d" 2>/dev/null)" = KEEP ] \
+        || { ok=0; badl "F72: unrelated src/a.d damaged"; }
+    grep -q '^src/b\.o: src/a\.c' "$RUN/$d/src/b.d" 2>/dev/null \
+        || { ok=0; badl "F72: src/b.d wrong"; }
+    [ "$ok" = 1 ] && pass "F72: same-dir different-stems: dest src/b.d, src/a.d untouched" || true
+fi
+
+# ---- F73 different dirs, identical stems ------------------------------------
+d=f73; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/x.c"; echo KEEP > "$RUN/$d/src/x.d"
+(cd "$RUN/$d" && bc -c -MMD src/x.c -o obj/x.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F73: build FAILED (rc=$RC)"
+else
+    ok=1
+    [ "$(cat "$RUN/$d/src/x.d" 2>/dev/null)" = KEEP ] \
+        || { ok=0; badl "F73: source-side src/x.d deleted (the F-14A class)"; }
+    grep -q '^obj/x\.o: src/x\.c' "$RUN/$d/obj/x.d" 2>/dev/null \
+        || { ok=0; badl "F73: obj/x.d wrong"; }
+    [ "$ok" = 1 ] && pass "F73: diff-dir same-stems: dest obj/x.d, src/x.d untouched" || true
+fi
+
+# ---- F74 different dirs, different stems ------------------------------------
+d=f74; mkdir -p "$RUN/$d/sub" "$RUN/$d/out"
+printf 'int x;\n' > "$RUN/$d/sub/m.c"
+(cd "$RUN/$d" && bc -c -MD sub/m.c -o out/n.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F74: build FAILED (rc=$RC)"
+else
+    grep -q '^out/n\.o: sub/m\.c' "$RUN/$d/out/n.d" 2>/dev/null \
+        && pass "F74: diff-dir diff-stems: dest out/n.d" \
+        || badl "F74: out/n.d wrong/missing"
+fi
+
+# ---- F75 absolute paths ------------------------------------------------------
+d=f75; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"; echo KEEP > "$RUN/$d/src/a.d"
+(cd "$RUN/$d" && bc -c -MD "$RUN/$d/src/a.c" -o "$RUN/$d/obj/b.o"); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F75: absolute-path build FAILED (rc=$RC)"
+else
+    ok=1
+    [ "$(cat "$RUN/$d/src/a.d" 2>/dev/null)" = KEEP ] \
+        || { ok=0; badl "F75: source-side a.d deleted"; }
+    [ -s "$RUN/$d/obj/b.d" ] || { ok=0; badl "F75: obj/b.d missing"; }
+    [ "$ok" = 1 ] && pass "F75: absolute paths: dest obj/b.d, src/a.d untouched" || true
+fi
+
+# ---- F76 nested output dirs (driver creates them; clang never does) ---------
+d=f76; mkdir -p "$RUN/$d"
+printf 'int x;\n' > "$RUN/$d/a.c"
+(cd "$RUN/$d" && bc -c -MMD a.c -o deep/nest/b.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F76: nested-outdir build FAILED (rc=$RC)"
+else
+    grep -q '^deep/nest/b\.o: a\.c' "$RUN/$d/deep/nest/b.d" 2>/dev/null \
+        && pass "F76: nested outdir: dest deep/nest/b.d created" \
+        || badl "F76: deep/nest/b.d wrong/missing"
+fi
+
+# ---- F77 symlink parent + '..': dest follows the OS-resolved outdir ---------
+# (alias -> real/sub mirrors the F40 structure: alias/.. resolves to real.)
+d=f77; mkdir -p "$RUN/$d/real/sub"
+ln -s real/sub "$RUN/$d/alias"
+printf 'int x;\n' > "$RUN/$d/a.c"; printf 'STALE\n' > "$RUN/$d/real/b.d"
+(cd "$RUN/$d" && bc -c -MD a.c -o alias/../b.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F77: symlink-parent build FAILED (rc=$RC)"
+else
+    ok=1
+    grep -q '^alias/../b\.o: a\.c' "$RUN/$d/real/b.d" 2>/dev/null \
+        || { ok=0; badl "F77: real/b.d not regenerated: $(head -1 "$RUN/$d/real/b.d" 2>/dev/null)"; }
+    [ ! -e "$RUN/$d/b.d" ] || { ok=0; badl "F77: lexical-location b.d created"; }
+    [ ! -e "$RUN/$d/real/sub/b.d" ] || { ok=0; badl "F77: unexpected real/sub/b.d"; }
+    [ "$ok" = 1 ] && pass "F77: dest resolved through the symlink parent (real/b.d), stale replaced" || true
+fi
+
+# ---- F78 -S implicit dest ----------------------------------------------------
+d=f78; mkdir -p "$RUN/$d"
+printf 'int x;\n' > "$RUN/$d/a.c"
+(cd "$RUN/$d" && bc -S -MMD a.c -o b.s); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F78: -S build FAILED (rc=$RC)"
+else
+    grep -q '^b\.s: a\.c' "$RUN/$d/b.d" 2>/dev/null \
+        && pass "F78: -S implicit dest b.d='b.s: a.c'" \
+        || badl "F78: b.d wrong/missing"
+fi
+
+# ---- F79 -MD vs -MMD system-header filtering preserved through -MF ----------
+d=f79; mkdir -p "$RUN/$d"
+printf '#include <stdio.h>\nint x;\n' > "$RUN/$d/a.c"
+(cd "$RUN/$d" && bc -c -MD a.c -o md.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F79(-MD): build FAILED (rc=$RC)"
+elif grep -q 'stdio\.h' "$RUN/$d/md.d" 2>/dev/null; then
+    pass "F79: -MD lists system headers (stdio.h) — -MF forwarding preserves mode semantics"
+else
+    badl "F79(-MD): md.d lacks stdio.h: $(head -1 "$RUN/$d/md.d" 2>/dev/null)"
+fi
+(cd "$RUN/$d" && bc -c -MMD a.c -o mmd.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F79(-MMD): build FAILED (rc=$RC)"
+elif ! grep -q 'stdio\.h' "$RUN/$d/mmd.d" 2>/dev/null; then
+    pass "F79: -MMD excludes system headers — mode semantics preserved"
+else
+    badl "F79(-MMD): mmd.d wrongly includes stdio.h"
+fi
+
+# ---- F80 -S variant of the F-14A repro ---------------------------------------
+d=f80; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"; echo KEEP > "$RUN/$d/src/a.d"
+(cd "$RUN/$d" && bc -S -MMD src/a.c -o obj/b.s); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F80: build FAILED (rc=$RC)"
+else
+    ok=1
+    [ "$(cat "$RUN/$d/src/a.d" 2>/dev/null)" = KEEP ] \
+        || { ok=0; badl "F80: src/a.d deleted (the F-14A class under -S)"; }
+    grep -q '^obj/b\.s: src/a\.c' "$RUN/$d/obj/b.d" 2>/dev/null \
+        || { ok=0; badl "F80: obj/b.d wrong"; }
+    [ "$ok" = 1 ] && pass "F80: -S F-14A repro fixed — src/a.d preserved, obj/b.d created" || true
+fi
+
+# ---- F81 implicit dest == primary output -> refuse ----------------------------
+d=f81; mkdir -p "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/a.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MMD a.c -o obj/b.d); RC=$?
+check_reject "$d" "primary" || true
+
+# ---- F82 implicit dest hard-linked to an input -> refuse ---------------------
+d=f82; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"
+ln "$RUN/$d/src/a.c" "$RUN/$d/obj/b.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MD src/a.c -o obj/b.o); RC=$?
+check_reject "$d" "input" || true
+
+# ---- F83 implicit dest dangling symlink -> refuse -----------------------------
+d=f83; mkdir -p "$RUN/$d/src" "$RUN/$d/obj"
+printf 'int x;\n' > "$RUN/$d/src/a.c"
+ln -s nowhere83 "$RUN/$d/obj/b.d"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c -MD src/a.c -o obj/b.o); RC=$?
+check_reject "$d" "symlink" || true
+
+# ---- F84 stdout modes (-M/-MM) leave an existing obj/<stem>.d alone ----------
+for mode in -MM -M; do
+    d=f84; mkdir -p "$RUN/$d/obj"
+    printf 'int x;\n' > "$RUN/$d/a.c"
+    printf 'KEEP\n' > "$RUN/$d/obj/b.d"
+    (cd "$RUN/$d" && bc -c $mode a.c -o obj/b.o); RC=$?
+    if [ "$RC" -ne 0 ]; then
+        badl "F84($mode): build FAILED (rc=$RC)"
+    elif [ "$(cat "$RUN/$d/obj/b.d" 2>/dev/null)" = KEEP ]; then
+        pass "F84($mode): stdout mode leaves obj/b.d untouched (no implicit file dest)"
+    else
+        badl "F84($mode): stdout mode deleted/rewrote obj/b.d"
+    fi
+done
+
+# ---- F85 -MT/-MQ with the implicit dest ---------------------------------------
+d=f85; mkdir -p "$RUN/$d"
+printf 'int x;\n' > "$RUN/$d/a.c"
+(cd "$RUN/$d" && bc -c -MD -MT TT -MQ QQ a.c -o b.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F85: build FAILED (rc=$RC)"
+else
+    ok=1
+    grep -q '^TT QQ: a\.c' "$RUN/$d/b.d" 2>/dev/null \
+        || { ok=0; badl "F85: b.d targets wrong: $(head -1 "$RUN/$d/b.d" 2>/dev/null)"; }
+    [ ! -e "$RUN/$d/TT" ] && [ ! -e "$RUN/$d/QQ" ] \
+        || { ok=0; badl "F85: -MT/-MQ value created as a path"; }
+    [ "$ok" = 1 ] && pass "F85: -MT/-MQ + implicit dest: targets in content, no path side-effects" || true
+fi
+
+# ---- F86 -MM + explicit -MF: clang writes the dep FILE (measured) ------------
+d=f86; mkdir -p "$RUN/$d"
+printf 'int x;\n' > "$RUN/$d/a.c"
+printf 'STALE\n' > "$RUN/$d/b.d"
+(cd "$RUN/$d" && bc -c -MM -MF b.d a.c -o b.o); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F86: build FAILED (rc=$RC)"
+elif [ -s "$RUN/$d/b.d" ] && ! grep -q STALE "$RUN/$d/b.d"; then
+    pass "F86: -MM + -MF regenerates b.d (stdout mode + -MF = file)"
+else
+    badl "F86: b.d stale/missing: $(head -1 "$RUN/$d/b.d" 2>/dev/null)"
+fi
+
+# ============================================================================
+# v1.0.13 INDEPENDENT ORACLE — every dep-mode combination compared against
+# the RAW pinned clang in disposable dirs (expected values from the oracle
+# only). The driver adds -fno-lto automatically; the oracle spells it.
+# ============================================================================
+oracle_dep_case f90a "-c -MD src/a.c -o obj/b.o" \
+    "-c -fno-lto -MD src/a.c -o obj/b.o" || true
+oracle_dep_case f90b "-c -MMD src/a.c -o obj/b.o" \
+    "-c -fno-lto -MMD src/a.c -o obj/b.o" || true
+oracle_dep_case f90c "-S -MD src/a.c -o obj/b.s" \
+    "-S -fno-lto -MD src/a.c -o obj/b.s" || true
+oracle_dep_case f90d "-S -MMD src/a.c -o obj/b.s" \
+    "-S -fno-lto -MMD src/a.c -o obj/b.s" || true
+oracle_dep_case f90e "-c -MD -MF obj/custom.d src/a.c -o obj/b.o" \
+    "-c -fno-lto -MD -MF obj/custom.d src/a.c -o obj/b.o" || true
+oracle_dep_case f90f "-c -MMD -MF obj/custom.d src/a.c -o obj/b.o" \
+    "-c -fno-lto -MMD -MF obj/custom.d src/a.c -o obj/b.o" || true
+oracle_dep_case f90g "-S -MD -MF obj/custom.d src/a.c -o obj/b.s" \
+    "-S -fno-lto -MD -MF obj/custom.d src/a.c -o obj/b.s" || true
+oracle_dep_case f90h "-S -MMD -MF obj/custom.d src/a.c -o obj/b.s" \
+    "-S -fno-lto -MMD -MF obj/custom.d src/a.c -o obj/b.s" || true
+oracle_dep_case f90i "-c -MD src/x.c -o obj/y.o" \
+    "-c -fno-lto -MD src/x.c -o obj/y.o" x || true
+oracle_dep_case f90j "-c -MD -MT TT -MQ QQ src/a.c -o obj/b.o" \
+    "-c -fno-lto -MD -MT TT -MQ QQ src/a.c -o obj/b.o" || true
+oracle_dep_case f90k "-c -MM -MF b.d src/a.c -o b.o" \
+    "-c -fno-lto -MM -MF b.d src/a.c -o b.o" || true
+oracle_dep_case f90l "-c -M src/a.c -o b.o" \
+    "-c -fno-lto -M src/a.c -o b.o" || true
+
+# ============================================================================
+# v1.0.13 F-15 — forced includes resolved through the compiler's REAL search
+# path are protected by resolved identity (compiler-native discovery).
+# ============================================================================
+
+# ---- F100 F-15 exact repro: -Iinc -include app.map -o inc/app.bin -----------
+d=f100; mkdir -p "$RUN/$d/inc"
+printf '#define V 1\n' > "$RUN/$d/inc/app.map"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc -include app.map main.c -o inc/app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/inc/app.map" \
+    && pass "F100: F-15 fixed — search-path-resolved inc/app.map intact, collision refused" \
+    || badl "F100: resolved include file damaged"
+
+# ---- F101 -imacros variant ----------------------------------------------------
+d=f101; mkdir -p "$RUN/$d/inc"
+printf '#define V 1\n' > "$RUN/$d/inc/app.map"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc -imacros app.map main.c -o inc/app.bin); RC=$?
+check_reject "$d" "input" || true
+
+# ---- F102 joined -include spelling, compile-only ------------------------------
+d=f102; mkdir -p "$RUN/$d/inc"
+printf '#define V 1\n' > "$RUN/$d/inc/app.map"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iinc -includeapp.map -c main.c -o inc/app.map); RC=$?
+check_reject "$d" "input" || true
+
+# ---- F103 search order: CWD FIRST (oracle-compared) ---------------------------
+# app.map exists in cwd + inc1 + inc2; the resolved file is cwd's. A build
+# whose DERIVED output collides with inc1/app.map (NOT the resolved file)
+# must succeed: inc1/app.map is a planned artifact, cwd/app.map is a
+# protected input. The oracle (raw clang -M) names the resolved file.
+d=f103; mkdir -p "$RUN/$d/src" "$RUN/$d/inc1" "$RUN/$d/inc2"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/src/main.c"
+printf '/* FROM_CWD */\n' > "$RUN/$d/app.map"
+printf '/* FROM_INC1 */\n' > "$RUN/$d/inc1/app.map"
+printf '/* FROM_INC2 */\n' > "$RUN/$d/inc2/app.map"
+(cd "$RUN/$d" && bc -Iinc1 -Iinc2 -include app.map src/main.c -o inc1/app.bin); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F103: legitimate build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    grep -q FROM_CWD "$RUN/$d/app.map" 2>/dev/null \
+        || { ok=0; badl "F103: resolved cwd/app.map damaged"; }
+    grep -q FROM_INC2 "$RUN/$d/inc2/app.map" 2>/dev/null \
+        || { ok=0; badl "F103: unread inc2/app.map damaged"; }
+    [ -s "$RUN/$d/inc1/app.map" ] \
+        || { ok=0; badl "F103: inc1/app.map (derived artifact) missing"; }
+    # ORACLE: raw clang names the resolved forced include — compare.
+    o=$(cd "$RUN/$d" && "$CC" -M -Iinc1 -Iinc2 -include app.map src/main.c 2>/dev/null \
+        | tr ' \\' '\n\n' | grep -x 'app\.map\|.*/app\.map' | head -1)
+    [ "$o" = app.map ] \
+        || { ok=0; badl "F103: oracle resolved include != cwd app.map: '$o'"; }
+    [ "$ok" = 1 ] && pass "F103: CWD-first search order — resolved cwd/app.map protected, inc1 artifact replaced, oracle agrees" || true
+fi
+
+# ---- F104 search order: -iquote beats -I (oracle-compared) --------------------
+d=f104; mkdir -p "$RUN/$d/src" "$RUN/$d/q" "$RUN/$d/I"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/src/main.c"
+printf '/* FROM_QUOTE */\n' > "$RUN/$d/q/app.map"
+printf '/* FROM_IDIR */\n' > "$RUN/$d/I/app.map"
+(cd "$RUN/$d" && bc -I I -iquote q -include app.map src/main.c -o I/app.bin); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F104: legitimate build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    grep -q FROM_QUOTE "$RUN/$d/q/app.map" 2>/dev/null \
+        || { ok=0; badl "F104: resolved q/app.map damaged"; }
+    [ -s "$RUN/$d/I/app.map" ] \
+        || { ok=0; badl "F104: I/app.map (derived artifact) missing"; }
+    o=$(cd "$RUN/$d" && "$CC" -M -I I -iquote q -include app.map src/main.c 2>/dev/null \
+        | tr ' \\' '\n\n' | grep -x 'app\.map\|.*/app\.map' | head -1)
+    [ "$o" = q/app.map ] \
+        || { ok=0; badl "F104: oracle resolved include != q/app.map: '$o'"; }
+    [ "$ok" = 1 ] && pass "F104: -iquote > -I order — resolved q/app.map protected, oracle agrees" || true
+fi
+
+# ---- F105 symlinked include dir: protection follows the resolution -----------
+d=f105; mkdir -p "$RUN/$d/realinc"
+ln -s realinc "$RUN/$d/incdir"
+printf '#define V 1\n' > "$RUN/$d/realinc/app.map"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -Iincdir -include app.map -c main.c -o incdir/app.map); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/realinc/app.map" && [ -L "$RUN/$d/incdir" ] \
+    && pass "F105: symlinked include dir — resolved file + link intact" \
+    || badl "F105: symlinked-dir fixture damaged"
+
+# ---- F107 legitimate search-path include still compiles -----------------------
+d=f107; mkdir -p "$RUN/$d/inc"
+printf '#define V 7\n' > "$RUN/$d/inc/v.h"
+printf 'int main(void){return V;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -Iinc -include v.h main.c -o app.bin); RC=$?
+if [ "$RC" -ne 0 ]; then
+    badl "F107: legitimate build FAILED (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+else
+    ok=1
+    grep -q 'define V' "$RUN/$d/inc/v.h" || { ok=0; badl "F107: header damaged"; }
+    for f in app.bin app.elf app.map; do
+        [ -s "$RUN/$d/$f" ] || { ok=0; badl "F107: missing $f"; }
+    done
+    [ "$ok" = 1 ] && pass "F107: search-path include honoured, header intact, artifacts complete" || true
+fi
+
+# ---- F109 CWD precedence over the primary file's dir (measured) ---------------
+d=f109; mkdir -p "$RUN/$d/sub"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/sub/main.c"
+printf '#define V 1\n' > "$RUN/$d/app.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -include app.map sub/main.c -o app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/app.map" \
+    && pass "F109: CWD-resolved include protected (primary dir NOT searched — measured)" \
+    || badl "F109: cwd app.map damaged"
+
+# ---- F110 ORDINARY #include collision (closure protection) --------------------
+# The header is an ordinary #include (not forced): the discovered closure
+# protects it too — v1.0.12 deleted it (derived name == header name) and
+# the compile then failed.
+d=f110; mkdir -p "$RUN/$d"
+printf '#include "h.map"\nint main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf '/* HEADER */\n' > "$RUN/$d/h.map"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc main.c -o h.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q HEADER "$RUN/$d/h.map" \
+    && pass "F110: ordinary #include closure-protected — h.map intact, collision refused" \
+    || badl "F110: ordinary-include header damaged"
+
+# ---- F111 C_INCLUDE_PATH-resolved include -------------------------------------
+d=f111; mkdir -p "$RUN/$d/envdir"
+printf '#define V 1\n' > "$RUN/$d/envdir/app.map"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && C_INCLUDE_PATH="$RUN/$d/envdir" \
+    bc -include app.map main.c -o envdir/app.bin); RC=$?
+check_reject "$d" "input" || true
+grep -q 'define V' "$RUN/$d/envdir/app.map" \
+    && pass "F111: C_INCLUDE_PATH-resolved include protected" \
+    || badl "F111: env-resolved include damaged"
+
+# ---- F120 @file response-file rejection (architecture review) -----------------
+d=f120; mkdir -p "$RUN/$d"
+printf 'int x;\n' > "$RUN/$d/m.c"
+printf -- '-save-temps\n' > "$RUN/$d/o.rsp"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -c @o.rsp m.c -o m.o); RC=$?
+check_reject "$d" "response files" || true
+[ ! -e "$RUN/$d/m.i" ] && [ ! -e "$RUN/$d/m.bc" ] \
+    && pass "F120: @file rejected before any clang run (no unplanned writes)" \
+    || badl "F120: response-file expansion happened"
+
+# ============================================================================
+# Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the
+# v1.0.13 defects (F-14A deletion / F-14B clobber / F-15 deletion); the
+# fixed impl must reject/preserve on the same fixtures.
 # ============================================================================
 if [ "$NEGCTL" = 1 ]; then
     note
@@ -662,7 +1183,8 @@ if [ "$NEGCTL" = 1 ]; then
     else
         # Isolated root: the old driver's ROOT-relative reads (manifest,
         # tools, clang) resolve through symlinks to the REAL repo dirs —
-        # the repo tree itself is never written (WP1/alias-preflight precedent).
+        # the repo tree itself is never written (WP1/alias-preflight
+        # precedent).
         ln -s "$ROOT/tools" "$NEG/tools"
         ln -s "$ROOT/targets" "$NEG/targets"
         ln -s "$ROOT/lib" "$NEG/lib"
@@ -671,64 +1193,74 @@ if [ "$NEGCTL" = 1 ]; then
             python3 "$NEG/driver/beebcc.py" "$@" < /dev/null \
                 > "$RUN/.neg-last.txt" 2>&1
         }
-        # N-F01: F-11a — old impl must CLOBBER dep.c with the dep file.
-        n="$NEG/fix-f01"; mkdir -p "$n"
-        printf 'int main(void){return 0;}\n' > "$n/dep.c"
-        (cd "$n" && oldbc -c -MMD -MFdep.c dep.c -o dep.o); RC=$?
-        if [ "$RC" -eq 0 ] && ! grep -q 'int main' "$n/dep.c" 2>/dev/null; then
-            pass "N-F01: pre-fix impl rc=0 and CLOBBERED dep.c with the dep file — F-11a reproduced"
+        # ------------------------------------------------------------------
+        # v1.0.13 negative controls (reference = v1.0.12 @ fa47c19):
+        # the pre-fix impl MUST show F-14A / F-14B / F-15.
+        # ------------------------------------------------------------------
+        # N-F70: F-14A — old impl DELETES the source-side src/a.d.
+        n="$NEG/fix-f70"; mkdir -p "$n/src" "$n/obj"
+        printf 'int x;\n' > "$n/src/a.c"; echo KEEP > "$n/src/a.d"
+        (cd "$n" && oldbc -c -MMD src/a.c -o obj/b.o); RC=$?
+        if [ "$RC" -eq 0 ] && [ ! -e "$n/src/a.d" ]; then
+            pass "N-F70: pre-fix impl rc=0 and DELETED the source-side src/a.d — F-14A reproduced"
         else
-            badl "N-F01: pre-fix impl did NOT clobber dep.c (rc=$RC) — defect NOT reproduced"
+            badl "N-F70: pre-fix impl preserved src/a.d (rc=$RC) — defect NOT reproduced"
         fi
-        # N-F02: F-11b — old impl must misclassify the separated -MF value.
-        n="$NEG/fix-f02"; mkdir -p "$n"
+        # N-F71: F-14B — old impl writes THROUGH the symlinked real dest.
+        n="$NEG/fix-f71"; mkdir -p "$n/src" "$n/obj"
+        printf 'int x;\n' > "$n/src/a.c"
+        ln -s ../src/a.c "$n/obj/b.d"
+        (cd "$n" && oldbc -c -MMD src/a.c -o obj/b.o); RC=$?
+        if [ "$RC" -eq 0 ] && ! grep -q 'int x' "$n/src/a.c" 2>/dev/null; then
+            pass "N-F71: pre-fix impl rc=0 and CLOBBERED src/a.c through the symlinked implicit dest — F-14B reproduced"
+        else
+            badl "N-F71: pre-fix impl did NOT clobber src/a.c (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F100: F-15 — old impl DELETES the search-path-resolved include.
+        n="$NEG/fix-f100"; mkdir -p "$n/inc"
+        printf '#define V 1\n' > "$n/inc/app.map"
         printf 'int main(void){return 0;}\n' > "$n/main.c"
-        (cd "$n" && oldbc -MMD -MF main.d -c main.c -o main.o); RC=$?
-        if [ "$RC" -ne 0 ] && ! [ -s "$n/main.d" ]; then
-            pass "N-F02: pre-fix impl failed on the separated -MF value (main.d misclassified as input) — F-11b reproduced"
+        (cd "$n" && oldbc -Iinc -include app.map main.c -o inc/app.bin); RC=$?
+        if [ ! -e "$n/inc/app.map" ]; then
+            pass "N-F100: pre-fix impl DELETED the resolved inc/app.map (compile fails) — F-15 reproduced"
         else
-            badl "N-F02: pre-fix impl handled -MF main.d correctly (rc=$RC) — defect NOT reproduced"
+            badl "N-F100: pre-fix impl preserved inc/app.map — defect NOT reproduced"
         fi
-        # N-F20: F-12 — old impl must DELETE the -include file.
-        n="$NEG/fix-f20"; mkdir -p "$n"
-        printf '#define V 1\n' > "$n/app.map"
-        printf 'int main(void){return V;}\n' > "$n/main.c"
-        (cd "$n" && oldbc -include app.map main.c -o app.bin); RC=$?
-        if [ ! -e "$n/app.map" ]; then
-            pass "N-F20: pre-fix impl DELETED the -include file app.map (compile fails) — F-12 reproduced"
+        # RE-F70/RE-F71/RE-F100: the FIXED impl on the same fixtures.
+        n="$NEG/re-f70"; mkdir -p "$n/src" "$n/obj"
+        printf 'int x;\n' > "$n/src/a.c"; echo KEEP > "$n/src/a.d"
+        (cd "$n" && bc -c -MMD src/a.c -o obj/b.o); RC=$?
+        if [ "$RC" -eq 0 ] && [ "$(cat "$n/src/a.d" 2>/dev/null)" = KEEP ] \
+           && [ -s "$n/obj/b.d" ]; then
+            pass "RE-F70: fixed impl preserves src/a.d, writes obj/b.d"
         else
-            badl "N-F20: pre-fix impl preserved app.map — defect NOT reproduced"
+            badl "RE-F70: fixed impl misbehaved (rc=$RC)"
         fi
-        # N-F40: F-13 — old impl must overwrite the ROOT app.ssd (wrong dest).
-        n="$NEG/fix-f40"; mkdir -p "$n/actual/sub"
-        ln -s actual/sub "$n/alias"
+        n="$NEG/re-f71"; mkdir -p "$n/src" "$n/obj"
+        printf 'int x;\n' > "$n/src/a.c"
+        ln -s ../src/a.c "$n/obj/b.d"
+        (cd "$n" && bc -c -MMD src/a.c -o obj/b.o); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q 'int x' "$n/src/a.c" 2>/dev/null; then
+            pass "RE-F71: fixed impl refuses, src/a.c intact"
+        else
+            badl "RE-F71: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG/re-f100"; mkdir -p "$n/inc"
+        printf '#define V 1\n' > "$n/inc/app.map"
         printf 'int main(void){return 0;}\n' > "$n/main.c"
-        printf 'SENTINEL\n' > "$n/app.ssd"
-        printf 'REQUESTED\n' > "$n/actual/app.ssd"
-        (cd "$n" && oldbc main.c -o alias/../app.ssd); RC=$?
-        if ! head -1 "$n/app.ssd" 2>/dev/null | grep -q SENTINEL \
-           && [ "$(cat "$n/actual/app.ssd" 2>/dev/null)" = "REQUESTED" ]; then
-            pass "N-F40: pre-fix impl overwrote ROOT app.ssd, left actual/app.ssd untouched — F-13 reproduced"
+        (cd "$n" && bc -Iinc -include app.map main.c -o inc/app.bin); RC=$?
+        if [ "$RC" -ne 0 ] && [ -e "$n/inc/app.map" ]; then
+            pass "RE-F100: fixed impl refuses, inc/app.map intact"
         else
-            badl "N-F40: pre-fix impl resolved the destination correctly — defect NOT reproduced"
+            badl "RE-F100: fixed impl misbehaved (rc=$RC)"
         fi
-        # (N-F45 deliberately absent: the F45 fixture is a PARITY case —
-        # the pre-fix preflight canon (realpath) already caught that alias;
-        # the true pre-fix defects are F-11a/F-11b/F-12/F-13 above.)
-        # N-F06c: implicit dep dest symlinked at an input — the pre-fix
-        # impl passes -MD through opaquely and clang writes THROUGH the
-        # link (the F-11a pattern via the implicit destination).
-        n="$NEG/fix-f06c"; mkdir -p "$n"
-        printf 'int d;\n' > "$n/dep.c"
-        printf 'int main(void){return 0;}\n' > "$n/main.c"
-        ln -s dep.c "$n/main.d"
-        (cd "$n" && oldbc -c -MD main.c -o main.o); RC=$?
-        if [ "$RC" -eq 0 ] && ! grep -q 'int d' "$n/dep.c" 2>/dev/null; then
-            pass "N-F06c: pre-fix impl rc=0 and CLOBBERED dep.c through the symlinked implicit dest — F-11a-via-implicit reproduced"
-        else
-            badl "N-F06c: pre-fix impl did NOT clobber dep.c (rc=$RC) — defect NOT reproduced"
-        fi
-        # RE-F06c: fixed impl refuses, target intact.
+        # ------------------------------------------------------------------
+        # v1.0.12-era RE-* cases kept as regression coverage of the fixed
+        # impl (F-11/F-12/F-13 fixtures). The legacy N-F01/N-F02/N-F20/
+        # N-F40/N-F06c DEFECT-REPRO cases are retired with this version:
+        # their defects do not exist in the v1.0.13 reference (fixed by
+        # v1.0.12), so they cannot demonstrate anything against it.
+        # ------------------------------------------------------------------
         n="$NEG/re-f06c"; mkdir -p "$n"
         printf 'int d;\n' > "$n/dep.c"
         printf 'int main(void){return 0;}\n' > "$n/main.c"
@@ -739,8 +1271,6 @@ if [ "$NEGCTL" = 1 ]; then
         else
             badl "RE-F06c: fixed impl misbehaved (rc=$RC)"
         fi
-        # Same fixtures on the FIXED driver: correct behaviour.
-        # F01: reject, source intact.
         n="$NEG/re-f01"; mkdir -p "$n"
         printf 'int main(void){return 0;}\n' > "$n/dep.c"
         (cd "$n" && bc -c -MMD -MFdep.c dep.c -o dep.o); RC=$?
@@ -749,7 +1279,6 @@ if [ "$NEGCTL" = 1 ]; then
         else
             badl "RE-F01: fixed impl misbehaved (rc=$RC)"
         fi
-        # F02: succeed, dep file correct.
         n="$NEG/re-f02"; mkdir -p "$n"
         printf 'int main(void){return 0;}\n' > "$n/main.c"
         (cd "$n" && bc -MMD -MF main.d -c main.c -o main.o); RC=$?
@@ -758,7 +1287,6 @@ if [ "$NEGCTL" = 1 ]; then
         else
             badl "RE-F02: fixed impl misbehaved (rc=$RC)"
         fi
-        # F20: reject, include intact.
         n="$NEG/re-f20"; mkdir -p "$n"
         printf '#define V 1\n' > "$n/app.map"
         printf 'int main(void){return V;}\n' > "$n/main.c"
@@ -768,7 +1296,6 @@ if [ "$NEGCTL" = 1 ]; then
         else
             badl "RE-F20: fixed impl misbehaved (rc=$RC)"
         fi
-        # F40: OS-resolved destination, ROOT sentinel intact.
         n="$NEG/re-f40"; mkdir -p "$n/actual/sub"
         ln -s actual/sub "$n/alias"
         printf 'int main(void){return 0;}\n' > "$n/main.c"
