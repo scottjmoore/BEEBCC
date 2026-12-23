@@ -7239,3 +7239,62 @@ integrates into recon §7 + design on landing.
   flag FALSE — baseline confirmed true, no regression).
 - Version 1.0.12 → 1.0.13 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.14 — dependency discovery hardening (2026-12-23, independent audit of v1.0.13)
+
+- Defects: F-16 (HIGH) — failed dependency discovery authorised input
+  deletion: discover_dep_closure captured the -M rc but never checked it;
+  a fatal preprocessor error yields an empty/partial closure, so resolved
+  includes that are derived output names got deleted by stale cleanup
+  before the build failed. F-17 (MED-HIGH) — Makefile dep decoding
+  unreliable: `$$` passed through undecoded (a$b.map → a$$b.map ≠ real
+  name → unprotected → deleted on derived-name collision); clang
+  normalises backslash-in-name to `/` and raw TAB is a separator — both
+  UNRECOVERABLE from Makefile format (no unambiguous native
+  representation exists — -M/-MD/-MM share the format, measured; -E
+  linemarkers rejected: same limits + quote ambiguity). F-18 (LOW) doc —
+  `-M`/`-MM` with `-o` writes dep text INTO the -o file (measured,
+  driver+oracle agree); README "write nothing" claim wrong.
+- Corrections: fail-closed discovery protocol — clang rc≠0 / invocation
+  OSError / unparseable dep line / zero-deps-with-rc=0 / per-token
+  existence check, all dying inside plan_filesystem before any
+  remove_previous (zero mutation on every fail path, QA 7/7 layers);
+  decode_make_dep_token (measured escaping, single left-to-right pass);
+  -MG KEPT in the discovery command (changes preprocessing semantics —
+  measured regression avoided), -MP/-MV dropped (format-only); line
+  split on first colon FOLLOWED BY whitespace; explicit UTF-8 decode
+  (errors="replace" → mangled path fails the existence check = fail
+  closed); discovery unconditional (silent isfile(cc) skip guard
+  removed — missing cc dies loudly).
+- Tests: fs-safety 117 → 165 PASS lines / 156 unique case IDs (0 FAIL,
+  0 UNAV; reconciled lines-vs-cases: 51 new lines for 30 new cases,
+  multi-line assertions accounted). F130-F152 positive coverage;
+  negctl re-keyed to f2f8c86: N-F16/N-F133/N-F17a/N-F17b reproduce
+  (QA independently confirmed); N-F70/71/100 retired per v1.0.13
+  re-key precedent (F-14A/F-14B/F-15 do not reproduce vs f2f8c86 —
+  QA-confirmed), RE-* retained; f90i re-keyed x.c (v1.0.13 fixture
+  typo + F-16 contract divergence — NOT a weakening; F138 covers
+  missing-input positively, QA-scrutinised). Leg count stays 35.
+- QA (independent, oracle-driven): PASS — 7/7 fail-closed layers
+  zero-mutation (type/sha/ino/nlink snapshots); 8 collision shapes
+  (reject reasons match measured oracle semantics); dep-mode matrix
+  10 cases driver==oracle (rc/fileset/dep-content/artifact bytes);
+  legitimate shapes preserved (stale discipline, -MG tolerance, nested
+  chains); adversarial probes clean (discovery cmd shape, invalid
+  UTF-8 fail-closed, colon-in-TU-name, bbc-strings.c gap theoretical/
+  non-exploitable via restricted -o extensions); QA-devised boundary
+  table B1-B7 pass; 13/13 suite legs green (m4-2 B6 pre-recorded
+  UNAV, not a pass); INTEGRITY CLEAN. INFO recorded: relpath cosmetic
+  in out-of-tree diagnostics; driver-stricter-than-clang policy
+  divergences explicit/zero-mutation (SAFE class).
+- Byte-identity vs f2f8c86: hello.bin 04e77de0… / hello.ssd 14cf8f9a…
+  / hello.adl 1f39fed7… / hello.rom 1822e3ac… — EXACT on both trees
+  (== goldens). No ABI/runtime/perf deltas (driver-side only).
+- Residual risks (not claiming complete FS safety): TOCTOU accepted
+  model; unrecoverable dep names (backslash/TAB) REJECTED loudly
+  (documented restriction); -MG + unrecoverable-name edge (documented);
+  bbc-strings.c transitive-header gap theoretical; closure completeness
+  probed, not exhaustive; negctl validity depends on f2f8c86 remaining
+  reachable.
+- Version 1.0.13 → 1.0.14 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).

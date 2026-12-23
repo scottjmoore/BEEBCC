@@ -183,16 +183,25 @@ conflicting destinations (output↔input, output↔output, symlinked/dangling
 destinations) are rejected loudly with zero filesystem mutation.
 
 Dependency semantics (measured against the pinned clang): implicit
-destinations are OUTPUT-derived (`<dir of -o>/<stem>.d` under `-MD`/`-MMD`;
-stdout modes `-M`/`-MM` write nothing); the driver validates the
-destination and passes `-MF` explicitly so plan and reality always agree.
+destinations are OUTPUT-derived (`<dir of -o>/<stem>.d` under `-MD`/`-MMD`);
+the driver validates the destination and passes `-MF` explicitly so plan and
+reality always agree. Dep output follows the mode: `-M`/`-MM` write deps to
+STDOUT — **unless `-o` is given, in which case the pinned clang writes the
+dep text INTO the `-o` file** (measured, driver and oracle agree); `-M`/`-MM`
++ `-MF <file>` write the dep file. Discovery is fail-closed (v1.0.14): a
+failed discovery run, malformed/empty output, or a dep path that does not
+resolve (ambiguous Makefile escaping — measured: `$`→`$$`, backslash-in-name
+normalised to `/`, raw TAB a separator) refuses the build and preserves
+every file; incomplete discovery never authorises destructive cleanup.
 Unsafe passthroughs (`-MJ`, `-save-temps`, `-index-store-path`,
 `-fmodules-cache-path`, `-Xclang`/`-Xassembler`/`-Xlinker`, `-Wl,-o*`,
 joined `-oFILE`, `@file`, unknown `-M*`) are rejected explicitly.
 Regression coverage: `tests/driver/run-fs-safety.sh` (suite leg `fs-safety`)
 + `tests/driver/run-alias-preflight.sh`. Known limitations: TOCTOU by an
 external actor between preflight and publication; `-W*`/`-Wl,*` trusted
-passthrough surface; discovery is best-effort (literal fallback).
+passthrough surface; names containing a backslash or a raw TAB are
+unrecoverable from the Makefile dep format — such builds are rejected
+loudly (fail closed), never guessed.
 
 ### beebdisc (disc package/management)
 
