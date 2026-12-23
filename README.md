@@ -207,8 +207,8 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 
 ### Tests
 
-- Regression suite (34 legs incl. the audit regression suites
-  alias-preflight / release-gate-test / reloc-audit; `tests/m3/legs.conf`):
+- Regression suite (35 legs incl. the audit regression suites
+  alias-preflight / release-gate-test / reloc-audit / fs-safety; `tests/m3/legs.conf`):
   `sh tests/m3/run-m3-suite.sh --milestone m3-1..m5-5 | --legs CSV | --all
   [--jobs N] [--evidence-dir DIR]` — per-leg verdicts + integrity checks;
   evidence-not-claims discipline (PLAN §9).

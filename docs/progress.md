@@ -7128,3 +7128,50 @@ integrates into recon §7 + design on landing.
   on output paths resolved-and-accepted by design (WP1 canonicalisation).
 - Version 1.0.10 → 1.0.11 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.12 — driver filesystem safety hardening (2026-12-23, independent audit of v1.0.11)
+
+- Defects (HIGH ×3, all reproduced first-hand by director + QA):
+  F-11 dependency output overwrites source (joined -MFdep.c unparsed;
+  separated -MF value misclassified as input); F-12 forced-include
+  files deleted by stale cleanup (-include/-imacros unregistered as
+  protected inputs); F-13 wrong destination through symlink parents
+  (lexical abspath collapses ".." before symlink resolution).
+- Architecture: plan_filesystem() — ONE stage enumerating every
+  filesystem contact (protected inputs incl. -include/-imacros +
+  driver-injected repo files; outputs incl. explicit + implicit dep
+  destinations, derived finals, report; outdir via realpath); feeds
+  the unchanged preflight validation layers; lock key / staging /
+  cleanup / report / publication all consume the plan's resolved
+  identities. Option sweep: file-bearing options classified; unsafe
+  passthroughs rejected loudly (-MJ/-save-temps/-index-store-path/
+  -fmodules-cache-path, -Xclang/-Xassembler/-Xlinker, -Wl,-o*,
+  joined -oFILE, unknown -M*).
+- Follow-up (31b5c33): implicit dep-dest hardening (dep_file_mode —
+  -MD/-MMD only; stdout modes -M/-MM inert; explicit -MF honoured in
+  every mode) + compile-only success message prints the OS-resolved
+  destination. QA delta caught two claim corrections on the record:
+  the -c -MD implicit overwrite WAS real on be03b5e (claim 2b false);
+  the stdout over-deletion was introduced BY be03b5e (not 2e37e5f).
+  Both closed; dep-mode matrix oracle-consistent (no over-deletion,
+  no under-enumeration).
+- Tests: tests/driver/run-fs-safety.sh NEW — 65 cases (F01-F13 dep,
+  F20-F30 include, F40-F46 symlink parents/.., F50-F54 sweep
+  rejections, F60 ordinary, F06c-h implicit dests + message);
+  fail-before/pass-after vs 2e37e5f + be03b5e (isolated /tmp negctl).
+  Integrated as suite leg `fs-safety` (legs.conf, scope m5-5, 35 legs
+  total; m4-3 gate stays 21).
+- QA (independent, two passes): PASS — repros rejected ×all formats,
+  fail-before proven, 14/14 suites green (m4-2 environmental PARTIAL
+  resolved with BEEBCC_BEM), byte-identity exact (hello.bin 04e77de0…
+  / ssd 14cf8f9a… / adl 1f39fed7… / rom 1822e3ac… == 2e37e5f),
+  adversarial sweep: no further defects of the class.
+- QA findings disposition: 1 implicit dep dest → FIXED (31b5c33);
+  2/3 no path confinement on -o/-MF + auto-makedirs (INFO —
+  compiler-standard, user-explicit destinations, documented as-is);
+  4 lexical-path message → FIXED; 5 bump → this landing; 6 stale
+  ~/.local beebcc → owner cleaned (verified). INFO retained: clang-
+  rejected builds leave the cleaner having removed PLANNED dep dests
+  (standard stale-output discipline, planned dests only).
+- Version 1.0.11 → 1.0.12 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).
