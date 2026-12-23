@@ -33,12 +33,22 @@
  *     modes) and leaves the libc definition untouched (no collision).
  *     __real_strstr remains available to reach the pinned implementation.
  *
- * INTEGRATION CONTRACT: consumers compile this file into the image AND
- * pass -Wl,--wrap=strstr at link. Without the wrap flag __wrap_strstr is
- * dead code and the pinned strstr stays in effect — the flag is part of
- * the contract, not an option (tests/m2/run-m2-runtime.sh rt_build is the
- * reference wiring). Cost: three small routines; the object is pulled
- * per-symbol-reference like every lib/src TU (bbc-lib.c pattern).
+ * INTEGRATION CONTRACT (owner decision 2026-12-23 — CONFORMANCE BY
+ * DEFAULT): the DRIVER auto-wires this file into EVERY link —
+ * driver/beebcc.py adds lib/src/bbc-strings.c to the link inputs (FP-
+ * wiring precedent position) AND -Wl,--wrap=strstr to the link opts for
+ * all targets/ROM profiles. Every default beebcc build is therefore
+ * conformant; programs referencing none of the three routines dead-strip
+ * the object at zero cost (--gc-sections; byte-identity gates hold).
+ * Explicit wiring is REDUNDANT but still accepted: the driver dedupes
+ * the input (same source compiled twice = duplicate strong symbols) and
+ * a repeated wrap flag is idempotent in lld; tests/m2/run-m2-runtime.sh
+ * rt_build wires explicitly via raw clang and keeps working as-is.
+ * Without the wrap flag __wrap_strstr is dead code and the pinned strstr
+ * stays in effect — the flag is part of the contract, not an option
+ * (the driver always passes it). Cost: three small routines; the object
+ * is pulled per-symbol-reference like every lib/src TU (bbc-lib.c
+ * pattern).
  *
  * CONVENTIONS (lib/include/bbc/lib.h): C99 freestanding; no heap, no
  * stdio, no libc dependency beyond <stddef.h>/<string.h> types — the

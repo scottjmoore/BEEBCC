@@ -27,13 +27,17 @@
  *     violate C99 — strncat (no NUL when strlen(src) >= n), strrchr
  *     (terminator never tested), strstr (empty haystack never
  *     matches). lib/src/bbc-strings.c provides conformant overrides:
- *     strong strncat/strrchr + __wrap_strstr (link with
- *     -Wl,--wrap=strstr; the pinned strstr is STRONG and collides
- *     with a direct redefinition). Compile the file in per the
- *     bbc-lib.c/bbc-reset.S convention; the wrap flag is part of the
- *     contract — WITHOUT it the link still succeeds and __wrap_strstr
- *     is gc-sectioned as unreferenced, so the pinned strstr silently
- *     stays in effect (silent failure — hence contract, not option).
+ *     strong strncat/strrchr + __wrap_strstr (the pinned strstr is
+ *     STRONG and collides with a direct redefinition, so it is reached
+ *     via -Wl,--wrap=strstr). OWNER DECISION 2026-12-23: CONFORMANCE
+ *     BY DEFAULT — the driver auto-wires the file + the wrap flag into
+ *     EVERY link (programs not referencing them dead-strip at zero
+ *     cost); explicit wiring is redundant but still accepted (driver
+ *     dedupes the input). The wrap flag remains part of the contract:
+ *     WITHOUT it the link still succeeds and __wrap_strstr is
+ *     gc-sectioned as unreferenced, so the pinned strstr silently stays
+ *     in effect (silent failure — hence contract, not option; the
+ *     driver always passes it).
  *
  * CONVENTIONS:
  *   - C99 freestanding; no heap, no stdio dependency, no libc dependency
