@@ -7454,3 +7454,79 @@ integrates into recon §7 + design on landing.
   safety beyond the measured model + fail-closed protocol.
 - Version 1.0.15 → 1.0.16 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+## v1.0.17 — assembly preprocessing and artifact lifecycle safety
+## (2026-12-24, independent audit of v1.0.16 @ 8116e91)
+- Defects: F-23 (HIGH) — no-whitespace directive forms (.incbin"app.img")
+  bypassed the scan (regex required \s+); pin accepts both forms
+  (oracle-measured). F-24 (HIGH) — CPP-generated .S dependencies:
+  filename substitution (#define ASSET "app.img" + .incbin ASSET) and
+  directive substitution (#define LOAD .incbin + LOAD "app.img")
+  escaped the raw-text line scan; assets deleted (reproduced; .include
+  variants equivalent).
+- Corrections: F-23 — separator grammar per the measured oracle matrix
+  (18 accepted forms incl. zero-whitespace, /* */ combos, multi-line
+  comments; 11 rejected classes read nothing); F-24 — compiler-native
+  -E expansion of CPP-class inputs (.S / -x assembler-with-cpp) in the
+  REAL build context (cmdline -D/-U, -I dirs, forced includes, target
+  macros, conditionals, nested CPP includes) — the EXPANDED text is
+  scanned (zero-write verified; rc≠0 → fail-closed die); plain .s
+  stays raw (measured: -E leaves assembler input unused); D-1 macro
+  policy applies to expanded text.
+- QA findings remediated in-package: F-23-QA-1 (MEDIUM-HIGH —
+  multi-line /* */ separators bypassed the line-based grammar; base
+  deletes, branch quarantined) → string-aware comment normalisation
+  (_strip_asm_comments: strings byte-identical, \X escape pairs,
+  unterminated spans kept) — 63955a9. F-25 (QA-found, pre-existing
+  all revisions — escaped-quote name capture: .incbin "a\"b.img" +
+  primary collision → [^"]* capture stopped at the escape → SILENT
+  rc=0 overwrite; strace-confirmed: cleaner moved asset → clang
+  created output first → incbin read the fresh empty output) →
+  escape-aware capture + _decode_incbin_string (oracle-measured
+  table: \" \\ \n\r\b\f octal ≤255 hex greedy low-8-bits; \a\v \N\R
+  etc. REJECT unlike C; rejected shapes → raw-literal over-protection)
+  — 43da098. Robustness INFOs fixed: link-step stderr errors=replace
+  (160 MB sticky- -x UnicodeDecodeError → clean diagnostic); clean
+  die on outdir makedirs / quarantine mkdtemp OSError.
+- WP3 artifact lifecycle: ADR docs/decisions/0019 (quarantine-based
+  recoverable cleanup) — stale outputs RENAMED into a private
+  per-target quarantine dir (mkdtemp in the locked outdir): success →
+  superseded/deleted (stem-wide prune); failure/overflow → retained +
+  recovery route (§3:65 preserved — paths absent, never stale-present;
+  SIGKILL-safe — quarantine holds prior outputs). Cost +0.10 ms/7
+  files. Deferral options re-evaluated with the new evidence:
+  defer-cleanup REJECTED (§3:65 stale-present hazard); ownership
+  manifests REJECTED as primary fix (audit's own warning — deleted
+  files are not in the plan); quarantine = safety net UNDER the
+  discovery fixes (missed dependency → recoverable, not permanent).
+  0018 status line gains the supersession note (cleanup mechanism →
+  0019; lifecycle architecture stands).
+- QA (independent, oracle-driven, four passes): F-23/F-24 + quarantine
+  lifecycle + grammar matrix 38/38 + escape table oracle-confirmed +
+  negctls (REF17 8/8; N-F23M/MI; N-F25 base silent-overwrite) +
+  boundary tables (partial-range+no-ws, comment-between-label, nesting
+  depth 3, UTF-8, zero-length, asset==TU) + suites matching baseline.
+  Verdicts: CONDITIONAL (F-23-QA-1) → cleared (63955a9) → MERGE-READY
+  (43da098, no new defects).
+- Tests: fs-safety 255 → 334 PASS / 0 FAIL / 0 UNAV (+53 v1.0.17
+  lines + 12 F-25 lines; F230-F239 family, F240-F248 family, Q1-Q5
+  quarantine lifecycle, REF17 negctl, F250-F254 + N-F25/RE-F25).
+  pubif P16 quarantine contract (staging-residue assertion excludes
+  quarantine dirs; retention asserted; §3 stale-absence unchanged) →
+  27/0/1 (tube permanent UNAV). Alias 58/58 unchanged.
+- Clean-window full suite (director, rule 8, m3-suite-20261224-095418):
+  **36 legs — 25 PASS / 0 FAIL / 11 PARTIAL / 0 MISSING** (exact baseline
+  shape; 10 by-design + pubif permanent tube UNAV; recorded not passes);
+  M3 INTEGRITY: CLEAN.
+- Golden ×4 vs 8116e91: EXACT (bin 04e77de0… / ssd 14cf8f9a… / adl
+  master128 -mmode=7 -O0 1f39fed7… / rom master128 -O0
+  -mrom-workspace=0x4000:0x4000 1822e3ac…). No ABI/codegen/toolchain
+  deltas (driver-side only).
+- Residual risks: TOCTOU micro-window + non-atomic publish (0018
+  unchanged; journal deferred); quarantine accumulation on retry
+  loops (bounded per failure; manual route documented); decode table
+  pinned to this clang revision; asm candidate set = measured search
+  model (platform asminc empty — theoretical); C-preprocessor #include
+  literals untouched (-M discovery covers); closure completeness
+  probed, not exhaustive. NOT claiming complete filesystem safety.
+- Version 1.0.16 → 1.0.17 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).
