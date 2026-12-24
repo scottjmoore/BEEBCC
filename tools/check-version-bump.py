@@ -1,21 +1,43 @@
 #!/usr/bin/env python3
 """Version-bump enforcement for BeebCC pull requests.
 
-Branch governance (AGENTS.md, owner directive 2026-12-21): every merge bumps
-BEEBCC_VERSION (driver/beebcc.py) + the Makefile VERSION mirror by exactly
-+0.0.1 (minor/patch: fixes, docs, hygiene) or +0.1.0 (feature). Minor-vs-
-patch classification stays a judgment call; this check enforces the
-arithmetic and the mirror only.
+Branch/version contract (owner directive 2026-12-24 + BEEBCC-
+Development-Plan.md §2.1/§2.2 — supersedes the 2026-12-21 main-only
+guidance; AGENTS.md reconciled to the same model):
 
-Checks performed (head = PR branch checkout, main = base branch):
-  1. Mirror consistency: head Makefile VERSION == head BEEBCC_VERSION.
-  2. Bump arithmetic: head BEEBCC_VERSION == main + 0.0.1 (same
-     MAJOR.MINOR, PATCH+1) OR main + 0.1.0 (same MAJOR, MINOR+1, PATCH=0).
+  - each milestone has a persistent integration branch milestone/mN;
+    intermediate PRs target that milestone and advance it by EXACTLY
+    +0.0.1 (both mirrors),
+  - the final milestone PR (milestone/mN -> main) is the promotion:
+    EXACTLY +0.1.0 with patch reset to zero (dedicated release-
+    preparation commit, owner acceptance required before merge),
+  - an approved main maintenance/hotfix PR (non-milestone source ->
+    main) advances by EXACTLY +0.0.1,
+  - direct feature PRs to main are rejected (features land only via
+    an accepted milestone).
+
+Checks performed:
+  1. Head mirrors: Makefile VERSION == BEEBCC_VERSION.
+  2. Base mirrors: base Makefile VERSION == base BEEBCC_VERSION.
+  3. Pair policy from --dest/--source (trusted configuration — branch
+     names alone do not prove acceptance; the arithmetic policy is the
+     CI-enforced half of the contract):
+       dest main + source milestone/mN -> promotion (minor, patch 0)
+       dest milestone/mN (any source)  -> intermediate (patch +1)
+       dest main + other source        -> maintenance (patch +1)
+       otherwise                       -> invalid pair (reject)
+  4. Bump arithmetic vs the base driver version per the policy.
 
 Version specs may be filesystem paths (relative to --repo-root) or
-'git-rev:path' refs resolved via `git show` (default for main).
+'git-rev:path' refs resolved via `git show`. --main-driver is retained
+as an alias of --base-driver (Appendix C manual invocation; the
+workflow passes the event's exact base SHA). Stale-target detection
+(base SHA vs destination tip) lives in the workflow, not here.
 
-Exit codes: 0 = pass, 1 = version-check failure, 2 = internal/usage error.
+Fixture tests: tests/ci/test-version-bump.sh.
+
+Exit codes: 0 = pass, 1 = policy failure, 2 = internal/usage error
+(unreadable or malformed values, invalid destination).
 """
 
 import argparse
@@ -26,11 +48,15 @@ import sys
 
 PY_VERSION_RE = re.compile(r'^BEEBCC_VERSION\s*=\s*["\'](\d+\.\d+\.\d+)["\']', re.M)
 MK_VERSION_RE = re.compile(r'^VERSION\s*[?:]?=\s*(\d+\.\d+\.\d+)', re.M)
+MILESTONE_RE = re.compile(r'^milestone/m\d+$')
 
 DEFAULTS = {
     'head_driver': 'driver/beebcc.py',
     'head_makefile': 'Makefile',
-    'main_driver': 'origin/main:driver/beebcc.py',
+    'base_driver': 'origin/main:driver/beebcc.py',
+    'base_makefile': 'origin/main:Makefile',
+    'dest': 'main',
+    'source': '',
 }
 
 
@@ -74,28 +100,54 @@ def parse_mk_version(text, src):
     return m.group(1)
 
 
-def bump_kind(main_v, head_v):
-    """Return 'patch' / 'minor' if head is exactly main +0.0.1 / +0.1.0."""
-    major, minor, patch = map(int, main_v.split('.'))
-    h_major, h_minor, h_patch = map(int, head_v.split('.'))
-    if (h_major, h_minor) == (major, minor) and h_patch == patch + 1:
-        return 'patch'
-    if h_major == major and h_minor == minor + 1 and h_patch == 0:
-        return 'minor'
+def split_version(v):
+    return tuple(map(int, v.split('.')))
+
+
+def pair_policy(dest, source):
+    """Trusted-configuration policy: what bump kind this PR pair may
+    carry. Returns 'promotion' / 'intermediate' / 'maintenance' / None
+    (invalid pair). Intermediate PRs are work-branch -> milestone; a
+    milestone -> milestone pair is NOT a permitted source/destination
+    pair (§2.2: validate the permitted pair)."""
+    if dest == 'main':
+        if source and MILESTONE_RE.match(source):
+            return 'promotion'
+        return 'maintenance'
+    if MILESTONE_RE.match(dest or ''):
+        if source and MILESTONE_RE.match(source):
+            return None
+        return 'intermediate'
     return None
+
+
+def expected_version(base_v, kind):
+    major, minor, patch = split_version(base_v)
+    if kind == 'promotion':
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
 
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Enforce the BEEBCC_VERSION bump rule on pull requests.")
+        description="Enforce the BEEBCC_VERSION branch-pair bump policy "
+                    "(plan §2.2).")
     ap.add_argument('--repo-root', default='.',
                     help='repo checkout root (default: cwd)')
     ap.add_argument('--head-driver', default=DEFAULTS['head_driver'],
-                    help='PR-branch driver/beebcc.py (path or git-rev:path)')
+                    help='PR-head driver/beebcc.py (path or git-rev:path)')
     ap.add_argument('--head-makefile', default=DEFAULTS['head_makefile'],
-                    help='PR-branch Makefile (path or git-rev:path)')
-    ap.add_argument('--main-driver', default=DEFAULTS['main_driver'],
-                    help='base-branch driver/beebcc.py (path or git-rev:path)')
+                    help='PR-head Makefile (path or git-rev:path)')
+    ap.add_argument('--base-driver', '--main-driver', default=DEFAULTS['base_driver'],
+                    dest='base_driver',
+                    help='base-branch (destination tip / event base SHA) '
+                         'driver/beebcc.py — --main-driver kept as alias')
+    ap.add_argument('--base-makefile', default=DEFAULTS['base_makefile'],
+                    help='base-branch Makefile (path or git-rev:path)')
+    ap.add_argument('--dest', default=DEFAULTS['dest'],
+                    help='PR destination branch (main or milestone/mN)')
+    ap.add_argument('--source', default=DEFAULTS['source'],
+                    help='PR source branch')
     args = ap.parse_args()
     root = args.repo_root
 
@@ -103,36 +155,50 @@ def main():
                                 args.head_driver)
     head_mk = parse_mk_version(read_spec(root, args.head_makefile),
                                args.head_makefile)
-    main_drv = parse_py_version(read_spec(root, args.main_driver),
-                                args.main_driver)
+    base_drv = parse_py_version(read_spec(root, args.base_driver),
+                                args.base_driver)
+    base_mk = parse_mk_version(read_spec(root, args.base_makefile),
+                               args.base_makefile)
 
     failures = []
-    # Check 1: Makefile mirror consistency on the PR branch.
+    # Check 1: head mirror consistency.
     if head_mk != head_drv:
         failures.append(
             f"Makefile VERSION mirror ({head_mk}) != BEEBCC_VERSION "
-            f"({head_drv}) on the PR branch")
-    # Check 2: bump arithmetic vs main.
-    kind = bump_kind(main_drv, head_drv)
-    if head_drv == main_drv:
+            f"({head_drv}) on the PR head")
+    # Check 2: base mirror consistency (the base must have been coherent
+    # when it landed; a mismatch means a malformed/unreliable base).
+    if base_mk != base_drv:
         failures.append(
-            f"no version bump: head BEEBCC_VERSION {head_drv} == main "
-            f"{main_drv}; expected +0.0.1 or +0.1.0")
-    elif kind is None:
-        major, minor, patch = map(int, main_drv.split('.'))
+            f"base Makefile VERSION mirror ({base_mk}) != base "
+            f"BEEBCC_VERSION ({base_drv})")
+    # Check 3+4: pair policy + arithmetic.
+    kind = pair_policy(args.dest, args.source)
+    if kind is None:
         failures.append(
-            f"invalid version bump: main {main_drv} -> head {head_drv} "
-            f"(expected {major}.{minor}.{patch + 1} for +0.0.1 or "
-            f"{major}.{minor + 1}.0 for +0.1.0)")
+            f"invalid PR pair: source {args.source!r} -> destination "
+            f"{args.dest!r} (expected: work->milestone/mN intermediate, "
+            f"milestone/mN->main promotion, or approved maintenance->main)")
+    else:
+        exp = expected_version(base_drv, kind)
+        if head_drv == base_drv:
+            failures.append(
+                f"no version bump: head BEEBCC_VERSION {head_drv} == base "
+                f"{base_drv}; expected {exp} ({kind})")
+        elif head_drv != exp:
+            failures.append(
+                f"invalid version bump: base {base_drv} -> head {head_drv} "
+                f"(pair {args.source!r}->{args.dest!r}, policy {kind}: "
+                f"expected {exp})")
 
     if failures:
         for line in failures:
             print(f"FAIL: {line}")
         sys.exit(1)
 
-    label = {'patch': '+0.0.1 (patch)', 'minor': '+0.1.0 (minor)'}[kind]
-    print(f"PASS: version bump valid: main {main_drv} -> head {head_drv} "
-          f"{label}; Makefile VERSION mirror consistent ({head_mk})")
+    print(f"PASS: version bump valid: base {base_drv} -> head {head_drv} "
+          f"({kind}: {args.source!r} -> {args.dest!r}); mirrors consistent "
+          f"at both ends (head {head_mk}, base {base_mk})")
     sys.exit(0)
 
 
