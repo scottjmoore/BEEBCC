@@ -12,9 +12,12 @@ Usage:
 Pre-declared diagnostics (stdout; one line):
   QUAL-DIAG: MATCH
   QUAL-DIAG: OBSERVED-LENGTH:<n> expected 14
+  QUAL-DIAG: EXPECTED-SIDE-LENGTH:<n> expected 14
   QUAL-DIAG: EXPECTED-MISMATCH@<off>: expected <ee> observed <oo>
 
-Exit codes: 0 = MATCH, 1 = mismatch (diagnostic printed).
+Both sides must be exactly FRAME_LEN bytes; there is no zip-style
+leniency for extra or missing expected bytes. Exit codes: 0 = MATCH,
+1 = mismatch (diagnostic printed).
 """
 
 import argparse
@@ -41,7 +44,13 @@ def main(argv):
         print("QUAL-DIAG: OBSERVED-LENGTH:%d expected %d"
               % (len(obs), FRAME_LEN))
         return 1
-    for i, (e, o) in enumerate(zip(exp, obs)):
+    if len(exp) != FRAME_LEN:
+        print("QUAL-DIAG: EXPECTED-SIDE-LENGTH:%d expected %d"
+              % (len(exp), FRAME_LEN))
+        return 1
+    for i in range(FRAME_LEN):
+        e = exp[i]
+        o = obs[i]
         if e != o:
             print("QUAL-DIAG: EXPECTED-MISMATCH@%d: expected %02x "
                   "observed %02x" % (i, e, o))

@@ -8,7 +8,7 @@
 # adapter, compared against the INDEPENDENT oracle (tests/qual/oracle.py),
 # written as a machine-readable observation stream (§3.3) + summary.
 #
-# Negative controls (4, pre-declared diagnostics §3.1) run on every
+# Negative controls (7, pre-declared diagnostics §3.1) run on every
 # invocation; clean replay is a separate recorded invocation
 # (--replay-of DIR). The MACHINE route is a SEPARATE script
 # (tests/qual/run-machine.sh) and is never conflated with CPU results.
@@ -204,8 +204,35 @@ if [ -s "$first/adapter.json" ] && [ -s "$first/widths.bin" ]; then
     else
         echo "NC4 deliberate-timeout: NOT-DETECTED (rc=$rc status=$st)" >> "$NEG"
     fi
+
+    # NC5-NC7 expected-side length strictness (M9.1 QA D-MED): expected
+    # bytes are as load-bearing as observed bytes; no zip leniency.
+    trailing="$frame
+"
+    out=$(python3 "$ROOT/tests/qual/compare.py" --expected "$trailing" --observed-hex "$observed_hex"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q 'EXPECTED-SIDE-LENGTH:15 expected 14'; then
+        echo "NC5 expected-trailing-newline: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC5 expected-trailing-newline: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    short=$(printf '%s' "$frame" | sed 's/!$//')
+    out=$(python3 "$ROOT/tests/qual/compare.py" --expected "$short" --observed-hex "$observed_hex"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q 'EXPECTED-SIDE-LENGTH:13 expected 14'; then
+        echo "NC6 expected-short: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC6 expected-short: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    extra="$frame""X"
+    out=$(python3 "$ROOT/tests/qual/compare.py" --expected "$extra" --observed-hex "$observed_hex"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q 'EXPECTED-SIDE-LENGTH:15 expected 14'; then
+        echo "NC7 expected-extra-byte: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC7 expected-extra-byte: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
 else
-    printf 'NC1 corrupt-expected: NOT-RUN (no successful O0-flto build)\nNC2 truncate-observed: NOT-RUN\nNC3 duplicate-frame: NOT-RUN\nNC4 deliberate-timeout: NOT-RUN\n' > "$NEG"
+    printf 'NC1 corrupt-expected: NOT-RUN (no successful O0-flto build)\nNC2 truncate-observed: NOT-RUN\nNC3 duplicate-frame: NOT-RUN\nNC4 deliberate-timeout: NOT-RUN\nNC5 expected-trailing-newline: NOT-RUN\nNC6 expected-short: NOT-RUN\nNC7 expected-extra-byte: NOT-RUN\n' > "$NEG"
 fi
 
 # ---- replay command record (clean replay = fresh dir + this command) ---------

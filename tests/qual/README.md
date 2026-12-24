@@ -17,7 +17,7 @@ authoritative (cross-checked below: exact match).
 | obs.py | observation-record writer (§3.3 fields; one record per case × configuration) |
 | replay-check.py | clean-replay stable-field differ |
 | summarize.py | summary + aggregate verdict (§3.4) |
-| run-qual.sh | ONE-COMMAND CPU regression (6 configurations, 18 comparisons, 4 negative controls) |
+| run-qual.sh | ONE-COMMAND CPU regression (6 configurations, 18 comparisons, 7 negative controls) |
 | run-machine.sh | MACHINE route (level E) — SEPARATE evidence root + verdict, never conflated with CPU results |
 | check-goldens.sh | §14.3 golden rebuild ×4 in isolated fresh dirs + AUTOMATIC 64-hex digest-length check (erratum guard) |
 | coverage-index.md | M9.0 baseline + reuse inventory (result classes, existing runners/test IDs, stale entries, reproductions) |
@@ -31,7 +31,8 @@ authoritative (cross-checked below: exact match).
   `python3 -m venv build/qual-venv && build/qual-venv/bin/pip install py65==1.2.0`
   (with a local wheel cache: add `--no-index --find-links <cache>`).
   The venv lives under `build/` (gitignored) and is NOT required by any
-  other suite leg. Missing venv/py65 ⇒ run-qual.sh exits 3 (PARTIAL,
+  other suite leg. The M3 suite symlinks it into each fresh snapshot WHEN
+  the live tree has it; missing venv/py65 ⇒ run-qual.sh exits 3 (PARTIAL,
   explicit UNAVAILABLE) — never a pass.
 
 ## Reproduction
@@ -44,7 +45,7 @@ sh tests/qual/check-goldens.sh                # §14.3 golden rebuild + length c
 ```
 
 Suite leg: `qual-pilot` in tests/m3/legs.conf (env QUAL_EV/QUAL_BUILD).
-`PYTHONDONTWRITEBYTECODE=1` is set by the runners.
+`PYTHONDONTWRITEBYTECODE=1` is set by the runners. Manual version-bump checks pass BOTH base mirrors from the destination tip; the plan's single-flag Appendix C form is arithmetic-only at this revision.
 
 ## Configurations (6 — explicit LTO flags, never a silent override)
 
@@ -65,7 +66,8 @@ vs Appendix A (live tree, 2026-12-24 — EXACT, no divergence):
 |---|---|
 | `QUAL-DIAG: MATCH` | frame byte-exact vs oracle |
 | `QUAL-DIAG: OBSERVED-LENGTH:<n> expected 14` | truncation/duplication/malformed hex |
-| `QUAL-DIAG: EXPECTED-MISMATCH@<off>: expected <ee> observed <oo>` | content divergence |
+| `QUAL-DIAG: EXPECTED-SIDE-LENGTH:<n> expected 14` | expected frame length not exactly 14 |
+| `QUAL-DIAG: EXPECTED-MISMATCH@<off>: expected <ee> observed <oo>` | content divergence at equal lengths |
 | `BRK executed at &<pc>` / `UNRECOGNISED call at &<pc>` / `ILLEGAL opcode &<op> at &<pc>` / `VECTOR-FETCH at &<pc>` | adapter failure classes (rc 2) |
 | `STEP-LIMIT exhausted (<n>) — completion missing` | timeout class (rc 2) |
 | `BUILD-FAIL(rc=…)` / `SYMBOL-AMBIGUITY(…)` | runner failure classes |
@@ -74,8 +76,11 @@ Negative controls (every run; each corrupts a DISPOSABLE copy only —
 golden data is never modified): NC1 corrupt expected nibble →
 `EXPECTED-MISMATCH@1`; NC2 truncate observed → `OBSERVED-LENGTH:13`;
 NC3 duplicate frame → `OBSERVED-LENGTH:28`; NC4 deliberate timeout
-(--limit 50) → `STEP-LIMIT exhausted (50)`. Any NOT-DETECTED control
-fails the runner (harness integrity).
+(--limit 50) → `STEP-LIMIT exhausted (50)`; NC5 expected trailing
+newline → `EXPECTED-SIDE-LENGTH:15`; NC6 expected short (drop `!`) →
+`EXPECTED-SIDE-LENGTH:13`; NC7 expected extra byte →
+`EXPECTED-SIDE-LENGTH:15`. Any NOT-DETECTED control fails the runner
+(harness integrity).
 
 ## Evidence layout (§3.2/§3.3)
 
@@ -97,7 +102,7 @@ fails the runner (harness integrity).
 
 `run-qual.sh`: 0 PASS / 1 FAIL / 3 PARTIAL; precedence FAIL > PARTIAL >
 PASS. Unique counts are reported separately (programs=1, expressions=3,
-configs=6, comparisons=18, checks=18, negative-controls=4). `run-machine.sh`
+configs=6, comparisons=18, checks=18, negative-controls=7). `run-machine.sh`
 verifies the frame once + normal return (BASIC prompt after frame) on
 beebjit with hard-rule-7 path validation before launch; unavailable
 machine = explicit outstanding item, never a pass. CPU results never
