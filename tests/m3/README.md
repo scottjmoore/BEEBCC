@@ -30,7 +30,8 @@ from M3-2; `--replay-leg` check mode IMPLEMENTED in M3-2 (suite v2).
 
 Consumes the recorded `replay/<leg>.txt` of a PRIOR suite run, builds a
 FRESH snapshot harness (git archive HEAD + tools/toolchain/upstream
-symlinks + fresh build/artifacts + scratch pre-create), re-executes the
+symlinks + conditional build/qual-venv symlink + fresh build/artifacts +
+scratch pre-create), re-executes the
 EXACT recorded command (env prefix + timeout + runner, `< /dev/null`), and
 diffs the verdict byte-identically against the recorded verdict:
 
@@ -97,12 +98,15 @@ This is NOT weakening an expectation: the expectation is documented
    emulator coverage beyond the runners (decision 4).
 2. **QA#8-proven git-archive snapshot harness**: snapshot committed HEAD,
    symlink `tools/` (so `m0run.sh` records the real HEAD), `build/toolchain`,
-   `build/upstream` (no rebuilds); fresh `build/` + `artifacts/` inside the
-   snapshot; `artifacts/{m2,launcher}/scratch` pre-created (QA#8 enum
-   first-attempt gap — harness env, not a runner defect). Runner evidence
-   writes land in the disposable snapshot; the suite extracts verdicts there
-   and records its OWN evidence under `<evidence>/` (console/, verdicts/,
-   replay/, integrity/).
+   `build/upstream` (no rebuilds), and `build/qual-venv` WHEN the live tree
+   has it (M9.1 D-HIGH: the gitignored optional CPU venv must reach the
+   headline `qual-pilot` leg; absence stays an explicit runner UNAVAILABLE,
+   never a fake pass — fixture: `test-snapshot-provisioning.sh`); fresh
+   `build/` + `artifacts/` inside the snapshot; `artifacts/{m2,launcher}/scratch`
+   pre-created (QA#8 enum first-attempt gap — harness env, not a runner
+   defect). Runner evidence writes land in the disposable snapshot; the suite
+   extracts verdicts there and records its OWN evidence under `<evidence>/`
+   (console/, verdicts/, replay/, integrity/).
 3. **Replay unit = per leg**: exact command (env + runner + args), snapshot
    manifest sha256, HEAD + tree state, evidence dir, verdict lines, wall ms,
    exit — recorded under `<evidence>/replay/<leg>.txt`. Check mode (fresh
@@ -504,3 +508,30 @@ white-box ownership-validation harnesses) + negctl18 @ e6a9185
 (N-Q10/N-Q12/N-Q14 reproduce the F-26 shapes; RE-* closes them on the
 fixed driver). pubif P16 unchanged (failure retention — same contract
 under both policies). Suite 334 → 357 PASS lines.
+
+## M9.1 — qual-pilot leg wired (work/m9/01-pilot, v1.0.20)
+
+New leg `qual-pilot` (tests/qual/run-qual.sh — Appendix A pilot
+productionised): ONE-COMMAND CPU qualification regression, 6
+configurations (Model B MODE 7; -O0/-O2/-Os × explicit -flto/-fno-lto;
+whole-program compilation) × 3 target-width expressions = 18
+independent observation records against the INDEPENDENT oracle
+(tests/qual/oracle.py — expected stream outside the program under
+test), 7 negative controls with pre-declared diagnostics (§3.1;
+corrupt expected nibble / truncate observed / duplicate frame /
+deliberate step-limit timeout / expected trailing newline / expected
+short / expected extra byte — each on a disposable copy, golden data
+untouched), clean replay via --replay-of (stable-field diff). CPU
+adapter: py65 1.2.0 NMOS MPU (BSD-3-Clause; pinned; prepared venv
+build/qual-venv; offline route in tests/qual/README.md). The shared
+snapshot harness symlinks build/qual-venv WHEN the live tree has it
+(fixture: test-snapshot-provisioning.sh) — missing py65 still gives
+exit 3 PARTIAL (explicit UNAVAILABLE, never a pass). Evidence
+via QUAL_EV/QUAL_BUILD knobs (suite-v3 relative→snapshot expansion) →
+build/qual-pilot-leg/qual-summary.txt; per-run evidence under
+artifacts/qual/<run-id>/ (observations.jsonl + summary + controls +
+replay command). The MACHINE route (tests/qual/run-machine.sh, beebjit,
+evidence level E, normal-return validated) is SEPARATE and NOT part of
+this leg — CPU and machine results are never conflated. Leg count
+36 → 37 (m4-3-gated count stays 21); README.md/Makefile count updates
+are director-applied (rule 6).

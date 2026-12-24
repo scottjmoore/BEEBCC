@@ -8,7 +8,9 @@
 #  1. ORCHESTRATES the existing per-milestone runners UNMODIFIED (read-only;
 #     QA#8 reproduced 10 legs byte-identically through them).
 #  2. QA#8-proven git-archive SNAPSHOT harness: snapshot committed HEAD,
-#     symlink tools/ + build/toolchain + build/upstream (no rebuilds),
+#     symlink tools/ + build/toolchain + build/upstream (no rebuilds), plus
+#     build/qual-venv when provisioned in the live tree (optional CPU route;
+#     absence stays an explicit runner UNAVAILABLE, never a fake pass),
 #     fresh build/ + artifacts/ inside the snapshot. Runner evidence writes
 #     land in the disposable snapshot; the suite extracts verdicts there and
 #     records its OWN evidence into artifacts/m3/ (or --evidence-dir).
@@ -149,7 +151,11 @@ usage()
 }
 
 # QA#8 harness pattern (M3-1): git archive HEAD + tools/toolchain/upstream
-# symlinks + fresh build/artifacts dirs (runner scratch pre-created). ONE
+# symlinks + fresh build/artifacts dirs (runner scratch pre-created). M9.1
+# correction: build/qual-venv is gitignored, so the headline qual-pilot leg
+# was MISSING in every fresh snapshot. Provision it by symlink WHEN the live
+# tree has it; a clean checkout without the prepared venv still reaches
+# run-qual.sh's explicit UNAVAILABLE / exit-3 path (never a fake pass). ONE
 # implementation shared by the suite run, its per-slot snapshots (suite v4
 # --jobs) and the --replay-leg check mode — no divergence risk between
 # snapshot variants.
@@ -161,6 +167,9 @@ make_snapshot()
     mkdir -p "$1/build"
     ln -s "$REPO/build/toolchain" "$1/build/toolchain"
     ln -s "$REPO/build/upstream" "$1/build/upstream"
+    if [ -d "$REPO/build/qual-venv" ]; then
+        ln -s "$REPO/build/qual-venv" "$1/build/qual-venv"
+    fi
     mkdir -p "$1/artifacts/m0" "$1/artifacts/m1" "$1/artifacts/m2/scratch" \
              "$1/artifacts/launcher/scratch" "$1/artifacts/host"
 }
@@ -861,8 +870,9 @@ run_leg()
             echo "command: timeout $LEG_TIMEOUT sh $SNAP/$lg_runner"
         fi
         echo "# replay procedure: fresh snapshot harness (git archive HEAD +"
-        echo "#   tools/build-toolchain/build-upstream symlinks + fresh build/"
-        echo "#   artifacts + scratch pre-create) + re-execute the recorded"
+        echo "#   tools/build-toolchain/build-upstream symlinks + conditional"
+        echo "#   build/qual-venv symlink + fresh build/artifacts + scratch"
+        echo "#   pre-create) + re-execute the recorded"
         echo "#   command + diff verdict lines byte-identically. The"
         echo "#   --replay-leg CHECK MODE (implemented M3-2, suite v2) consumes"
         echo "#   this record: exit 0 = byte-identical, exit 1 = DRIFT (§9)."

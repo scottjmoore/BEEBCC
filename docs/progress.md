@@ -7640,3 +7640,53 @@ integrates into recon §7 + design on landing.
   optional protection of milestone branches; post-rollout inspection
   of actual CI triggers/required checks.
 - Version 1.0.18 → 1.0.19 (intermediate; both mirrors).
+
+## v1.0.20 — M9.0/M9.1 qualification pilot (2026-12-24, milestone/m9
+## first engineering PR; base 8b1c366 = v1.0.19)
+
+- M9.0: coverage index tests/qual/coverage-index.md (5 result classes;
+  existing runners + exact test IDs; two stale lib-inventory entries
+  VERIFIED not edited — getchar GAP vs feature-table PRESENT + m2-rtin
+  leg; strncat DEVIATION vs RESOLVED/ADR 0017). Reproductions: host
+  oracles 7/7 PASS (artifacts/host/host-oracle-summary-29.txt); target
+  build hello.bin EXACT 04e77de0… (via tests/qual/check-goldens.sh).
+- M9.1 (Appendix A pilot): tests/qual/ — one-command CPU regression
+  (run-qual.sh): 6 configs (Model B MODE 7; -O0/-O2/-Os × explicit
+  -flto/-fno-lto) × 3 expressions = 18 comparisons 18/18 PASS;
+  payload cross-check EXACT vs Appendix A (559/569/448/448/535/535 B —
+  compiler untouched); negative controls 7/7 detected (NC1-NC4 original
+  + NC5-NC7 expected-side lengths); clean replay IDENTICAL (18 records
+  × 21 stable fields); machine route SEPARATE (run-machine.sh, beebjit
+  cold boot, frame Q117000000100! once @offset 134, BASIC prompt =
+  normal return, hard-rule-7 path validation + missing-ROM fail-fast
+  verified, artifacts/qual-machine/ — never conflated with CPU);
+  py65 1.2.0 venv route (build/qual-venv; BSD-3-Clause verified
+  locally; documented offline route; absent venv ⇒ honest PARTIAL).
+- QA corrections (17e6f8d): D-HIGH — qual-pilot leg MISSING under the
+  suite (snapshot lacked the gitignored venv) → make_snapshot()
+  provisions build/qual-venv when present + tests/m3/test-snapshot-
+  provisioning.sh fixture; D-MED — compare.py expected-side leniency
+  (zip) → strict both-side length + full comparison + pre-declared
+  EXPECTED-SIDE-LENGTH diagnostic. QA delta: closed.
+- §14.3 erratum (2026-12-24): the v1.0.18 entry above (line ~7594)
+  records a 63-character ROM digest ending 524200e85d — TRANSCRIPTION
+  ERROR; the independently rebuilt true digest is 64 hex chars:
+  1822e3acf97dd1d91cbe9135e7a04322c307886c684ab43441e6a5242200e85d.
+  Historical line preserved (never rewritten). Automatic length check:
+  tests/qual/check-goldens.sh rejects any recorded digest not 64
+  lowercase hex (guard probed: 63 REJECT / 64 ACCEPT). Golden rebuild
+  ×4 EXACT at candidate (bin 04e77de0… / ssd 14cf8f9a… / adl 1f39fed7…
+  / rom 1822e3ac…5242200e85d).
+- Leg: qual-pilot added (legs.conf 36→37; scope m5-5; machine route
+  NOT in the leg). Suite leg verdicts: PASS + integrity CLEAN.
+- QA (independent, two passes): substantive claims verified
+  (derivations independent of oracle: 0x1170/0x0000/0x0100 — match);
+  verdict NOT READY (D-HIGH/D-MED) → corrections → delta CLOSED.
+- Residual: CPU adapter models OSWRCH/RTS around real ROM code (machine
+  route covers one config; emulation-only, ADR 0010 labelling — no
+  physical claim); clean checkout ⇒ PARTIAL until venv prepared;
+  NC4 step accounting "reaches limit" (50/50 vs real ~1628); replay-
+  check excludes run/cwd/dirty (revision compared); lib-inventory
+  stale entries recorded in coverage-index only (docs owners); failed
+  runs preserved (0019 discipline).
+- Version 1.0.19 → 1.0.20 (intermediate — both mirrors; no tag).
