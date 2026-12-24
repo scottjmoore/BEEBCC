@@ -230,7 +230,7 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 | `make bootstrap` | Pinned toolchain acquisition (idempotent, checksum-verified). |
 | `make smoke TARGET=model-b MODE=7 OPT=-Os` | Quick build+run smoke. |
 | `make test TARGET=model-b` | Suite subset: legs with scope <= m4-3 ONLY (21 legs — the m5-5 legs incl. the audit regression suites are excluded; see `tests/m3/legs.conf`). |
-| `make test-all TARGET=model-b` | Complete suite — every wired leg (36; `run-m3-suite.sh --all`); the full release command. |
+| `make test-all TARGET=model-b` | Complete suite — every wired leg (37; `run-m3-suite.sh --all`); the full release command. |
 | `make install PREFIX=/usr/local` | SDK install (driver + tools + lib + targets + examples). |
 | `make bench [WORKLOADS=...]` | Benchmark suite (`bench/run-bench.sh`, protocol in `bench/README.md`). |
 | `make release-check` | Fast offline gate: version → doctor → bootstrap → smoke → manifest. Three-state verdict: PASS exit 0 / PARTIAL exit 3 (explicit UNAVAILABLE leg) / FAIL exit 1. True rc needs direct invocation (`sh tools/release-gate.sh …`); make masks a failing recipe as rc 2 (prints `Error N`). A PASS here never claims runtime qualification — that is the dedicated suite run. |
@@ -238,8 +238,8 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 
 ### Tests
 
-- Regression suite (36 legs incl. the audit regression suites
-  alias-preflight / release-gate-test / reloc-audit / fs-safety / pubif; `tests/m3/legs.conf`):
+- Regression suite (37 legs incl. the audit regression suites
+  alias-preflight / release-gate-test / reloc-audit / fs-safety / pubif / qual-pilot; `tests/m3/legs.conf`):
   `sh tests/m3/run-m3-suite.sh --milestone m3-1..m5-5 | --legs CSV | --all
   [--jobs N] [--evidence-dir DIR]` — per-leg verdicts + integrity checks;
   evidence-not-claims discipline (PLAN §9).
@@ -254,13 +254,19 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   `-mrelocate` implementation wave).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
-- CI governance fixture: `tests/ci/test-version-bump.sh` (22 cases) —
+- CI governance fixture: `tests/ci/test-version-bump.sh` (23 cases) —
   validates the branch-pair version policy (plan §2.2: intermediate
   PRs into `milestone/mN` carry +0.0.1 only; the promotion
   `milestone/mN`→main carries +0.1.0 patch-zero; approved maintenance
   to main carries +0.0.1; direct feature PRs to main are rejected;
   both mirrors at both ends; stale targets fail). Run locally whenever
   the checker, workflow, or version contract changes.
+- M9 qualification suite (`tests/qual/`): one-command CPU regression
+  `sh tests/qual/run-qual.sh` (6 configs × 3 expressions, independent
+  oracle, negative controls, replay), separate beebjit machine route
+  `sh tests/qual/run-machine.sh`, §14.3 golden rebuild + 64-hex guard
+  `sh tests/qual/check-goldens.sh`; suite leg `qual-pilot` (37 legs).
+  py65 1.2.0 venv route documented in `tests/qual/README.md`.
 
 ### Running discs in the emulators
 

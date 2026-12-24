@@ -123,7 +123,7 @@ plan; root PLAN.md remains the contract):
   (intermediate=patch, promotion=minor patch-zero, approved
   maintenance=patch; direct feature PRs to main rejected), and fails a
   stale target (base != destination tip). Fixtures:
-  `tests/ci/test-version-bump.sh` (22 cases; run locally on any change
+  `tests/ci/test-version-bump.sh` (23 cases; run locally on any change
   to the checker/workflow/contract). Until enforcement is demonstrated
   on a live PR, record the manual equivalent (plan Appendix C) for every
   PR.
