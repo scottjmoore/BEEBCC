@@ -222,12 +222,60 @@
 #     MEASURED decode table; collision (.incbin primary + derived, .include,
 #     `\\`, octal `\077`) + oracle-verified-name twins
 #   Q1..Q5 quarantine lifecycle — failure retention + sha + recovery,
-#     success supersede, overflow retention, user-modified bytes,
-#     rejection zero-mutation
+#     success supersede (Q2 — CONTRACT CHANGED in v1.0.18, see below),
+#     overflow retention, user-modified bytes, rejection zero-mutation
 #   N-F23/N-F23I/N-F23M/N-F23MI/N-F24A/N-F24B/N-F25 + RE-* — negctl @
 #     8116e91 (v1.0.16): pre-fix impl DELETES; fixed impl refuses
 #     preserving everything (N-F23M/N-F23MI = F-23-QA-1 multi-line
 #     separator forms; N-F25 = F-25 escaped-quote SILENT overwrite rc=0)
+# v1.0.18 defect (audit of v1.0.17 @ e6a9185, director-reproduced):
+#   F-26 (HIGH) the v1.0.17 quarantine mechanism ITSELF destroys
+#     unrelated data: discard_quarantine identified previous quarantine
+#     dirs by a FILENAME PREFIX derived from the output stem
+#     (.beebcc-quarantine-<stem>-) and rmtree'd every match on build
+#     success — three reproduced shapes: A) a successful game.ssd build
+#     deleted a game-debug recovery (prefix 'game' matched
+#     'game-debug'); B) a successful build deleted an UNRELATED USER DIR
+#     .beebcc-quarantine-game-notes (naming-convention collision);
+#     C) a successful game.o build deleted a game.ssd recovery (same
+#     stem, different extension). Root cause: prefix matching is NOT
+#     ownership evidence. Correction (v1.0.18 WP1): ownership = the
+#     RECORDED PER-INVOCATION IDENTITY — the mkdtemp path THIS run
+#     created + the exact entry names it quarantined; success discards
+#     ONLY that record, after content validation (lstat-based — symlinks
+#     never followed; entries must be exactly the recorded regular
+#     files; anything unexpected -> PRESERVE + note); deletion is
+#     unlink-each + rmdir (NEVER recursive); NO name/prefix matching at
+#     all; previous failed builds' quarantines are ALWAYS retained
+#     (conservative retention — accumulation unbounded until manual
+#     cleanup, documented).
+# v1.0.18 cases:
+#   Q2 (rewritten) — CONTRACT CHANGE (F141/F142 precedent — documented
+#     in-suite, underlying safety guarantees preserved): the v1.0.17
+#     stem-wide prune is REMOVED; a successful same-target rebuild
+#     RETAINS the previous failure's quarantine (sha-verified) instead
+#     of deleting it. §3:65 stale-ABSENCE is unaffected (the failed
+#     build moved everything; the rebuild's artifacts are fresh).
+#   Q10..Q26 quarantine ownership + cleanup safety — Q10 game vs
+#     game-debug / Q11 game vs game-release / Q12 game.o vs game.ssd /
+#     Q13 game.bin vs game.rom (extension-distinct targets), Q14
+#     unrelated dir sharing the quarantine prefix, Q15 unrelated dir
+#     matching the mkdtemp naming convention, Q16 symlink matching a
+#     quarantine name (never followed), Q17 user file injected INTO a
+#     quarantine (never deleted), Q18 missing/malformed/inconsistent
+#     ownership metadata (white-box harness — preserve), Q19 legacy
+#     v1.0.17 quarantine (never auto-deleted), Q20 repeated failures
+#     (each retained), Q21 successful unrelated build after failure,
+#     Q22 successful same-target rebuild under the conservative policy,
+#     Q23 interrupted (fail-closed partial) quarantine move + recovery,
+#     Q24 same output name in different directories (independent),
+#     Q25 concurrent builds under the outdir lock, Q26 quarantine dir
+#     REPLACED between creation and cleanup (white-box harness — never
+#     followed/deleted). Preservation verified via full-tree snapshots
+#     (entry type, SHA-256, inode+nlink, symlink targets, dir contents).
+#   N-Q10/N-Q12/N-Q14 + RE-* — negctl @ e6a9185 (v1.0.17): pre-fix impl
+#     DELETES the recovery/user dirs (F-26 reproduced); fixed impl
+#     retains everything.
 #
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
@@ -2764,17 +2812,33 @@ else
 fi
 [ "$ok" = 1 ] && pass "Q1: failed build — paths absent (§3), quarantine retained sha-identical, recovery works"
 
-# ---- Q2 successful rebuild after a failure: quarantine(s) superseded -------
+# ---- Q2 successful rebuild after a failure: CONSERVATIVE RETENTION ----------
+# v1.0.18 CONTRACT CHANGE (F141/F142 precedent — documented in-suite,
+# underlying safety guarantees preserved, acceptance NOT weakened): the
+# v1.0.17 stem-wide prune is REMOVED (F-26: prefix matching deleted
+# other targets' quarantines + user dirs matching the naming pattern).
+# A successful same-target rebuild RETAINS the previous failure's
+# quarantine (sha-verified below) — recovery stays recoverable; only
+# THIS invocation's own quarantine is discarded, and this build
+# quarantined NOTHING (the failed build had already moved every
+# destination away). The preserved guarantees: §3:65 stale-ABSENCE
+# (the failed build moved everything; the rebuild's artifacts are
+# fresh) + the quarantine content is byte-identical.
 d=q2; mkdir -p "$RUN/$d"
 printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
 (cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
 printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
 (cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
 rm -f "$RUN/$d/bad.s"
+QPRE=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QPRE/prog.ssd" 2>/dev/null | cut -d' ' -f1)
 (cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
 n=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | wc -l)
-if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] && [ "$n" = 0 ]; then
-    pass "Q2: successful rebuild supersedes quarantine(s) — zero leftover, artifacts present"
+POST=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && [ "$n" = 1 ] && [ "$POST" = "$QPRE" ] \
+   && [ "$(sha256sum "$QPRE/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q2: successful rebuild — previous failure quarantine RETAINED sha-identical (conservative retention, v1.0.18 F-26 contract), artifacts present"
 else
     badl "Q2: quarantine lifecycle on success broken (rc=$RC, quarantine dirs=$n)"
 fi
@@ -2823,6 +2887,459 @@ if [ "$RC" -ne 0 ] && [ "$n" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
     pass "Q4: preflight rejection — no quarantine created, asset intact"
 else
     badl "Q4: rejection path mutated state (rc=$RC, quarantine dirs=$n)"
+fi
+
+# ============================================================================
+# v1.0.18 — F-26 QUARANTINE OWNERSHIP + cleanup safety (audit of v1.0.17 @
+# e6a9185). The v1.0.17 stem-wide prefix prune is REMOVED: success
+# discards ONLY this invocation's recorded quarantine after content
+# validation; everything else (other targets, other extensions, user
+# dirs, legacy quarantines, injected files, symlinks, replacements) is
+# NEVER matched by name and NEVER deleted. Q1 (failure retention), Q3
+# (overflow retention), Q5 (user-modified bytes) and Q4 (rejection
+# zero-mutation) hold UNCHANGED under the new policy; Q2 carries the
+# documented contract change above.
+# ============================================================================
+
+# ---- Q10 game vs game-debug (F-26 shape A) ---------------------------------
+d=q10; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game-debug.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game-debug.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-debug-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/game-debug.ssd" 2>/dev/null | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game.ssd); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/game.ssd" ] && [ -n "$QA" ] \
+   && [ -d "$QA" ] \
+   && [ "$(sha256sum "$QA/game-debug.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ] \
+   && [ "$n" = 1 ]; then
+    pass "Q10: game.ssd build retains game-debug quarantine (F-26 shape A — prefix 'game' must NOT match 'game-debug')"
+else
+    badl "Q10: F-26 shape A broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q11 game vs game-release (same class as Q10) ----------------------------
+d=q11; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game-release.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game-release.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-release-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/game-release.ssd" 2>/dev/null | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game.ssd); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/game.ssd" ] && [ -n "$QA" ] \
+   && [ -d "$QA" ] \
+   && [ "$(sha256sum "$QA/game-release.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ] \
+   && [ "$n" = 1 ]; then
+    pass "Q11: game.ssd build retains game-release quarantine"
+else
+    badl "Q11: game vs game-release broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q12 game.o vs game.ssd (F-26 shape C — same stem, different ext) -------
+d=q12; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/game.ssd" 2>/dev/null | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o game.o); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/game.o" ] && [ -n "$QA" ] \
+   && [ -d "$QA" ] \
+   && [ "$(sha256sum "$QA/game.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ] \
+   && [ "$n" = 1 ]; then
+    pass "Q12: game.o build retains game.ssd quarantine (F-26 shape C — same stem, different extension)"
+else
+    badl "Q12: F-26 shape C broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q13 game.bin vs game.rom (same stem, different image format) -----------
+d=q13; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game.bin)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game.bin)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/game.bin" 2>/dev/null | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=master128 -O0 -mrom-workspace=0x4000:0x4000 main.c -o game.rom); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/game.rom" ] && [ -n "$QA" ] \
+   && [ -d "$QA" ] \
+   && [ "$(sha256sum "$QA/game.bin" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ] \
+   && [ "$n" = 1 ]; then
+    pass "Q13: game.rom build retains game.bin quarantine"
+else
+    badl "Q13: game.bin vs game.rom broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q14 unrelated user dir sharing the quarantine prefix (F-26 shape B) ----
+d=q14; mkdir -p "$RUN/$d/.beebcc-quarantine-game-notes"
+printf 'IMPORTANT\n' > "$RUN/$d/.beebcc-quarantine-game-notes/notes.txt"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+NSHA=$(sha256sum "$RUN/$d/.beebcc-quarantine-game-notes/notes.txt" | cut -d' ' -f1)
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o game.o); RC=$?
+snapshot "$RUN/$d" "$RUN/$d.after"
+OTHER=$(diff "$RUN/$d.before" "$RUN/$d.after" | grep '^>' | grep -cv 'game\.o')
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/game.o" ] \
+   && [ "$(sha256sum "$RUN/$d/.beebcc-quarantine-game-notes/notes.txt" 2>/dev/null | cut -d' ' -f1)" = "$NSHA" ] \
+   && [ "$OTHER" = 0 ]; then
+    pass "Q14: successful build leaves the unrelated .beebcc-quarantine-game-notes user dir intact (F-26 shape B — snapshot diff: only game.o added)"
+else
+    badl "Q14: F-26 shape B broken (rc=$RC, user dir touched=$OTHER)"
+fi
+
+# ---- Q15 unrelated dir matching the EXPECTED mkdtemp naming convention ------
+d=q15; mkdir -p "$RUN/$d/.beebcc-quarantine-prog-ab12cd34"
+printf 'USER-ASSET' > "$RUN/$d/.beebcc-quarantine-prog-ab12cd34/important"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+QREAL=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null \
+        | grep -v 'ab12cd34' | head -1)
+QSHA=$(sha256sum "$QREAL/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+ISHA=$(sha256sum "$RUN/$d/.beebcc-quarantine-prog-ab12cd34/important" | cut -d' ' -f1)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] && [ "$n" = 2 ] \
+   && [ "$(sha256sum "$RUN/$d/.beebcc-quarantine-prog-ab12cd34/important" 2>/dev/null | cut -d' ' -f1)" = "$ISHA" ] \
+   && [ "$(sha256sum "$QREAL/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q15: plausible-naming-convention user dir + real quarantine BOTH retained (naming is never ownership)"
+else
+    badl "Q15: naming-convention collision broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q16 symlink matching a quarantine name — NEVER followed ----------------
+d=q16; mkdir -p "$RUN/$d/victim"
+printf 'TARGET-ASSET' > "$RUN/$d/victim/important"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+ln -s "$RUN/$d/victim" "$RUN/$d/.beebcc-quarantine-prog-zz99"
+TSHA=$(sha256sum "$RUN/$d/victim/important" | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | grep -v zz99 | head -1)
+QSHA=$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && [ -L "$RUN/$d/.beebcc-quarantine-prog-zz99" ] \
+   && [ "$(readlink "$RUN/$d/.beebcc-quarantine-prog-zz99")" = "$RUN/$d/victim" ] \
+   && [ "$(sha256sum "$RUN/$d/victim/important" 2>/dev/null | cut -d' ' -f1)" = "$TSHA" ] \
+   && [ "$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q16: quarantine-named symlink never followed/deleted, victim + real quarantine intact"
+else
+    badl "Q16: symlink quarantine shape broken (rc=$RC)"
+fi
+
+# ---- Q17 user file injected INTO a quarantine dir — never deleted -----------
+d=q17; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+printf 'USER-INJECTED' > "$QA/important-note.txt"
+ISHA=$(sha256sum "$QA/important-note.txt" | cut -d' ' -f1)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] && [ -d "$QA" ] \
+   && [ "$(sha256sum "$QA/important-note.txt" 2>/dev/null | cut -d' ' -f1)" = "$ISHA" ] \
+   && [ "$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q17: injected user file inside a retained quarantine survives (quarantines are user property)"
+else
+    badl "Q17: injected-file retention broken (rc=$RC)"
+fi
+
+# ---- Q18 missing/malformed/inconsistent ownership metadata -> PRESERVE ------
+# White-box harness over the driver module (import-safe: main() is
+# __main__-guarded): discard_quarantine validates the recorded identity
+# and PRESERVES on any mismatch — it never deletes on a guess.
+d=q18; mkdir -p "$RUN/$d"
+python3 - "$DRIVER" "$RUN/$d" <<'PYEOF'
+import importlib.util, os, sys
+drv, d = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("beebcc_drv_q18", drv)
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+ok = True
+def note(msg):
+    global ok
+    if msg: ok = False; print(msg, file=sys.stderr)
+# (a) recorded path missing -> no-op, no crash
+m.discard_quarantine((os.path.join(d, "gone-dir"), ["a"]))
+if os.path.lexists(os.path.join(d, "gone-dir")): note("(a) gone-dir appeared")
+# (b) unexpected extra entry -> preserved
+q = os.path.join(d, "q-extra"); os.mkdir(q)
+open(os.path.join(q, "a"), "w").write("A")
+open(os.path.join(q, "USER"), "w").write("U")
+m.discard_quarantine((q, ["a"]))
+if not (os.path.isdir(q) and os.path.isfile(os.path.join(q, "USER"))
+        and os.path.isfile(os.path.join(q, "a"))): note("(b) q-extra not preserved")
+# (c) recorded entry missing -> preserved
+q = os.path.join(d, "q-missing"); os.mkdir(q)
+open(os.path.join(q, "a"), "w").write("A")
+m.discard_quarantine((q, ["a", "b"]))
+if not (os.path.isdir(q) and os.path.isfile(os.path.join(q, "a"))): note("(c) q-missing not preserved")
+# (d) non-regular entry (symlink) -> preserved, target never touched
+q = os.path.join(d, "q-link"); os.mkdir(q)
+open(os.path.join(q, "a"), "w").write("A")
+open(os.path.join(d, "victim"), "w").write("V")
+os.symlink(os.path.join(d, "victim"), os.path.join(q, "b"))
+m.discard_quarantine((q, ["a", "b"]))
+if not (os.path.isdir(q) and os.path.islink(os.path.join(q, "b"))
+        and os.path.isfile(os.path.join(d, "victim"))): note("(d) q-link/victim not preserved")
+# (e) valid record -> removed (backward-compatible success path)
+q = os.path.join(d, "q-ok"); os.mkdir(q)
+open(os.path.join(q, "a"), "w").write("A"); open(os.path.join(q, "b"), "w").write("B")
+m.discard_quarantine((q, ["a", "b"]))
+if os.path.lexists(q): note("(e) q-ok not removed")
+# (f) None record (nothing quarantined) -> no-op
+m.discard_quarantine(None)
+sys.exit(0 if ok else 1)
+PYEOF
+if [ $? = 0 ]; then
+    pass "Q18: ownership validation — missing/extra/missing-entry/symlink-entry records PRESERVED, valid record removed (white-box)"
+else
+    badl "Q18: ownership validation harness failed"
+fi
+
+# ---- Q19 legacy v1.0.17 quarantine — never auto-deleted ---------------------
+d=q19; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+mkdir -p "$RUN/$d/.beebcc-quarantine-prog-legacy1"
+printf 'LEGACY-RECOVERY' > "$RUN/$d/.beebcc-quarantine-prog-legacy1/prog.ssd"
+LSHA=$(sha256sum "$RUN/$d/.beebcc-quarantine-prog-legacy1/prog.ssd" | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | grep -v legacy1 | head -1)
+QSHA=$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] && [ "$n" = 2 ] \
+   && [ "$(sha256sum "$RUN/$d/.beebcc-quarantine-prog-legacy1/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$LSHA" ] \
+   && [ "$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q19: legacy v1.0.17 quarantine + real quarantine BOTH retained (legacy dirs are user property until manual cleanup)"
+else
+    badl "Q19: legacy quarantine broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q20 repeated failures with recoverable artifacts — EACH retained -------
+d=q20; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game.ssd)
+QA1=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-* 2>/dev/null | head -1)
+S1=$(sha256sum "$QA1/game.ssd" 2>/dev/null | cut -d' ' -f1)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game-debug.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game-debug.ssd)
+QA2=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-debug-* 2>/dev/null | head -1)
+S2=$(sha256sum "$QA2/game-debug.ssd" 2>/dev/null | cut -d' ' -f1)
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$n" = 2 ] \
+   && [ "$(sha256sum "$QA1/game.ssd" 2>/dev/null | cut -d' ' -f1)" = "$S1" ] \
+   && [ "$(sha256sum "$QA2/game-debug.ssd" 2>/dev/null | cut -d' ' -f1)" = "$S2" ]; then
+    pass "Q20: repeated failures — every quarantine retained sha-identical (n=$n)"
+else
+    badl "Q20: repeated-failure retention broken (qdirs=$n)"
+fi
+
+# ---- Q21 successful unrelated build after failure — untouched ---------------
+d=q21; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o game.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o game.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-game-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/game.ssd" 2>/dev/null | cut -d' ' -f1)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o other.o); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/other.o" ] && [ "$n" = 1 ] \
+   && [ "$(sha256sum "$QA/game.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q21: successful unrelated-stem build — quarantine untouched"
+else
+    badl "Q21: unrelated-build retention broken (rc=$RC, qdirs=$n)"
+fi
+
+# ---- Q22 successful same-target rebuild under the conservative policy -------
+# Stages: (1) successful rebuild of an existing target quarantines the old
+# artifacts and discards ITS OWN quarantine (zero leftover — the
+# backward-compatible success path); (2) a later failure retains; (3) the
+# next success RETAINS the failure's quarantine (documented contract).
+d=q22; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+n1=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+QSHA=$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC2=$?
+n2=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ "$n1" = 0 ] && [ "$RC2" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && [ "$n2" = 1 ] \
+   && [ "$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$QSHA" ]; then
+    pass "Q22: same-target rebuild — own quarantine self-discarded (0 leftover), failure quarantine retained (1), artifacts fresh"
+else
+    badl "Q22: same-target rebuild policy broken (rc=$RC/$RC2, qdirs=$n1/$n2)"
+fi
+
+# ---- Q23 interrupted (fail-closed partial) quarantine move + recovery -------
+# Deterministic interruption shape: the rename sequence fails mid-way
+# (second destination's directory is read-only -> EACCES) — the driver
+# dies fail-closed with the ALREADY-MOVED files recoverable in the
+# quarantine (the same filesystem state class a SIGKILL mid-sequence
+# leaves; the individual renames are atomic, the sequence is NOT
+# transactional — ADR 0018/0019 deferral). Recovery = move the file
+# back; the rebuild then succeeds.
+if [ "$(id -u)" = 0 ]; then
+    unav "Q23: running as root — permission bits do not constrain rename; unavailable"
+else
+    d=q23; mkdir -p "$RUN/$d/sub"
+    printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+    (cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o prog.o)
+    BSHA=$(sha256sum "$RUN/$d/prog.o" | cut -d' ' -f1)
+    printf 'SENTINEL' > "$RUN/$d/sub/prog.d"
+    chmod 555 "$RUN/$d/sub"
+    (cd "$RUN/$d" && bc -mtarget=model-b -c -MD -MF sub/prog.d main.c -o prog.o); RC=$?
+    chmod 755 "$RUN/$d/sub"
+    QA=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+    ok=1
+    [ "$RC" -ne 0 ] || { ok=0; badl "Q23: interrupted move SUCCEEDED (rc=$RC)"; }
+    [ -e "$RUN/$d/prog.o" ] && { ok=0; badl "Q23: moved artifact stale-present (§3:65)"; }
+    [ -n "$QA" ] && [ -d "$QA" ] || { ok=0; badl "Q23: quarantine missing after fail-closed move"; }
+    if [ -n "$QA" ] && [ -d "$QA" ]; then
+        [ "$(sha256sum "$QA/prog.o" 2>/dev/null | cut -d' ' -f1)" = "$BSHA" ] \
+            || { ok=0; badl "Q23: moved artifact content differs"; }
+    fi
+    grep -q SENTINEL "$RUN/$d/sub/prog.d" 2>/dev/null \
+        || { ok=0; badl "Q23: untouched destination damaged"; }
+    # recovery route: move the file back, rebuild clean
+    if [ -n "$QA" ] && [ -d "$QA" ]; then
+        mv "$QA/prog.o" "$RUN/$d/prog.o" 2>/dev/null
+        [ "$(sha256sum "$RUN/$d/prog.o" 2>/dev/null | cut -d' ' -f1)" = "$BSHA" ] \
+            || { ok=0; badl "Q23: recovery route broken"; }
+    fi
+    rm -f "$RUN/$d/prog.o"
+    (cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o prog.o); RC2=$?
+    [ "$RC2" = 0 ] && [ -s "$RUN/$d/prog.o" ] || { ok=0; badl "Q23: post-recovery rebuild failed (rc=$RC2)"; }
+    [ "$ok" = 1 ] && pass "Q23: interrupted (fail-closed) quarantine move — partial set recoverable, untouched dest safe, recovery + rebuild OK"
+fi
+
+# ---- Q24 same output name in different directories — independent state ------
+d=q24; mkdir -p "$RUN/$d/a" "$RUN/$d/b"
+for t in a b; do
+    printf 'int main(void){return 0;}\n' > "$RUN/$d/$t/main.c"
+    printf 'this is not valid assembler @@@\n' > "$RUN/$d/$t/bad.s"
+    (cd "$RUN/$d/$t" && bc -mtarget=model-b main.c -o prog.ssd)
+    (cd "$RUN/$d/$t" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+    rm -f "$RUN/$d/$t/bad.s"
+done
+QA=$(ls -d "$RUN/$d"/a/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+QB=$(ls -d "$RUN/$d"/b/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+SA=$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+SB=$(sha256sum "$QB/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+(cd "$RUN/$d/a" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+na=$(ls -d "$RUN/$d"/a/.beebcc-quarantine-* 2>/dev/null | wc -l)
+nb=$(ls -d "$RUN/$d"/b/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/a/prog.ssd" ] && [ "$na" = 1 ] && [ "$nb" = 1 ] \
+   && [ "$(sha256sum "$QA/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$SA" ] \
+   && [ "$(sha256sum "$QB/prog.ssd" 2>/dev/null | cut -d' ' -f1)" = "$SB" ]; then
+    pass "Q24: same output name in different directories — quarantine state independent (a untouched by b and vice versa)"
+else
+    badl "Q24: cross-directory independence broken (rc=$RC, na=$na nb=$nb)"
+fi
+
+# ---- Q25 concurrent builds under the outdir lock -----------------------------
+# Two simultaneous builds of the same -o target: the outdir flock
+# serialises them (unchanged guarantee); both succeed; the second
+# build's own quarantine is discarded; zero leftover.
+d=q25; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd > "$RUN/$d/log1" 2>&1; echo $? > "$RUN/$d/rc1") &
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd > "$RUN/$d/log2" 2>&1; echo $? > "$RUN/$d/rc2") &
+wait
+R1=$(cat "$RUN/$d/rc1" 2>/dev/null); R2=$(cat "$RUN/$d/rc2" 2>/dev/null)
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$R1" = 0 ] && [ "$R2" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] && [ "$n" = 0 ]; then
+    pass "Q25: concurrent same-target builds — flock-serialised, both rc=0, zero quarantine leftover"
+else
+    badl "Q25: concurrent builds broken (rc1=$R1 rc2=$R2 qdirs=$n)"
+fi
+
+# ---- Q26 quarantine dir REPLACED between creation and cleanup ---------------
+# White-box harness: the recorded path no longer resolves to the
+# recorded directory (replaced by a symlink / a regular file / a
+# different directory) -> validation FAILS CLOSED: the replacement is
+# never followed, never deleted. (The replacement window exists only
+# for an external actor — the driver holds the outdir lock; the test
+# exercises the validation itself, the only guard at cleanup time.)
+d=q26; mkdir -p "$RUN/$d"
+python3 - "$DRIVER" "$RUN/$d" <<'PYEOF'
+import importlib.util, os, sys
+drv, d = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("beebcc_drv_q26", drv)
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+ok = True
+def note(msg):
+    global ok
+    if msg: ok = False; print(msg, file=sys.stderr)
+def mkrec(name, entries):
+    q = os.path.join(d, name)
+    os.mkdir(q)
+    for e in entries:
+        open(os.path.join(q, e), "w").write(e.upper())
+    return q
+# (a) replaced by a symlink to a victim dir -> never followed/deleted
+victim = os.path.join(d, "victim"); os.mkdir(victim)
+open(os.path.join(victim, "important"), "w").write("V")
+qp = mkrec("q-repl-link", ["a"])
+os.unlink(os.path.join(qp, "a")); os.rmdir(qp)
+os.symlink(victim, qp)
+m.discard_quarantine((qp, ["a"]))
+if not (os.path.islink(qp) and os.path.isdir(victim)
+        and os.path.isfile(os.path.join(victim, "important"))):
+    note("(a) symlink replacement was followed/deleted")
+# (b) replaced by a regular file -> never deleted
+qp = mkrec("q-repl-file", ["a"])
+os.unlink(os.path.join(qp, "a")); os.rmdir(qp)
+open(qp, "w").write("REPLACEMENT")
+m.discard_quarantine((qp, ["a"]))
+if not (os.path.isfile(qp)
+        and open(qp).read() == "REPLACEMENT"): note("(b) file replacement deleted")
+# (c) replaced by a DIFFERENT directory -> contents mismatch -> preserved
+qp = mkrec("q-repl-dir", ["a"])
+os.unlink(os.path.join(qp, "a")); os.rmdir(qp)
+os.mkdir(qp); open(os.path.join(qp, "z"), "w").write("Z")
+m.discard_quarantine((qp, ["a"]))
+if not (os.path.isdir(qp) and os.path.isfile(os.path.join(qp, "z"))):
+    note("(c) different-dir replacement deleted")
+# (d) the recorded path is a DIRECTORY containing a subdirectory (never
+#     recursed): validation sees a non-regular entry -> preserved
+qp = mkrec("q-repl-sub", ["a"])
+os.mkdir(os.path.join(qp, "sub"))
+m.discard_quarantine((qp, ["a"]))
+if not (os.path.isdir(qp) and os.path.isdir(os.path.join(qp, "sub"))):
+    note("(d) subdirectory-bearing quarantine was removed/recursed")
+sys.exit(0 if ok else 1)
+PYEOF
+if [ $? = 0 ]; then
+    pass "Q26: quarantine replaced between creation and cleanup — symlink/file/dir replacements never followed, never deleted (white-box)"
+else
+    badl "Q26: replacement-validation harness failed"
 fi
 
 # ============================================================================
@@ -3500,6 +4017,113 @@ if [ "$NEGCTL" = 1 ]; then
             pass "RE-F25: fixed impl refuses, escaped-quote asset intact"
         else
             badl "RE-F25: fixed impl misbehaved (rc=$RC)"
+        fi
+    fi
+    # ----------------------------------------------------------------------
+    # v1.0.18 negative controls (reference = v1.0.17 @ e6a9185 — the
+    # version this audit validated): the pre-fix discard_quarantine pruned
+    # by STEM FILENAME PREFIX — the pre-fix impl MUST show F-26 (a
+    # successful build DELETES other targets' quarantines, user dirs
+    # matching the naming pattern, and same-stem-different-extension
+    # recoveries); the fixed impl retains everything. Isolated root
+    # (symlinked tools/targets/lib/build; the repo tree is never written —
+    # REF16/REF17 precedent).
+    # ----------------------------------------------------------------------
+    REF18=e6a9185
+    NEG18="$RUN/negctl18"
+    rm -rf "$NEG18"; mkdir -p "$NEG18/driver"
+    if ! git -C "$ROOT" show "$REF18:driver/beebcc.py" \
+            > "$NEG18/driver/beebcc.py" 2>/dev/null; then
+        unav "negative control: git show $REF18:driver/beebcc.py failed"
+    else
+        ln -s "$ROOT/tools" "$NEG18/tools"
+        ln -s "$ROOT/targets" "$NEG18/targets"
+        ln -s "$ROOT/lib" "$NEG18/lib"
+        ln -s "$ROOT/build" "$NEG18/build"
+        old18() {
+            python3 "$NEG18/driver/beebcc.py" "$@" < /dev/null \
+                > "$RUN/.neg18-last.txt" 2>&1
+        }
+        # N-Q10 (F-26 shape A): failed game-debug.ssd build leaves a
+        # quarantine; a successful game.ssd build's stem prefix
+        # '.beebcc-quarantine-game-' MATCHES '.beebcc-quarantine-game-
+        # debug-*' -> the recovery is DELETED by the pre-fix impl.
+        n="$NEG18/q10"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'this is not valid assembler @@@\n' > "$n/bad.s"
+        (cd "$n" && old18 -mtarget=model-b main.c -o game-debug.ssd)
+        (cd "$n" && old18 -mtarget=model-b main.c bad.s -o game-debug.ssd)
+        QA=$(ls -d "$n"/.beebcc-quarantine-game-debug-* 2>/dev/null | head -1)
+        (cd "$n" && old18 -mtarget=model-b main.c -o game.ssd)
+        if [ -n "$QA" ] && [ ! -e "$QA" ]; then
+            pass "N-Q10: pre-fix impl DELETED the game-debug recovery — F-26 shape A reproduced"
+        else
+            badl "N-Q10: pre-fix impl retained the game-debug recovery — defect NOT reproduced"
+        fi
+        # RE-Q10: the FIXED impl retains it (same fixture shape).
+        n="$RUN/re-q10"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'this is not valid assembler @@@\n' > "$n/bad.s"
+        (cd "$n" && bc -mtarget=model-b main.c -o game-debug.ssd)
+        (cd "$n" && bc -mtarget=model-b main.c bad.s -o game-debug.ssd)
+        QA=$(ls -d "$n"/.beebcc-quarantine-game-debug-* 2>/dev/null | head -1)
+        (cd "$n" && bc -mtarget=model-b main.c -o game.ssd)
+        if [ -n "$QA" ] && [ -d "$QA" ] && [ -f "$QA/game-debug.ssd" ]; then
+            pass "RE-Q10: fixed impl retains the game-debug recovery (F-26 shape A closed)"
+        else
+            badl "RE-Q10: fixed impl lost the game-debug recovery (rc-check)"
+        fi
+        # N-Q12 (F-26 shape C): failed game.ssd build quarantine; a
+        # successful game.o build (SAME stem, different extension) ->
+        # the recovery is DELETED by the pre-fix impl.
+        n="$NEG18/q12"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'this is not valid assembler @@@\n' > "$n/bad.s"
+        (cd "$n" && old18 -mtarget=model-b main.c -o game.ssd)
+        (cd "$n" && old18 -mtarget=model-b main.c bad.s -o game.ssd)
+        QA=$(ls -d "$n"/.beebcc-quarantine-game-* 2>/dev/null | head -1)
+        (cd "$n" && old18 -mtarget=model-b -c main.c -o game.o)
+        if [ -n "$QA" ] && [ ! -e "$QA" ]; then
+            pass "N-Q12: pre-fix impl DELETED the game.ssd recovery on a game.o build — F-26 shape C reproduced"
+        else
+            badl "N-Q12: pre-fix impl retained the game.ssd recovery — defect NOT reproduced"
+        fi
+        # RE-Q12: the FIXED impl retains it.
+        n="$RUN/re-q12"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'this is not valid assembler @@@\n' > "$n/bad.s"
+        (cd "$n" && bc -mtarget=model-b main.c -o game.ssd)
+        (cd "$n" && bc -mtarget=model-b main.c bad.s -o game.ssd)
+        QA=$(ls -d "$n"/.beebcc-quarantine-game-* 2>/dev/null | head -1)
+        (cd "$n" && bc -mtarget=model-b -c main.c -o game.o)
+        if [ -n "$QA" ] && [ -d "$QA" ] && [ -f "$QA/game.ssd" ]; then
+            pass "RE-Q12: fixed impl retains the game.ssd recovery on a game.o build (F-26 shape C closed)"
+        else
+            badl "RE-Q12: fixed impl lost the game.ssd recovery"
+        fi
+        # N-Q14 (F-26 shape B): an UNRELATED USER DIR that merely looks
+        # like a quarantine (.beebcc-quarantine-game-notes) is
+        # recursively DELETED by a successful build's prefix prune.
+        n="$NEG18/q14"; mkdir -p "$n/.beebcc-quarantine-game-notes"
+        printf 'IMPORTANT\n' > "$n/.beebcc-quarantine-game-notes/notes.txt"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        (cd "$n" && old18 -mtarget=model-b -c main.c -o game.o)
+        if [ ! -e "$n/.beebcc-quarantine-game-notes/notes.txt" ]; then
+            pass "N-Q14: pre-fix impl DELETED the unrelated user dir — F-26 shape B reproduced"
+        else
+            badl "N-Q14: pre-fix impl retained the user dir — defect NOT reproduced"
+        fi
+        # RE-Q14: the FIXED impl retains it.
+        n="$RUN/re-q14"; mkdir -p "$n/.beebcc-quarantine-game-notes"
+        printf 'IMPORTANT\n' > "$n/.beebcc-quarantine-game-notes/notes.txt"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        (cd "$n" && bc -mtarget=model-b -c main.c -o game.o)
+        if [ -f "$n/.beebcc-quarantine-game-notes/notes.txt" ] \
+           && grep -q IMPORTANT "$n/.beebcc-quarantine-game-notes/notes.txt" \
+           && [ -s "$n/game.o" ]; then
+            pass "RE-Q14: fixed impl retains the unrelated user dir (F-26 shape B closed)"
+        else
+            badl "RE-Q14: fixed impl lost the user dir"
         fi
     fi
 fi

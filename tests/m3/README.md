@@ -485,3 +485,22 @@ No-duplication check (verified at wiring time): audit-3 string
 conformance rides m2-runtime (rt-str section); audit-5 boot preservation
 + atomicity rides the beebdisc leg (opt4 round-trip + atomic write
 coverage) — neither re-added here.
+
+## v1.0.18 — quarantine ownership fix (audit of v1.0.17 @ e6a9185, F-26)
+
+The fs-safety leg's quarantine block was extended (same legs
+`fs-safety`/`pubif` — leg count stays 36): Q2 carries a DOCUMENTED
+contract change (F141/F142 precedent): the v1.0.17 stem-wide prune on
+success is REMOVED (F-26 HIGH — prefix matching deleted other targets'
+quarantines, user dirs matching the naming pattern, and
+same-stem-different-extension recoveries), so a successful rebuild now
+RETAINS the previous failure's quarantine (sha-verified in-suite);
+only this invocation's own recorded quarantine is discarded, after
+content validation. New coverage Q10..Q26 (extension-distinct targets,
+naming-convention collisions, symlinks, injected files, legacy
+quarantines, repeated failures, cross-directory independence,
+concurrent builds, fail-closed partial-move interruption + recovery,
+white-box ownership-validation harnesses) + negctl18 @ e6a9185
+(N-Q10/N-Q12/N-Q14 reproduce the F-26 shapes; RE-* closes them on the
+fixed driver). pubif P16 unchanged (failure retention — same contract
+under both policies). Suite 334 → 357 PASS lines.
