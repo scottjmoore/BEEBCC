@@ -451,6 +451,30 @@ byte-identical capture gate measured for these workloads).
   a pass → leg verdict PARTIAL (exit-3 doctrine, m4/m5 precedent).
   Leg count 35 → 36 (m4-3-gated count stays 21); README.md/Makefile
   count updates director-applied (rule 6).
+- fs-safety v1.0.17 expansion (audit of v1.0.16 @ 8116e91): F-23
+  (HIGH — no-whitespace separator bypass: the pin accepts
+  `.incbin"app.img"` / `.include"app.img"` and C-comment-separated
+  forms, MEASURED; the v1.0.16 `\s+` requirement let a colliding asset
+  bypass protection → DELETED) and F-24 (HIGH — CPP-expanded text
+  invisible: .S / -x assembler-with-cpp inputs are preprocessed before
+  the assembler reads them; the raw-text scan missed macro-generated
+  filenames/directives, -D names, #if-selected literals → DELETED).
+  Corrections: the scan separator pattern covers exactly the
+  MEASURED-accepted grammar; CPP-class inputs are scanned through the
+  compiler's own '-E' expansion in the build's include context
+  (zero-write verified; rc!=0 fails closed before any destructive op);
+  D-1 macro policy applies to the expanded text. NEW quarantine
+  lifecycle coverage (Q1..Q5, ADR 0019 draft): failed build retains a
+  recoverable per-target quarantine (§3:65 stale-absence unchanged),
+  success supersedes, overflow retains, user-modified bytes preserved,
+  preflight rejections zero-mutation. Suite 255 → 311 PASS lines;
+  negctl adds the 8116e91 reference block (N-F23/N-F23I/N-F24A/N-F24B
+  reproduce; RE-f23/RE-f24a/RE-f24b fixed-impl coverage). pubif P16
+  expected-value change carried in-suite (F141 precedent): the
+  staging-residue assertion now excludes `.beebcc-quarantine-*` and
+  the quarantine retention is asserted (WP3 contract); §3:65
+  stale-absence UNCHANGED. Same legs `fs-safety`/`pubif` (leg count
+  stays 36 at this expansion).
 - PRE-EXISTING RISK (WP2 note 3, recorded not fixed): make_snapshot
   symlinks build/upstream wholesale, so any leg running
   toolchain/bootstrap.sh inside a snapshot rewrites into the live SDK

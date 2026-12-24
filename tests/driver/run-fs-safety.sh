@@ -159,6 +159,75 @@
 #     combined tab+backslash, deep-tree no-false-positive, -I-base
 #   N-F21a/N-F21b/N-F22 + RE-* — negctl @ 3de01b7 (v1.0.15): pre-fix
 #     impl DELETES; fixed impl refuses preserving everything
+# v1.0.17 defects (audit @ 8116e91, director-reproduced; independent
+#   validation of v1.0.16; oracle = pinned llvm-mos assembler behaviour
+#   MEASURED first-hand — separator grammar, '-E' expansion fidelity,
+#   zero-write):
+#   F-23 (HIGH) no-whitespace separator bypass: the scan required `\s+`
+#     between .include/.incbin and the argument; the pin ACCEPTS the
+#     no-whitespace form (`.incbin"app.img"`, `.include"app.img"` rc=0)
+#     and C-comment separators — a colliding asset in those forms
+#     bypassed protection and the stale cleaner DELETED it (rc=1
+#     asset-missing). Fix: the separator pattern covers exactly the
+#     MEASURED-accepted grammar (whitespace / none / /* */ combinations);
+#     REJECTED pin forms (form feed, comma, //, ;, next-line argument,
+#     angle brackets — MEASURED rc=1) read nothing.
+#   F-23-QA-1 (MEDIUM-HIGH, QA remediation of the v1.0.17 branch @
+#     498799c): a separator comment SPANNING LINES (`X: .incbin /* multi
+#     \n line */ "app.img"` — ORACLE: ACCEPTED rc=0, asset genuinely
+#     read; same for .include) is invisible to the LINE-BASED scan (the
+#     v1.0.17 comment alternative has no DOTALL) — the form bypassed
+#     protection: the branch QUARANTINED the colliding asset (rc=1), the
+#     8116e91 base DELETED it (negctl N-F23M/N-F23MI below). Fix:
+#     comment NORMALISATION before line matching (string-aware — a
+#     comment-like sequence inside a quoted STRING stays literal,
+#     MEASURED: strings are strings; `\"` escape pair MEASURED).
+#     Over-matching only (joined lines can expose MORE matches); no
+#     false negative introduced.
+#   F-24 (HIGH) CPP-expanded text invisible: .S / -x assembler-with-cpp
+#     inputs are preprocessed before the assembler reads them (MEASURED:
+#     '-E' output IS the directive stream — `#define ASSET "app.img"` +
+#     `.incbin ASSET` -> `.incbin "app.img"` F-24A; `#define LOAD
+#     .incbin` + `LOAD "app.img"` -> `.incbin "app.img"` F-24B;
+#     command-line -D, #if branches, nested #include, -include/-imacros
+#     all honoured). The raw-text scan missed every macro-generated
+#     filename/directive — DELETED on collision. Fix: scan the compiler
+#     '-E' expansion in the build's include context ('-E' verified
+#     zero-write; rc!=0 -> fail closed before any destructive op);
+#     D-1 macro policy applies to the expanded text (.macro + \f survive
+#     CPP — MEASURED); plain .s stays raw (MEASURED: '-E' leaves
+#     assembler input unused).
+#   WP3 quarantine lifecycle (ADR 0019 draft): stale outputs MOVED to a
+#     private per-target quarantine dir (recoverable), not unlinked —
+#     failed build: paths ABSENT (§3:65) + quarantine retained; success:
+#     quarantine superseded/deleted (final state identical — backward
+#     compatible); preflight rejections: zero mutation (no quarantine).
+# v1.0.17 cases:
+#   F230..F237 F-23 family — no-whitespace .incbin/.include (collision +
+#     non-conflicting twin), labelled UPPERCASE no-ws, comment-separated
+#     forms, tab-separated, D-1 macro body no-ws, primary-output
+#     collision, nested no-ws chain
+#   F238..F239 F-23-QA-1 family — multi-line comment separator: .incbin /
+#     .include collision (exact QA repro shapes) + non-conflicting twins,
+#     comment-like sequence inside a quoted filename (literal handling,
+#     primary-output collision), D-1 macro body with multi-line separator
+#   F240..F248 F-24 family — macro filename/directive (collision + twin),
+#     command-line -D (+twin), #ifdef selection, nested CPP include
+#     (+twin), combined CPP + asm macro, -x assembler-with-cpp, missing
+#     header fail-closed, '-E' zero-write oracle
+#   F250..F254 F-25 family — escaped-quote name capture (QA delta,
+#     PRE-EXISTING): `.incbin "a\"b.img"` — the `[^"]*` capture stopped at
+#     the escaped quote, the real asset went unprotected, primary/derived
+#     collision OVERWROTE it rc=0 (silent loss). Escape-aware capture +
+#     MEASURED decode table; collision (.incbin primary + derived, .include,
+#     `\\`, octal `\077`) + oracle-verified-name twins
+#   Q1..Q5 quarantine lifecycle — failure retention + sha + recovery,
+#     success supersede, overflow retention, user-modified bytes,
+#     rejection zero-mutation
+#   N-F23/N-F23I/N-F23M/N-F23MI/N-F24A/N-F24B/N-F25 + RE-* — negctl @
+#     8116e91 (v1.0.16): pre-fix impl DELETES; fixed impl refuses
+#     preserving everything (N-F23M/N-F23MI = F-23-QA-1 multi-line
+#     separator forms; N-F25 = F-25 escaped-quote SILENT overwrite rc=0)
 #
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
@@ -2222,6 +2291,651 @@ grep -q 'define S' "$RUN/$d/inc/x\\a\\b.map" \
     || badl "F216: -I-base variant file damaged"
 
 # ============================================================================
+# v1.0.17 — F-23 family: the directive/argument SEPARATOR grammar. The
+# v1.0.15/16 scan required `\s+` between directive and argument; the
+# pinned assembler ACCEPTS the no-whitespace form (`.incbin"app.img"`,
+# `.include"app.img"` — rc=0, MEASURED 2026-12-24) and C-comment-separated
+# forms (`.incbin /*c*/ "x"`, `.incbin/*c*/"x"` — rc=0). A colliding asset
+# in those forms bypassed protection and the stale cleaner DELETED it
+# (director-reproduced; negctl N-F23/N-F23I @ 8116e91 below). The fixed
+# pattern covers exactly the MEASURED-accepted grammar (whitespace / none /
+# /* */ in any combination); REJECTED pin forms (form feed, comma, //, ;,
+# next-line argument, angle brackets — all MEASURED rc=1) read nothing, so
+# the narrower grammar loses no real read. Every collision has its
+# non-conflicting twin (the pin assembles both).
+# v1.0.17 F-23-QA-1 REMEDIATION: a separator comment may SPAN LINES
+# (ORACLE 2026-12-24: `.incbin /* multi\nline */ "app.img"` ACCEPTED
+# rc=0, asset genuinely read; .include/labelled/UPPERCASE/mixed/D-1
+# macro-body forms too; unterminated comment REJECTED rc=1; bare
+# arguments REJECTED in all forms). The line-based scan was blind to
+# the span — QA-reproduced bypass (branch QUARANTINED the asset; 8116e91
+# base DELETED it). Fix: comment normalisation before line matching
+# (string-aware; comment-like text inside quoted strings stays literal —
+# MEASURED). F238..F239 below cover the QA repro shapes.
+# ============================================================================
+
+# ---- F230 F-23 exact repro: no-whitespace .incbin, collision --------------
+d=f230; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nX: .incbin"app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F230: F-23 no-whitespace .incbin protected, app.img intact" \
+    || badl "F230: F-23 no-whitespace asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+   && [ -s "$RUN/$d/prog.ssd" ]; then
+    pass "F230b: no-whitespace .incbin non-conflicting build SUCCEEDS"
+else
+    badl "F230b: legitimate no-whitespace workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F231 F-23 .include variant: no-whitespace, collision ------------------
+# Asset content is VALID assembler for the twin (a textual .include of
+# 'SENTINEL' would not assemble — MEASURED; the collision leg refuses
+# before assembling, so one fixture serves both).
+d=f231; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf '; SENTINEL\n nop\n' > "$RUN/$d/app.img"
+printf '.include"app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F231: F-23 no-whitespace .include protected, app.img intact" \
+    || badl "F231: F-23 .include asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F231b: no-whitespace .include non-conflicting build SUCCEEDS"
+else
+    badl "F231b: legitimate no-whitespace .include workflow broken (rc=$RC)"
+fi
+
+# ---- F232 LABELLED + UPPERCASE + no whitespace: .INCBIN"app.img" -----------
+d=f232; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nLAB: .INCBIN"app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F232: labelled UPPERCASE no-whitespace protected, asset intact" \
+    || badl "F232: labelled UPPERCASE asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+[ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F232b: labelled UPPERCASE non-conflicting build SUCCEEDS" \
+    || badl "F232b: legitimate labelled-UPPERCASE workflow broken (rc=$RC)"
+
+# ---- F233 COMMENT-separated forms: `.incbin /*c*/ "x"` + no-ws comment -----
+# MEASURED: both accepted rc=0 (comments are valid separators in any
+# combination with whitespace).
+d=f233; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nX: .incbin /*c*/ "app.img"\n' > "$RUN/$d/data.s"
+printf '.text\nX: .incbin/*c*/"app.img"\n' > "$RUN/$d/data2.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+# Second no-whitespace-comment form: zero-mutation rejection — the tree
+# must still match the pre-build snapshot (rejections touch nothing).
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data2.s -o app.ssd); RC=$?
+snapshot "$RUN/$d" "$RUN/$d.after2"
+if [ "$RC" -ne 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+   && diff -u "$RUN/$d.before" "$RUN/$d.after2" > /dev/null 2>&1; then
+    pass "F233: comment-separated .incbin protected (both forms), tree zero-mutated"
+else
+    badl "F233: comment-separated asset damaged or tree mutated (rc=$RC)"
+fi
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+[ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F233b: comment-separated non-conflicting build SUCCEEDS" \
+    || badl "F233b: legitimate comment-separated workflow broken (rc=$RC)"
+
+# ---- F234 TAB-separated: .incbin<TAB>"app.img" (regression: \s+ form) ------
+d=f234; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nX: .incbin\t"app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F234: tab-separated .incbin protected, asset intact" \
+    || badl "F234: tab-separated asset damaged"
+
+# ---- F235 D-1 macro body + no-whitespace: .incbin"\f" collision ------------
+# The macro-body directive in the no-whitespace form must be recognised
+# (backslash recorded for policy-(b) call-site resolution).
+d=f235; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.macro M f\n.text\ngraphics_data: .incbin"\\f"\n.endm\nM "app.img"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F235: D-1 no-whitespace macro body protected, app.img intact" \
+    || badl "F235: D-1 no-whitespace macro asset damaged"
+
+# ---- F237 asset == PRIMARY output (compile-only -o app.img), no whitespace --
+d=f237; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nX: .incbin"app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o app.img); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F237: no-whitespace asset == PRIMARY output refused, intact" \
+    || badl "F237: primary-collision asset damaged"
+
+# ---- F236 NESTED + no whitespace: a.s -> b.inc -> asset ---------------------
+d=f236; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.include"b.inc"\n' > "$RUN/$d/data.s"
+printf '.incbin"app.img"\n' > "$RUN/$d/b.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F236: nested no-whitespace chain protected, asset intact" \
+    || badl "F236: nested no-whitespace asset damaged"
+
+# ---- F238 F-23-QA-1 exact repro: MULTI-LINE comment separator, collision --
+# QA shape (ses_d58d1bfc8ffenD02gvG5f2SkYp): `X: .incbin /* multi\nline */
+# "app.img"` — the pin ACCEPTS it (rc=0, asset read, ORACLE 2026-12-24);
+# the line-based scan was blind to the span (branch: asset QUARANTINED
+# rc=1; 8116e91 base: DELETED — negctl N-F23M below). Fixed impl: refusal
+# + intact + ZERO mutation (check_reject snapshots the tree).
+d=f238; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf 'X: .incbin /* multi\nline */ "app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+# Non-conflicting twin: the pin assembles the same form — the build
+# SUCCEEDS (asset read into the image; F230b convention).
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F238b: multi-line-comment .incbin non-conflicting twin SUCCEEDS"
+else
+    badl "F238b: legitimate multi-line-comment workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F239 F-23-QA-1 .include variant: MULTI-LINE separator, collision -----
+# QA shape f23qa1i. Asset content is VALID assembler for the twin
+# (F231 convention); the collision leg refuses before assembling.
+d=f239; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf '.ascii "SENTINEL"\n' > "$RUN/$d/app.img"
+printf '.include /* multi\nline */ "app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F239b: multi-line-comment .include non-conflicting twin SUCCEEDS"
+else
+    badl "F239b: legitimate multi-line-comment .include workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F238c comment-like sequence INSIDE a quoted filename: LITERAL --------
+# ORACLE: `.incbin "a/*b*/c.img"` treats the string literally (reads the
+# file at that path, rc=0 — strings are strings). The driver must not
+# mis-handle it: the literal is protected AS WRITTEN. Collision via the
+# primary output (-o == the asset): if normalisation corrupted the string
+# (stripped `/*b*/`), protection would miss and the cleaner would move
+# the file -> snapshot diff -> FAIL.
+d=f238c; mkdir -p "$RUN/$d/a/*b*"
+printf 'SENTINEL' > "$RUN/$d/a/*b*/c.img"
+printf 'X: .incbin "a/*b*/c.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a/*b*/c.img'); RC=$?
+check_reject "$d" "input" || true
+# Twin: non-conflicting build of the literal form succeeds.
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit/c.img'); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/lit/c.img" ] \
+   && grep -q SENTINEL "$RUN/$d/a/*b*/c.img"; then
+    pass "F238c-b: comment-like-inside-string literal build SUCCEEDS"
+else
+    badl "F238c-b: literal comment-like filename workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F238d D-1 macro body with MULTI-LINE separator (collision) -----------
+# The macro-body directive `.incbin /* c\n*/ "\f"` must be recognised
+# across the normalisation (backslash recorded for D-1 policy-(b)
+# call-site resolution) — the call-site literal then protects the asset.
+# F235 convention (collision leg only).
+d=f238d; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.macro M f\n.text\n.incbin /* c\n*/ "\\f"\n.endm\nM "app.img"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+
+# ============================================================================
+# v1.0.17 — F-24 family: CPP-EXPANDED-TEXT scanning. .S / -x
+# assembler-with-cpp inputs are preprocessed before the assembler reads
+# them (MEASURED: '-E' output IS the directive stream — `#define ASSET
+# "app.img"` + `.incbin ASSET` expands to `.incbin "app.img"` (F-24A);
+# `#define LOAD .incbin` + `LOAD "app.img"` expands to `.incbin
+# "app.img"` (F-24B)). The v1.0.16 raw-text scan missed every
+# macro-generated filename and directive — the stale cleaner DELETED the
+# colliding asset (director-reproduced; negctl N-F24A/N-F24B @ 8116e91
+# below). The fixed scan runs the compiler's own '-E' in the build's
+# include context and scans the expansion; '-E' failure dies fail-closed
+# (same invariant as discovery). Plain .s stays RAW (MEASURED: '-E'
+# leaves assembler input unused — no CPP semantics). D-1 policy applies
+# to the expanded text (.macro + \f survive CPP — MEASURED).
+# ============================================================================
+
+# ---- F240 F-24A exact repro: CPP macro-generated filename ------------------
+d=f240; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#define ASSET "app.img"\n.text\nX: .incbin ASSET\n' > "$RUN/$d/data.S"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F240: F-24A CPP-macro filename protected, app.img intact" \
+    || badl "F240: F-24A asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+   && [ -s "$RUN/$d/prog.ssd" ]; then
+    pass "F240b: F-24A non-conflicting CPP build SUCCEEDS"
+else
+    badl "F240b: legitimate F-24A workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F241 F-24B exact repro: CPP macro-generated directive -----------------
+d=f241; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#define LOAD .incbin\n.text\nLOAD "app.img"\n' > "$RUN/$d/data.S"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F241: F-24B CPP-macro directive protected, app.img intact" \
+    || badl "F241: F-24B asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F241b: F-24B non-conflicting CPP build SUCCEEDS"
+else
+    badl "F241b: legitimate F-24B workflow broken (rc=$RC)"
+fi
+
+# ---- F242 COMMAND-LINE -D macro-generated asset name -----------------------
+d=f242; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nX: .incbin ASSET\n' > "$RUN/$d/data.S"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && python3 "$ROOT/driver/beebcc.py" -mtarget=model-b main.c \
+    data.S '-DASSET="app.img"' -o app.ssd > "$RUN/.last-driver.txt" 2>&1); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F242: command-line -D asset name protected, app.img intact" \
+    || badl "F242: command-line -D asset damaged"
+(cd "$RUN/$d" && python3 "$ROOT/driver/beebcc.py" -mtarget=model-b main.c \
+    data.S '-DASSET="app.img"' -o prog.ssd > "$RUN/.last-driver.txt" 2>&1); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F242b: -D asset non-conflicting build SUCCEEDS"
+else
+    badl "F242b: legitimate -D workflow broken (rc=$RC)"
+fi
+
+# ---- F243 CONDITIONAL asset selection (#ifdef branches) --------------------
+# Only the SELECTED branch's literal is a build read; the scan must see
+# the post-#if text (the unselected branch is NOT a read — over-protection
+# would be safe, but the selected branch MUST be protected).
+d=f243; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf 'SENTINEL2' > "$RUN/$d/a2.img"
+printf '#ifdef A1\nX: .incbin "app.img"\n#else\nX: .incbin "a2.img"\n#endif\n' \
+    > "$RUN/$d/data.S"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -DA1 main.c data.S -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F243: #ifdef-selected asset protected, app.img intact" \
+    || badl "F243: #ifdef-selected asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b -DA1 main.c data.S -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+   && grep -q SENTINEL2 "$RUN/$d/a2.img"; then
+    pass "F243b: #ifdef non-conflicting build SUCCEEDS, both assets intact"
+else
+    badl "F243b: legitimate #ifdef workflow broken (rc=$RC)"
+fi
+
+# ---- F244 NESTED CPP include: data.S -> outer.inc -> literal ---------------
+d=f244; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#include "outer.inc"\n.text\n' > "$RUN/$d/data.S"
+printf '.incbin "app.img"\n' > "$RUN/$d/outer.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F244: nested CPP-include literal protected, app.img intact" \
+    || badl "F244: nested CPP-include asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F244b: nested CPP-include non-conflicting build SUCCEEDS"
+else
+    badl "F244b: legitimate nested CPP workflow broken (rc=$RC)"
+fi
+
+# ---- F245 COMBINED CPP + assembler-native macro ----------------------------
+# `#define ASSET "app.img"` + `.macro M f` + `.incbin "\f"` + `M ASSET`:
+# CPP expands the CALL SITE to `M "app.img"` (the raw file says `M ASSET`
+# — the scan must resolve the EXPANDED call site, policy (b)).
+d=f245; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#define ASSET "app.img"\n.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM ASSET\n' \
+    > "$RUN/$d/data.S"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F245: combined CPP + asm-macro call site protected, asset intact" \
+    || badl "F245: combined CPP + asm-macro asset damaged"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '#define ASSET "one.bin"\n.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM ASSET\n' \
+    > "$RUN/$d/data2.S"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data2.S -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/one.bin"; then
+    pass "F245b: combined CPP + asm-macro non-conflicting build SUCCEEDS"
+else
+    badl "F245b: legitimate combined CPP+macro workflow broken (rc=$RC)"
+fi
+
+# ---- F246 -x assembler-with-cpp on a .s file (language-driven CPP class) ---
+# COMPILE-ONLY shape (F196 precedent): the driver flattens -x ahead of
+# ALL inputs (documented stickiness — QA INFO precedent), so a mixed
+# C+asm input list cannot use -x for one file; the collision is the
+# compile-only output == the .incbin asset (-o app.img).
+d=f246; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#define ASSET "app.img"\n.text\nX: .incbin ASSET\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -x assembler-with-cpp data.s \
+    -c -o app.img); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F246: -x assembler-with-cpp .s scanned via -E, asset intact" \
+    || badl "F246: -x assembler-with-cpp asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b -x assembler-with-cpp data.s \
+    -c -o prog.o); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.o" ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F246b: -x assembler-with-cpp non-conflicting build SUCCEEDS"
+else
+    badl "F246b: legitimate -x assembler-with-cpp workflow broken (rc=$RC)"
+fi
+
+# ---- F247 MISSING header: fail closed, every file preserved -----------------
+# (-M discovery runs first for .S dep sources and dies on the missing
+# header — the -E fail-closed path is the same invariant, defence in
+# depth. Acceptance: nonzero rc + full-tree preservation, zero mutation.)
+d=f247; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#include "nope.inc"\n.text\nX: .incbin "app.img"\n' > "$RUN/$d/data.S"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+check_reject "$d" "discovery" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F247: missing header fails closed, full tree preserved" \
+    || badl "F247: missing-header fixture damaged"
+
+# ---- F248 '-E' ZERO-WRITE oracle (snapshot-verified) ------------------------
+# The scan's '-E' pass must write NOTHING to the filesystem (the v1.0.17
+# requirement: discovery operations cannot produce unintended writes).
+# Oracle-level check: raw pinned clang -E over the same fixture, full-tree
+# snapshot before/after — identical.
+d=f248; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#define ASSET "app.img"\n#include "outer.inc"\n.text\nX: .incbin ASSET\n' \
+    > "$RUN/$d/t.S"
+printf '.incbin "app.img"\n' > "$RUN/$d/outer.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+"$CC" -E "$RUN/$d/t.S" > /dev/null 2>&1
+snapshot "$RUN/$d" "$RUN/$d.after"
+if diff -u "$RUN/$d.before" "$RUN/$d.after" > /dev/null 2>&1; then
+    pass "F248: '-E' writes NOTHING (snapshot-identical)"
+else
+    badl "F248: '-E' wrote to the filesystem"
+    diff -u "$RUN/$d.before" "$RUN/$d.after" >> "$SUM"
+fi
+
+# ============================================================================
+# v1.0.17 — WP3 QUARANTINE lifecycle (ADR 0019 draft): stale outputs are
+# MOVED to a private per-target quarantine dir, not unlinked — a failed
+# build leaves the paths ABSENT (§3:65) but the files RECOVERABLE; a
+# successful build SUPERSEDES and deletes them (final state identical to
+# the unlink era — backward compatible). Preflight rejections never
+# create a quarantine (zero mutation).
+# ============================================================================
+
+# ---- Q1 failed build: paths absent (§3), quarantine retained, sha-identical,
+#         manual recovery restores the artifact -------------------------------
+d=q1; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+ok=1
+[ "$RC" = 0 ] || { ok=0; badl "Q1: baseline build failed (rc=$RC)"; }
+SHA=$(sha256sum "$RUN/$d/prog.ssd" | cut -d' ' -f1)
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd); RC=$?
+[ "$RC" -ne 0 ] || { ok=0; badl "Q1: failing build exited 0"; }
+for f in prog.ssd prog.img prog.elf prog.map; do
+    [ -e "$RUN/$d/$f" ] \
+        && { ok=0; badl "Q1: $f stale-present after failure (§3:65)"; }
+done
+Q=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+if [ -z "$Q" ] || [ ! -d "$Q" ]; then
+    ok=0; badl "Q1: quarantine directory missing after failure"
+else
+    NEW=$(sha256sum "$Q/prog.ssd" 2>/dev/null | cut -d' ' -f1)
+    [ "$NEW" = "$SHA" ] || { ok=0; badl "Q1: quarantined prog.ssd content differs"; }
+    # recovery: the documented route — move the file back
+    mv "$Q/prog.ssd" "$RUN/$d/prog.ssd" \
+        && [ "$(sha256sum "$RUN/$d/prog.ssd" | cut -d' ' -f1)" = "$SHA" ] \
+        || { ok=0; badl "Q1: recovery route broken"; }
+    rm -f "$RUN/$d/prog.ssd"
+fi
+[ "$ok" = 1 ] && pass "Q1: failed build — paths absent (§3), quarantine retained sha-identical, recovery works"
+
+# ---- Q2 successful rebuild after a failure: quarantine(s) superseded -------
+d=q2; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd)
+rm -f "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | wc -l)
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] && [ "$n" = 0 ]; then
+    pass "Q2: successful rebuild supersedes quarantine(s) — zero leftover, artifacts present"
+else
+    badl "Q2: quarantine lifecycle on success broken (rc=$RC, quarantine dirs=$n)"
+fi
+
+# ---- Q3 overflow failure: quarantine retained (failure class) ---------------
+d=q3; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/ok.c"
+(cd "$RUN/$d" && bc -mtarget=model-b -mmode=7 ok.c -o ovf.bin)
+printf 'volatile char big[30000];\nint main(void){big[0]=1;big[29999]=2;return big[0];}\n' > "$RUN/$d/ovf.c"
+(cd "$RUN/$d" && bc -mtarget=model-b -mmode=7 ovf.c -o ovf.bin); RC=$?
+Q=$(ls -d "$RUN/$d"/.beebcc-quarantine-ovf-* 2>/dev/null | head -1)
+if [ "$RC" = 1 ] && [ ! -e "$RUN/$d/ovf.bin" ] && [ -n "$Q" ] && [ -d "$Q" ]; then
+    pass "Q3: overflow failure — artifact absent (§3), quarantine retained"
+else
+    badl "Q3: overflow quarantine lifecycle broken (rc=$RC, qdir=${Q:-none})"
+fi
+
+# ---- Q5 USER-MODIFIED previous output: the quarantine retains the modified
+#         bytes (lifecycle makes no content assumption — checkpoint: detection
+#         of user-modified previous artifacts is NOT required for safe
+#         quarantine; whatever was there is preserved recoverable) ----------
+d=q5; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.ssd)
+printf 'USER-MODIFIED' > "$RUN/$d/prog.ssd"
+printf 'this is not valid assembler @@@\n' > "$RUN/$d/bad.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c bad.s -o prog.ssd); RC=$?
+Q=$(ls -d "$RUN/$d"/.beebcc-quarantine-prog-* 2>/dev/null | head -1)
+if [ "$RC" -ne 0 ] && [ ! -e "$RUN/$d/prog.ssd" ] && [ -n "$Q" ] \
+   && grep -q 'USER-MODIFIED' "$Q/prog.ssd" 2>/dev/null; then
+    pass "Q5: user-modified previous output quarantined with modified bytes"
+else
+    badl "Q5: user-modified quarantine broken (rc=$RC, qdir=${Q:-none})"
+    rm -rf "$Q" 2>/dev/null
+fi
+
+# ---- Q4 preflight rejection creates NO quarantine (zero mutation) -----------
+d=q4; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nX: .incbin"app.img"\n' > "$RUN/$d/data.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd)
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+n=$(ls -d "$RUN/$d"/.beebcc-quarantine-* 2>/dev/null | wc -l)
+if [ "$RC" -ne 0 ] && [ "$n" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "Q4: preflight rejection — no quarantine created, asset intact"
+else
+    badl "Q4: rejection path mutated state (rc=$RC, quarantine dirs=$n)"
+fi
+
+# ============================================================================
+# v1.0.17 — F-25 family: ESCAPED-QUOTE name capture (.incbin/.include).
+# `.incbin "a\"b.img"` — ORACLE (pinned clang, 2026-12-24, first-hand):
+# `\"` IS an escape, the string CONTINUES past it, and the assembler
+# opens the file named `a"b.img` (the 'Could not find incbin file'
+# diagnostic names the parsed file). The v1.0.16/17 quoted capture
+# `[^"]*` STOPPED at the escaped quote (extracted `a\`): the real asset
+# went unprotected as an input, and a primary collision (-c -o
+# 'a"b.img', single input) OVERWROTE it with rc=0 — silent data loss
+# (QA-delta-reproduced, identical on 8116e91/498799c/63955a9; strace:
+# the cleaner moves the asset, clang creates the output FIRST, the
+# incbin read opens the fresh EMPTY output as the "asset", quarantine
+# superseded on success). Fix: escape-aware capture + the MEASURED
+# escape table decoded to the real name (_decode_incbin_string). Base
+# negctl N-F25 @ 8116e91 below; RE-F25 proves the fix.
+# ============================================================================
+
+# ---- F250 F-25 exact QA repro: escaped-quote asset, PRIMARY collision ------
+d=f250; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/a\"b.img"
+printf 'X: .incbin "a\\"b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a"b.img'); RC=$?
+check_reject "$d" "input" || true
+# Twin (non-conflicting): the same escaped form builds; the ORACLE-verified
+# name `a"b.img` is genuinely consumed (SENTINEL lands in the artifact) and
+# the asset survives.
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit/c.img'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit/c.img" \
+   && grep -q SENTINEL "$RUN/$d/a\"b.img"; then
+    pass "F250b: escaped-quote twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F250b: legitimate escaped-quote workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F250d F-25 DERIVED-NAME collision: -o 'a"b.ssd' derives a"b.img -------
+d=f250d; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/a\"b.img"
+printf '.text\nX: .incbin "a\\"b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o 'a"b.ssd'); RC=$?
+check_reject "$d" "input" || true
+# Twin: non-conflicting link build succeeds, asset intact.
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && grep -q SENTINEL "$RUN/$d/a\"b.img"; then
+    pass "F250db: derived-name escaped-quote twin SUCCEEDS"
+else
+    badl "F250db: legitimate derived-name workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F252 `\\`-in-string: the escape decodes to ONE backslash (MEASURED) ----
+# ORACLE: `.incbin "a\\b.img"` opens `a\b.img` (single backslash — `\\` is
+# the escape pair). The asset is the single-backslash file; the collision
+# target is that real name.
+d=f252; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/a\\b.img"
+printf 'X: .incbin "a\\\\b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a\b.img'); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit2/b.img'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit2/b.img" \
+   && grep -q SENTINEL "$RUN/$d/a\\b.img"; then
+    pass "F252b: backslash-escape twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F252b: legitimate backslash-escape workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F253 .include variant: escaped quote, same decode (MEASURED) -----------
+# ORACLE: `.include "a\"b.inc"` opens `a"b.inc` (the include parser shares
+# the string escapes). Content is VALID assembler for the twin.
+d=f253; mkdir -p "$RUN/$d"
+printf '.ascii "SENTINEL"\n' > "$RUN/$d/a\"b.inc"
+printf '.include "a\\"b.inc"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a"b.inc'); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit3/x.o'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit3/x.o" \
+   && grep -q SENTINEL "$RUN/$d/a\"b.inc"; then
+    pass "F253b: escaped-quote .include twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F253b: legitimate escaped-quote .include workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F254 octal-escape decode: `\077` -> `?` (MEASURED) ---------------------
+# ORACLE: `\ddd` (1-3 octal digits) decodes to chr(value); `\077` = 63 =
+# `?` — the assembler opens `a?b.img`. The scan must protect the DECODED
+# name (a different decode branch: octal, not the \" pair).
+d=f254; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/a?b.img"
+printf 'X: .incbin "a\\077b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a?b.img'); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit4/x.img'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit4/x.img" \
+   && grep -q SENTINEL "$RUN/$d/a?b.img"; then
+    pass "F254b: octal-escape twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F254b: legitimate octal-escape workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ============================================================================
 # Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the
 # v1.0.13 defects (F-14A deletion / F-14B clobber / F-15 deletion); the
 # fixed impl must reject/preserve on the same fixtures.
@@ -2635,6 +3349,157 @@ if [ "$NEGCTL" = 1 ]; then
             pass "RE-F22: fixed impl refuses (AMBIGUOUS), both files intact"
         else
             badl "RE-F22: fixed impl misbehaved (rc=$RC)"
+        fi
+    fi
+    # ----------------------------------------------------------------------
+    # v1.0.17 negative controls (reference = v1.0.16 @ 8116e91 — the
+    # version this audit validated): the pre-fix impl MUST show F-23
+    # (no-whitespace separator forms bypass the scan -> asset DELETED),
+    # F-23-QA-1 (multi-line comment separators — the span is invisible
+    # line-by-line -> asset DELETED; QA-reproduced) and F-24
+    # (CPP-expanded-text directives invisible to the raw-text scan ->
+    # asset DELETED); the fixed impl refuses preserving every file.
+    # Isolated root (symlinked tools/targets/lib/build; the repo tree is
+    # never written — REF16 precedent).
+    # ----------------------------------------------------------------------
+    REF17=8116e91
+    NEG17="$RUN/negctl17"
+    rm -rf "$NEG17"; mkdir -p "$NEG17/driver"
+    if ! git -C "$ROOT" show "$REF17:driver/beebcc.py" \
+            > "$NEG17/driver/beebcc.py" 2>/dev/null; then
+        unav "negative control: git show $REF17:driver/beebcc.py failed"
+    else
+        ln -s "$ROOT/tools" "$NEG17/tools"
+        ln -s "$ROOT/targets" "$NEG17/targets"
+        ln -s "$ROOT/lib" "$NEG17/lib"
+        ln -s "$ROOT/build" "$NEG17/build"
+        old17() {
+            python3 "$NEG17/driver/beebcc.py" "$@" < /dev/null \
+                > "$RUN/.neg17-last.txt" 2>&1
+        }
+        # N-F23: no-whitespace .incbin, collision shape (-o app.ssd
+        # derives app.img) — the pre-fix scan requires whitespace between
+        # directive and argument, the form bypasses protection, the
+        # cleaner DELETES the asset, the build then fails rc=1.
+        n="$NEG17/f23"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.text\nX: .incbin"app.img"\n' > "$n/data.s"
+        (cd "$n" && old17 -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F23: pre-fix impl DELETED the no-whitespace-.incbin asset — F-23 reproduced (rc=$RC)"
+        else
+            badl "N-F23: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F23I: no-whitespace .include variant (same deletion class).
+        n="$NEG17/f23i"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.include"app.img"\n' > "$n/data.s"
+        (cd "$n" && old17 -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F23I: pre-fix impl DELETED the no-whitespace-.include asset — F-23 reproduced (rc=$RC)"
+        else
+            badl "N-F23I: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F23M: MULTI-LINE comment separator (F-23-QA-1). The base
+        # (8116e91, v1.0.16) required `\s+` and has no comment handling
+        # at all; the separator span is invisible line-by-line — the
+        # form bypasses protection and the unlink-era cleaner DELETES
+        # the asset (QA-reproduced; oracle: the form is ACCEPTED and
+        # the asset genuinely read — RE-f23m below refuses).
+        n="$NEG17/f23m"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf 'X: .incbin /* multi\nline */ "app.img"\n' > "$n/data.s"
+        (cd "$n" && old17 -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F23M: pre-fix impl DELETED the multi-line-comment .incbin asset — F-23-QA-1 reproduced (rc=$RC)"
+        else
+            badl "N-F23M: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F23MI: .include variant (same deletion class).
+        n="$NEG17/f23mi"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.include /* multi\nline */ "app.img"\n' > "$n/data.s"
+        (cd "$n" && old17 -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F23MI: pre-fix impl DELETED the multi-line-comment .include asset — F-23-QA-1 reproduced (rc=$RC)"
+        else
+            badl "N-F23MI: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F24A: CPP macro-generated FILENAME — the pre-fix raw scan sees
+        # the pre-expansion text (`ASSET`, not "app.img"); the asset is
+        # DELETED.
+        n="$NEG17/f24a"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '#define ASSET "app.img"\n.text\nX: .incbin ASSET\n' > "$n/data.S"
+        (cd "$n" && old17 -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F24A: pre-fix impl DELETED the CPP-macro-filename asset — F-24A reproduced (rc=$RC)"
+        else
+            badl "N-F24A: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F24B: CPP macro-generated DIRECTIVE (`#define LOAD .incbin`).
+        n="$NEG17/f24b"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '#define LOAD .incbin\n.text\nLOAD "app.img"\n' > "$n/data.S"
+        (cd "$n" && old17 -mtarget=model-b main.c data.S -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F24B: pre-fix impl DELETED the CPP-macro-directive asset — F-24B reproduced (rc=$RC)"
+        else
+            badl "N-F24B: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F23/RE-F23M/RE-F23MI/RE-F24A/RE-F24B: the FIXED impl refuses
+        # the same fixtures, every original file intact.
+        for fx in f23 f23m f23mi f24a f24b; do
+            n="$NEG17/re-$fx"; mkdir -p "$n"
+            printf 'int main(void){return 0;}\n' > "$n/main.c"
+            printf 'SENTINEL' > "$n/app.img"
+            case "$fx" in
+                f23)   printf '.text\nX: .incbin"app.img"\n' > "$n/data.s" ;;
+                f23m)  printf '.text\nX: .incbin /* multi\nline */ "app.img"\n' > "$n/data.s" ;;
+                f23mi) printf '.text\n.include /* multi\nline */ "app.img"\n' > "$n/data.s" ;;
+                f24a)  printf '#define ASSET "app.img"\n.text\nX: .incbin ASSET\n' > "$n/data.S" ;;
+                f24b)  printf '#define LOAD .incbin\n.text\nLOAD "app.img"\n' > "$n/data.S" ;;
+            esac
+            (cd "$n" && bc -mtarget=model-b main.c data.* -o app.ssd); RC=$?
+            if [ "$RC" -ne 0 ] && grep -q SENTINEL "$n/app.img" 2>/dev/null; then
+                pass "RE-$fx: fixed impl refuses, asset intact"
+            else
+                badl "RE-$fx: fixed impl misbehaved (rc=$RC)"
+            fi
+        done
+        # N-F25: escaped-quote asset (F-25 — QA delta, PRE-EXISTING:
+        # identical on 8116e91/498799c/63955a9). The pre-fix scan's
+        # `[^"]*` capture STOPS at the escaped quote (extracts `a\`),
+        # the real asset `a"b.img` goes unprotected; the unlink-era
+        # cleaner removes it, clang creates the output FIRST and the
+        # incbin read opens the fresh EMPTY output — rc=0 SILENT
+        # OVERWRITE (strace-confirmed; QA-reproduced). RE-f25 below:
+        # the fixed impl refuses, asset intact.
+        n="$NEG17/f25"; mkdir -p "$n"
+        printf 'SENTINEL' > "$n/a\"b.img"
+        printf 'X: .incbin "a\\"b.img"\n' > "$n/data.s"
+        (cd "$n" && old17 -mtarget=model-b -c data.s -o 'a"b.img'); RC=$?
+        if [ "$RC" = 0 ] && [ -e "$n/a\"b.img" ] \
+           && ! grep -q SENTINEL "$n/a\"b.img" 2>/dev/null; then
+            pass "N-F25: pre-fix impl SILENTLY OVERWROTE the escaped-quote asset (rc=0) — F-25 reproduced"
+        else
+            badl "N-F25: pre-fix impl preserved the asset (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F25: the FIXED impl refuses the same fixture, asset intact.
+        n="$NEG17/re-f25"; mkdir -p "$n"
+        printf 'SENTINEL' > "$n/a\"b.img"
+        printf 'X: .incbin "a\\"b.img"\n' > "$n/data.s"
+        (cd "$n" && bc -mtarget=model-b -c data.s -o 'a"b.img'); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q SENTINEL "$n/a\"b.img" 2>/dev/null; then
+            pass "RE-F25: fixed impl refuses, escaped-quote asset intact"
+        else
+            badl "RE-F25: fixed impl misbehaved (rc=$RC)"
         fi
     fi
 fi

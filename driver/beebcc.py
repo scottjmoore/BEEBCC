@@ -129,8 +129,10 @@ D2 MUST surface:
     NEVER leave stale output looking like a successful build — everything
     is built in a staging directory, promoted only on success, and all
     staging + partials are cleaned up on failure. Previous outputs for the
-    same -o target are removed BEFORE building, so a failed build can
-    never leave a previous success looking current. Audit
+    same -o target are MOVED OUT (quarantined, v1.0.17 WP3/ADR 0019
+    draft) BEFORE building, so a failed build can never leave a previous
+    success looking current — and the moved files stay RECOVERABLE
+    (quarantine retained on failure, superseded/deleted on success). Audit
     BEEBCC-Audit-1.0.4 finding 1: the COMPLETE destination list is
     preflighted before ANY removal — directories, symlinks, input aliases
     and conflicting outputs are refused with a clear error and NOTHING
@@ -194,6 +196,26 @@ single-position limit let multi-backslash names escape); publication
 destinations are revalidated immediately before publication (WP3;
 ADR draft build/adr-drafts/0018). DEFERRED (recorded, M8 candidates):
 curated warnings polish, response files, other targets.
+v1.0.17 filesystem-safety corrections (audit of v1.0.16, F-23/F-24;
+F-23-QA-1 remediation: comment normalisation before line matching —
+a separator comment SPANNING lines is invisible to the line-based
+matchers and bypassed protection, QA-reproduced; F-25 remediation:
+the .incbin/.include quoted-name capture is ESCAPE-AWARE — an escaped
+quote inside the filename no longer truncates the captured name (the
+assembler opens the DECODED name; MEASURED escape table), closing the
+escaped-quote collision silent-overwrite gap, QA-delta-reproduced):
+the .include/.incbin scan separator grammar covers the no-whitespace
+and C-comment-separated forms the pinned assembler accepts (MEASURED;
+the v1.0.16 `\\s+` requirement let `.incbin"app.img"` bypass
+protection); CPP-class inputs (.S / -x assembler-with-cpp) are scanned
+through the compiler's own '-E' expansion in the build's include
+context (the text the assembler actually reads — macro-generated
+filenames/directives, -D, #if, nested #include; '-E' verified
+zero-write, rc!=0 fails closed before any destructive op; plain .s
+stays raw). Stale-output cleanup is QUARANTINE-based (WP3; ADR 0019
+draft artifacts/adr-drafts/0019-quarantine-recoverable-cleanup.md):
+previous outputs are moved to a private per-target quarantine
+directory — recoverable on failure, superseded on success.
 
 Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
@@ -254,7 +276,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.16"
+BEEBCC_VERSION = "1.0.17"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -410,6 +432,36 @@ def input_reaches_assembler(path, xlang):
     return ext in ASM_SCAN_EXT
 
 
+def input_is_cpp_asm(path, xlang):
+    """v1.0.17 F-24: does THIS input reach the assembler THROUGH the C
+    preprocessor — i.e. is the text the assembler actually reads the
+    -E-EXPANDED text, not the raw file? Effective -x language wins over
+    the extension (same precedence as input_reaches_assembler).
+    MEASURED (pinned clang, 2026-12-24): .S and -x assembler-with-cpp
+    inputs ARE preprocessed ('-E' shows macro/conditional/#include
+    expansion reaching the assembler: `#define ASSET "app.img"` +
+    `.incbin ASSET` expands to `.incbin "app.img"` — F-24A; `#define
+    LOAD .incbin` + `LOAD "app.img"` expands to `.incbin "app.img"` —
+    F-24B; command-line -D, -U, -I, -include/-imacros, #if branches,
+    nested CPP includes all honoured). Plain .s/.asm are RAW assembler
+    input ('-E': "'assembler' input unused when '-E' is present", rc=1
+    — no CPP happens). -x none falls back to the extension. Unknown -x
+    language fails CLOSED (True — the -E pass dies loudly exactly like
+    the real build's clang rejection does)."""
+    if xlang is not None and xlang != "none":
+        if xlang == "assembler-with-cpp":
+            return True
+        if xlang in ASM_LANGS:
+            return False     # -x assembler: raw, no CPP
+        if xlang in NON_DEP_LANG or xlang in DEP_SRC_LANG:
+            # c++-cpp-output / C-language inputs: never assembled —
+            # input_reaches_assembler already excludes them from the
+            # scan; classification is moot (fail-safe answer).
+            return False
+        return True          # unknown language: fail closed (scan + -E)
+    return os.path.splitext(path)[1] == ".S"
+
+
 def classify_input_dep_source(path, xlang):
     """v1.0.15 F-19: does THIS input make clang emit -M dep lines? True =
     dep source (discovery applies to the build); False = the input is never
@@ -432,11 +484,220 @@ def classify_input_dep_source(path, xlang):
     return ext in DEP_SRC_EXT
 
 
-def scan_asm_includes(inputs, input_langs, opts):
+def _strip_asm_comments(text):
+    """Remove C-style comment spans NOT inside a quoted string, joining
+    the text across the removed spans (v1.0.17 F-23-QA-1: a comment in
+    a SEPARATOR position may span lines — the line-based matchers cannot
+    see it, so the scan normalises comments before matching).
+
+    MEASURED against the pinned assembler (2026-12-24, oracle first-hand):
+    - a multi-line `/* ... \\n ... */` separator is ACCEPTED for .incbin
+      and .include (rc=0, asset genuinely read) — labelled, UPPERCASE,
+      mixed with single-line comments, and inside D-1 macro bodies;
+    - an UNTERMINATED comment is REJECTED (rc=1 'expected string') and
+      reads nothing — unterminated spans are left untouched here (no
+      real read is lost by not stripping them);
+    - comment-like text INSIDE a quoted string is LITERAL (strings are
+      strings: `.incbin "a/*b*/c.img"` reads the file at that path) —
+      spans inside strings are never stripped;
+    - `\\"` inside a string is an ESCAPE (the string continues past it —
+      measured: `.incbin "a\\"b.img"` reads the file named `a"b.img`),
+      so a backslash pair inside a string is skipped, not treated as a
+      string end.
+    Only comment spans OUTSIDE strings are removed: the separator regex
+    matches between directive and argument, so separator-position spans
+    are the exposure; string content stays byte-identical. Over-stripping
+    is impossible by construction (string state is tracked); a
+    mis-tracked string boundary can only UNDER-strip (comments remain —
+    the pre-fix line-based behaviour, never a new false negative)."""
+    out = []
+    i = 0
+    n = len(text)
+    in_str = False
+    while i < n:
+        c = text[i]
+        if in_str:
+            if c == "\\" and i + 1 < n:
+                out.append(text[i:i + 2])   # escape pair (MEASURED \")
+                i += 2
+            else:
+                if c == '"':
+                    in_str = False
+                out.append(c)
+                i += 1
+        elif c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            if end < 0:
+                out.append(text[i:])        # unterminated: keep (rejects)
+                break
+            i = end + 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def _norm_comment_lines(lines):
+    """Comment-normalise source lines for the line-based scanners:
+    join -> strip outside-string comment spans -> re-split. A separator
+    comment spanning lines vanishes, leaving the separator the existing
+    grammar covers (whitespace / none)."""
+    return _strip_asm_comments("\n".join(lines)).splitlines()
+
+
+def _decode_incbin_string(s):
+    """v1.0.17 F-25: decode the escape sequences the pinned assembler
+    HONOURS inside an .incbin/.include quoted filename, so the scan can
+    protect the name the assembler ACTUALLY OPENS — not the raw literal
+    text. MEASURED (clang 24.0.0git llvm-mos a40207a3, 2026-12-24,
+    oracle first-hand; the 'Could not find incbin file' diagnostic names
+    the parsed file, so every row is directly observed):
+
+      \\"  ->  "            \\\\  ->  \\
+      \\n  ->  LF           \\r   ->  CR
+      \\b  ->  BS           \\f   ->  FF        (lowercase only —
+                                                 \\N \\R \\B \\F reject)
+      \\ddd  ONE TO THREE octal digits [0-7] -> chr(value); the value
+            must be <= 255 ('invalid octal escape sequence (out of
+            range)' rejects >255, e.g. \\777=511)
+      \\xHH+  \\x/\\X (case-insensitive) + ONE OR MORE hex digits ->
+            chr(int(digits, 16) & 0xFF): ALL consecutive hex digits are
+            consumed, low 8 bits only (\\x41b -> 0x1B, \\x1234 -> 0x34,
+            \\xFFF -> 0xFF); ZERO hex digits -> 'invalid hexadecimal
+            escape sequence' rejects
+      \\X for any other X (a, v, z, space, 9, ...) -> 'invalid escape
+            sequence (unrecognized character)' rejects
+
+    A rejected shape reads NOTHING (the assembler dies rc=1 before any
+    file access) — Returns (name, ok): ok=False marks an UNPARSEABLE
+    shape; the caller then keeps the RAW literal as its only
+    (over-)protection candidate, the documented safe direction."""
+    SIMPLE = {'"': '"', "\\": "\\", "n": "\n", "r": "\r",
+              "b": "\b", "f": "\f"}
+    HEXD = "0123456789abcdefABCDEF"
+    OCTD = "01234567"
+    out = []
+    i = 0
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c != "\\":
+            out.append(c)
+            i += 1
+            continue
+        if i + 1 >= n:
+            # Unpaired trailing backslash: the escape-aware capture
+            # cannot produce one (\\.( needs a partner); defensive.
+            return "".join(out), False
+        e = s[i + 1]
+        if e in SIMPLE:
+            out.append(SIMPLE[e])
+            i += 2
+            continue
+        if e in OCTD:
+            j = i + 1
+            while j < n and j < i + 4 and s[j] in OCTD:
+                j += 1
+            val = int(s[i + 1:j], 8)
+            if val > 255:
+                return "".join(out), False    # out of range: rejected
+            out.append(chr(val))
+            i = j
+            continue
+        if e == "x" or e == "X":
+            j = i + 2
+            while j < n and s[j] in HEXD:
+                j += 1
+            if j == i + 2:
+                return "".join(out), False    # zero hex digits: rejected
+            out.append(chr(int(s[i + 2:j], 16) & 0xFF))
+            i = j
+            continue
+        return "".join(out), False            # unrecognized escape
+    return "".join(out), True
+
+
+def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
     """Assembler-level dependency protection (v1.0.15 F-19 mitigation;
     v1.0.16 F-21 CORRECTNESS — the v1.0.15 scan had two confirmed
     data-loss gaps, director-reproduced; v1.0.16 D-1 REMEDIATION —
-    macro argument substitution IS real and was measured false before):
+    macro argument substitution IS real and was measured false before;
+    v1.0.17 F-23/F-24 — separator grammar + CPP-expanded-text scanning;
+    v1.0.17 F-23-QA-1 — multi-line comment separators normalised before
+    line matching):
+
+      F-23 (v1.0.17) SEPARATOR GRAMMAR: the directive/argument separator
+        pattern required whitespace (`\\s+`); the pinned assembler
+        ACCEPTS the no-whitespace form (`.incbin"app.img"`,
+        `.include"t.inc"` — rc=0, MEASURED) and C-comment-separated
+        forms — a colliding asset in those forms bypassed protection and
+        the stale cleaner DELETED it. The scanner now covers exactly the
+        MEASURED-accepted grammar (whitespace / none / /* ... */ in any
+        combination); rejected forms (form feed, comma, //, ;, next-line
+        argument, angle brackets — all MEASURED rc=1) read nothing, so
+        the narrower grammar loses no real read.
+      F-23-QA-1 (v1.0.17 remediation) MULTI-LINE SEPARATOR COMMENTS: a
+        separator comment may SPAN LINES (`.incbin /* multi\\nline */
+        "app.img"` — ACCEPTED rc=0, asset read, MEASURED; same for
+        .include, labelled/UPPERCASE forms, mixed with single-line
+        comments, and inside D-1 macro bodies). The line-based matchers
+        were blind to the span (the v1.0.17 `.*?` comment alternative
+        has no DOTALL and the scan is per-line) — the form bypassed
+        protection (QA-reproduced: asset QUARANTINED on the branch;
+        DELETED on the 8116e91 base). Fix: comment NORMALISATION before
+        line matching (_strip_asm_comments — string-aware, so a
+        comment-like sequence inside a quoted STRING stays literal:
+        MEASURED, strings are strings; `\\"` escape pair MEASURED).
+        Stripping can only join lines and expose MORE matches (the safe
+        direction); no false negative is introduced — a mis-tracked
+        string boundary under-strips at worst (= the pre-fix behaviour).
+      F-24 (v1.0.17) CPP-EXPANDED TEXT: .S / -x assembler-with-cpp
+        inputs are preprocessed before the assembler sees them
+        (MEASURED: `#define ASSET "app.img"` + `.incbin ASSET`,
+        `#define LOAD .incbin` + `LOAD "app.img"`, command-line -D,
+        #if branches, nested #include, -include/-imacros — the pin's
+        '-E' output IS the directive text the assembler reads). Scanning
+        the RAW .S text missed every macro-generated filename and
+        directive (director-reproduced deletion, negctl below). The scan
+        now runs the pinned compiler's '-E' in the BUILD's include
+        context (same opts + -I lib/include + the input; -M* modes
+        stripped — '-E' must write NOTHING, snapshot-measured) and
+        scans the EXPANDED text; '-E' rc != 0 -> die fail-closed before
+        any destructive op (incomplete knowledge never authorises
+        cleanup). Plain .s/.asm/-x assembler stay RAW (MEASURED: '-E'
+        leaves assembler input unused — no CPP semantics exist there).
+        The D-1 macro policy applies to the EXPANDED text (.macro
+        directives and `\\f` escapes survive CPP — MEASURED); macro
+        call sites are searched in the expanded text, never the raw
+        file (a raw `M ASSET` vs expanded `M "one.bin"` mismatch would
+        over-refuse a legitimate build).
+      F-25 (v1.0.17 remediation, QA delta) ESCAPED-QUOTE NAME CAPTURE:
+        the quoted capture `"([^"]*)"` STOPPED at an escaped quote —
+        `.incbin "a\\"b.img"` captured `a\\`, the real asset `a"b.img`
+        (MEASURED: the assembler opens exactly that name — `\\"` is an
+        escape, the string continues) went unprotected as an input, and
+        a primary collision (`-c -o 'a"b.img'`, single input) OVERWROTE
+        it with rc=0 (silent data loss: the stale cleaner moved the
+        asset, clang created the output at the same path first, the
+        assembler's incbin read then opened the fresh EMPTY output as
+        the "asset", rc=0, quarantine superseded — strace-confirmed).
+        Identical on 8116e91/498799c/63955a9. Fix: escape-aware capture
+        `"((?:[^"\\\\]|\\\\.)*)"` + decode the MEASURED escape table
+        (_decode_incbin_string: \\" \\\\ \\n \\r \\b \\f, octal \\ddd<=255,
+        hex \\xHH+ low-8-bits; any other \\X rejects and reads NOTHING)
+        and protect the DECODED name under every candidate dir (the raw
+        literal stays a candidate — over-protection, safe class).
+        Interaction notes: the comment normaliser keeps strings
+        byte-identical (escape pairs preserved) — no change needed; the
+        D-1 recording keeps the RAW literal (macro-body `"\\f"` is
+        parameter substitution, not the FF escape); a `\0`-decoded name
+        (NUL) can never exist — skipped. All F-23/F-24 forms preserved
+        (the capture change only affects strings containing a
+        backslash-quote pair or a backslash before the closing quote).
 
       F-21a LABELLED directives: the v1.0.15 regex required the directive
         at LINE START (`^\\s*\\.(include|incbin)`); a label prefix
@@ -524,12 +785,51 @@ def scan_asm_includes(inputs, input_langs, opts):
     stack = set()       # active recursion stack — true include-cycle test
     cycles = []         # cycle participants (first hit per file)
     macro_defs = {}     # name -> list of {name,args,file,directives}
+    texts = []          # v1.0.17 F-24: (input path, '-E'-expanded text)
+                        # virtual sources — macro call-site search covers
+                        # these alongside the raw `found` files
     # Directive NAME case-insensitive (MEASURED); filename captures stay
     # case-sensitive (MEASURED). Bare-arg fallback kept: the assembler
     # requires a quoted string (MEASURED: 'expected string' rc=1), so the
     # bare branch is pure over-protection (SAFE class).
+    # v1.0.17 F-23 — the directive/argument SEPARATOR grammar is MEASURED
+    # against the pinned assembler (2026-12-24, oracle first-hand):
+    # ACCEPTED — whitespace (space/tab), NO whitespace at all
+    # (`.incbin"app.img"` rc=0, `.include"t.inc"` rc=0), and C-style
+    # comments /* ... */ in any combination with whitespace (alone,
+    # repeated, both sides, no whitespace: `.incbin/*c*/"x"` rc=0).
+    # REJECTED (rc=1 'expected string'): form feed as separator, comma,
+    # // and ; comments, angle-bracket argument, argument on the NEXT
+    # line, unterminated comment, comment inside the directive name.
+    # The v1.0.15/16 pattern required `\s+` — the no-whitespace form
+    # bypassed protection and the stale cleaner DELETED the colliding
+    # asset (director-reproduced, negctl below). The pattern below is
+    # exactly the MEASURED-accepted grammar; over-matching stays the
+    # safe direction.
+    # v1.0.17 F-23-QA-1 — a separator comment may span LINES (MEASURED:
+    # accepted, asset read). The line-based scan cannot see such a span,
+    # so _norm_comment_lines strips outside-string comments BEFORE the
+    # lines are matched — the span vanishes and the remaining separator
+    # is covered by the grammar below (the comment alternative here then
+    # serves only un-normalised callers; kept as belt-and-braces).
+    # v1.0.17 F-25 — the quoted capture is ESCAPE-AWARE: `"((?:[^"\\]|
+    # \\.)*)"` — an escaped quote `\"` inside the name does NOT end the
+    # capture (MEASURED: `\"` is an escape, the string continues, the
+    # assembler opens `a"b.img` for `.incbin "a\"b.img"`). The v1.0.16/17
+    # `[^"]*` capture STOPPED at the escaped quote (extracted `a\`), the
+    # real asset `a"b.img` went unprotected as an input, and a primary
+    # collision (`-c -o 'a"b.img'`, single input) OVERWROTE it with rc=0
+    # (silent data loss — QA-reproduced, identical on 8116e91/498799c/
+    # 63955a9; strace: the stale cleaner quarantines/moves the asset,
+    # clang creates the output at the same path FIRST, the assembler's
+    # incbin read then opens the fresh EMPTY output as the "asset",
+    # rc=0, quarantine superseded on success). The captured raw text is
+    # DECODED through the measured escape table (_decode_incbin_string)
+    # and the DECODED name is protected under every candidate dir (the
+    # name the assembler actually opens); the raw literal stays a
+    # candidate too (over-protection, safe class).
     inc_re = re.compile(
-        r"""\.(?:include|incbin)\s+(?:"([^"]*)"|(\S+))""",
+        r"""\.(?:include|incbin)(?:[ \t]|/\*.*?\*/)*(?:"((?:[^"\\]|\\.)*)"|(\S+))""",
         re.IGNORECASE)
     # C preprocessor include (the .S class): MEASURED — the preprocessor
     # enumerates C-included files under -M, and a C-included file's
@@ -568,7 +868,13 @@ def scan_asm_includes(inputs, input_langs, opts):
         it is already on the recursion stack is a true include cycle (the
         pinned assembler hangs on it — D-1 residual item 2), recorded for
         fail-closed refusal; a non-stack revisit is a diamond, not a cycle.
+        v1.0.17 F-25: a NUL byte in a candidate (a `\0`-decoded name —
+        MEASURED: `\0` decodes to NUL) can NEVER exist on this OS (the
+        assembler's own open fails: 'embedded null byte') — nothing to
+        protect; skip before realpath (which raises ValueError on NUL).
         """
+        if "\x00" in c:
+            return
         try:
             rp = os.path.realpath(c)
         except OSError:
@@ -589,71 +895,142 @@ def scan_asm_includes(inputs, input_langs, opts):
             _scan_file(c)
             stack.discard(rp)
 
-    def _scan_file(path):
+    def _scan_text(path, lines):
+        """Line-scanner core: path = the file context (srcdir candidates,
+        macro-def file attribution); lines = an iterable of source lines.
+        Used for BOTH raw files (plain .s/.asm/-x assembler) and the
+        '-E'-expanded text of CPP-class inputs (v1.0.17 F-24) — the
+        expanded text is exactly the directive stream the assembler
+        reads (MEASURED), so the same scanner serves both.
+        v1.0.17 F-23-QA-1: lines are comment-normalised first — a
+        separator comment spanning lines is invisible to line matching
+        otherwise (QA-reproduced bypass)."""
         srcdir = os.path.dirname(path) or "."
         in_macro = None       # current macro definition dict, if inside body
+        for line in _norm_comment_lines(lines):
+            if in_macro is not None:
+                if macro_close_re.match(line):
+                    in_macro = None
+                    continue
+            else:
+                mo = macro_open_re.match(line)
+                if mo:
+                    name = mo.group(1)
+                    args = [a for a in
+                            re.split(r"[,\s]+", mo.group(2).strip())
+                            if a]
+                    in_macro = {
+                        "name": name, "args": args,
+                        "file": path, "directives": [],
+                    }
+                    macro_defs.setdefault(name, []).append(in_macro)
+                    continue
+            # Assembler directives: LOOSE search anywhere in the
+            # line (labels/comment prefixes are the accepted
+            # statement shapes — MEASURED; over-matching is the
+            # safe direction). Literal directives inside a macro
+            # body remain visible to the scan (D-1 requirement:
+            # literal-only macro bodies stay buildable).
+            for m in inc_re.finditer(line):
+                quoted = m.group(1) is not None
+                lit = (m.group(1) if quoted else m.group(2))
+                if not lit:
+                    continue
+                # v1.0.17 F-25: the QUOTED capture is escape-aware raw
+                # text; the name the assembler actually opens is the
+                # DECODED string (measured escape table). Protect BOTH
+                # the decoded name (the real read — the fix) and the raw
+                # literal (over-protection, safe class): an unparseable
+                # escape shape reads NOTHING (the assembler rejects the
+                # directive), so the raw literal is its only candidate
+                # there. The D-1 recording below keeps the RAW literal
+                # (macro-body `"\f"` is parameter substitution, NOT the
+                # FF escape — decoding there would be wrong; policy-(b)
+                # resolution is unaffected).
+                names = [lit]
+                if quoted:
+                    dec, ok = _decode_incbin_string(lit)
+                    if ok and dec and dec != lit:
+                        names.append(dec)
+                for name in names:
+                    for c in [name, os.path.join(srcdir, name)] \
+                            + [os.path.join(d, name) for d in idirs]:
+                        protect_and_recurse(c, True)
+                # D-1: a backslash inside a macro-body file
+                # directive argument is a parameter reference (or
+                # an escape the pin may interpret); record it for
+                # call-site resolution instead of trusting the
+                # directive line alone.
+                if in_macro is not None and "\\" in lit:
+                    in_macro["directives"].append({
+                        "raw": lit,
+                        "quoted": m.group(1) is not None,
+                    })
+            # C preprocessor include: the file itself is protected
+            # (over-protection for the plain-.s class — safe);
+            # recurse for assembler directives inside it. For
+            # '-E'-expanded text no #include line can remain (CPP
+            # consumed them — MEASURED); the match simply never fires.
+            m = cinc_re.match(line)
+            if m:
+                lit = m.group(1) if m.group(1) is not None \
+                    else m.group(2)
+                if lit:
+                    for c in [lit, os.path.join(srcdir, lit)] \
+                            + [os.path.join(d, lit) for d in idirs]:
+                        protect_and_recurse(c, True)
+
+    def _scan_file(path):
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                for line in fh:
-                    if in_macro is not None:
-                        if macro_close_re.match(line):
-                            in_macro = None
-                            continue
-                    else:
-                        mo = macro_open_re.match(line)
-                        if mo:
-                            name = mo.group(1)
-                            args = [a for a in
-                                    re.split(r"[,\s]+", mo.group(2).strip())
-                                    if a]
-                            in_macro = {
-                                "name": name, "args": args,
-                                "file": path, "directives": [],
-                            }
-                            macro_defs.setdefault(name, []).append(in_macro)
-                            continue
-                    # Assembler directives: LOOSE search anywhere in the
-                    # line (labels/comment prefixes are the accepted
-                    # statement shapes — MEASURED; over-matching is the
-                    # safe direction). Literal directives inside a macro
-                    # body remain visible to the scan (D-1 requirement:
-                    # literal-only macro bodies stay buildable).
-                    for m in inc_re.finditer(line):
-                        lit = (m.group(1) if m.group(1) is not None
-                               else m.group(2))
-                        if not lit:
-                            continue
-                        for c in [lit, os.path.join(srcdir, lit)] \
-                                + [os.path.join(d, lit) for d in idirs]:
-                            protect_and_recurse(c, True)
-                        # D-1: a backslash inside a macro-body file
-                        # directive argument is a parameter reference (or
-                        # an escape the pin may interpret); record it for
-                        # call-site resolution instead of trusting the
-                        # directive line alone.
-                        if in_macro is not None and "\\" in lit:
-                            in_macro["directives"].append({
-                                "raw": lit,
-                                "quoted": m.group(1) is not None,
-                            })
-                    # C preprocessor include: the file itself is protected
-                    # (over-protection for the plain-.s class — safe);
-                    # recurse for assembler directives inside it.
-                    m = cinc_re.match(line)
-                    if m:
-                        lit = m.group(1) if m.group(1) is not None \
-                            else m.group(2)
-                        if lit:
-                            for c in [lit, os.path.join(srcdir, lit)] \
-                                    + [os.path.join(d, lit) for d in idirs]:
-                                protect_and_recurse(c, True)
+                _scan_text(path, fh)
         except OSError:
             pass    # unreadable input: the real build's clang diagnostic
                     # stands (zero-mutation discipline)
 
+    def _expand_cpp_input(p):
+        """v1.0.17 F-24: run the pinned compiler's '-E' on a CPP-class
+        input in the BUILD's include context and return the expanded
+        text. Context = strip_dep_opts(opts) (dep modes would WRITE files
+        — '-E' must write NOTHING: snapshot-measured; -MG is a
+        preprocessing-semantics modifier and stays) + -I lib/include +
+        the input; the platform wrapper applies the target's clang.cfg
+        (target/compiler-provided macros, -isystem/-I include dirs —
+        MEASURED present in the '-E' output). ZERO-WRITE: '-E' emits to
+        stdout only (measured 2026-12-24: full-tree snapshot identical
+        across success and failure '-E' runs). FAIL CLOSED: rc != 0 ->
+        die before any destructive op — incomplete knowledge never
+        authorises cleanup (same invariant as discovery, F-16)."""
+        cmd = ([cc, "-E"] + strip_dep_opts(opts) +
+               ["-I", lib_include] + [p])
+        try:
+            rc, out, _ = run(cmd, capture=True, encoding="utf-8",
+                             errors="replace")
+        except OSError as e:
+            die(f"assembly preprocessing could not run the pinned compiler "
+                f"({e}) — refusing to build: the read closure is "
+                f"INCOMPLETE (v1.0.17 F-24 fail-closed)")
+        if rc != 0:
+            die(f"assembly preprocessing failed for {p!r} (clang rc={rc}) — "
+                f"the read closure is INCOMPLETE; refusing to build and "
+                f"preserving every file (v1.0.17 F-24 fail-closed; the "
+                f"underlying diagnostic is above)")
+        return out
+
     for p, xl in zip(inputs, input_langs):
         if input_reaches_assembler(p, xl):
-            protect_and_recurse(p, True)
+            if input_is_cpp_asm(p, xl):
+                # v1.0.17 F-24: the assembler reads the EXPANDED text,
+                # not the raw file — scan the expansion. The raw file is
+                # NOT scanned for directives/macro call sites (its text
+                # never reaches the assembler verbatim; scanning it would
+                # over-refuse legitimate CPP workflows, e.g. `M ASSET`
+                # raw vs `M "one.bin"` expanded).
+                expanded = _expand_cpp_input(p)
+                texts.append((p, expanded))
+                _scan_text(p, expanded.splitlines())
+            else:
+                protect_and_recurse(p, True)
 
     def die_cycle():
         die("assembler .include cycle detected among input files ("
@@ -697,30 +1074,44 @@ def scan_asm_includes(inputs, input_langs, opts):
 
     def macro_call_sites(names):
         """Find invocations of the given macro names in every scanned
-        file. LOOSE token search (safe direction: a false hit can only
-        over-refuse, never miss a call). Macro-body lines are skipped."""
+        source. LOOSE token search (safe direction: a false hit can only
+        over-refuse, never miss a call). Macro-body lines are skipped.
+        v1.0.17 F-24: sources = raw `found` files PLUS the '-E'-expanded
+        texts (virtual sources keyed by their input path) — a CPP-class
+        macro's call sites live in the EXPANDED text (the raw file's
+        `M ASSET` is not what the assembler instantiates)."""
         sites = []
-        for f in found:
+
+        def scan_lines(f, lines):
             in_macro = False
+            # v1.0.17 F-23-QA-1: comment-normalised like the directive
+            # scan — a separator comment spanning lines at a call site
+            # would otherwise truncate the argument text (over-refusal
+            # of a form the assembler accepts; MEASURED).
+            for line in _norm_comment_lines(lines):
+                if in_macro:
+                    if macro_close_re.match(line):
+                        in_macro = False
+                    continue
+                if macro_open_re.match(line):
+                    in_macro = True
+                    continue
+                for name in names:
+                    pat = (r"""(?<![A-Za-z0-9_.$])"""
+                           + re.escape(name)
+                           + r"""(?![A-Za-z0-9_.$])""")
+                    for m in re.finditer(pat, line):
+                        sites.append((f, name, line[m.end():]))
+
+        for f in found:
             try:
                 with open(f, "r", encoding="utf-8",
                           errors="replace") as fh:
-                    for line in fh:
-                        if in_macro:
-                            if macro_close_re.match(line):
-                                in_macro = False
-                            continue
-                        if macro_open_re.match(line):
-                            in_macro = True
-                            continue
-                        for name in names:
-                            pat = (r"""(?<![A-Za-z0-9_.$])"""
-                                   + re.escape(name)
-                                   + r"""(?![A-Za-z0-9_.$])""")
-                            for m in re.finditer(pat, line):
-                                sites.append((f, name, line[m.end():]))
+                    scan_lines(f, fh)
             except OSError:
                 pass
+        for (f, text) in texts:
+            scan_lines(f, text.splitlines())
         return sites
 
     def resolve_macro_directives():
@@ -1815,9 +2206,14 @@ def plan_filesystem(a, have_libfp):
     # (F-21a), NESTED includes with cycle-safe recursion (F-21b), -x
     # assembler inputs, zero-length/partial-range assets — conservative
     # candidate set superset of the measured search paths; NEVER a
-    # replacement for discovery.
+    # replacement for discovery. v1.0.17 F-23: the separator grammar
+    # covers the no-whitespace + comment-separated forms the pin accepts.
+    # v1.0.17 F-24: CPP-class inputs (.S / -x assembler-with-cpp) are
+    # scanned through the compiler's own '-E' expansion (the text the
+    # assembler actually reads), in the build's include context; plain
+    # .s/.asm stay raw.
     protected += scan_asm_includes(a["inputs"], a["input_langs"],
-                                   a["opts"])
+                                   a["opts"], cc, lib_include)
     # Driver-referenced platform files (mirrors main()'s implicit-input
     # wiring; union in BOTH modes — a compile-only -o pointing at a repo
     # file must be refused just like a link one).
@@ -2071,25 +2467,119 @@ def preflight_outputs(paths, inputs, primary):
     return accepted
 
 
-def remove_previous(paths, inputs, primary):
-    """Stale-output discipline (§3:65): remove everything a build of this
-    -o target could have left behind BEFORE building, so a failure can
-    never leave stale output looking like a success. Audit BEEBCC-Audit-
-    1.0.4 finding 1: the COMPLETE list is preflighted first (directories,
-    symlinks, input aliases and conflicting outputs are refused with
-    NOTHING deleted); recursive cleanup is never used here — removal is
-    limited to this invocation's own regular artifact files."""
+def rel_display(p):
+    """Display path for diagnostics (repo-relative inside the repo)."""
+    r = os.path.relpath(p, ROOT)
+    return r if not r.startswith("..") else p
+
+
+def remove_previous(paths, inputs, primary, outdir, stem):
+    """Stale-output discipline (§3:65): move everything a build of this
+    -o target could have left behind OUT of the destination paths BEFORE
+    building, so a failure can never leave stale output looking like a
+    success. Audit BEEBCC-Audit-1.0.4 finding 1: the COMPLETE list is
+    preflighted first (directories, symlinks, input aliases and
+    conflicting outputs are refused with NOTHING touched); recursive
+    cleanup is never used here — only this invocation's own regular
+    artifact files.
+
+    v1.0.17 WP3 (ADR 0018 revision — QUARANTINE-BASED RECOVERABLE
+    CLEANUP): the previous outputs are RENAMED into a private per-target
+    quarantine directory (mkdtemp inside outdir — same filesystem,
+    serialised by the outdir lock, unique name) instead of being
+    unlinked. §3:65 semantics are preserved exactly — the destination
+    paths are ABSENT during and after a failed build, never stale-
+    present. The fundamental objective (v1.0.17 audit): a MISSED input
+    dependency must not automatically result in PERMANENT data loss —
+    with unlink, a stale-cleanup miss (F-21/F-22/F-23/F-24 class)
+    destroyed the file forever; with quarantine the file survives in
+    the quarantine directory and is RECOVERABLE. Lifecycle: build
+    success -> the quarantine is SUPERSEDED and deleted (final state
+    identical to the unlink era — backward compatible); failure /
+    interruption -> the quarantine is RETAINED and its path printed
+    (recovery = move/copy the files back, then delete the directory).
+    Cost measured 2026-12-24: rename-vs-unlink delta +0.1 ms at a
+    7-file artifact set (both are metadata ops; mkdtemp dominates).
+    Residual (recorded, ADR 0018): interruption mid-sequence leaves a
+    PARTIAL quarantine + partial stale-present state — the same
+    interruption class as the unlink era (no journal; deferred)."""
     targets = preflight_outputs(paths, inputs, primary)
     removed = []
     for c in targets:
         if os.path.exists(c):
-            os.remove(c)
             removed.append(c)
-    if removed:
-        print("beebcc: removed previous outputs for this -o target "
-              "(stale-output discipline, §3:65):")
-        for p in removed:
-            print(f"  - {os.path.relpath(p, ROOT)}")
+    if not removed:
+        return None
+    # v1.0.17 QA INFO-2: a quarantine dir that cannot be created (e.g.
+    # outdir permissions) dies clean BEFORE any file moves — zero
+    # mutation, fail closed.
+    try:
+        qdir = tempfile.mkdtemp(prefix=f".beebcc-quarantine-{stem}-",
+                                dir=outdir)
+    except OSError as e:
+        die(f"quarantine directory could not be created in {outdir!r} "
+            f"({e.strerror}) — refusing to build; no file was moved")
+    for c in removed:
+        dest = os.path.join(qdir, os.path.basename(c))
+        # Basename collision guard: two distinct destinations can share
+        # a basename (e.g. -MF <dir>/x.img + derived <outdir>/x.img);
+        # rename would silently overwrite — number the collision
+        # instead (quarantine must never lose a file).
+        n = 0
+        while os.path.lexists(dest):
+            n += 1
+            dest = os.path.join(qdir, f"{os.path.basename(c)}.{n}")
+        try:
+            os.rename(c, dest)
+        except OSError as e:
+            # Cross-filesystem -MF destinations (EXDEV) or permission
+            # failures: fail CLOSED before the build — the files already
+            # moved stay recoverable in qdir, the rest stay untouched.
+            die(f"quarantine move failed for {c!r} ({e.strerror}) — "
+                f"refusing to build; previous outputs moved so far are "
+                f"preserved in {rel_display(qdir)} (fail closed, WP3)")
+    print("beebcc: quarantined previous outputs for this -o target "
+          "(stale-output discipline, §3:65 — RECOVERABLE):")
+    for p in removed:
+        print(f"  - {rel_display(p)}")
+    print(f"beebcc: quarantine directory: {rel_display(qdir)} "
+          f"(deleted automatically on build success; on failure the "
+          f"files stay here until recovered)")
+    return qdir
+
+
+def discard_quarantine(qdir, outdir, stem):
+    """v1.0.17 WP3: build success — the quarantine is SUPERSEDED (this
+    build's artifacts are the authoritative ones) and deleted, together
+    with any older quarantine directories for the SAME stem (bounded
+    accumulation: at most one stale quarantine per target survives
+    between failures). NOTE: the stem-wide prune runs even when THIS
+    invocation quarantined nothing (qdir None) — a retry after a failed
+    build has no stale outputs left to quarantine, and its success must
+    still supersede the previous failure's quarantine (fs-safety Q2).
+    Other stems' quarantines are untouched. Serial by the outdir lock;
+    ignore_errors: a superseded quarantine is never worth failing an
+    otherwise-successful build over."""
+    if qdir:
+        shutil.rmtree(qdir, ignore_errors=True)
+    prefix = f".beebcc-quarantine-{stem}-"
+    try:
+        for e in os.listdir(outdir):
+            if e.startswith(prefix):
+                full = os.path.join(outdir, e)
+                if os.path.isdir(full) and not os.path.islink(full):
+                    shutil.rmtree(full, ignore_errors=True)
+    except OSError:
+        pass
+
+
+def quarantine_failure_note(qdir):
+    """v1.0.17 WP3: build failure — point the user at the retained
+    quarantine (the recovery route for anything stale cleanup moved)."""
+    if qdir:
+        print(f"beebcc: build FAILED — previous outputs are preserved in "
+              f"quarantine {rel_display(qdir)} (recoverable: move/copy "
+              f"them back, then delete the directory)", file=sys.stderr)
 
 
 def acquire_outdir_lock(outdir):
@@ -2510,7 +3000,13 @@ def main():
 
     # v1.0.12 F-13: outdir comes from the plan — resolved in FILESYSTEM
     # ORDER (realpath), never os.path.abspath's lexical '..' collapse.
-    os.makedirs(outdir, exist_ok=True)
+    # v1.0.17 QA INFO-2: an unwritable/occupied outdir dies with a clean
+    # diagnostic, not a traceback (nothing touched yet — fail closed).
+    try:
+        os.makedirs(outdir, exist_ok=True)
+    except OSError as e:
+        die(f"cannot create output directory {outdir!r} "
+            f"({e.strerror}) — refusing to build (no file was touched)")
     # Audit BEEBCC-Audit-1.0.4 finding 1: serialise builds sharing an
     # output directory (the fixed-name memory-report.json is ambiguous
     # otherwise); the lock file lives in the system temp dir, never here.
@@ -2535,8 +3031,10 @@ def main():
         # preflighted against every protected input (user TUs +
         # -include/-imacros + driver-referenced platform files, F-12)
         # BEFORE any removal: directory/symlink/alias/conflict -> clear
-        # error, NOTHING deleted.
-        remove_previous(plan["outputs"], plan["protected"], out)
+        # error, NOTHING deleted. v1.0.17 WP3: stale outputs are
+        # QUARANTINED (recoverable), not unlinked.
+        quarantine = remove_previous(plan["outputs"], plan["protected"],
+                                     out, outdir, stem)
         # v1.0.13 F-14: the PLANNED implicit dep destination is passed to
         # clang explicitly as -MF — planned and actual destinations always
         # agree (the prediction class is eliminated; measured: -MF is
@@ -2551,6 +3049,9 @@ def main():
             # (the plan's identity — F-13), not the lexical user spelling.
             print(f"beebcc: compile-only OK — "
                   f"{rel(os.path.join(outdir, os.path.basename(out)))}")
+            discard_quarantine(quarantine, outdir, stem)
+        else:
+            quarantine_failure_note(quarantine)
         sys.exit(rc)
 
     # ---- link + package (staging -> promote on success) --------------------
@@ -2617,8 +3118,10 @@ def main():
     # conflicting outputs are refused with a clear error and NOTHING
     # deleted. Staging then moves into a UNIQUE PRIVATE mkdtemp directory:
     # no user path can collide with it, and cleanup_stage's rmtree is
-    # limited to this invocation's own directory.
-    remove_previous(plan["outputs"], plan["protected"], out)
+    # limited to this invocation's own directory. v1.0.17 WP3: stale
+    # outputs are QUARANTINED (recoverable), not unlinked.
+    quarantine = remove_previous(plan["outputs"], plan["protected"], out,
+                                 outdir, stem)
     stage = tempfile.mkdtemp(prefix=f".beebcc-{stem}.", dir=outdir)
 
     stage_img = os.path.join(stage, f"{stem}.img")
@@ -2798,7 +3301,13 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                 if rom_workspace else []) if rom else []) +
               hook_ldflags +
               ["-o", stage_img, "-Wl,-Map=" + stage_map])
-    rc, _, err = run(cc_cmd, capture=True)
+    # v1.0.17 QA INFO-1: decode the link-step stderr explicitly as UTF-8
+    # with replacement (discovery-path precedent since v1.0.14) — clang/lld
+    # stderr can carry invalid bytes (e.g. huge sticky -x source dumps);
+    # strict locale decoding crashed the diagnostic replay with a
+    # UnicodeDecodeError traceback instead of a clean diagnostic.
+    rc, _, err = run(cc_cmd, capture=True, encoding="utf-8",
+                     errors="replace")
     if rc != 0:
         m = LDD_OVERFLOW_RE.search(err or "")
         if m:
@@ -2839,6 +3348,7 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
             print("beebcc: link REJECTED — payload does not fit (PLAN §6:153 "
                   "diagnostics in memory-report.json; no artifacts promoted)")
             cleanup_stage()
+            quarantine_failure_note(quarantine)
             sys.exit(1)
         # Non-overflow failure: an FP libcall with libfp.a absent gets an
         # actionable message (no auto-scan, no silent fallback — 0013 §1).
@@ -2848,8 +3358,10 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                     die(f"undefined float-core symbol {sym} with libfp.a "
                         f"absent — build it first: sh tools/build-libfp.sh "
                         f"(PLAN §13.1 P1)", rc=1)
-        # Otherwise clang's own message stands; no artifacts.
+        # Otherwise clang's own message stands; no artifacts. v1.0.17
+        # WP3: the quarantine (if any) is retained — recoverable.
         cleanup_stage()
+        quarantine_failure_note(quarantine)
         sys.exit(rc)
 
     # -mrelocate caveat warning (design §4 — owner directive: ONE short
@@ -3212,11 +3724,13 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         if rrc == REPORT_RC_OVERFLOW:
             # Link succeeded but the MODE ceiling is exceeded (driver-side
             # check; report exit 1): §6:153 diagnostics are in the report;
-            # promote ONLY the report, clean everything else.
+            # promote ONLY the report, clean everything else. v1.0.17
+            # WP3: the quarantine (if any) is retained — recoverable.
             promote_report()
             cleanup_stage()
             print("beebcc: build REJECTED — MODE ceiling exceeded (PLAN §6:153 "
                   "diagnostics in memory-report.json; no artifacts promoted)")
+            quarantine_failure_note(quarantine)
             sys.exit(1)
         if rrc != 0:
             cleanup_stage()
@@ -3282,6 +3796,9 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         write_inf(finals[3], finals[0], stem.upper(), img_load_base, img_exec_base)
         write_inf(finals[4], finals[0], stem.upper(), img_load_base, img_exec_base)
     cleanup_stage()
+    # v1.0.17 WP3: success — the quarantine is superseded and deleted
+    # (final state identical to the unlink era: backward compatible).
+    discard_quarantine(quarantine, outdir, stem)
     print("beebcc: build OK — artifacts:")
     listed = list(finals)
     if not rom:

@@ -2,7 +2,10 @@
 
 Status: **ACCEPTED — implemented 2026-12-23; D-1 remediated 2026-12-24;
 landed with v1.0.16** (branch fix/v1.0.16-asm-deps, base 3de01b7,
-v1.0.15). Larger items
+v1.0.15). **Superseded in part by 0019 (v1.0.17)**: the cleanup
+mechanism is now quarantine-based recoverable cleanup (0019); the
+lifecycle architecture (plan → preflight → removal → staging →
+publication) and the deferrals recorded here stand. Larger items
 recorded here as a SEPARATE WORK PACKAGE (below) — deliberately NOT
 implemented speculatively (task constraint: no large speculative redesign
 without evidence). Provenance: v1.0.16 task — independent validation of
