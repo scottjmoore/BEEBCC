@@ -7373,3 +7373,84 @@ integrates into recon §7 + design on landing.
   complete filesystem safety.
 - Version 1.0.14 → 1.0.15 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.16 — assembly dependency and filesystem safety (2026-12-23/24,
+## independent validation of v1.0.15 @ 3de01b7)
+
+- Defects: F-21 (HIGH) — assembly asset deletion: scan_asm_includes
+  missed LABELLED directives (line-start regex) and NESTED assembly
+  dependencies (no recursion); both reproduced (app.img DELETED, rc=1).
+  F-22 (HIGH consequence) — multiple-backslash ambiguity: the k≤2/k≥3
+  separator-count threshold escaped (token inc/a/b/c.map k=3 via the -I
+  prefix; real inc/a\b\c.map deleted as a derived name — reproduced).
+- Corrections: F-21 — loose safe-direction directive matching
+  (anywhere-in-line; comment/string matches = over-protection, the safe
+  direction), cycle-safe recursion (realpath-keyed visited set),
+  language-aware input selection (-x assembler / assembler-with-cpp),
+  superset candidate set (measured search model: CWD + -I; absolute
+  verbatim; including file's dir NOT searched; -iquote/-isystem/
+  -idirafter never reach the assembler). F-22 — EXACT DFS over slash
+  positions with existence pruning (sound: every parent component must
+  exist); NO complexity threshold; bounded by existing structure
+  (measured: 12-level tree 409ms; adversarial 421ms; wide-40 403ms;
+  symlink 406ms — no exponential blowup); tab-run joins also checked
+  for backslash variants (combined shape).
+- D-1 remediation (QA-confirmed, director reproduced; 630b6b0): macro
+  `\f`-substitution escape — the pin's assembler DOES substitute
+  call-site args into quoted directive strings (H1 `"\f"`; H2
+  character-level `"p\f"`→'pone.bin'; H3 embedded-no-escape NOT
+  substituted); the earlier "escape class empty" claim was FALSE.
+  Policy (b) fail-closed: macro-body file directive with a backslash
+  requires EVERY scanned call site to pass a LITERAL QUOTED string
+  resolving to an existing candidate-set file (exact `"\param"` shape
+  only; embedded/adjacent escapes, unknown params, unquoted directives,
+  bare call args REFUSED as documented restrictions); resolved literals
+  protected/re-scanned; macro tracking across nested .include; zero
+  call sites safe. BONUS: driver-side include-cycle detection (scan
+  graph recursion stack) — pure cycles refused BEFORE the pinned
+  assembler hangs (rc=124 measured); diamond revisits unaffected.
+- QA (independent, oracle-driven, two passes): CONDITIONAL (D-1
+  blocker) → delta MERGE-READY. F-21/F-22 verified with zero-mutation
+  snapshots; policy-(b) soundness 15 oracle-warranted shapes, no false
+  negatives; DFS boundedness measured; WP3 code path + P16 + direct
+  tests correct; negctl REF16 6/6 (N-F21a/N-F21b/N-F22 reproduce vs
+  3de01b7); QA-devised boundary table (symlinked-dir assets, FIFO
+  assets, read-only assets, 20-label directives, ~400-char paths,
+  absolute-path incbin == derived name) pass.
+- WP3 architecture review: ADR docs/decisions/0018 — seven-checkpoint
+  review; PROPORTIONATE change: publication destinations revalidated
+  (lexists) immediately before each move — reappeared destination
+  refused, nothing published, staging cleaned; promote_report guarded
+  identically. Failed-build presentation (explicit): previous outputs
+  removed BEFORE compiling (§3:65) → failure leaves them ABSENT, never
+  stale-present; overflow promotes ONLY the OVERFLOW-status report
+  (rc=1). Deferred to separate work package (evidence-gated):
+  transaction/ownership record; publish journal + rollback;
+  compile-only staging.
+- Tests: fs-safety 201 → 255 PASS / 0 FAIL / 0 UNAV (+38 F-21 family
+  F190-F199, +13 F-22 family F210-F216, +16 D-1 family F200-F208,
+  negctl REF16 6; every rejection full-tree snapshot; every collision
+  has its legitimate non-conflicting equivalent). pubif +P16
+  (failed-build absence/no-partials/no-leftover-staging; overflow
+  report-only; unrelated file untouched) → 27/0/1 (tube permanent
+  UNAV). Alias 58/58 unchanged.
+- Clean-window full suite (director, rule 8, m3-suite-20261224-002459):
+  **36 legs — 25 PASS / 0 FAIL / 11 PARTIAL / 0 MISSING** (exact
+  baseline shape; 10 by-design + pubif permanent tube UNAV; recorded
+  not passes); M3 INTEGRITY: CLEAN (drift CLEAN, no-overwrite INTACT,
+  contamination CLEAN).
+- Golden ×4 vs 3de01b7: EXACT both trees (bin 04e77de0… / ssd 14cf8f9a…
+  / adl master128 -mmode=7 -O0 1f39fed7… / rom master128 -O0
+  -mrom-workspace=0x4000:0x4000 1822e3ac…). No ABI/codegen/toolchain
+  deltas (driver-side only).
+- Residual risks (recorded, not claimed closed): TOCTOU micro-window
+  between revalidation and each move (accepted model); multi-file
+  publish not atomic (journal deferred); asm candidate set = measured
+  search model (none-known-outside); policy-(b) refuses some pin-valid
+  forms (documented restriction, over-refuse direction); macro call-site
+  search is loose token matching (over-refuse, cannot miss); closure
+  completeness probed, not exhaustive; pure-cycle hang is compiler-side
+  (driver now refuses pre-hang). NOT claiming complete filesystem
+  safety beyond the measured model + fail-closed protocol.
+- Version 1.0.15 → 1.0.16 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).
