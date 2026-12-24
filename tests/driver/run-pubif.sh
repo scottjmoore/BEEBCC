@@ -505,9 +505,23 @@ else
     for f in pub.ssd pub.elf pub.map pub.img; do
         [ -e "$D/$f" ] && { ok=0; badl "P16: stale $f PRESENT after failed build (must be absent — §3:65)"; }
     done
-    ls -d "$D"/.beebcc-* >/dev/null 2>&1 \
+    # v1.0.17 WP3 (quarantine, ADR 0019 draft) — expected-value change
+    # carried in-suite (F141 precedent: wording/contract change justified
+    # in the test, acceptance otherwise unchanged): a failed build now
+    # RETAINS a hidden .beebcc-quarantine-<stem>-* directory holding the
+    # moved previous outputs (recoverability — the v1.0.17 audit
+    # objective). The STAGING-residue assertion stands for staging dirs
+    # (.beebcc-<stem>.<rand>) — quarantine dirs are a deliberate,
+    # documented lifecycle element, and their presence is now asserted
+    # (they must contain the quarantined artifacts). §3:65 stale-ABSENCE
+    # is unchanged (the loop above).
+    ls -d "$D"/.beebcc-* 2>/dev/null | grep -v '/\.beebcc-quarantine-' \
+        | grep -q . \
         && { ok=0; badl "P16: staging directory left behind after failure"; }
-    [ "$ok" = 1 ] && pass "P16: failed build — previous artifacts ABSENT (never stale-present), no partials, no leftover staging"
+    QP=$(ls -d "$D"/.beebcc-quarantine-pub-* 2>/dev/null | head -1)
+    [ -n "$QP" ] && [ -d "$QP" ] && [ -e "$QP/pub.ssd" ] \
+        || { ok=0; badl "P16: quarantine missing/empty after failed build (WP3 recoverability)"; }
+    [ "$ok" = 1 ] && pass "P16: failed build — previous artifacts ABSENT (never stale-present), no partials, no leftover staging, quarantine retained (WP3)"
     # (2) overflow: promotes ONLY the report (status OVERFLOW), rc=1.
     # (volatile + writes: the array survives platform-default LTO — a
     # dead static array is optimised away and would not overflow.)
