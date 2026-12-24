@@ -196,7 +196,10 @@ single-position limit let multi-backslash names escape); publication
 destinations are revalidated immediately before publication (WP3;
 ADR draft build/adr-drafts/0018). DEFERRED (recorded, M8 candidates):
 curated warnings polish, response files, other targets.
-v1.0.17 filesystem-safety corrections (audit of v1.0.16, F-23/F-24):
+v1.0.17 filesystem-safety corrections (audit of v1.0.16, F-23/F-24;
+F-23-QA-1 remediation: comment normalisation before line matching —
+a separator comment SPANNING lines is invisible to the line-based
+matchers and bypassed protection, QA-reproduced):
 the .include/.incbin scan separator grammar covers the no-whitespace
 and C-comment-separated forms the pinned assembler accepts (MEASURED;
 the v1.0.16 `\\s+` requirement let `.incbin"app.img"` bypass
@@ -477,12 +480,79 @@ def classify_input_dep_source(path, xlang):
     return ext in DEP_SRC_EXT
 
 
+def _strip_asm_comments(text):
+    """Remove C-style comment spans NOT inside a quoted string, joining
+    the text across the removed spans (v1.0.17 F-23-QA-1: a comment in
+    a SEPARATOR position may span lines — the line-based matchers cannot
+    see it, so the scan normalises comments before matching).
+
+    MEASURED against the pinned assembler (2026-12-24, oracle first-hand):
+    - a multi-line `/* ... \\n ... */` separator is ACCEPTED for .incbin
+      and .include (rc=0, asset genuinely read) — labelled, UPPERCASE,
+      mixed with single-line comments, and inside D-1 macro bodies;
+    - an UNTERMINATED comment is REJECTED (rc=1 'expected string') and
+      reads nothing — unterminated spans are left untouched here (no
+      real read is lost by not stripping them);
+    - comment-like text INSIDE a quoted string is LITERAL (strings are
+      strings: `.incbin "a/*b*/c.img"` reads the file at that path) —
+      spans inside strings are never stripped;
+    - `\\"` inside a string is an ESCAPE (the string continues past it —
+      measured: `.incbin "a\\"b.img"` reads the file named `a"b.img`),
+      so a backslash pair inside a string is skipped, not treated as a
+      string end.
+    Only comment spans OUTSIDE strings are removed: the separator regex
+    matches between directive and argument, so separator-position spans
+    are the exposure; string content stays byte-identical. Over-stripping
+    is impossible by construction (string state is tracked); a
+    mis-tracked string boundary can only UNDER-strip (comments remain —
+    the pre-fix line-based behaviour, never a new false negative)."""
+    out = []
+    i = 0
+    n = len(text)
+    in_str = False
+    while i < n:
+        c = text[i]
+        if in_str:
+            if c == "\\" and i + 1 < n:
+                out.append(text[i:i + 2])   # escape pair (MEASURED \")
+                i += 2
+            else:
+                if c == '"':
+                    in_str = False
+                out.append(c)
+                i += 1
+        elif c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            if end < 0:
+                out.append(text[i:])        # unterminated: keep (rejects)
+                break
+            i = end + 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def _norm_comment_lines(lines):
+    """Comment-normalise source lines for the line-based scanners:
+    join -> strip outside-string comment spans -> re-split. A separator
+    comment spanning lines vanishes, leaving the separator the existing
+    grammar covers (whitespace / none)."""
+    return _strip_asm_comments("\n".join(lines)).splitlines()
+
+
 def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
     """Assembler-level dependency protection (v1.0.15 F-19 mitigation;
     v1.0.16 F-21 CORRECTNESS — the v1.0.15 scan had two confirmed
     data-loss gaps, director-reproduced; v1.0.16 D-1 REMEDIATION —
     macro argument substitution IS real and was measured false before;
-    v1.0.17 F-23/F-24 — separator grammar + CPP-expanded-text scanning):
+    v1.0.17 F-23/F-24 — separator grammar + CPP-expanded-text scanning;
+    v1.0.17 F-23-QA-1 — multi-line comment separators normalised before
+    line matching):
 
       F-23 (v1.0.17) SEPARATOR GRAMMAR: the directive/argument separator
         pattern required whitespace (`\\s+`); the pinned assembler
@@ -494,6 +564,21 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
         combination); rejected forms (form feed, comma, //, ;, next-line
         argument, angle brackets — all MEASURED rc=1) read nothing, so
         the narrower grammar loses no real read.
+      F-23-QA-1 (v1.0.17 remediation) MULTI-LINE SEPARATOR COMMENTS: a
+        separator comment may SPAN LINES (`.incbin /* multi\\nline */
+        "app.img"` — ACCEPTED rc=0, asset read, MEASURED; same for
+        .include, labelled/UPPERCASE forms, mixed with single-line
+        comments, and inside D-1 macro bodies). The line-based matchers
+        were blind to the span (the v1.0.17 `.*?` comment alternative
+        has no DOTALL and the scan is per-line) — the form bypassed
+        protection (QA-reproduced: asset QUARANTINED on the branch;
+        DELETED on the 8116e91 base). Fix: comment NORMALISATION before
+        line matching (_strip_asm_comments — string-aware, so a
+        comment-like sequence inside a quoted STRING stays literal:
+        MEASURED, strings are strings; `\\"` escape pair MEASURED).
+        Stripping can only join lines and expose MORE matches (the safe
+        direction); no false negative is introduced — a mis-tracked
+        string boundary under-strips at worst (= the pre-fix behaviour).
       F-24 (v1.0.17) CPP-EXPANDED TEXT: .S / -x assembler-with-cpp
         inputs are preprocessed before the assembler sees them
         (MEASURED: `#define ASSET "app.img"` + `.incbin ASSET`,
@@ -622,6 +707,12 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
     # asset (director-reproduced, negctl below). The pattern below is
     # exactly the MEASURED-accepted grammar; over-matching stays the
     # safe direction.
+    # v1.0.17 F-23-QA-1 — a separator comment may span LINES (MEASURED:
+    # accepted, asset read). The line-based scan cannot see such a span,
+    # so _norm_comment_lines strips outside-string comments BEFORE the
+    # lines are matched — the span vanishes and the remaining separator
+    # is covered by the grammar below (the comment alternative here then
+    # serves only un-normalised callers; kept as belt-and-braces).
     inc_re = re.compile(
         r"""\.(?:include|incbin)(?:[ \t]|/\*.*?\*/)*(?:"([^"]*)"|(\S+))""",
         re.IGNORECASE)
@@ -689,10 +780,13 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
         Used for BOTH raw files (plain .s/.asm/-x assembler) and the
         '-E'-expanded text of CPP-class inputs (v1.0.17 F-24) — the
         expanded text is exactly the directive stream the assembler
-        reads (MEASURED), so the same scanner serves both."""
+        reads (MEASURED), so the same scanner serves both.
+        v1.0.17 F-23-QA-1: lines are comment-normalised first — a
+        separator comment spanning lines is invisible to line matching
+        otherwise (QA-reproduced bypass)."""
         srcdir = os.path.dirname(path) or "."
         in_macro = None       # current macro definition dict, if inside body
-        for line in lines:
+        for line in _norm_comment_lines(lines):
             if in_macro is not None:
                 if macro_close_re.match(line):
                     in_macro = None
@@ -852,7 +946,11 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
 
         def scan_lines(f, lines):
             in_macro = False
-            for line in lines:
+            # v1.0.17 F-23-QA-1: comment-normalised like the directive
+            # scan — a separator comment spanning lines at a call site
+            # would otherwise truncate the argument text (over-refusal
+            # of a form the assembler accepts; MEASURED).
+            for line in _norm_comment_lines(lines):
                 if in_macro:
                     if macro_close_re.match(line):
                         in_macro = False
@@ -2274,8 +2372,15 @@ def remove_previous(paths, inputs, primary, outdir, stem):
             removed.append(c)
     if not removed:
         return None
-    qdir = tempfile.mkdtemp(prefix=f".beebcc-quarantine-{stem}-",
-                            dir=outdir)
+    # v1.0.17 QA INFO-2: a quarantine dir that cannot be created (e.g.
+    # outdir permissions) dies clean BEFORE any file moves — zero
+    # mutation, fail closed.
+    try:
+        qdir = tempfile.mkdtemp(prefix=f".beebcc-quarantine-{stem}-",
+                                dir=outdir)
+    except OSError as e:
+        die(f"quarantine directory could not be created in {outdir!r} "
+            f"({e.strerror}) — refusing to build; no file was moved")
     for c in removed:
         dest = os.path.join(qdir, os.path.basename(c))
         # Basename collision guard: two distinct destinations can share
@@ -2757,7 +2862,13 @@ def main():
 
     # v1.0.12 F-13: outdir comes from the plan — resolved in FILESYSTEM
     # ORDER (realpath), never os.path.abspath's lexical '..' collapse.
-    os.makedirs(outdir, exist_ok=True)
+    # v1.0.17 QA INFO-2: an unwritable/occupied outdir dies with a clean
+    # diagnostic, not a traceback (nothing touched yet — fail closed).
+    try:
+        os.makedirs(outdir, exist_ok=True)
+    except OSError as e:
+        die(f"cannot create output directory {outdir!r} "
+            f"({e.strerror}) — refusing to build (no file was touched)")
     # Audit BEEBCC-Audit-1.0.4 finding 1: serialise builds sharing an
     # output directory (the fixed-name memory-report.json is ambiguous
     # otherwise); the lock file lives in the system temp dir, never here.
@@ -3052,7 +3163,13 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                 if rom_workspace else []) if rom else []) +
               hook_ldflags +
               ["-o", stage_img, "-Wl,-Map=" + stage_map])
-    rc, _, err = run(cc_cmd, capture=True)
+    # v1.0.17 QA INFO-1: decode the link-step stderr explicitly as UTF-8
+    # with replacement (discovery-path precedent since v1.0.14) — clang/lld
+    # stderr can carry invalid bytes (e.g. huge sticky -x source dumps);
+    # strict locale decoding crashed the diagnostic replay with a
+    # UnicodeDecodeError traceback instead of a clean diagnostic.
+    rc, _, err = run(cc_cmd, capture=True, encoding="utf-8",
+                     errors="replace")
     if rc != 0:
         m = LDD_OVERFLOW_RE.search(err or "")
         if m:
