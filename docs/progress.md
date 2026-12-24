@@ -7530,3 +7530,76 @@ integrates into recon §7 + design on landing.
   probed, not exhaustive. NOT claiming complete filesystem safety.
 - Version 1.0.16 → 1.0.17 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.18 — quarantine ownership and cleanup safety (2026-12-24,
+## independent audit of v1.0.17 @ e6a9185)
+
+- Defect: F-26 (HIGH) — the v1.0.17 quarantine mechanism deleted
+  unrelated data: discard_quarantine() matched quarantine dirs by
+  output-stem PREFIX (`.beebcc-quarantine-<stem>-`) and rmtree'd every
+  match on success — even when the invocation quarantined nothing.
+  Three director-reproduced shapes: game-debug recovery deleted by a
+  game build; unrelated user dir `.beebcc-quarantine-game-notes`
+  deleted recursively; game.ssd recovery deleted by a game.o build
+  (same stem, different extension). QA-added shape: stems that are
+  prefixes of each other (game vs game-2) — base DELETED, branch
+  RETAINED. Core invariant violated: a successful compilation must
+  NEVER destroy unrelated user data or another target's recovery files.
+- Correction (conservative, audit-sanctioned — no persistent metadata):
+  remove_previous RECORDS the per-invocation identity (mkdtemp path +
+  exact entry names); discard_quarantine consumes ONLY that record —
+  lstat validation (symlinks never followed), exact entry-set match,
+  per-entry regular-file check, unlink-each + rmdir (NEVER recursive);
+  any mismatch/replacement → PRESERVE + note (never fails the build).
+  ZERO name/prefix/convention matching in any cleanup path. Previous
+  failed-build quarantines ALWAYS retained (unbounded until manual
+  cleanup — documented trade; v1.0.17's bound existed only via the
+  defective prune). Legacy v1.0.17 quarantine dirs: user property,
+  never auto-deleted, manual route documented. Locking/preflight/
+  staging/failure-recovery/overflow/§3:65 guarantees untouched.
+- ADR docs/decisions/0019 REPLACED (v1.0.18 update): ownership rules,
+  retention/recovery, legacy treatment, manual-cleanup procedure,
+  UNBOUNDED-accumulation correction, SIGKILL-safe claim STRUCK
+  (individual renames atomic; sequence NOT transactional — kill leaves
+  partial quarantine + partial stale-present state, unlink-era class),
+  TOCTOU/non-atomic-publish residuals honest. 0018 stands.
+- QA (independent): PASS — merge-ready. F-26 closure both directions
+  (shapes reproduced on e6a9185 isolated root; retained on branch,
+  snapshot diffs 0 lines); ownership policy code-audited + behavioural
+  probes; Q10-Q26 verified (suite + independent re-executions);
+  QA-devised 14 cases beyond the list ALL PASS (symlink-replacement
+  mid-build, nested injection, prefix stems, 500-entry records,
+  subdirectory-in-record, symlink entry, exotic paths, A-fail/B-
+  success/A-retry interleave, cross-filesystem outdir, permission
+  oddities, concurrent fail+success, FIFO entry); Q2 contract change
+  scrutinised (documented conservative retention, Q1/Q3/Q4/Q5
+  textually unchanged, guarantees preserved); negctl18 (N-Q10/N-Q12/
+  N-Q14 reproduce on base; RE-* pass).
+- Tests: fs-safety 334 → 357 PASS / 0 FAIL / 0 UNAV (+23: Q2 rewrite +
+  Q10-Q26 + negctl18 ×6; Q23 root-guarded UNAV as root). pubif 27/0/1
+  (tube permanent UNAV). Alias 58/58. Battery green (inf 15, reloc-
+  audit 34, beebdisc 27, host 7/7, m4-1 29, m4-2 16+1 B6 by-design,
+  m8 11, test-release-gate, release-gate build-only + full PASS).
+  Targeted m3 legs: 0 FAIL, INTEGRITY CLEAN.
+- Clean-window full suite (director, rule 8, m3-suite-20261224-211318):
+  **36 legs — 25 PASS / 0 FAIL / 11 PARTIAL / 0 MISSING** (exact baseline
+  shape; 10 by-design + pubif permanent tube UNAV; recorded not passes);
+  M3 INTEGRITY: CLEAN.
+- Golden ×4 vs e6a9185: EXACT — bin
+  04e77de0391f0959f6dfa6412857d25f0b1c458921f3168c10817e2a91bc8906 /
+  ssd 14cf8f9a9c7310f4ae2ae673bf64dfca69413509593dd13570ba778bfcf1b40f
+  / adl (master128 -mmode=7 -O0)
+  1f39fed728a8e8b7dad2e501a1d6c2affa70a521470b1d7661efa6b37acd79fa /
+  rom (master128 -O0 -mrom-workspace=0x4000:0x4000)
+  1822e3acf97dd1d91cbe9135e7a04322c307886c684ab43441e6a524200e85d
+  (full rom sha recorded here for the first time). No ABI/codegen/
+  toolchain deltas (driver cleanup-path only).
+- Residual risks: TOCTOU micro-window validation→unlink (swapped
+  symlink unlinked as a link only — accepted model); quarantine
+  accumulation UNBOUNDED until manual cleanup (documented); move
+  sequence NOT transactional (SIGKILL class, 0018 journal deferral
+  stands); recovery manual by design; Q23 UNAV under root; closure
+  completeness probed, not exhaustive. NOT claiming complete
+  filesystem safety.
+- Version 1.0.17 → 1.0.18 (+0.0.1 minor — governance bump rides the
+  PR; NO tag without owner sign-off).
