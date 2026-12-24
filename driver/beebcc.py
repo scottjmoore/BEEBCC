@@ -129,10 +129,13 @@ D2 MUST surface:
     NEVER leave stale output looking like a successful build — everything
     is built in a staging directory, promoted only on success, and all
     staging + partials are cleaned up on failure. Previous outputs for the
-    same -o target are MOVED OUT (quarantined, v1.0.17 WP3/ADR 0019
-    draft) BEFORE building, so a failed build can never leave a previous
-    success looking current — and the moved files stay RECOVERABLE
-    (quarantine retained on failure, superseded/deleted on success). Audit
+    same -o target are MOVED OUT (quarantined, v1.0.17 WP3/ADR 0019;
+    v1.0.18 F-26 ownership fix) BEFORE building, so a failed build can
+    never leave a previous success looking current — and the moved files
+    stay RECOVERABLE (quarantine retained on failure; on success ONLY
+    the current build's own quarantine is discarded, after content
+    validation — previous builds' quarantines are never touched, no
+    name/prefix matching; ADR 0019 update). Audit
     BEEBCC-Audit-1.0.4 finding 1: the COMPLETE destination list is
     preflighted before ANY removal — directories, symlinks, input aliases
     and conflicting outputs are refused with a clear error and NOTHING
@@ -212,10 +215,13 @@ through the compiler's own '-E' expansion in the build's include
 context (the text the assembler actually reads — macro-generated
 filenames/directives, -D, #if, nested #include; '-E' verified
 zero-write, rc!=0 fails closed before any destructive op; plain .s
-stays raw). Stale-output cleanup is QUARANTINE-based (WP3; ADR 0019
-draft artifacts/adr-drafts/0019-quarantine-recoverable-cleanup.md):
-previous outputs are moved to a private per-target quarantine
-directory — recoverable on failure, superseded on success.
+stays raw). Stale-output cleanup is QUARANTINE-based (WP3; ADR 0019;
+v1.0.18 F-26: quarantine cleanup is ownership-based — the per-
+invocation mkdtemp path + recorded entry names THIS run created, with
+content validation; NO name/prefix matching, previous builds'
+quarantines always retained until manual cleanup): previous outputs
+are moved to a private per-invocation quarantine directory —
+recoverable on failure.
 
 Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
@@ -276,7 +282,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.17"
+BEEBCC_VERSION = "1.0.18"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -2484,25 +2490,39 @@ def remove_previous(paths, inputs, primary, outdir, stem):
     artifact files.
 
     v1.0.17 WP3 (ADR 0018 revision — QUARANTINE-BASED RECOVERABLE
-    CLEANUP): the previous outputs are RENAMED into a private per-target
-    quarantine directory (mkdtemp inside outdir — same filesystem,
-    serialised by the outdir lock, unique name) instead of being
-    unlinked. §3:65 semantics are preserved exactly — the destination
-    paths are ABSENT during and after a failed build, never stale-
-    present. The fundamental objective (v1.0.17 audit): a MISSED input
-    dependency must not automatically result in PERMANENT data loss —
-    with unlink, a stale-cleanup miss (F-21/F-22/F-23/F-24 class)
-    destroyed the file forever; with quarantine the file survives in
-    the quarantine directory and is RECOVERABLE. Lifecycle: build
-    success -> the quarantine is SUPERSEDED and deleted (final state
-    identical to the unlink era — backward compatible); failure /
-    interruption -> the quarantine is RETAINED and its path printed
-    (recovery = move/copy the files back, then delete the directory).
-    Cost measured 2026-12-24: rename-vs-unlink delta +0.1 ms at a
-    7-file artifact set (both are metadata ops; mkdtemp dominates).
-    Residual (recorded, ADR 0018): interruption mid-sequence leaves a
-    PARTIAL quarantine + partial stale-present state — the same
-    interruption class as the unlink era (no journal; deferred)."""
+    CLEANUP): the previous outputs are RENAMED into a private
+    per-invocation quarantine directory (mkdtemp inside outdir — same
+    filesystem, serialised by the outdir lock, unique name) instead of
+    being unlinked. §3:65 semantics are preserved exactly — the
+    destination paths are ABSENT during and after a failed build, never
+    stale-present. The fundamental objective (v1.0.17 audit): a MISSED
+    input dependency must not automatically result in PERMANENT data
+    loss — with unlink, a stale-cleanup miss (F-21/F-22/F-23/F-24
+    class) destroyed the file forever; with quarantine the file
+    survives in the quarantine directory and is RECOVERABLE.
+
+    v1.0.18 F-26 (audit of v1.0.17): ownership is the RECORDED
+    PER-INVOCATION IDENTITY — the mkdtemp path THIS run created plus
+    the exact entry names placed inside it — returned as a record and
+    consumed by discard_quarantine ONLY. Nothing is ever matched by
+    name/prefix/convention (the v1.0.17 stem-wide prune deleted OTHER
+    targets' quarantine dirs, user dirs that merely looked similar and
+    other builds' recovery files — F-26 HIGH). Lifecycle: build success
+    -> THIS invocation's quarantine is discarded after content
+    validation (previous invocations' quarantines are NEVER touched —
+    conservative retention: a failed build's recovery stays
+    recoverable until manual cleanup); failure / interruption -> the
+    quarantine is RETAINED and its path printed (recovery =
+    move/copy the files back, then delete the directory). Cost measured
+    2026-12-24: rename-vs-unlink delta +0.1 ms at a 7-file artifact set
+    (both are metadata ops; mkdtemp dominates). Residual (recorded,
+    ADR 0018/0019): interruption mid-sequence leaves a PARTIAL
+    quarantine + partial stale-present state — the same interruption
+    class as the unlink era (no journal; deferred; the individual
+    renames are atomic but the sequence is NOT transactional).
+
+    Returns (qdir, entry_names) for THIS run's quarantine, or None
+    when nothing was quarantined."""
     targets = preflight_outputs(paths, inputs, primary)
     removed = []
     for c in targets:
@@ -2512,13 +2532,16 @@ def remove_previous(paths, inputs, primary, outdir, stem):
         return None
     # v1.0.17 QA INFO-2: a quarantine dir that cannot be created (e.g.
     # outdir permissions) dies clean BEFORE any file moves — zero
-    # mutation, fail closed.
+    # mutation, fail closed. The mkdtemp prefix keeps the v1.0.17 name
+    # shape (.beebcc-quarantine-<stem>-<rand>): names are HUMAN labels
+    # only — ownership is the recorded path below, never the name.
     try:
         qdir = tempfile.mkdtemp(prefix=f".beebcc-quarantine-{stem}-",
                                 dir=outdir)
     except OSError as e:
         die(f"quarantine directory could not be created in {outdir!r} "
             f"({e.strerror}) — refusing to build; no file was moved")
+    entries = []
     for c in removed:
         dest = os.path.join(qdir, os.path.basename(c))
         # Basename collision guard: two distinct destinations can share
@@ -2538,45 +2561,97 @@ def remove_previous(paths, inputs, primary, outdir, stem):
             die(f"quarantine move failed for {c!r} ({e.strerror}) — "
                 f"refusing to build; previous outputs moved so far are "
                 f"preserved in {rel_display(qdir)} (fail closed, WP3)")
+        entries.append(os.path.basename(dest))
     print("beebcc: quarantined previous outputs for this -o target "
           "(stale-output discipline, §3:65 — RECOVERABLE):")
     for p in removed:
         print(f"  - {rel_display(p)}")
     print(f"beebcc: quarantine directory: {rel_display(qdir)} "
-          f"(deleted automatically on build success; on failure the "
-          f"files stay here until recovered)")
-    return qdir
+          f"(this build deletes it on success; PREVIOUS builds' "
+          f"quarantines are never touched — recover or delete them "
+          f"manually)")
+    return (qdir, entries)
 
 
-def discard_quarantine(qdir, outdir, stem):
-    """v1.0.17 WP3: build success — the quarantine is SUPERSEDED (this
-    build's artifacts are the authoritative ones) and deleted, together
-    with any older quarantine directories for the SAME stem (bounded
-    accumulation: at most one stale quarantine per target survives
-    between failures). NOTE: the stem-wide prune runs even when THIS
-    invocation quarantined nothing (qdir None) — a retry after a failed
-    build has no stale outputs left to quarantine, and its success must
-    still supersede the previous failure's quarantine (fs-safety Q2).
-    Other stems' quarantines are untouched. Serial by the outdir lock;
-    ignore_errors: a superseded quarantine is never worth failing an
-    otherwise-successful build over."""
-    if qdir:
-        shutil.rmtree(qdir, ignore_errors=True)
-    prefix = f".beebcc-quarantine-{stem}-"
+def discard_quarantine(qrec):
+    """v1.0.18 F-26 (audit of v1.0.17): build success — discard ONLY
+    THIS invocation's quarantine, and ONLY after the exact recorded
+    identity + contents validate:
+
+      - the recorded mkdtemp path is still a directory (lstat — symlinks
+        are NEVER followed; a path replaced by a link/file/anything is
+        never deleted);
+      - its entries are EXACTLY the names this run quarantined (the
+        recorded set), each entry a regular file (lstat — links inside
+        the directory are never followed);
+      - anything else — a user file injected into the directory, a
+        swapped path, a malformed record, a gone directory — PRESERVE +
+        note (manual cleanup).
+
+    NEVER matches by name/prefix/convention: the v1.0.17 stem-wide
+    prune deleted other targets' quarantine dirs, unrelated user dirs
+    sharing the naming pattern and other builds' recovery files (F-26
+    HIGH — three director-reproduced shapes). NEVER recurses: the
+    validated regular files are unlinked and the directory rmdir'd —
+    a non-empty directory cannot be removed by this path. Previous
+    failed builds' quarantines are ALWAYS retained (conservative
+    retention — recovery stays recoverable; accumulation until manual
+    cleanup is documented in the ADR 0019 update). Serial by the
+    outdir lock; a discard that cannot validate never fails an
+    otherwise-successful build."""
+    if not qrec:
+        return
+    qdir, entries = qrec
+
+    def preserved(reason):
+        print(f"beebcc: note: quarantine {rel_display(qdir)} PRESERVED — "
+              f"{reason}; manual cleanup required", file=sys.stderr)
+
     try:
-        for e in os.listdir(outdir):
-            if e.startswith(prefix):
-                full = os.path.join(outdir, e)
-                if os.path.isdir(full) and not os.path.islink(full):
-                    shutil.rmtree(full, ignore_errors=True)
+        st = os.lstat(qdir)
     except OSError:
-        pass
+        return  # already gone (user cleaned it up) — nothing to discard
+    if not stat.S_ISDIR(st.st_mode):
+        preserved("the recorded path is no longer a directory "
+                  "(ownership validation failed — symlinks/files are "
+                  "never deleted)")
+        return
+    try:
+        actual = sorted(os.listdir(qdir))
+    except OSError:
+        preserved("the directory could not be listed")
+        return
+    if actual != sorted(entries):
+        preserved("its contents differ from this build's recorded "
+                  "quarantine set (unexpected entries)")
+        return
+    for n in entries:
+        try:
+            est = os.lstat(os.path.join(qdir, n))
+        except OSError:
+            preserved(f"entry {n!r} vanished")
+            return
+        if not stat.S_ISREG(est.st_mode):
+            preserved(f"entry {n!r} is not a regular file "
+                      "(symlinks/directories are never followed/removed)")
+            return
+    # Validated: unlink each regular file, then rmdir. Never recursive.
+    try:
+        for n in entries:
+            os.unlink(os.path.join(qdir, n))
+        os.rmdir(qdir)
+    except OSError:
+        preserved("the directory could not be removed cleanly")
 
 
-def quarantine_failure_note(qdir):
+def quarantine_failure_note(qrec):
     """v1.0.17 WP3: build failure — point the user at the retained
-    quarantine (the recovery route for anything stale cleanup moved)."""
-    if qdir:
+    quarantine (the recovery route for anything stale cleanup moved).
+    v1.0.18: takes THIS invocation's record; previous builds'
+    quarantines are retained independently (each printed its own route
+    when it failed) and are never touched here."""
+    if qrec:
+        qdir = qrec[0]
         print(f"beebcc: build FAILED — previous outputs are preserved in "
               f"quarantine {rel_display(qdir)} (recoverable: move/copy "
               f"them back, then delete the directory)", file=sys.stderr)
@@ -3032,7 +3107,8 @@ def main():
         # -include/-imacros + driver-referenced platform files, F-12)
         # BEFORE any removal: directory/symlink/alias/conflict -> clear
         # error, NOTHING deleted. v1.0.17 WP3: stale outputs are
-        # QUARANTINED (recoverable), not unlinked.
+        # QUARANTINED (recoverable), not unlinked. v1.0.18 F-26:
+        # cleanup consumes THIS run's recorded identity only.
         quarantine = remove_previous(plan["outputs"], plan["protected"],
                                      out, outdir, stem)
         # v1.0.13 F-14: the PLANNED implicit dep destination is passed to
@@ -3049,7 +3125,7 @@ def main():
             # (the plan's identity — F-13), not the lexical user spelling.
             print(f"beebcc: compile-only OK — "
                   f"{rel(os.path.join(outdir, os.path.basename(out)))}")
-            discard_quarantine(quarantine, outdir, stem)
+            discard_quarantine(quarantine)
         else:
             quarantine_failure_note(quarantine)
         sys.exit(rc)
@@ -3119,7 +3195,8 @@ def main():
     # deleted. Staging then moves into a UNIQUE PRIVATE mkdtemp directory:
     # no user path can collide with it, and cleanup_stage's rmtree is
     # limited to this invocation's own directory. v1.0.17 WP3: stale
-    # outputs are QUARANTINED (recoverable), not unlinked.
+    # outputs are QUARANTINED (recoverable), not unlinked. v1.0.18
+    # F-26: cleanup consumes THIS run's recorded identity only.
     quarantine = remove_previous(plan["outputs"], plan["protected"], out,
                                  outdir, stem)
     stage = tempfile.mkdtemp(prefix=f".beebcc-{stem}.", dir=outdir)
@@ -3796,9 +3873,10 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
         write_inf(finals[3], finals[0], stem.upper(), img_load_base, img_exec_base)
         write_inf(finals[4], finals[0], stem.upper(), img_load_base, img_exec_base)
     cleanup_stage()
-    # v1.0.17 WP3: success — the quarantine is superseded and deleted
-    # (final state identical to the unlink era: backward compatible).
-    discard_quarantine(quarantine, outdir, stem)
+    # v1.0.18 F-26: success — THIS invocation's quarantine is discarded
+    # after content validation (previous builds' quarantines are never
+    # touched — conservative retention).
+    discard_quarantine(quarantine)
     print("beebcc: build OK — artifacts:")
     listed = list(finals)
     if not rom:
