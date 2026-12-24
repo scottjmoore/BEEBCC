@@ -185,8 +185,15 @@ into arbitrary options outside the plan).
 -STRETCH landed: the listing artifact is the link map (-Wl,-Map), wired
 by the driver; a user-supplied map flag is rejected with an explanation
 (the driver reserves the flag so the artifact set stays deterministic).
-DEFERRED (recorded, M8 candidates): curated warnings polish, response
-files, other targets.
+v1.0.16 filesystem-safety corrections (audit of v1.0.15, F-21/F-22):
+the assembler .include/.incbin literal scan is now LABEL-aware,
+RECURSIVE (cycle-safe) and language-aware (-x assembler); the dep-token
+ambiguity detection is an EXACT DFS over separator positions with
+existence pruning (no complexity threshold — the v1.0.15 k>=3
+single-position limit let multi-backslash names escape); publication
+destinations are revalidated immediately before publication (WP3;
+ADR draft build/adr-drafts/0018). DEFERRED (recorded, M8 candidates):
+curated warnings polish, response files, other targets.
 
 Usage:  beebcc -mtarget=model-b -mmode=7 -Os hello.c -o hello.ssd
         beebcc -mtarget=model-b -mmode=2 -Os sprite.c -o sprite.bin
@@ -247,7 +254,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.15"
+BEEBCC_VERSION = "1.0.16"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
@@ -374,8 +381,33 @@ NON_DEP_LANG = frozenset(("assembler", "c++-cpp-output"))
 # deps ARE enumerated but assembler .include/.incbin directives pass through
 # the preprocessor UNEXPANDED — no dep line). Inputs in this set reach the
 # assembler, so their .include/.incbin literals get best-effort literal
-# protection (scan_asm_includes) on top of discovery.
+# protection (scan_asm_includes) on top of discovery. v1.0.16 F-21: the
+# effective -x language also selects scan inputs (-x assembler / -x
+# assembler-with-cpp reach the assembler whatever the extension).
 ASM_SCAN_EXT = frozenset((".s", ".S", ".asm", ".i", ".ii", ".mi"))
+ASM_LANGS = frozenset(("assembler", "assembler-with-cpp"))
+
+
+def input_reaches_assembler(path, xlang):
+    """v1.0.16 F-21: does THIS input's content reach the integrated
+    assembler (so its .include/.incbin literals are build reads)? The
+    effective -x language wins over the extension (MEASURED: -x assembler
+    with an extension-less file assembles; -x c on a .s file compiles it as
+    C — no assembler directives). Unknown -x languages fail CLOSED (scan —
+    clang's loud rejection stands; the scan is over-protection, never a
+    mutation)."""
+    if xlang is not None and xlang != "none":
+        if xlang in ASM_LANGS:
+            return True
+        if xlang in NON_DEP_LANG:
+            # c++-cpp-output: C++ preprocessor output — never assembled.
+            return False
+        if xlang in DEP_SRC_LANG:
+            # C-language inputs: assembler directives are not their surface.
+            return False
+        return True    # unknown language: fail closed (scan)
+    ext = os.path.splitext(path)[1]
+    return ext in ASM_SCAN_EXT
 
 
 def classify_input_dep_source(path, xlang):
@@ -400,34 +432,120 @@ def classify_input_dep_source(path, xlang):
     return ext in DEP_SRC_EXT
 
 
-def scan_asm_includes(inputs, opts):
-    """v1.0.15 F-19 mitigation (assembler-level deps — BEST EFFORT,
-    documented limitation): the integrated assembler's .include/.incbin
-    files are INVISIBLE to compiler-native -M discovery (MEASURED: .s
-    inputs are ignored under -M; .S #include deps ARE enumerated but
-    assembler directives pass through the preprocessor unexpanded). The
-    F-15 lesson (never PREDICT a search-path location as the primary
-    protection) is honoured: this scan does NOT model the assembler's
-    search order — it protects every LITERAL that exists under a
-    conservative candidate set {CWD, each scanned input's directory, each
-    -I-family directory}. Protecting extra (unread) files is the
-    driver-stricter SAFE class; a literal outside the candidate set (or in
-    unmodelled syntax) is a documented residual limitation, same class as
-    the TOCTOU accepted model."""
+def scan_asm_includes(inputs, input_langs, opts):
+    """Assembler-level dependency protection (v1.0.15 F-19 mitigation;
+    v1.0.16 F-21 CORRECTNESS — the v1.0.15 scan had two confirmed
+    data-loss gaps, director-reproduced; v1.0.16 D-1 REMEDIATION —
+    macro argument substitution IS real and was measured false before):
+
+      F-21a LABELLED directives: the v1.0.15 regex required the directive
+        at LINE START (`^\\s*\\.(include|incbin)`); a label prefix
+        (`graphics_data: .incbin "app.img"`) broke the match — the literal
+        slipped past protection and the stale cleaner DELETED the asset
+        (the labelled directive assembles rc=0 — MEASURED, pinned clang:
+        single label, multiple labels `l1: l2:`, whitespace/tabs, C-style
+        comments before the directive, mixed case all accepted; a directive
+        after another directive on the SAME line is NOT valid assembler
+        syntax — MEASURED, so statement-prefix scanning is complete).
+      F-21b NESTED directives: the scan did not recurse into included
+        files — `a.s: .include "b.inc"` + `b.inc: .incbin "asset"` lost
+        the asset. The scanner now RECURSES (assembler .include literals
+        AND — for the .S class — C #include literals, because the
+        preprocessor-expanded content of a C-included file reaches the
+        assembler: MEASURED). Include CYCLES are handled by the visited
+        set (realpath-keyed) AND now refused before the build (D-1
+        residual item 2: the pinned assembler HANGS — rc=124 — on a pure
+        non-colliding .include cycle; the scan graph is walked, so a
+        cycle is detectable driver-side and fail-closed refusal replaces
+        the compiler hang).
+      D-1 MACRO-GENERATED DIRECTIVES: the earlier claim that macro
+        arguments never substitute into .incbin/.include strings was
+        FALSE for the pinned assembler. MEASURED (2026-12-24, raw
+        mos-bbc-clang): inside a .macro body, a QUOTED string containing
+        the escape form `\\f` (a backslash + a DEFINED parameter name) IS
+        substituted at instantiation — H1 `.incbin "\\f"` + `M "one.bin"`
+        reads one.bin (rc=0; missing argument reads missing.bin, rc=1);
+        H2 the substitution is CHARACTER-LEVEL and concatenates —
+        `"p\\f"` + `M "one.bin"` yields 'pone.bin', `"\\f\\f"` yields
+        'one.binone.bin'; H3 parameters EMBEDDED IN STRING TOKENS WITHOUT
+        THE ESCAPE FORM are NOT substituted — `"f.bin"` stays 'f.bin'
+        (rc=1), and an unquoted bare `\\f` is rejected ('expected
+        string'). The pre-D-1 deletion repro (macro `.incbin "\\f"`
+        called with the derived output name) deleted the runtime asset.
+
+    D-1 POLICY (chosen: call-site-literal resolution, fail closed): a
+    .macro body file directive whose quoted argument contains a backslash
+    is NOT statically enumerable from the directive line alone, so the
+    scanner requires EVERY call site in the scanned closure to pass a
+    LITERAL QUOTED string for each referenced parameter, and the
+    substituted name must resolve to an existing file in the candidate
+    set. Supported directive shape (deliberately narrow): the quoted
+    argument is exactly `"\\param"` (one defined parameter, nothing else).
+    Any other backslash shape (embedded `p\\f`, `\\fX`, unknown
+    parameter, unquoted bare argument) is refused as a documented
+    restriction rather than guessed. Resolved call-site literals are
+    protected and re-scanned (so a resolved .include target's nested
+    directives are covered); a missing/non-literal/unresolvable call site
+    refuses BEFORE destructive cleanup. Macro definitions are tracked
+    across nested .include files (a macro defined in an included file and
+    called in another: both are scanned). Zero call sites is safe (the
+    macro is never instantiated). Redefinition is an assembler error;
+    every definition's directives are still checked so cleanup cannot
+    delete an asset before that error.
+
+    Search model (MEASURED, pinned llvm-mos integrated assembler):
+    .include/.incbin literals resolve against CWD FIRST, then -I
+    directories in order; ABSOLUTE paths verbatim; the INCLUDING file's
+    directory is NOT searched (nested literals too); -iquote/-isystem/
+    -idirafter do NOT reach the assembler (clang: 'argument unused' on
+    assembly inputs). The candidate set {CWD, the directive's file dir,
+    every -I-family dir} is therefore a SUPERSET of the assembler's real
+    search paths — protecting every existing literal under it covers
+    every file the assembler can read (the F-15 lesson honoured: protect
+    the real reads, never a predicted location; extra protection is the
+    driver-stricter SAFE class). Directive NAME case-insensitivity and
+    filename case-sensitivity are MEASURED (v1.0.15 QA) and preserved:
+    IGNORECASE scopes to the directive name only.
+
+    Matching is deliberately LOOSE (the directive pattern is searched
+    anywhere in the line, not anchored): the DANGEROUS direction is a
+    MISS (unprotected read file); a match inside a comment or string is
+    over-protection (SAFE class). Zero-length assets and partial-range
+    .incbin (skip/count) inputs are protected by the literal — the asset
+    is read regardless of range (MEASURED: skip/count accepted;
+    zero-length accepted).
+
+    Residual (documented, same class as the TOCTOU accepted model): a
+    literal the assembler reads through a search path OUTSIDE the
+    candidate set cannot be protected — none is known to exist (the
+    measured search model is CWD + -I, fully covered)."""
     found = []
-    # Directive NAME is case-insensitive (MEASURED, pinned llvm-mos clang:
-    # .include/.INCLUDE/.IncBin/.INCBIN and every case permutation assemble
-    # rc=0); the scan must match the assembler's accepted spellings or an
-    # uppercase .INCLUDE literal slips past protection (QA MEDIUM gap: the
-    # stale cleaner then deletes the include target). re.IGNORECASE scopes
-    # case-folding to the directive name only — the filename capture groups
-    # stay case-SENSITIVE, which matches the assembler (MEASURED: the file
-    # lookup is case-sensitive, .INCLUDE "APP.MAP" fails when only app.map
-    # exists). Bare-arg fallback kept: the assembler requires a quoted
-    # string, so the bare branch is pure over-protection (SAFE class).
+    seen = set()        # realpath keys — dedup
+    stack = set()       # active recursion stack — true include-cycle test
+    cycles = []         # cycle participants (first hit per file)
+    macro_defs = {}     # name -> list of {name,args,file,directives}
+    # Directive NAME case-insensitive (MEASURED); filename captures stay
+    # case-sensitive (MEASURED). Bare-arg fallback kept: the assembler
+    # requires a quoted string (MEASURED: 'expected string' rc=1), so the
+    # bare branch is pure over-protection (SAFE class).
     inc_re = re.compile(
-        r"""^\s*\.(?:include|incbin)\s+(?:"([^"]+)"|(\S+))""",
+        r"""\.(?:include|incbin)\s+(?:"([^"]*)"|(\S+))""",
         re.IGNORECASE)
+    # C preprocessor include (the .S class): MEASURED — the preprocessor
+    # enumerates C-included files under -M, and a C-included file's
+    # CONTENTS reach the assembler (its .include/.incbin literals are real
+    # build reads invisible to -M). Quote + angle forms both scanned.
+    cinc_re = re.compile(
+        r"""^[ \t]*\#[ \t]*include[ \t]*(?:"([^"]+)"|<([^>]+)>)""")
+    # Macro definition boundaries. MEASURED: .macro is case-insensitive;
+    # the closers are lowercase .endm / .endmacro (uppercase .ENDM/.ENDMACRO
+    # are rejected by the pinned assembler), so the closer regex is
+    # case-SENSITIVE. An unrecognised closer leaves the macro open, which
+    # only over-classifies later lines as macro body (safe direction).
+    macro_open_re = re.compile(
+        r"""^[ \t]*\.macro[ \t]+([^\s,]+)[ \t]*(.*)$""", re.IGNORECASE)
+    macro_close_re = re.compile(
+        r"""^[ \t]*\.endm(?:acro)?[ \t]*(?:/\*.*?\*/)?[ \t]*$""")
     idirs = []
     i = 0
     n = len(opts)
@@ -441,27 +559,257 @@ def scan_asm_includes(inputs, opts):
             if o.startswith(pre) and len(o) > len(pre):
                 idirs.append(o[len(pre):])
         i += 1
-    for p in inputs:
-        ext = os.path.splitext(p)[1]
-        if ext not in ASM_SCAN_EXT:
-            continue
+
+    def protect_and_recurse(c, scan_nested):
+        """Protect c when it exists (isfile: zero-length assets included);
+        recurse into it when the build reads assembler-visible content
+        through it (scan_nested: assembler .include targets always; C
+        #include targets for the preprocessor class). A file reached while
+        it is already on the recursion stack is a true include cycle (the
+        pinned assembler hangs on it — D-1 residual item 2), recorded for
+        fail-closed refusal; a non-stack revisit is a diamond, not a cycle.
+        """
         try:
-            with open(p, "r", encoding="utf-8", errors="replace") as fh:
+            rp = os.path.realpath(c)
+        except OSError:
+            return
+        if rp in stack:
+            if rp not in cycles:
+                cycles.append(rp)
+            return
+        if rp in seen:
+            return        # diamond revisit: literals already scanned
+        if not os.path.isfile(c):
+            return
+        seen.add(rp)
+        if c not in found:
+            found.append(c)
+        if scan_nested:
+            stack.add(rp)
+            _scan_file(c)
+            stack.discard(rp)
+
+    def _scan_file(path):
+        srcdir = os.path.dirname(path) or "."
+        in_macro = None       # current macro definition dict, if inside body
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
                 for line in fh:
-                    m = inc_re.match(line)
-                    if not m:
-                        continue
-                    lit = m.group(1) if m.group(1) is not None else m.group(2)
-                    if not lit:
-                        continue
-                    cands = [lit, os.path.join(os.path.dirname(p), lit)]
-                    cands += [os.path.join(d, lit) for d in idirs]
-                    for c in cands:
-                        if os.path.isfile(c) and c not in found:
-                            found.append(c)
+                    if in_macro is not None:
+                        if macro_close_re.match(line):
+                            in_macro = None
+                            continue
+                    else:
+                        mo = macro_open_re.match(line)
+                        if mo:
+                            name = mo.group(1)
+                            args = [a for a in
+                                    re.split(r"[,\s]+", mo.group(2).strip())
+                                    if a]
+                            in_macro = {
+                                "name": name, "args": args,
+                                "file": path, "directives": [],
+                            }
+                            macro_defs.setdefault(name, []).append(in_macro)
+                            continue
+                    # Assembler directives: LOOSE search anywhere in the
+                    # line (labels/comment prefixes are the accepted
+                    # statement shapes — MEASURED; over-matching is the
+                    # safe direction). Literal directives inside a macro
+                    # body remain visible to the scan (D-1 requirement:
+                    # literal-only macro bodies stay buildable).
+                    for m in inc_re.finditer(line):
+                        lit = (m.group(1) if m.group(1) is not None
+                               else m.group(2))
+                        if not lit:
+                            continue
+                        for c in [lit, os.path.join(srcdir, lit)] \
+                                + [os.path.join(d, lit) for d in idirs]:
+                            protect_and_recurse(c, True)
+                        # D-1: a backslash inside a macro-body file
+                        # directive argument is a parameter reference (or
+                        # an escape the pin may interpret); record it for
+                        # call-site resolution instead of trusting the
+                        # directive line alone.
+                        if in_macro is not None and "\\" in lit:
+                            in_macro["directives"].append({
+                                "raw": lit,
+                                "quoted": m.group(1) is not None,
+                            })
+                    # C preprocessor include: the file itself is protected
+                    # (over-protection for the plain-.s class — safe);
+                    # recurse for assembler directives inside it.
+                    m = cinc_re.match(line)
+                    if m:
+                        lit = m.group(1) if m.group(1) is not None \
+                            else m.group(2)
+                        if lit:
+                            for c in [lit, os.path.join(srcdir, lit)] \
+                                    + [os.path.join(d, lit) for d in idirs]:
+                                protect_and_recurse(c, True)
         except OSError:
             pass    # unreadable input: the real build's clang diagnostic
                     # stands (zero-mutation discipline)
+
+    for p, xl in zip(inputs, input_langs):
+        if input_reaches_assembler(p, xl):
+            protect_and_recurse(p, True)
+
+    def die_cycle():
+        die("assembler .include cycle detected among input files ("
+            + ", ".join(cycles) + ") — refusing before the build: the "
+            "pinned assembler hangs (rc=124) on include cycles; every "
+            "file is preserved")
+
+    if cycles:
+        die_cycle()
+
+    def split_macro_args(s):
+        """Tokenise a macro call's argument text. Quoted strings are
+        one token (commas/spaces inside quotes do not split); bare tokens
+        end at whitespace/comma/quote. Returns None on an unbalanced
+        quote (unrecoverable — fail closed)."""
+        toks = []
+        i = 0
+        n = len(s)
+        while i < n:
+            c = s[i]
+            if c in " \t,":
+                i += 1
+                continue
+            if c == '"':
+                j = i + 1
+                buf = []
+                while j < n and s[j] != '"':
+                    buf.append(s[j])
+                    j += 1
+                if j >= n:
+                    return None
+                toks.append((True, "".join(buf)))
+                i = j + 1
+                continue
+            j = i
+            while j < n and s[j] not in " \t,\"":
+                j += 1
+            toks.append((False, s[i:j]))
+            i = j
+        return toks
+
+    def macro_call_sites(names):
+        """Find invocations of the given macro names in every scanned
+        file. LOOSE token search (safe direction: a false hit can only
+        over-refuse, never miss a call). Macro-body lines are skipped."""
+        sites = []
+        for f in found:
+            in_macro = False
+            try:
+                with open(f, "r", encoding="utf-8",
+                          errors="replace") as fh:
+                    for line in fh:
+                        if in_macro:
+                            if macro_close_re.match(line):
+                                in_macro = False
+                            continue
+                        if macro_open_re.match(line):
+                            in_macro = True
+                            continue
+                        for name in names:
+                            pat = (r"""(?<![A-Za-z0-9_.$])"""
+                                   + re.escape(name)
+                                   + r"""(?![A-Za-z0-9_.$])""")
+                            for m in re.finditer(pat, line):
+                                sites.append((f, name, line[m.end():]))
+            except OSError:
+                pass
+        return sites
+
+    def resolve_macro_directives():
+        """D-1 policy (b): every call site of a macro with a backslash
+        file directive must pass a literal quoted string that resolves to
+        an existing file; resolved files are protected and re-scanned.
+        Anything else refuses before cleanup."""
+        while True:
+            unsafe = {
+                name: ds for name, ds in macro_defs.items()
+                if any("\\" in d["raw"] for dm in ds
+                       for d in dm["directives"])
+            }
+            if not unsafe:
+                return
+            before = len(found)
+            for (cf, name, argtext) in macro_call_sites(set(unsafe)):
+                defs = unsafe[name]
+                toks = split_macro_args(argtext)
+                if toks is None:
+                    die(f"macro {name!r} call site has an unrecoverable "
+                        f"argument shape ({argtext!r}) — refusing to "
+                        f"build: the runtime asset name cannot be "
+                        f"resolved (fail closed, D-1)")
+                for dm in defs:
+                    for d in dm["directives"]:
+                        if "\\" not in d["raw"]:
+                            continue
+                        if not d["quoted"]:
+                            die(f"macro {name!r} body directive "
+                                f".incbin/.include {d['raw']!r} is "
+                                f"unquoted — refusing to build: the "
+                                f"pinned assembler rejects bare arguments "
+                                f"('expected string'), and the asset name "
+                                f"is not statically enumerable (D-1 "
+                                f"restriction)")
+                        m = re.fullmatch(r"\\([A-Za-z_][A-Za-z0-9_]*)",
+                                         d["raw"])
+                        if not m:
+                            die(f"macro {name!r} body directive "
+                                f".incbin/.include {d['raw']!r} is not "
+                                f"the supported exact \"\\\\param\" shape "
+                                f"— refusing to build: the runtime asset "
+                                f"name is not statically enumerable (D-1 "
+                                f"restriction: embedded/adjacent escapes "
+                                f"are refused, not guessed)")
+                        param = m.group(1)
+                        if param not in dm["args"]:
+                            die(f"macro {name!r} body directive "
+                                f"references unknown parameter {param!r} "
+                                f"— refusing to build (fail closed, D-1)")
+                        idx = dm["args"].index(param)
+                        if idx >= len(toks):
+                            die(f"macro {name!r} call site does not pass "
+                                f"a literal argument for parameter "
+                                f"{param!r} — refusing to build (fail "
+                                f"closed, D-1)")
+                        quoted, val = toks[idx]
+                        if not quoted:
+                            die(f"macro {name!r} call site passes "
+                                f"parameter {param!r} as a bare token, "
+                                f"not a literal quoted string — refusing "
+                                f"to build (D-1 restriction: call-site "
+                                f"literals only)")
+                        if "\\" in val:
+                            die(f"macro {name!r} call site argument for "
+                                f"parameter {param!r} contains a "
+                                f"backslash (escape ambiguity) — refusing "
+                                f"to build (fail closed, D-1)")
+                        srcdirs = [os.path.dirname(cf) or ".",
+                                   os.path.dirname(dm["file"]) or "."]
+                        cands = [val] + [os.path.join(sd, val)
+                                         for sd in srcdirs] \
+                            + [os.path.join(id_, val) for id_ in idirs]
+                        existing = [c for c in cands
+                                    if os.path.isfile(c)]
+                        if not existing:
+                            die(f"macro {name!r} call site literal "
+                                f"{val!r} does not resolve to an "
+                                f"existing file in the candidate set — "
+                                f"refusing to build (fail closed, D-1)")
+                        for c in existing:
+                            protect_and_recurse(c, True)
+            if cycles:
+                die_cycle()
+            if len(found) == before:
+                return
+
+    resolve_macro_directives()
     return found
 
 
@@ -568,6 +916,9 @@ def parse_args(argv):
     # semantics: -x applies to all following inputs until the next -x).
     xlang = None
     input_kinds = []        # parallel to inputs: True = dep source (F-19)
+    input_langs = []        # parallel to inputs: effective -x language or None
+                            # (v1.0.16 F-21: the assembler scan must see -x
+                            # assembler inputs whose extension is not .s/.S)
     i = 0
     n = len(argv)
     while i < n:
@@ -901,6 +1252,10 @@ def parse_args(argv):
             # dep lines (discovery applicability — the effective -x language
             # wins over the extension; xlang is sticky per clang semantics).
             input_kinds.append(classify_input_dep_source(a, xlang))
+            # v1.0.16 F-21: record the EFFECTIVE language for the assembler
+            # scan (-x assembler / -x assembler-with-cpp inputs reach the
+            # integrated assembler regardless of extension).
+            input_langs.append(xlang)
         i += 1
 
     if target is None:
@@ -991,6 +1346,9 @@ def parse_args(argv):
         # preprocesses it; -M discovery applies to the build when ANY input
         # is a dep source; empty dep output is legitimate only when none is).
         "input_kinds": input_kinds,
+        # v1.0.16 F-21: parallel to inputs — effective -x language (None =
+        # extension mapping); the assembler scan consumes it.
+        "input_langs": input_langs,
     }
 
 
@@ -1223,37 +1581,93 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
             f"from the dep list; refusing to build and preserving every "
             f"file (fail closed before destructive cleanup)")
 
+    def find_backslash_variant(tok):
+        """v1.0.16 F-22: every '/' position in the token may have been
+        '\\' in the real name (measured: each backslash normalises to one
+        slash). The v1.0.15 enumeration was THRESHOLD-BASED (k<=2: all
+        position subsets; k>=3: single positions only) — an arbitrary
+        separator-count limit let MULTI-backslash names escape at k>=3
+        (director repro: 'inc/a\\b\\c.map' -> token 'inc/a/b/c.map', k=3 ->
+        single-position variants only -> the real two-backslash file
+        ESCAPED -> cleanup DELETED it). This is an EXACT DFS over slash
+        positions — each slash branches keep-'/' (component boundary) vs
+        '\\' (component continues) — with PRUNING: a branch whose
+        completed directory components do not exist under any candidate
+        base is dropped (SOUND: a path resolves only if every parent
+        component exists as a directory; symlinks resolve consistently
+        with the isdir/exists checks). No complexity threshold: no
+        variant that could exist is ever skipped; the work is bounded by
+        the EXISTING directory structure — ordinary deep trees do not
+        branch exponentially (backslash branches die at the first absent
+        component), and nothing is silently accepted because a threshold
+        was reached. Returns the first existing variant differing from
+        tok, or None."""
+        slash_pos = [i for i, c in enumerate(tok) if c == "/"]
+        if not slash_pos:
+            return None
+        found = []
+
+        def filter_bases(comps, vb):
+            """Bases where every completed component exists as a directory
+            (the path prefix a completed variant must traverse). Empty/
+            absent component lists constrain nothing."""
+            p = os.path.join(*comps) if comps else ""
+            if not p:
+                return list(vb)
+            out = []
+            for b in vb:
+                pth = os.path.join(b, p) if b else p
+                if os.path.isdir(pth):     # isdir: False on any OSError —
+                    out.append(b)          # uninspectable prefix = no proof
+            return out
+
+        def walk(s, start, variant, cur, comps, vb, bs):
+            """cur = the CURRENT incomplete component (variant chars since
+            the last kept slash — a backslash segment extends it, it does
+            not start a new one). A kept slash COMPLETES cur+seg."""
+            if found:
+                return
+            if s == len(slash_pos):
+                v = "".join(variant) + tok[start:]
+                if not bs:
+                    return        # variant == tok itself: not a variant
+                for b in vb:
+                    pth = os.path.join(b, v) if b else v
+                    if os.path.exists(pth):
+                        found.append(v)
+                        return
+                return
+            p = slash_pos[s]
+            seg = tok[start:p]
+            # Branch 1: keep the slash — component boundary. An empty
+            # component (leading/double slash) constrains nothing:
+            # filter_bases' join semantics + the empty-path guard cover it.
+            newcomps = comps + [cur + seg]
+            vb1 = filter_bases(newcomps, vb)
+            walk(s + 1, p + 1, variant + [seg, "/"], "", newcomps, vb1, bs)
+            if found:
+                return
+            # Branch 2: the slash was a backslash — component continues.
+            walk(s + 1, p + 1, variant + [seg, "\\"], cur + seg + "\\",
+                 comps, vb, True)
+
+        walk(0, 0, [], "", [], list(bases), False)
+        return found[0] if found else None
+
     def check_backslash_ambiguity(tok):
-        """Each '\\' in a real name normalises to one '/' (measured): every
-        '/' position in the token is a candidate backslash position. 1-2
-        candidates: all position subsets (≤3 variants); ≥3: every single
-        position (the general rule — deeper multi-backslash names are a
-        documented residual, same class as the unrecoverable-name
-        restrictions)."""
-        pos = [i for i, c in enumerate(tok) if c == "/"]
-        k = len(pos)
-        if k == 0:
-            return
-        if k <= 2:
-            variants = []
-            for mask in range(1, 1 << k):
-                v = list(tok)
-                for b in range(k):
-                    if mask & (1 << b):
-                        v[pos[b]] = "\\"
-                variants.append("".join(v))
-        else:
-            variants = [tok[:p] + "\\" + tok[p + 1:] for p in pos]
-        for v in variants:
-            if variant_exists(v):
-                die_ambiguous(tok, v, "backslash-in-name normalisation "
-                             "('\\\\' reported as '/')")
+        v = find_backslash_variant(tok)
+        if v is not None:
+            die_ambiguous(tok, v, "backslash-in-name normalisation "
+                         "('\\\\' reported as '/')")
 
     def check_tab_run(run):
         """A raw TAB in a name stays a separator (measured): the name was
         SPLIT into the run's fragments. Every consecutive TAB-joined join
         of the fragments may be the real name — if any exists as a
-        different file, the token stream is ambiguous."""
+        different file, the token stream is ambiguous. v1.0.16 F-22: the
+        joined name may ALSO carry a backslash (normalised to '/') — the
+        COMBINED tab-split + backslash-normalisation shape is the same
+        ambiguity class and is checked the same way."""
         k = len(run)
         for i in range(k):
             for jj in range(i + 1, k):
@@ -1261,6 +1675,13 @@ def discover_dep_closure(opts, inputs, cc, lib_include):
                 if variant_exists(joined):
                     die_ambiguous(run[i], joined, "TAB-in-name splitting "
                                  "(a raw tab separates the fragments)")
+                v = find_backslash_variant(joined)
+                if v is not None:
+                    die_ambiguous(run[i], v, "TAB-in-name splitting "
+                                 "COMBINED with backslash-in-name "
+                                 "normalisation (a raw tab separates the "
+                                 "fragments; the joined name's backslash is "
+                                 "reported as '/')")
 
     # Makefile dep shape: 'TARGET: dep1 dep2 ...' — the list may wrap over
     # multiple lines with trailing-backslash continuations (measured: -MD
@@ -1386,12 +1807,17 @@ def plan_filesystem(a, have_libfp):
     if any(a["input_kinds"]):
         protected += discover_dep_closure(a["opts"], a["inputs"], cc,
                                           lib_include)
-    # v1.0.15 F-19 mitigation: assembler-level .include/.incbin files are
-    # INVISIBLE to -M discovery (measured — .s ignored under -M; .S
-    # assembler directives pass the preprocessor unexpanded): best-effort
-    # literal protection (scan_asm_includes — conservative candidate set,
-    # documented limitation; NEVER a replacement for discovery).
-    protected += scan_asm_includes(a["inputs"], a["opts"])
+    # v1.0.15 F-19 mitigation / v1.0.16 F-21 correction: assembler-level
+    # .include/.incbin files are INVISIBLE to -M discovery (measured — .s
+    # ignored under -M; .S assembler directives pass the preprocessor
+    # unexpanded; the search model is CWD + -I, measured). scan_asm_includes
+    # protects every literal the build reads: label-prefixed statements
+    # (F-21a), NESTED includes with cycle-safe recursion (F-21b), -x
+    # assembler inputs, zero-length/partial-range assets — conservative
+    # candidate set superset of the measured search paths; NEVER a
+    # replacement for discovery.
+    protected += scan_asm_includes(a["inputs"], a["input_langs"],
+                                   a["opts"])
     # Driver-referenced platform files (mirrors main()'s implicit-input
     # wiring; union in BOTH modes — a compile-only -o pointing at a repo
     # file must be refused just like a link one).
@@ -2213,7 +2639,18 @@ def main():
 
     def promote_report():
         """The memory report is promoted on BOTH success and overflow —
-        status OVERFLOW inside it is the diagnostic, never 'a success'."""
+        status OVERFLOW inside it is the diagnostic, never 'a success'.
+        WP3 (v1.0.16): destination identity is revalidated IMMEDIATELY
+        before publication — the stale-output cleaner removed this
+        destination before compiling; if something reappeared there
+        during the build (external actor), it is NOT verified content
+        and must never be published over (the staged report is the only
+        verified bytes; refuse loudly, publish nothing)."""
+        if os.path.lexists(report_final):
+            cleanup_stage()
+            die(f"publication refused: {report_final!r} reappeared during "
+                f"the build — refusing to publish over an unverified "
+                f"destination (WP3 revalidation; nothing published)")
         shutil.copyfile(stage_report, report_final)
 
     # 1. Compile + link (platform wrapper applies clang.cfg; manifest
@@ -2787,6 +3224,19 @@ void (*const bbc_rom_svc_root)(void) = bbc_rom_svc;
                 f"an overflow verdict)", rc=1)
 
     # 4. Promote on success: every artifact of the §3:65 set, then clean.
+    # WP3 (v1.0.16): destination identity revalidation IMMEDIATELY before
+    # publication — between remove_previous (before compiling) and here,
+    # an external actor could have created any destination; the staged
+    # files are the only verified bytes, so a reappeared destination is
+    # refused (nothing published; staging cleaned). Residual (ADR 0018):
+    # the multi-file publish itself is not atomic — an interruption
+    # mid-sequence needs journal-level recovery (separate work package).
+    for p in finals:
+        if os.path.lexists(p):
+            cleanup_stage()
+            die(f"publication refused: {p!r} reappeared during the build — "
+                f"refusing to publish over an unverified destination "
+                f"(WP3 revalidation; nothing published)")
     if not rom:
         promote_report()
     if ext == ".ssd":

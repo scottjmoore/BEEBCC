@@ -117,6 +117,48 @@
 #     scan was lowercase-only, so an uppercase literal bypassed protection)
 #   N-F19a/N-F19b/N-F20a/N-F20b + RE-* — negctl @ 5891af8 (v1.0.14):
 #     pre-fix impl shows F-19/F-20; fixed impl restores/refuses
+# v1.0.16 defects (audit @ 3de01b7, director-reproduced; independent
+#   validation of v1.0.15; oracle = pinned llvm-mos assembler behaviour
+#   MEASURED first-hand — search paths, directive syntax, cycles):
+#   F-21 (HIGH) assembly-asset DELETION: the v1.0.15 .include/.incbin
+#     scan required the directive at LINE START (a LABEL broke the match)
+#     and did not RECURSE into included files — labelled (`graphics_data:
+#     .incbin "app.img"`) and nested (a.s -> b.inc -> asset) literals
+#     slipped past protection; the stale cleaner DELETED the asset when
+#     it collided with a derived output name (rc=1 asset-missing). Fix:
+#     loose safe-direction matching (labels/comments/mixed case), cycle-
+#     safe recursive scan (asm .include + C #include for the .S class —
+#     MEASURED: -M sees the C-included file but NOT the asm literals
+#     inside it), language-aware selection (-x assembler), superset
+#     candidate set {CWD, file dir, -I dirs} (MEASURED search model:
+#     CWD + -I only; absolute verbatim; -iquote/-isystem/-idirafter
+#     never reach the assembler).
+#   F-22 (HIGH) ambiguity threshold escape: the v1.0.15 enumeration was
+#     k<=2 all-subsets / k>=3 single-positions — an ARBITRARY separator-
+#     count limit: 'inc/a\b\c.map' -> token 'inc/a/b/c.map' (k=3) ->
+#     single-position variants only -> the real two-backslash file
+#     ESCAPED -> DELETED. Fix: EXACT DFS over slash positions (keep vs
+#     backslash) with existence pruning — sound (a path resolves only if
+#     every parent component exists), bounded by existing structure
+#     (never 2^k on ordinary deep trees), NO threshold (nothing silently
+#     accepted); tab-run joins checked for backslash variants too
+#     (combined tab+backslash shape).
+#   WP3: publication destinations revalidated immediately before
+#     publication (lexists — a destination reappearing during the build
+#     is refused; ADR draft: build/adr-drafts/0018).
+# v1.0.16 cases:
+#   F190..F199 F-21 family — labelled/nested/cycle/case/-x assembler/
+#     zero-length/partial-range/.S-C-include collision refusals +
+#     non-conflicting successes (every collision has its legitimate
+#     equivalent)
+#   F200..F208 D-1 family — macro \f-substitution collision (.incbin +
+#     .include), embedded "p\f" refusal, literal-only macro build,
+#     policy-b call-site-literal enforcement, included-file macro,
+#     unresolvable literal, pure include-cycle refusal
+#   F210..F216 F-22 family — k=3 exact repro, k=4 all + non-adjacent,
+#     combined tab+backslash, deep-tree no-false-positive, -I-base
+#   N-F21a/N-F21b/N-F22 + RE-* — negctl @ 3de01b7 (v1.0.15): pre-fix
+#     impl DELETES; fixed impl refuses preserving everything
 #
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
@@ -1778,6 +1820,408 @@ grep -q 'define V' "$RUN/$d/app.map" \
     || badl "F185: lowercase control behaviour changed"
 
 # ============================================================================
+# v1.0.16 — F-21 family: assembly-asset DELETION paths (labelled + nested
+# .include/.incbin). The v1.0.15 scan required the directive at LINE START
+# and did not recurse — a LABEL broke the match and nested files were
+# never scanned; the stale cleaner then DELETED the asset (director
+# repros, negctl N-F21a/N-F21b @ 3de01b7 below). Search model MEASURED
+# (pinned llvm-mos assembler): literals resolve against CWD first, then
+# -I dirs; absolute paths verbatim; the including file's dir is NOT
+# searched; -iquote/-isystem/-idirafter never reach the assembler;
+# directives accept label prefixes (single/multiple), whitespace/tabs,
+# C-style comments, mixed case; two directives on one line are INVALID;
+# D-1 (QA-confirmed, director reproduced): macro argument references ARE
+# substituted into .incbin/.include quoted strings — MEASURED against the
+# pin: H1 `.incbin "\f"` + `M "one.bin"` reads one.bin (rc=0; a missing
+# argument reads missing.bin, rc=1); H2 substitution is CHARACTER-LEVEL
+# and concatenates — `"p\f"` + `M "one.bin"` yields 'pone.bin',
+# `"\f\f"` yields 'one.binone.bin'; H3 parameters embedded in string
+# tokens WITHOUT the escape form are NOT substituted — `"f.bin"` stays
+# 'f.bin' (rc=1), unquoted bare `\f` is rejected ('expected string'). The
+# pre-D-1 deletion repro existed (macro `.incbin "\f"` called with the
+# derived output name deleted the runtime asset); the earlier
+# "escape class is empty" claim was FALSE (it cited the invalid
+# unquoted-argument form). Post-fix policy (b): a macro-body file
+# directive with a backslash requires EVERY scanned call site to pass a
+# LITERAL QUOTED string resolving to an existing candidate-set file
+# (exact `"\param"` shape only; embedded/adjacent escapes and bare
+# arguments refused); resolved files are protected/re-scanned. .include
+# CYCLES make the pinned assembler HANG (rc=124 under timeout) — the
+# scan graph is walked, so the driver now detects the cycle and refuses
+# before the hang. Collision shape (asset == derived output name) must
+# REFUSE with the file INTACT; non-conflicting equivalents must SUCCEED.
+# ============================================================================
+
+# ---- F190 F-21a exact repro: LABELLED .incbin, collision -> refused -----
+d=f190; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\ngraphics_data: .incbin "app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F190: F-21a labelled .incbin protected (scan), app.img intact" \
+    || badl "F190: F-21a labelled .incbin asset damaged"
+
+# ---- F191 F-21a legitimate workflow: labelled .incbin, NO collision ------
+d=f191; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\ngraphics_data: .incbin "app.img"\n' > "$RUN/$d/data.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img" \
+   && [ -s "$RUN/$d/prog.ssd" ]; then
+    pass "F191: F-21a non-conflicting labelled .incbin build SUCCEEDS, asset intact"
+else
+    badl "F191: legitimate labelled-.incbin workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F192 F-21b exact repro: NESTED .include -> .incbin, collision -------
+d=f192; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.include "inner.inc"\n' > "$RUN/$d/data.s"
+printf '.incbin "app.img"\n' > "$RUN/$d/inner.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F192: F-21b nested .incbin protected (recursive scan), app.img intact" \
+    || badl "F192: F-21b nested asset damaged"
+
+# ---- F193 F-21b legitimate: nested include, NO collision ------------------
+d=f193; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.include "inner.inc"\n' > "$RUN/$d/data.s"
+printf '.incbin "app.img"\n' > "$RUN/$d/inner.inc"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/app.img"; then
+    pass "F193: F-21b non-conflicting nested build SUCCEEDS, asset intact"
+else
+    badl "F193: legitimate nested-include workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F194 include CYCLE: scanner terminates, asset protected --------------
+# MEASURED (corrected): the pinned assembler HANGS on .include cycles
+# (infinite recursion — rc=124 under timeout; an earlier rc=0 reading
+# was pipe-masked). A cycle build is therefore pathological at the
+# compiler level — the DRIVER-side guarantee is that the SCAN terminates
+# (visited set) and the collision refuses BEFORE clang runs. Rejection-
+# only fixture; no cycle compile leg (it would hang the suite).
+d=f194; mkdir -p "$RUN/$d"
+printf '.include "b.inc"\n' > "$RUN/$d/a.s"
+printf '.include "a.s"\nlab: .incbin "app.img"\n' > "$RUN/$d/b.inc"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b a.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F194: cycle-safe scan terminates, app.img intact (collision refused)" \
+    || badl "F194: cycle fixture damaged"
+
+# ---- F195 UPPERCASE + label: .INCBIN collision ----------------------------
+d=f195; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nLAB: .INCBIN "app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F195: labelled UPPERCASE .INCBIN protected, app.img intact" \
+    || badl "F195: labelled UPPERCASE asset damaged"
+
+# ---- F196 -x assembler (extension-less input): language-driven scan -------
+# The v1.0.15 scan keyed on EXTENSION only — an extension-less -x
+# assembler input escaped it. Collision: -o app.img (compile-only output
+# == the .incbin asset).
+d=f196; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nlab: .incbin "app.img"\n' > "$RUN/$d/prog"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c -x assembler prog -o app.img); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F196: -x assembler input scanned (language-driven), app.img intact" \
+    || badl "F196: -x assembler asset damaged"
+
+# ---- F197 ZERO-LENGTH asset: protected (isfile), non-conflicting OK -------
+d=f197; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+: > "$RUN/$d/app.img"
+printf '.text\nlab: .incbin "app.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+[ -f "$RUN/$d/app.img" ] && [ ! -s "$RUN/$d/app.img" ] \
+    && pass "F197: zero-length asset protected (collision refused, file intact)" \
+    || badl "F197: zero-length asset damaged"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+[ "$RC" = 0 ] && [ -f "$RUN/$d/app.img" ] \
+    && pass "F197b: zero-length asset non-conflicting build SUCCEEDS" \
+    || badl "F197b: zero-length non-conflicting build broken (rc=$RC)"
+
+# ---- F198 PARTIAL-RANGE .incbin (skip/count): literal protected -----------
+d=f198; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.text\nlab: .incbin "app.img", 4, 8\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F198: partial-range .incbin literal protected, app.img intact" \
+    || badl "F198: partial-range asset damaged"
+
+# ---- F199 .S class: C-#included file containing asm directives ------------
+# (MEASURED: -M enumerates the C-included file, but the .incbin literal
+# INSIDE it is invisible — the preprocessor-expanded content reaches the
+# assembler. The scan recurses through C #include for this class.)
+d=f199; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '#include "frag.inc"\n.text\n' > "$RUN/$d/t.S"
+printf 'lab: .incbin "app.img"\n' > "$RUN/$d/frag.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c t.S -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F199: .S C-include-nested asm literal protected, app.img intact" \
+    || badl "F199: .S nested asset damaged"
+
+# ---- F200 D-1 exact repro: macro .incbin "\f" collision -> refused --------
+# MEASURED pin: `.incbin "\f"` + `M "app.img"` substitutes the call-site
+# argument (the pre-D-1 cleaner DELETED app.img before clang failed). The
+# call-site literal resolves to the existing asset, so policy (b)
+# protects it; the derived-name collision is then refused (input alias)
+# with the FULL tree intact.
+d=f200; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.macro M f\n.text\ngraphics_data: .incbin "\\f"\n.endm\nM "app.img"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F200: D-1 macro \\f collision refused, app.img intact" \
+    || badl "F200: D-1 macro \\f asset damaged"
+
+# ---- F201 D-1 .include variant: macro .include "\f" collision -------------
+d=f201; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.macro M f\n.text\n.include "\\f"\n.endm\nM "app.img"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F201: D-1 macro .include \\f collision refused, app.img intact" \
+    || badl "F201: D-1 macro .include asset damaged"
+
+# ---- F202 D-1 embedded-parameter "p\f" shape: refused, not guessed -------
+# MEASURED: `"p\f"` + `M "one.bin"` concatenates to 'pone.bin'
+# (character-level substitution). Policy (b) supports only the exact
+# `"\param"` shape; the embedded form is a documented restriction.
+d=f202; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'X' > "$RUN/$d/pone.bin"
+printf '.macro M f\n.text\nlab: .incbin "p\\f"\n.endm\nM "one.bin"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+check_reject "$d" "D-1" || true
+grep -q X "$RUN/$d/pone.bin" \
+    && pass "F202: D-1 embedded \"p\\f\" refused, pone.bin intact" \
+    || badl "F202: D-1 embedded-parameter asset damaged"
+
+# ---- F203 literal-only macro body (no parameter refs): still builds -------
+d=f203; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '.macro M f\n.text\nlab: .incbin "one.bin"\n.endm\nM "ignored"\n' \
+    > "$RUN/$d/data.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && grep -q SENTINEL "$RUN/$d/one.bin"; then
+    pass "F203: literal-only macro body builds, asset intact (scan-visible)"
+else
+    badl "F203: literal-only macro body broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F204 policy (b) non-colliding macro build: rc=0, asset protected -----
+d=f204; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM "one.bin"\n' \
+    > "$RUN/$d/data.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && grep -q SENTINEL "$RUN/$d/one.bin"; then
+    pass "F204: policy-b literal call-site macro build SUCCEEDS, resolved asset protected"
+else
+    badl "F204: policy-b non-colliding macro build broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F205 policy (b) call-site-literal enforcement: bare token refused ----
+# The pin accepts a bare call argument (`M one.bin` substitutes), but
+# policy (b) requires a LITERAL QUOTED string; the unquoted shape is a
+# documented restriction, refused before cleanup.
+d=f205; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM one.bin\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+check_reject "$d" "D-1" || true
+grep -q SENTINEL "$RUN/$d/one.bin" \
+    && pass "F205: bare-token call site refused (literal-only), asset intact" \
+    || badl "F205: bare-token enforcement damaged the asset"
+
+# ---- F206 policy (b) unresolvable call-site literal: refused --------------
+d=f206; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM "missing.bin"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+check_reject "$d" "D-1" || true
+[ ! -e "$RUN/$d/prog.ssd" ] \
+    && pass "F206: unresolvable call-site literal refused, no artifact" \
+    || badl "F206: unresolvable literal produced an artifact"
+
+# ---- F207 macro DEFINED IN AN INCLUDED FILE, called elsewhere: collision --
+# Both files are in the scanned closure; the call-site literal resolves to
+# the derived output name -> refused, asset intact.
+d=f207; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.include "def.inc"\nM "app.img"\n' > "$RUN/$d/top.s"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\n' > "$RUN/$d/def.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c top.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F207: included-file macro collision refused, app.img intact" \
+    || badl "F207: included-file macro asset damaged"
+
+# ---- F208 pure non-colliding .include CYCLE: refused before the hang ------
+# MEASURED: the pinned assembler HANGS (rc=124) on an include cycle. The
+# scan graph is walked, so the driver detects the cycle and refuses with
+# every file preserved (no compiler hang, no artifact).
+d=f208; mkdir -p "$RUN/$d"
+printf '.include "b.inc"\n' > "$RUN/$d/a.s"
+printf '.include "a.s"\n' > "$RUN/$d/b.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b a.s -o prog.ssd); RC=$?
+check_reject "$d" "cycle" || true
+[ ! -e "$RUN/$d/prog.ssd" ] \
+    && pass "F208: include cycle refused before hang, no artifact" \
+    || badl "F208: cycle fixture produced an artifact"
+
+# ============================================================================
+# v1.0.16 — F-22 family: AMBIGUITY without the separator-count threshold.
+# The v1.0.15 enumeration was k<=2 subsets / k>=3 single positions — an
+# arbitrary limit that let MULTI-backslash names escape at k>=3 (director
+# repro 'inc/a\b\c.map' -> token 'inc/a/b/c.map' k=3 -> DELETED; negctl
+# N-F22 @ 3de01b7 below). The fixed detection is an EXACT DFS over slash
+# positions with existence pruning (bounded by existing structure, never
+# 2^k on ordinary trees; no threshold — nothing silently accepted).
+# ============================================================================
+
+# ---- F210 F-22 exact repro: k=3 two-backslash real file -------------------
+d=f210; mkdir -p "$RUN/$d/inc/a/b"
+printf '#define V 1\n' > "$RUN/$d/inc/a\\b\\c.map"
+printf '#define W 2\n' > "$RUN/$d/inc/a/b/c.map"
+printf '#include "a\\b\\c.map"\nint main(void){return V;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -Iinc main.c -o 'inc/a\b\c.bin'); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'define V' "$RUN/$d/inc/a\\b\\c.map" \
+    && grep -q 'define W' "$RUN/$d/inc/a/b/c.map" \
+    && pass "F210: F-22 k=3 multi-backslash AMBIGUOUS, both files intact" \
+    || badl "F210: F-22 k=3 real backslash file damaged"
+
+# ---- F211 k=4 all-backslash real file (decoy dirs make the token resolve) --
+d=f211; mkdir -p "$RUN/$d/w/x/y/z"
+printf '#define K 1\n' > "$RUN/$d/w\\x\\y\\z.map"
+printf '#define DECOY 2\n' > "$RUN/$d/w/x/y/z.map"
+printf '#include "w\\x\\y\\z.map"\nint main(void){return K;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'define K' "$RUN/$d/w\\x\\y\\z.map" \
+    && pass "F211: k=4 all-backslash variant detected, real file intact" \
+    || badl "F211: k=4 real file damaged"
+
+# ---- F212 COMBINED tab + backslash ambiguity ------------------------------
+# Real name carries BOTH a raw TAB (splits the dep stream) and a
+# backslash (normalised): the joined-fragment name's backslash variant
+# is the ambiguity (v1.0.15 checked only the joined name's existence).
+d=f212; mkdir -p "$RUN/$d/inc/x"
+printf '#define T 3\n' > "$RUN/$d/inc/$(printf 'x\\y\tz.map')"
+printf '#include "x\\y\tz.map"\nint main(void){return T;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -Iinc main.c -o "$(printf 'inc/x\\y\tz.bin')"); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+[ -e "$RUN/$d/inc/$(printf 'x\\y\tz.map')" ] \
+    && pass "F212: combined tab+backslash AMBIGUOUS, real file intact" \
+    || badl "F212: combined tab+backslash real file damaged"
+
+# ---- F213 deep ordinary tree: NO false positive (bounded DFS) -------------
+d=f213; mkdir -p "$RUN/$d/d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12"
+printf 'int deep(void){return 9;}\n' > "$RUN/$d/d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12/deep.h"
+printf '#include "d1/d2/d3/d4/d5/d6/d7/d8/d9/d10/d11/d12/deep.h"\nint main(void){return deep();}\n' > "$RUN/$d/main.c"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c -o prog.bin); RC=$?
+check_build "$d" "F213 deep ordinary tree (12 slashes, no false ambiguity)" prog.bin || true
+
+# ---- F214 non-adjacent double backslash at k=3 ----------------------------
+# Real 'a\b\d/c.map' (backslashes at token positions 1 AND 3 — the old
+# single-position rule misses the PAIR).
+d=f214; mkdir -p "$RUN/$d/a\\b\\d" "$RUN/$d/a/b/c"
+printf '#define N 4\n' > "$RUN/$d/a\\b\\d/c.map"
+printf '#define DEC 5\n' > "$RUN/$d/a/b/c/d.map"
+printf '#include "a\\b\\d/c.map"\nint main(void){return N;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'define N' "$RUN/$d/a\\b\\d/c.map" \
+    && pass "F214: non-adjacent double backslash detected, real file intact" \
+    || badl "F214: non-adjacent double-backslash file damaged"
+
+# ---- F215 k=4 non-adjacent (positions 1+3 of the stem) --------------------
+d=f215; mkdir -p "$RUN/$d/e1\\e2/e3" "$RUN/$d/e1/e2/e3/e4"
+printf '#define R 6\n' > "$RUN/$d/e1\\e2/e3\\e4.map"
+printf '#define DEC 7\n' > "$RUN/$d/e1/e2/e3/e4.map"
+printf '#include "e1\\e2/e3\\e4.map"\nint main(void){return R;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'define R' "$RUN/$d/e1\\e2/e3\\e4.map" \
+    && pass "F215: k=4 non-adjacent backslashes detected, real file intact" \
+    || badl "F215: k=4 non-adjacent file damaged"
+
+# ---- F216 variant under an -I dir (k=2; the -I base is the variant home) ---
+d=f216; mkdir -p "$RUN/$d/inc/x/a"
+printf '#define S 8\n' > "$RUN/$d/inc/x\\a\\b.map"
+printf '#define DEC 9\n' > "$RUN/$d/inc/x/a/b.map"
+printf '#include "x\\a\\b.map"\nint main(void){return S;}\n' > "$RUN/$d/main.c"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -Iinc -c main.c -o m.o); RC=$?
+check_reject "$d" "AMBIGUOUS" || true
+grep -q 'define S' "$RUN/$d/inc/x\\a\\b.map" \
+    && pass "F216: -I-base variant at k=3 detected, real file intact" \
+    || badl "F216: -I-base variant file damaged"
+
+# ============================================================================
 # Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the
 # v1.0.13 defects (F-14A deletion / F-14B clobber / F-15 deletion); the
 # fixed impl must reject/preserve on the same fixtures.
@@ -2093,6 +2537,104 @@ if [ "$NEGCTL" = 1 ]; then
             pass "RE-F20b: fixed impl refuses (ambiguous), tab-named include intact"
         else
             badl "RE-F20b: fixed impl misbehaved (rc=$RC)"
+        fi
+    fi
+    # ----------------------------------------------------------------------
+    # v1.0.16 negative controls (reference = v1.0.15 @ 3de01b7 — the
+    # version this audit validated): the pre-fix impl MUST show F-21
+    # (labelled + nested assembly assets DELETED when the asset collides
+    # with a derived output name) and F-22 (multi-backslash ambiguity
+    # escaping the k>=3 single-position rule -> DELETION); the fixed impl
+    # refuses preserving every file. Isolated root (symlinked
+    # tools/targets/lib/build; the repo tree is never written — the
+    # 5891af8 NEG block precedent).
+    # ----------------------------------------------------------------------
+    REF16=3de01b7
+    NEG16="$RUN/negctl16"
+    rm -rf "$NEG16"; mkdir -p "$NEG16/driver"
+    if ! git -C "$ROOT" show "$REF16:driver/beebcc.py" \
+            > "$NEG16/driver/beebcc.py" 2>/dev/null; then
+        unav "negative control: git show $REF16:driver/beebcc.py failed"
+    else
+        ln -s "$ROOT/tools" "$NEG16/tools"
+        ln -s "$ROOT/targets" "$NEG16/targets"
+        ln -s "$ROOT/lib" "$NEG16/lib"
+        ln -s "$ROOT/build" "$NEG16/build"
+        old16() {
+            python3 "$NEG16/driver/beebcc.py" "$@" < /dev/null \
+                > "$RUN/.neg16-last.txt" 2>&1
+        }
+        # N-F21a: labelled .incbin, collision shape (-o app.ssd derives
+        # app.img) — the pre-fix scan misses the LABELLED directive, the
+        # cleaner DELETES the asset, the build then fails rc=1.
+        n="$NEG16/f21a"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.text\ngraphics_data: .incbin "app.img"\n' > "$n/data.s"
+        (cd "$n" && old16 -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F21a: pre-fix impl DELETED the labelled-.incbin asset — F-21a reproduced (rc=$RC)"
+        else
+            badl "N-F21a: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F21b: NESTED .include -> .incbin, same collision — the
+        # pre-fix scan never recurses; the asset is DELETED.
+        n="$NEG16/f21b"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.include "inner.inc"\n' > "$n/data.s"
+        printf '.incbin "app.img"\n' > "$n/inner.inc"
+        (cd "$n" && old16 -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ ! -e "$n/app.img" ]; then
+            pass "N-F21b: pre-fix impl DELETED the nested-.incbin asset — F-21b reproduced (rc=$RC)"
+        else
+            badl "N-F21b: pre-fix impl preserved app.img (rc=$RC) — defect NOT reproduced"
+        fi
+        # N-F22: k=3 multi-backslash — the pre-fix k>=3 single-position
+        # rule misses the real two-backslash file; the cleaner DELETES it.
+        n="$NEG16/f22"; mkdir -p "$n/inc/a/b"
+        printf '#define V 1\n' > "$n/inc/a\\b\\c.map"
+        printf '#define W 2\n' > "$n/inc/a/b/c.map"
+        printf '#include "a\\b\\c.map"\nint main(void){return V;}\n' > "$n/main.c"
+        (cd "$n" && old16 -mtarget=model-b -Iinc main.c -o 'inc/a\b\c.bin'); RC=$?
+        if [ ! -e "$n/inc/a\\b\\c.map" ]; then
+            pass "N-F22: pre-fix impl DELETED the multi-backslash include — F-22 reproduced (rc=$RC)"
+        else
+            badl "N-F22: pre-fix impl preserved inc/a\\b\\c.map (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F21a/RE-F21b/RE-F22: the FIXED impl refuses the same
+        # fixtures, every original file intact.
+        n="$NEG16/re-f21a"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.text\ngraphics_data: .incbin "app.img"\n' > "$n/data.s"
+        (cd "$n" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q SENTINEL "$n/app.img" 2>/dev/null; then
+            pass "RE-F21a: fixed impl refuses, labelled-.incbin asset intact"
+        else
+            badl "RE-F21a: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG16/re-f21b"; mkdir -p "$n"
+        printf 'int main(void){return 0;}\n' > "$n/main.c"
+        printf 'SENTINEL' > "$n/app.img"
+        printf '.include "inner.inc"\n' > "$n/data.s"
+        printf '.incbin "app.img"\n' > "$n/inner.inc"
+        (cd "$n" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q SENTINEL "$n/app.img" 2>/dev/null; then
+            pass "RE-F21b: fixed impl refuses, nested asset intact"
+        else
+            badl "RE-F21b: fixed impl misbehaved (rc=$RC)"
+        fi
+        n="$NEG16/re-f22"; mkdir -p "$n/inc/a/b"
+        printf '#define V 1\n' > "$n/inc/a\\b\\c.map"
+        printf '#define W 2\n' > "$n/inc/a/b/c.map"
+        printf '#include "a\\b\\c.map"\nint main(void){return V;}\n' > "$n/main.c"
+        (cd "$n" && bc -mtarget=model-b -Iinc main.c -o 'inc/a\b\c.bin'); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q 'define V' "$n/inc/a\\b\\c.map" 2>/dev/null \
+           && grep -q 'define W' "$n/inc/a/b/c.map" 2>/dev/null; then
+            pass "RE-F22: fixed impl refuses (AMBIGUOUS), both files intact"
+        else
+            badl "RE-F22: fixed impl misbehaved (rc=$RC)"
         fi
     fi
 fi

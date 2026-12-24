@@ -483,6 +483,54 @@ else
     fi
 fi
 
+note "== P16: WP3 publication lifecycle — failed builds never present stale artifacts =="
+# (1) A FAILED build leaves the previous artifacts ABSENT (stale-output
+# discipline §3:65: removed before compiling — never presented as the
+# result of the failed build), leaves no partial publication and no
+# leftover staging directory; (2) a LINK OVERFLOW promotes ONLY the
+# memory report carrying status OVERFLOW (the diagnostic IS the result);
+# (3) unrelated existing user files are untouched by any build.
+D="$RUN/p16"; mkdir -p "$D"
+printf 'int main(void){return 0;}\n' > "$D/ok.c"
+(cd "$D" && bc -mtarget=model-b ok.c -o pub.ssd); RC1=$?
+if [ "$RC1" != 0 ] || ! nonempty "$D/pub.ssd" "$D/pub.elf"; then
+    badl "P16: baseline build broken (rc=$RC1)"
+    sed 's/^/   /' "$RUN/.last-driver.txt" >> "$SUM"
+else
+    # (1) failed rebuild: same -o target, broken source.
+    printf 'int main(void){return syntax_error;}\n' > "$D/ok.c"
+    (cd "$D" && bc -mtarget=model-b ok.c -o pub.ssd); RC2=$?
+    ok=1
+    [ "$RC2" -eq 0 ] && { ok=0; badl "P16: broken source SUCCEEDED"; }
+    for f in pub.ssd pub.elf pub.map pub.img; do
+        [ -e "$D/$f" ] && { ok=0; badl "P16: stale $f PRESENT after failed build (must be absent — §3:65)"; }
+    done
+    ls -d "$D"/.beebcc-* >/dev/null 2>&1 \
+        && { ok=0; badl "P16: staging directory left behind after failure"; }
+    [ "$ok" = 1 ] && pass "P16: failed build — previous artifacts ABSENT (never stale-present), no partials, no leftover staging"
+    # (2) overflow: promotes ONLY the report (status OVERFLOW), rc=1.
+    # (volatile + writes: the array survives platform-default LTO — a
+    # dead static array is optimised away and would not overflow.)
+    printf 'volatile char big[30000];\nint main(void){big[0]=1;big[29999]=2;return big[0];}\n' > "$D/big.c"
+    (cd "$D" && bc -mtarget=model-b -mmode=7 big.c -o ovf.bin); RC3=$?
+    ok=1
+    [ "$RC3" -eq 1 ] || { ok=0; badl "P16: overflow rc=$RC3 (expect 1)"; }
+    [ -e "$D/ovf.bin" ] && { ok=0; badl "P16: overflow promoted a bootable artifact"; }
+    grep -q '"status": *"OVERFLOW"' "$D/memory-report.json" 2>/dev/null \
+        || grep -qi 'overflow' "$D/memory-report.json" 2>/dev/null \
+        || { ok=0; badl "P16: overflow report missing/OVERFLOW status absent"; }
+    [ "$ok" = 1 ] && pass "P16: overflow — report-only promotion (status OVERFLOW), rc=1, no bootable artifact"
+    # (3) unrelated existing user file untouched by a later build.
+    printf 'unrelated\n' > "$D/notes.txt"
+    printf 'int main(void){return 0;}\n' > "$D/ok.c"
+    (cd "$D" && bc -mtarget=model-b ok.c -o pub2.bin); RC4=$?
+    if [ "$RC4" = 0 ] && grep -q unrelated "$D/notes.txt" 2>/dev/null; then
+        pass "P16: unrelated existing user file untouched by builds"
+    else
+        badl "P16: unrelated file damaged (rc=$RC4)"
+    fi
+fi
+
 note
 if [ "$fail" -ne 0 ]; then
     note "RUNNER VERDICT: FAIL ($fail)"

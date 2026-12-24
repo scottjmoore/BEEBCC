@@ -196,12 +196,7 @@ every file; incomplete discovery never authorises destructive cleanup.
 Unsafe passthroughs (`-MJ`, `-save-temps`, `-index-store-path`,
 `-fmodules-cache-path`, `-Xclang`/`-Xassembler`/`-Xlinker`, `-Wl,-o*`,
 joined `-oFILE`, `@file`, unknown `-M*`) are rejected explicitly.
-Regression coverage: `tests/driver/run-fs-safety.sh` (suite leg `fs-safety`)
-+ `tests/driver/run-alias-preflight.sh`. Known limitations: TOCTOU by an
-external actor between preflight and publication; `-W*`/`-Wl,*` trusted
-passthrough surface; names containing a backslash or a raw TAB are
-unrecoverable from the Makefile dep format — such builds are rejected
-loudly (fail closed), never guessed.
+Regression coverage: `tests/driver/run-fs-safety.sh` (suite leg `fs-safety`) + `tests/driver/run-alias-preflight.sh` + `tests/driver/run-pubif.sh` (suite leg `pubif`). Ambiguity detection enumerates every pre-normalisation variant that could exist — an exact DFS over separator positions with existence pruning, no complexity threshold (the v1.0.15 k>=3 single-position limit is REMOVED); assembler `.include`/`.incbin` assets are protected by a recursive, label-aware literal scan over a conservative candidate set (measured search model: CWD + `-I` dirs; absolute paths verbatim); macro-generated asset directives are protected only when every call site passes a resolvable literal (fail closed otherwise — ADR 0018). Known limitations: TOCTOU by an external actor between preflight and publication (destinations are revalidated immediately before publication, but the multi-file publish sequence itself is not atomic); `-W*`/`-Wl,*` trusted passthrough surface; names containing a backslash or a raw TAB are unrecoverable from the Makefile dep format — such builds are rejected loudly (fail closed), never guessed.
 
 ### beebdisc (disc package/management)
 
