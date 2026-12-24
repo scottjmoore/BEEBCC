@@ -7603,3 +7603,40 @@ integrates into recon §7 + design on landing.
   filesystem safety.
 - Version 1.0.17 → 1.0.18 (+0.0.1 minor — governance bump rides the
   PR; NO tag without owner sign-off).
+
+## v1.0.19 — M9 governance: CI branch-pair version enforcement + plan adoption (2026-12-24)
+
+- Work package: M9-gov (first intermediate PR on milestone/m9; fork
+  SHA fa05147ec47ddbbaa57fa05274efe98c6d58b8c4 = v1.0.18 main).
+- Owner directive 2026-12-24 adopted: milestone integration branches
+  (milestone/m9..m17), intermediate PRs +0.0.1 each, final milestone
+  PR promotion +0.1.0 patch-zero with explicit owner acceptance, never
+  tag/publish/force-push/early-delete. AGENTS.md governance section
+  RECONCILED (2026-12-21 main-only guidance superseded); delegation
+  concurrency note added (≤1 delegated worker — owner override of hard
+  rule 1's ceiling).
+- BEEBCC-Development-Plan.md (M9–M17 companion plan, revision 1)
+  committed at the repo root alongside the contract.
+- §2.2 CI enforcement: tools/check-version-bump.py rewritten — pair
+  policy from trusted configuration (work→milestone/mN intermediate =
+  patch-only; milestone/mN→main promotion = minor patch-zero; approved
+  maintenance→main = patch-only; direct feature PRs to main and
+  milestone→milestone pairs rejected), both mirrors at BOTH ends,
+  --main-driver retained as alias (Appendix C manual invocation).
+  .github/workflows/version-bump.yml: triggers main + milestone/**;
+  checks out the ACTUAL head sha (not the synthetic merge); verifies
+  the event's exact base sha == destination tip (stale-target fail);
+  read-only permissions, no secrets; check name retained (main
+  protection depends on it).
+- Fixtures: tests/ci/test-version-bump.sh — 22 cases (§2.2 list:
+  correct/incorrect branch pairs, mirrors both ends, increments, stale
+  bases (workflow logic simulated), concurrent PR simulation, main
+  hotfix, promotion arithmetic incl. 1.1.28 rejection, malformed/
+  missing base rc=2). ALL 22 PASS locally.
+- Enforcement note: the NEW workflow takes effect for PRs once merged
+  into the base branch; THIS PR's own check is the manual equivalent
+  (Appendix C invocation vs the milestone tip — recorded in the PR).
+- Repo-administration items reported separately (not done here):
+  optional protection of milestone branches; post-rollout inspection
+  of actual CI triggers/required checks.
+- Version 1.0.18 → 1.0.19 (intermediate; both mirrors).

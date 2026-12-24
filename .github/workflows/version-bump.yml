@@ -1,25 +1,57 @@
-# Branch governance (AGENTS.md, owner directive 2026-12-21, v1.0.0
-# activation): every PR targeting main must bump BEEBCC_VERSION
-# (driver/beebcc.py) + the Makefile VERSION mirror by exactly +0.0.1
-# (fixes/docs/hygiene) or +0.1.0 (feature). See tools/check-version-bump.py.
+# Branch governance (owner directive 2026-12-24 + BEEBCC-Development-
+# Plan.md §2.2 — supersedes the 2026-12-21 main-only guidance):
+# PRs targeting main AND milestone/mN integration branches. Enforces
+# the pair-specific bump policy (intermediate -> milestone: +0.0.1;
+# promotion milestone->main: +0.1.0 patch-zero; approved maintenance
+# ->main: +0.0.1; direct feature PRs to main rejected), checks both
+# mirrors at both ends, verifies the event's EXACT base and head
+# commits (actual head, not the synthetic merge commit), and fails a
+# STALE target (PR base != destination tip — refresh required).
+# Read-only permissions, no secrets for PR code. The check name
+# "version-bump" is retained (main branch protection depends on it).
+# Until enforcement is demonstrated on a live PR, record the manual
+# equivalent (plan Appendix C) for every PR.
 name: version-bump
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 'milestone/**']
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   version-bump:
     runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+      HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
     steps:
       - uses: actions/checkout@v7
         with:
+          # The actual head commit, not the synthetic merge commit
+          # (plan §2.2). fetch-depth 0 so the base SHA is reachable.
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
-      # fetch-depth: 0 normally fetches all refs; make origin/main
-      # availability explicit so the check never depends on that detail.
-      - name: Ensure origin/main is available
-        run: git fetch --no-tags origin main:refs/remotes/origin/main
+      - name: Verify destination freshness (stale-target check)
+        run: |
+          git fetch --no-tags origin "$BASE_BRANCH":refs/remotes/origin/$BASE_BRANCH
+          TIP=$(git rev-parse refs/remotes/origin/$BASE_BRANCH)
+          if [ "$TIP" != "$BASE_SHA" ]; then
+            echo "::error::stale target: PR base $BASE_SHA != $BASE_BRANCH tip $TIP — refresh the branch onto the destination tip and rerun (plan §2.1 rule 3)"
+            exit 1
+          fi
+          echo "destination fresh: $BASE_BRANCH tip == PR base $BASE_SHA"
 
-      - name: Check version bump vs main
-        run: python3 tools/check-version-bump.py --repo-root .
+      - name: Check version bump (pair policy)
+        run: |
+          python3 tools/check-version-bump.py --repo-root . \
+            --head-driver driver/beebcc.py \
+            --head-makefile Makefile \
+            --base-driver "$BASE_SHA:driver/beebcc.py" \
+            --base-makefile "$BASE_SHA:Makefile" \
+            --dest "$BASE_BRANCH" \
+            --source "$HEAD_BRANCH"

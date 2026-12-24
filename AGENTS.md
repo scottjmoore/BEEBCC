@@ -97,29 +97,49 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    (§9) — never waived; leg outcomes from the frozen snapshot remain
    valid as data, the verdict stays FAIL until a clean rerun.
 
-## Release and branch governance (owner directive 2026-12-21)
+## Release and branch governance (owner directive 2026-12-24 — supersedes 2026-12-21; plan §2.1/§2.2)
 
-After the v1.0.0 sign-off (re-tag), the release/development model
-changes:
+Milestone integration model (BEEBCC-Development-Plan.md is the companion
+plan; root PLAN.md remains the contract):
 
-- **All future development happens in its own branch** (e.g.
-  `feature/<topic>`, `fix/<topic>`); main is the release branch only.
-- **Pushes to main are locked** — merges happen ONLY via pull request
-  (branch protection via `gh api .../branches/main/protection`;
-  gh authenticated as the repo owner, repo private; enforce admins per
-  the owner's "lock pushes to main").
-- **Every merge bumps the version** (BEEBCC_VERSION in driver/beebcc.py
-  + the Makefile VERSION mirror): **+0.0.1 for minor** (fixes, docs,
-  hygiene), **+0.1.0 for feature**. The PR author classifies; the
-  director adjudicates disputes; the bump rides in the PR.
-- **Enforcement: CI check on PRs** (owner decision 2026-12-21) — a
-  GitHub Actions workflow verifies BEEBCC_VERSION (+ Makefile mirror)
-  differs from main by exactly +0.0.1 or +0.1.0; classification
-  (minor vs feature) stays a judgment call (PR author classifies,
-  director adjudicates). The workflow is authored + tested at
-  activation, together with the branch protection.
-- Until sign-off: director works directly on main (current model
-  unchanged). Activation is the re-tag itself.
+- **One persistent integration branch per milestone** (`milestone/m9` …
+  `milestone/m17`). Create/resume from verified main; record the fork
+  SHA + intended minor. Keep it until owner acceptance + merge to main;
+  never reset shared history; delete only with authority.
+- **Packages develop on short-lived work branches** (`work/mN/...`) off
+  the live milestone tip. EVERY intermediate PR targets that milestone
+  and advances it by EXACTLY +0.0.1 (both mirrors: driver BEEBCC_VERSION
+  + Makefile VERSION). Refresh the destination tip + retest if the base
+  moved (concurrent PRs: the second re-bumps and reruns).
+- **Final PR is milestone/mN → main** (promotion: +0.1.0, patch zero, in
+  a dedicated release-preparation commit). Explicit OWNER acceptance of
+  the tested candidate SHA is required before that merge. Next milestone
+  starts from the accepted, merged main. M9→1.1.0 … M17→1.9.0; no
+  automatic 2.0.0.
+- **CI enforcement (§2.2)**: `.github/workflows/version-bump.yml`
+  (check name retained for main protection) triggers on main +
+  milestone PR targets; verifies the event's exact base/head (actual
+  head, not the synthetic merge), both mirrors at both ends, pair policy
+  (intermediate=patch, promotion=minor patch-zero, approved
+  maintenance=patch; direct feature PRs to main rejected), and fails a
+  stale target (base != destination tip). Fixtures:
+  `tests/ci/test-version-bump.sh` (22 cases; run locally on any change
+  to the checker/workflow/contract). Until enforcement is demonstrated
+  on a live PR, record the manual equivalent (plan Appendix C) for every
+  PR.
+- **Never** bypass protection, push directly to main, force-update
+  shared history, delete milestone branches early, tag, or publish —
+  only authorised remote operations. Main stays protected (PR-only,
+  required check `version-bump`).
+- Hotfix route: separate reviewed patch PR against main (patch +0.0.1);
+  bring the fix into the active milestone via an intermediate patch PR.
+
+## Delegation concurrency (owner directive 2026-12-24 — overrides hard rule 1's ceiling)
+
+At most ONE delegated worker at a time. Independent QA in a separate
+turn; when independent review is unavailable, record it clearly (plan
+§4.2/Appendix B). Provider/endpoint rules (Basalt 8080 proxy, Strata
+8280 proxy) unchanged.
 
 ## Owner interaction — question formatting (owner directive, 2026-12-20)
 

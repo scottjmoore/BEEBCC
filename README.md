@@ -6,7 +6,10 @@ Model B, Master 128, and the Acorn 6502 Second Processor (Tube) client —
 and produces bootable DFS `.ssd` / ADFS `.adl` disc images, raw `.bin`
 payloads, and 16 KB `.rom` images, with memory placement enforced by the
 target manifests at link time. The engineering contract is
-[PLAN.md](PLAN.md); the running log is [docs/progress.md](docs/progress.md).
+[PLAN.md](PLAN.md); the running log is [docs/progress.md](docs/progress.md);
+the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Development-Plan.md)
+(a companion plan — milestone branch/version rules live in
+[AGENTS.md](AGENTS.md)).
 
 ## Target support
 
@@ -251,6 +254,13 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   `-mrelocate` implementation wave).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
+- CI governance fixture: `tests/ci/test-version-bump.sh` (22 cases) —
+  validates the branch-pair version policy (plan §2.2: intermediate
+  PRs into `milestone/mN` carry +0.0.1 only; the promotion
+  `milestone/mN`→main carries +0.1.0 patch-zero; approved maintenance
+  to main carries +0.0.1; direct feature PRs to main are rejected;
+  both mirrors at both ends; stale targets fail). Run locally whenever
+  the checker, workflow, or version contract changes.
 
 ### Running discs in the emulators
 
