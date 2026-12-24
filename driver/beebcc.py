@@ -435,7 +435,8 @@ def classify_input_dep_source(path, xlang):
 def scan_asm_includes(inputs, input_langs, opts):
     """Assembler-level dependency protection (v1.0.15 F-19 mitigation;
     v1.0.16 F-21 CORRECTNESS — the v1.0.15 scan had two confirmed
-    data-loss gaps, director-reproduced):
+    data-loss gaps, director-reproduced; v1.0.16 D-1 REMEDIATION —
+    macro argument substitution IS real and was measured false before):
 
       F-21a LABELLED directives: the v1.0.15 regex required the directive
         at LINE START (`^\\s*\\.(include|incbin)`); a label prefix
@@ -452,8 +453,45 @@ def scan_asm_includes(inputs, input_langs, opts):
         AND — for the .S class — C #include literals, because the
         preprocessor-expanded content of a C-included file reaches the
         assembler: MEASURED). Include CYCLES are handled by the visited
-        set (realpath-keyed): a cycle revisits nothing, recursion depth is
-        bounded by the number of DISTINCT files.
+        set (realpath-keyed) AND now refused before the build (D-1
+        residual item 2: the pinned assembler HANGS — rc=124 — on a pure
+        non-colliding .include cycle; the scan graph is walked, so a
+        cycle is detectable driver-side and fail-closed refusal replaces
+        the compiler hang).
+      D-1 MACRO-GENERATED DIRECTIVES: the earlier claim that macro
+        arguments never substitute into .incbin/.include strings was
+        FALSE for the pinned assembler. MEASURED (2026-12-24, raw
+        mos-bbc-clang): inside a .macro body, a QUOTED string containing
+        the escape form `\\f` (a backslash + a DEFINED parameter name) IS
+        substituted at instantiation — H1 `.incbin "\\f"` + `M "one.bin"`
+        reads one.bin (rc=0; missing argument reads missing.bin, rc=1);
+        H2 the substitution is CHARACTER-LEVEL and concatenates —
+        `"p\\f"` + `M "one.bin"` yields 'pone.bin', `"\\f\\f"` yields
+        'one.binone.bin'; H3 parameters EMBEDDED IN STRING TOKENS WITHOUT
+        THE ESCAPE FORM are NOT substituted — `"f.bin"` stays 'f.bin'
+        (rc=1), and an unquoted bare `\\f` is rejected ('expected
+        string'). The pre-D-1 deletion repro (macro `.incbin "\\f"`
+        called with the derived output name) deleted the runtime asset.
+
+    D-1 POLICY (chosen: call-site-literal resolution, fail closed): a
+    .macro body file directive whose quoted argument contains a backslash
+    is NOT statically enumerable from the directive line alone, so the
+    scanner requires EVERY call site in the scanned closure to pass a
+    LITERAL QUOTED string for each referenced parameter, and the
+    substituted name must resolve to an existing file in the candidate
+    set. Supported directive shape (deliberately narrow): the quoted
+    argument is exactly `"\\param"` (one defined parameter, nothing else).
+    Any other backslash shape (embedded `p\\f`, `\\fX`, unknown
+    parameter, unquoted bare argument) is refused as a documented
+    restriction rather than guessed. Resolved call-site literals are
+    protected and re-scanned (so a resolved .include target's nested
+    directives are covered); a missing/non-literal/unresolvable call site
+    refuses BEFORE destructive cleanup. Macro definitions are tracked
+    across nested .include files (a macro defined in an included file and
+    called in another: both are scanned). Zero call sites is safe (the
+    macro is never instantiated). Redefinition is an assembler error;
+    every definition's directives are still checked so cleanup cannot
+    delete an asset before that error.
 
     Search model (MEASURED, pinned llvm-mos integrated assembler):
     .include/.incbin literals resolve against CWD FIRST, then -I
@@ -475,17 +513,17 @@ def scan_asm_includes(inputs, input_langs, opts):
     over-protection (SAFE class). Zero-length assets and partial-range
     .incbin (skip/count) inputs are protected by the literal — the asset
     is read regardless of range (MEASURED: skip/count accepted;
-    zero-length accepted). Macro-generated directives: MEASURED — macro
-    ARGUMENTS do not substitute into .incbin/.include strings (clang:
-    'expected string in .incbin directive' at instantiation); literal
-    directives inside macro bodies are visible to the line scan.
+    zero-length accepted).
 
     Residual (documented, same class as the TOCTOU accepted model): a
     literal the assembler reads through a search path OUTSIDE the
     candidate set cannot be protected — none is known to exist (the
     measured search model is CWD + -I, fully covered)."""
     found = []
-    seen = set()        # realpath keys — cycle detection + dedup
+    seen = set()        # realpath keys — dedup
+    stack = set()       # active recursion stack — true include-cycle test
+    cycles = []         # cycle participants (first hit per file)
+    macro_defs = {}     # name -> list of {name,args,file,directives}
     # Directive NAME case-insensitive (MEASURED); filename captures stay
     # case-sensitive (MEASURED). Bare-arg fallback kept: the assembler
     # requires a quoted string (MEASURED: 'expected string' rc=1), so the
@@ -499,6 +537,15 @@ def scan_asm_includes(inputs, input_langs, opts):
     # build reads invisible to -M). Quote + angle forms both scanned.
     cinc_re = re.compile(
         r"""^[ \t]*\#[ \t]*include[ \t]*(?:"([^"]+)"|<([^>]+)>)""")
+    # Macro definition boundaries. MEASURED: .macro is case-insensitive;
+    # the closers are lowercase .endm / .endmacro (uppercase .ENDM/.ENDMACRO
+    # are rejected by the pinned assembler), so the closer regex is
+    # case-SENSITIVE. An unrecognised closer leaves the macro open, which
+    # only over-classifies later lines as macro body (safe direction).
+    macro_open_re = re.compile(
+        r"""^[ \t]*\.macro[ \t]+([^\s,]+)[ \t]*(.*)$""", re.IGNORECASE)
+    macro_close_re = re.compile(
+        r"""^[ \t]*\.endm(?:acro)?[ \t]*(?:/\*.*?\*/)?[ \t]*$""")
     idirs = []
     i = 0
     n = len(opts)
@@ -517,30 +564,60 @@ def scan_asm_includes(inputs, input_langs, opts):
         """Protect c when it exists (isfile: zero-length assets included);
         recurse into it when the build reads assembler-visible content
         through it (scan_nested: assembler .include targets always; C
-        #include targets for the preprocessor class)."""
+        #include targets for the preprocessor class). A file reached while
+        it is already on the recursion stack is a true include cycle (the
+        pinned assembler hangs on it — D-1 residual item 2), recorded for
+        fail-closed refusal; a non-stack revisit is a diamond, not a cycle.
+        """
         try:
             rp = os.path.realpath(c)
         except OSError:
             return
+        if rp in stack:
+            if rp not in cycles:
+                cycles.append(rp)
+            return
         if rp in seen:
-            return        # cycle / revisit: its literals are already scanned
+            return        # diamond revisit: literals already scanned
         if not os.path.isfile(c):
             return
         seen.add(rp)
         if c not in found:
             found.append(c)
         if scan_nested:
+            stack.add(rp)
             _scan_file(c)
+            stack.discard(rp)
 
     def _scan_file(path):
         srcdir = os.path.dirname(path) or "."
+        in_macro = None       # current macro definition dict, if inside body
         try:
             with open(path, "r", encoding="utf-8", errors="replace") as fh:
                 for line in fh:
+                    if in_macro is not None:
+                        if macro_close_re.match(line):
+                            in_macro = None
+                            continue
+                    else:
+                        mo = macro_open_re.match(line)
+                        if mo:
+                            name = mo.group(1)
+                            args = [a for a in
+                                    re.split(r"[,\s]+", mo.group(2).strip())
+                                    if a]
+                            in_macro = {
+                                "name": name, "args": args,
+                                "file": path, "directives": [],
+                            }
+                            macro_defs.setdefault(name, []).append(in_macro)
+                            continue
                     # Assembler directives: LOOSE search anywhere in the
                     # line (labels/comment prefixes are the accepted
                     # statement shapes — MEASURED; over-matching is the
-                    # safe direction).
+                    # safe direction). Literal directives inside a macro
+                    # body remain visible to the scan (D-1 requirement:
+                    # literal-only macro bodies stay buildable).
                     for m in inc_re.finditer(line):
                         lit = (m.group(1) if m.group(1) is not None
                                else m.group(2))
@@ -549,6 +626,16 @@ def scan_asm_includes(inputs, input_langs, opts):
                         for c in [lit, os.path.join(srcdir, lit)] \
                                 + [os.path.join(d, lit) for d in idirs]:
                             protect_and_recurse(c, True)
+                        # D-1: a backslash inside a macro-body file
+                        # directive argument is a parameter reference (or
+                        # an escape the pin may interpret); record it for
+                        # call-site resolution instead of trusting the
+                        # directive line alone.
+                        if in_macro is not None and "\\" in lit:
+                            in_macro["directives"].append({
+                                "raw": lit,
+                                "quoted": m.group(1) is not None,
+                            })
                     # C preprocessor include: the file itself is protected
                     # (over-protection for the plain-.s class — safe);
                     # recurse for assembler directives inside it.
@@ -566,14 +653,163 @@ def scan_asm_includes(inputs, input_langs, opts):
 
     for p, xl in zip(inputs, input_langs):
         if input_reaches_assembler(p, xl):
+            protect_and_recurse(p, True)
+
+    def die_cycle():
+        die("assembler .include cycle detected among input files ("
+            + ", ".join(cycles) + ") — refusing before the build: the "
+            "pinned assembler hangs (rc=124) on include cycles; every "
+            "file is preserved")
+
+    if cycles:
+        die_cycle()
+
+    def split_macro_args(s):
+        """Tokenise a macro call's argument text. Quoted strings are
+        one token (commas/spaces inside quotes do not split); bare tokens
+        end at whitespace/comma/quote. Returns None on an unbalanced
+        quote (unrecoverable — fail closed)."""
+        toks = []
+        i = 0
+        n = len(s)
+        while i < n:
+            c = s[i]
+            if c in " \t,":
+                i += 1
+                continue
+            if c == '"':
+                j = i + 1
+                buf = []
+                while j < n and s[j] != '"':
+                    buf.append(s[j])
+                    j += 1
+                if j >= n:
+                    return None
+                toks.append((True, "".join(buf)))
+                i = j + 1
+                continue
+            j = i
+            while j < n and s[j] not in " \t,\"":
+                j += 1
+            toks.append((False, s[i:j]))
+            i = j
+        return toks
+
+    def macro_call_sites(names):
+        """Find invocations of the given macro names in every scanned
+        file. LOOSE token search (safe direction: a false hit can only
+        over-refuse, never miss a call). Macro-body lines are skipped."""
+        sites = []
+        for f in found:
+            in_macro = False
             try:
-                rp = os.path.realpath(p)
+                with open(f, "r", encoding="utf-8",
+                          errors="replace") as fh:
+                    for line in fh:
+                        if in_macro:
+                            if macro_close_re.match(line):
+                                in_macro = False
+                            continue
+                        if macro_open_re.match(line):
+                            in_macro = True
+                            continue
+                        for name in names:
+                            pat = (r"""(?<![A-Za-z0-9_.$])"""
+                                   + re.escape(name)
+                                   + r"""(?![A-Za-z0-9_.$])""")
+                            for m in re.finditer(pat, line):
+                                sites.append((f, name, line[m.end():]))
             except OSError:
-                continue
-            if rp in seen:
-                continue
-            seen.add(rp)
-            _scan_file(p)
+                pass
+        return sites
+
+    def resolve_macro_directives():
+        """D-1 policy (b): every call site of a macro with a backslash
+        file directive must pass a literal quoted string that resolves to
+        an existing file; resolved files are protected and re-scanned.
+        Anything else refuses before cleanup."""
+        while True:
+            unsafe = {
+                name: ds for name, ds in macro_defs.items()
+                if any("\\" in d["raw"] for dm in ds
+                       for d in dm["directives"])
+            }
+            if not unsafe:
+                return
+            before = len(found)
+            for (cf, name, argtext) in macro_call_sites(set(unsafe)):
+                defs = unsafe[name]
+                toks = split_macro_args(argtext)
+                if toks is None:
+                    die(f"macro {name!r} call site has an unrecoverable "
+                        f"argument shape ({argtext!r}) — refusing to "
+                        f"build: the runtime asset name cannot be "
+                        f"resolved (fail closed, D-1)")
+                for dm in defs:
+                    for d in dm["directives"]:
+                        if "\\" not in d["raw"]:
+                            continue
+                        if not d["quoted"]:
+                            die(f"macro {name!r} body directive "
+                                f".incbin/.include {d['raw']!r} is "
+                                f"unquoted — refusing to build: the "
+                                f"pinned assembler rejects bare arguments "
+                                f"('expected string'), and the asset name "
+                                f"is not statically enumerable (D-1 "
+                                f"restriction)")
+                        m = re.fullmatch(r"\\([A-Za-z_][A-Za-z0-9_]*)",
+                                         d["raw"])
+                        if not m:
+                            die(f"macro {name!r} body directive "
+                                f".incbin/.include {d['raw']!r} is not "
+                                f"the supported exact \"\\\\param\" shape "
+                                f"— refusing to build: the runtime asset "
+                                f"name is not statically enumerable (D-1 "
+                                f"restriction: embedded/adjacent escapes "
+                                f"are refused, not guessed)")
+                        param = m.group(1)
+                        if param not in dm["args"]:
+                            die(f"macro {name!r} body directive "
+                                f"references unknown parameter {param!r} "
+                                f"— refusing to build (fail closed, D-1)")
+                        idx = dm["args"].index(param)
+                        if idx >= len(toks):
+                            die(f"macro {name!r} call site does not pass "
+                                f"a literal argument for parameter "
+                                f"{param!r} — refusing to build (fail "
+                                f"closed, D-1)")
+                        quoted, val = toks[idx]
+                        if not quoted:
+                            die(f"macro {name!r} call site passes "
+                                f"parameter {param!r} as a bare token, "
+                                f"not a literal quoted string — refusing "
+                                f"to build (D-1 restriction: call-site "
+                                f"literals only)")
+                        if "\\" in val:
+                            die(f"macro {name!r} call site argument for "
+                                f"parameter {param!r} contains a "
+                                f"backslash (escape ambiguity) — refusing "
+                                f"to build (fail closed, D-1)")
+                        srcdirs = [os.path.dirname(cf) or ".",
+                                   os.path.dirname(dm["file"]) or "."]
+                        cands = [val] + [os.path.join(sd, val)
+                                         for sd in srcdirs] \
+                            + [os.path.join(id_, val) for id_ in idirs]
+                        existing = [c for c in cands
+                                    if os.path.isfile(c)]
+                        if not existing:
+                            die(f"macro {name!r} call site literal "
+                                f"{val!r} does not resolve to an "
+                                f"existing file in the candidate set — "
+                                f"refusing to build (fail closed, D-1)")
+                        for c in existing:
+                            protect_and_recurse(c, True)
+            if cycles:
+                die_cycle()
+            if len(found) == before:
+                return
+
+    resolve_macro_directives()
     return found
 
 

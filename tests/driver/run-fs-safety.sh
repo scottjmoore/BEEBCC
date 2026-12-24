@@ -151,6 +151,10 @@
 #     zero-length/partial-range/.S-C-include collision refusals +
 #     non-conflicting successes (every collision has its legitimate
 #     equivalent)
+#   F200..F208 D-1 family — macro \f-substitution collision (.incbin +
+#     .include), embedded "p\f" refusal, literal-only macro build,
+#     policy-b call-site-literal enforcement, included-file macro,
+#     unresolvable literal, pure include-cycle refusal
 #   F210..F216 F-22 family — k=3 exact repro, k=4 all + non-adjacent,
 #     combined tab+backslash, deep-tree no-false-positive, -I-base
 #   N-F21a/N-F21b/N-F22 + RE-* — negctl @ 3de01b7 (v1.0.15): pre-fix
@@ -1826,15 +1830,26 @@ grep -q 'define V' "$RUN/$d/app.map" \
 # searched; -iquote/-isystem/-idirafter never reach the assembler;
 # directives accept label prefixes (single/multiple), whitespace/tabs,
 # C-style comments, mixed case; two directives on one line are INVALID;
-# macro arguments do NOT substitute into .incbin/.include strings;
-# .include CYCLES make the pinned assembler HANG (infinite recursion —
-# rc=124 under timeout; the SCAN's visited set is the driver-side cycle
-# guard, so the fixture is rejection-only, never a cycle compile);
-# zero-length + skip/count .incbin accepted. The fixed scanner: loose
-# (safe-direction) matching, cycle-safe recursion, language-aware
-# (-x assembler), superset candidate set. Collision shape (asset ==
-# derived output name) must REFUSE with the file INTACT; non-conflicting
-# equivalents must SUCCEED.
+# D-1 (QA-confirmed, director reproduced): macro argument references ARE
+# substituted into .incbin/.include quoted strings — MEASURED against the
+# pin: H1 `.incbin "\f"` + `M "one.bin"` reads one.bin (rc=0; a missing
+# argument reads missing.bin, rc=1); H2 substitution is CHARACTER-LEVEL
+# and concatenates — `"p\f"` + `M "one.bin"` yields 'pone.bin',
+# `"\f\f"` yields 'one.binone.bin'; H3 parameters embedded in string
+# tokens WITHOUT the escape form are NOT substituted — `"f.bin"` stays
+# 'f.bin' (rc=1), unquoted bare `\f` is rejected ('expected string'). The
+# pre-D-1 deletion repro existed (macro `.incbin "\f"` called with the
+# derived output name deleted the runtime asset); the earlier
+# "escape class is empty" claim was FALSE (it cited the invalid
+# unquoted-argument form). Post-fix policy (b): a macro-body file
+# directive with a backslash requires EVERY scanned call site to pass a
+# LITERAL QUOTED string resolving to an existing candidate-set file
+# (exact `"\param"` shape only; embedded/adjacent escapes and bare
+# arguments refused); resolved files are protected/re-scanned. .include
+# CYCLES make the pinned assembler HANG (rc=124 under timeout) — the
+# scan graph is walked, so the driver now detects the cycle and refuses
+# before the hang. Collision shape (asset == derived output name) must
+# REFUSE with the file INTACT; non-conflicting equivalents must SUCCEED.
 # ============================================================================
 
 # ---- F190 F-21a exact repro: LABELLED .incbin, collision -> refused -----
@@ -1977,6 +1992,140 @@ check_reject "$d" "input" || true
 grep -q SENTINEL "$RUN/$d/app.img" \
     && pass "F199: .S C-include-nested asm literal protected, app.img intact" \
     || badl "F199: .S nested asset damaged"
+
+# ---- F200 D-1 exact repro: macro .incbin "\f" collision -> refused --------
+# MEASURED pin: `.incbin "\f"` + `M "app.img"` substitutes the call-site
+# argument (the pre-D-1 cleaner DELETED app.img before clang failed). The
+# call-site literal resolves to the existing asset, so policy (b)
+# protects it; the derived-name collision is then refused (input alias)
+# with the FULL tree intact.
+d=f200; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.macro M f\n.text\ngraphics_data: .incbin "\\f"\n.endm\nM "app.img"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F200: D-1 macro \\f collision refused, app.img intact" \
+    || badl "F200: D-1 macro \\f asset damaged"
+
+# ---- F201 D-1 .include variant: macro .include "\f" collision -------------
+d=f201; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.macro M f\n.text\n.include "\\f"\n.endm\nM "app.img"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F201: D-1 macro .include \\f collision refused, app.img intact" \
+    || badl "F201: D-1 macro .include asset damaged"
+
+# ---- F202 D-1 embedded-parameter "p\f" shape: refused, not guessed -------
+# MEASURED: `"p\f"` + `M "one.bin"` concatenates to 'pone.bin'
+# (character-level substitution). Policy (b) supports only the exact
+# `"\param"` shape; the embedded form is a documented restriction.
+d=f202; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'X' > "$RUN/$d/pone.bin"
+printf '.macro M f\n.text\nlab: .incbin "p\\f"\n.endm\nM "one.bin"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+check_reject "$d" "D-1" || true
+grep -q X "$RUN/$d/pone.bin" \
+    && pass "F202: D-1 embedded \"p\\f\" refused, pone.bin intact" \
+    || badl "F202: D-1 embedded-parameter asset damaged"
+
+# ---- F203 literal-only macro body (no parameter refs): still builds -------
+d=f203; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '.macro M f\n.text\nlab: .incbin "one.bin"\n.endm\nM "ignored"\n' \
+    > "$RUN/$d/data.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && grep -q SENTINEL "$RUN/$d/one.bin"; then
+    pass "F203: literal-only macro body builds, asset intact (scan-visible)"
+else
+    badl "F203: literal-only macro body broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F204 policy (b) non-colliding macro build: rc=0, asset protected -----
+d=f204; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM "one.bin"\n' \
+    > "$RUN/$d/data.s"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && grep -q SENTINEL "$RUN/$d/one.bin"; then
+    pass "F204: policy-b literal call-site macro build SUCCEEDS, resolved asset protected"
+else
+    badl "F204: policy-b non-colliding macro build broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F205 policy (b) call-site-literal enforcement: bare token refused ----
+# The pin accepts a bare call argument (`M one.bin` substitutes), but
+# policy (b) requires a LITERAL QUOTED string; the unquoted shape is a
+# documented restriction, refused before cleanup.
+d=f205; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/one.bin"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM one.bin\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+check_reject "$d" "D-1" || true
+grep -q SENTINEL "$RUN/$d/one.bin" \
+    && pass "F205: bare-token call site refused (literal-only), asset intact" \
+    || badl "F205: bare-token enforcement damaged the asset"
+
+# ---- F206 policy (b) unresolvable call-site literal: refused --------------
+d=f206; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\nM "missing.bin"\n' \
+    > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+check_reject "$d" "D-1" || true
+[ ! -e "$RUN/$d/prog.ssd" ] \
+    && pass "F206: unresolvable call-site literal refused, no artifact" \
+    || badl "F206: unresolvable literal produced an artifact"
+
+# ---- F207 macro DEFINED IN AN INCLUDED FILE, called elsewhere: collision --
+# Both files are in the scanned closure; the call-site literal resolves to
+# the derived output name -> refused, asset intact.
+d=f207; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/app.img"
+printf '.include "def.inc"\nM "app.img"\n' > "$RUN/$d/top.s"
+printf '.macro M f\n.text\nlab: .incbin "\\f"\n.endm\n' > "$RUN/$d/def.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c top.s -o app.ssd); RC=$?
+check_reject "$d" "input" || true
+grep -q SENTINEL "$RUN/$d/app.img" \
+    && pass "F207: included-file macro collision refused, app.img intact" \
+    || badl "F207: included-file macro asset damaged"
+
+# ---- F208 pure non-colliding .include CYCLE: refused before the hang ------
+# MEASURED: the pinned assembler HANGS (rc=124) on an include cycle. The
+# scan graph is walked, so the driver detects the cycle and refuses with
+# every file preserved (no compiler hang, no artifact).
+d=f208; mkdir -p "$RUN/$d"
+printf '.include "b.inc"\n' > "$RUN/$d/a.s"
+printf '.include "a.s"\n' > "$RUN/$d/b.inc"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b a.s -o prog.ssd); RC=$?
+check_reject "$d" "cycle" || true
+[ ! -e "$RUN/$d/prog.ssd" ] \
+    && pass "F208: include cycle refused before hang, no artifact" \
+    || badl "F208: cycle fixture produced an artifact"
 
 # ============================================================================
 # v1.0.16 — F-22 family: AMBIGUITY without the separator-count threshold.
