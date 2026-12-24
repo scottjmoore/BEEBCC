@@ -504,3 +504,27 @@ white-box ownership-validation harnesses) + negctl18 @ e6a9185
 (N-Q10/N-Q12/N-Q14 reproduce the F-26 shapes; RE-* closes them on the
 fixed driver). pubif P16 unchanged (failure retention — same contract
 under both policies). Suite 334 → 357 PASS lines.
+
+## M9.1 — qual-pilot leg wired (work/m9/01-pilot, v1.0.20)
+
+New leg `qual-pilot` (tests/qual/run-qual.sh — Appendix A pilot
+productionised): ONE-COMMAND CPU qualification regression, 6
+configurations (Model B MODE 7; -O0/-O2/-Os × explicit -flto/-fno-lto;
+whole-program compilation) × 3 target-width expressions = 18
+independent observation records against the INDEPENDENT oracle
+(tests/qual/oracle.py — expected stream outside the program under
+test), 4 negative controls with pre-declared diagnostics (§3.1;
+corrupt expected nibble / truncate observed / duplicate frame /
+deliberate step-limit timeout — each on a disposable copy, golden data
+untouched), clean replay via --replay-of (stable-field diff). CPU
+adapter: py65 1.2.0 NMOS MPU (BSD-3-Clause; pinned; prepared venv
+build/qual-venv; offline route in tests/qual/README.md) — missing
+py65 ⇒ exit 3 PARTIAL (explicit UNAVAILABLE, never a pass). Evidence
+via QUAL_EV/QUAL_BUILD knobs (suite-v3 relative→snapshot expansion) →
+build/qual-pilot-leg/qual-summary.txt; per-run evidence under
+artifacts/qual/<run-id>/ (observations.jsonl + summary + controls +
+replay command). The MACHINE route (tests/qual/run-machine.sh, beebjit,
+evidence level E, normal-return validated) is SEPARATE and NOT part of
+this leg — CPU and machine results are never conflated. Leg count
+36 → 37 (m4-3-gated count stays 21); README.md/Makefile count updates
+are director-applied (rule 6).
