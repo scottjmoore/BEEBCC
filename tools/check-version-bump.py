@@ -47,7 +47,7 @@ import subprocess
 import sys
 
 PY_VERSION_RE = re.compile(r'^BEEBCC_VERSION\s*=\s*["\'](\d+\.\d+\.\d+)["\']', re.M)
-MK_VERSION_RE = re.compile(r'^VERSION\s*[?:]?=\s*(\d+\.\d+\.\d+)', re.M)
+MK_VERSION_RE = re.compile(r'^VERSION\s*[?:]?=\s*(\d+\.\d+\.\d+)\s*$', re.M)
 MILESTONE_RE = re.compile(r'^milestone/m\d+$')
 
 DEFAULTS = {

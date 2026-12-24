@@ -114,6 +114,18 @@ out=$(python3 "$CHECKER" --repo-root "$R" \
 rc=$?
 [ "$rc" = 2 ] && ok "malformed base value -> rc 2" || bad "malformed base (rc=$rc): $out"
 
+# trailing garbage in Makefile VERSION (QA-20: §2.2 fail-on-malformed)
+commit_version 1.0.18 head-trailing-garbage 1.0.21-extra
+out=$(python3 "$CHECKER" --repo-root "$R" \
+    --base-driver "base-1.0.18:driver/beebcc.py" --base-makefile "base-1.0.18:Makefile" \
+    --head-driver "head-trailing-garbage:driver/beebcc.py" \
+    --head-makefile "head-trailing-garbage:Makefile" \
+    --dest milestone/m9 --source work/m9/x 2>&1)
+rc=$?
+[ "$rc" = 2 ] && printf '%s' "$out" | grep -q "no VERSION" \
+    && ok "Makefile trailing garbage -> rc 2 (malformed)" \
+    || bad "trailing garbage (rc=$rc): $out"
+
 # --- concurrent PR simulation (§2.2) ---------------------------------------
 # Two PRs from base 1.0.18 both proposing 1.0.19; first lands (base tip
 # becomes 1.0.19); second must refresh to 1.0.20 and retest.
