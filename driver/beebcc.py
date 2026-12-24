@@ -199,7 +199,11 @@ curated warnings polish, response files, other targets.
 v1.0.17 filesystem-safety corrections (audit of v1.0.16, F-23/F-24;
 F-23-QA-1 remediation: comment normalisation before line matching —
 a separator comment SPANNING lines is invisible to the line-based
-matchers and bypassed protection, QA-reproduced):
+matchers and bypassed protection, QA-reproduced; F-25 remediation:
+the .incbin/.include quoted-name capture is ESCAPE-AWARE — an escaped
+quote inside the filename no longer truncates the captured name (the
+assembler opens the DECODED name; MEASURED escape table), closing the
+escaped-quote collision silent-overwrite gap, QA-delta-reproduced):
 the .include/.incbin scan separator grammar covers the no-whitespace
 and C-comment-separated forms the pinned assembler accepts (MEASURED;
 the v1.0.16 `\\s+` requirement let `.incbin"app.img"` bypass
@@ -545,6 +549,78 @@ def _norm_comment_lines(lines):
     return _strip_asm_comments("\n".join(lines)).splitlines()
 
 
+def _decode_incbin_string(s):
+    """v1.0.17 F-25: decode the escape sequences the pinned assembler
+    HONOURS inside an .incbin/.include quoted filename, so the scan can
+    protect the name the assembler ACTUALLY OPENS — not the raw literal
+    text. MEASURED (clang 24.0.0git llvm-mos a40207a3, 2026-12-24,
+    oracle first-hand; the 'Could not find incbin file' diagnostic names
+    the parsed file, so every row is directly observed):
+
+      \\"  ->  "            \\\\  ->  \\
+      \\n  ->  LF           \\r   ->  CR
+      \\b  ->  BS           \\f   ->  FF        (lowercase only —
+                                                 \\N \\R \\B \\F reject)
+      \\ddd  ONE TO THREE octal digits [0-7] -> chr(value); the value
+            must be <= 255 ('invalid octal escape sequence (out of
+            range)' rejects >255, e.g. \\777=511)
+      \\xHH+  \\x/\\X (case-insensitive) + ONE OR MORE hex digits ->
+            chr(int(digits, 16) & 0xFF): ALL consecutive hex digits are
+            consumed, low 8 bits only (\\x41b -> 0x1B, \\x1234 -> 0x34,
+            \\xFFF -> 0xFF); ZERO hex digits -> 'invalid hexadecimal
+            escape sequence' rejects
+      \\X for any other X (a, v, z, space, 9, ...) -> 'invalid escape
+            sequence (unrecognized character)' rejects
+
+    A rejected shape reads NOTHING (the assembler dies rc=1 before any
+    file access) — Returns (name, ok): ok=False marks an UNPARSEABLE
+    shape; the caller then keeps the RAW literal as its only
+    (over-)protection candidate, the documented safe direction."""
+    SIMPLE = {'"': '"', "\\": "\\", "n": "\n", "r": "\r",
+              "b": "\b", "f": "\f"}
+    HEXD = "0123456789abcdefABCDEF"
+    OCTD = "01234567"
+    out = []
+    i = 0
+    n = len(s)
+    while i < n:
+        c = s[i]
+        if c != "\\":
+            out.append(c)
+            i += 1
+            continue
+        if i + 1 >= n:
+            # Unpaired trailing backslash: the escape-aware capture
+            # cannot produce one (\\.( needs a partner); defensive.
+            return "".join(out), False
+        e = s[i + 1]
+        if e in SIMPLE:
+            out.append(SIMPLE[e])
+            i += 2
+            continue
+        if e in OCTD:
+            j = i + 1
+            while j < n and j < i + 4 and s[j] in OCTD:
+                j += 1
+            val = int(s[i + 1:j], 8)
+            if val > 255:
+                return "".join(out), False    # out of range: rejected
+            out.append(chr(val))
+            i = j
+            continue
+        if e == "x" or e == "X":
+            j = i + 2
+            while j < n and s[j] in HEXD:
+                j += 1
+            if j == i + 2:
+                return "".join(out), False    # zero hex digits: rejected
+            out.append(chr(int(s[i + 2:j], 16) & 0xFF))
+            i = j
+            continue
+        return "".join(out), False            # unrecognized escape
+    return "".join(out), True
+
+
 def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
     """Assembler-level dependency protection (v1.0.15 F-19 mitigation;
     v1.0.16 F-21 CORRECTNESS — the v1.0.15 scan had two confirmed
@@ -599,6 +675,29 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
         call sites are searched in the expanded text, never the raw
         file (a raw `M ASSET` vs expanded `M "one.bin"` mismatch would
         over-refuse a legitimate build).
+      F-25 (v1.0.17 remediation, QA delta) ESCAPED-QUOTE NAME CAPTURE:
+        the quoted capture `"([^"]*)"` STOPPED at an escaped quote —
+        `.incbin "a\\"b.img"` captured `a\\`, the real asset `a"b.img`
+        (MEASURED: the assembler opens exactly that name — `\\"` is an
+        escape, the string continues) went unprotected as an input, and
+        a primary collision (`-c -o 'a"b.img'`, single input) OVERWROTE
+        it with rc=0 (silent data loss: the stale cleaner moved the
+        asset, clang created the output at the same path first, the
+        assembler's incbin read then opened the fresh EMPTY output as
+        the "asset", rc=0, quarantine superseded — strace-confirmed).
+        Identical on 8116e91/498799c/63955a9. Fix: escape-aware capture
+        `"((?:[^"\\\\]|\\\\.)*)"` + decode the MEASURED escape table
+        (_decode_incbin_string: \\" \\\\ \\n \\r \\b \\f, octal \\ddd<=255,
+        hex \\xHH+ low-8-bits; any other \\X rejects and reads NOTHING)
+        and protect the DECODED name under every candidate dir (the raw
+        literal stays a candidate — over-protection, safe class).
+        Interaction notes: the comment normaliser keeps strings
+        byte-identical (escape pairs preserved) — no change needed; the
+        D-1 recording keeps the RAW literal (macro-body `"\\f"` is
+        parameter substitution, not the FF escape); a `\0`-decoded name
+        (NUL) can never exist — skipped. All F-23/F-24 forms preserved
+        (the capture change only affects strings containing a
+        backslash-quote pair or a backslash before the closing quote).
 
       F-21a LABELLED directives: the v1.0.15 regex required the directive
         at LINE START (`^\\s*\\.(include|incbin)`); a label prefix
@@ -713,8 +812,24 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
     # lines are matched — the span vanishes and the remaining separator
     # is covered by the grammar below (the comment alternative here then
     # serves only un-normalised callers; kept as belt-and-braces).
+    # v1.0.17 F-25 — the quoted capture is ESCAPE-AWARE: `"((?:[^"\\]|
+    # \\.)*)"` — an escaped quote `\"` inside the name does NOT end the
+    # capture (MEASURED: `\"` is an escape, the string continues, the
+    # assembler opens `a"b.img` for `.incbin "a\"b.img"`). The v1.0.16/17
+    # `[^"]*` capture STOPPED at the escaped quote (extracted `a\`), the
+    # real asset `a"b.img` went unprotected as an input, and a primary
+    # collision (`-c -o 'a"b.img'`, single input) OVERWROTE it with rc=0
+    # (silent data loss — QA-reproduced, identical on 8116e91/498799c/
+    # 63955a9; strace: the stale cleaner quarantines/moves the asset,
+    # clang creates the output at the same path FIRST, the assembler's
+    # incbin read then opens the fresh EMPTY output as the "asset",
+    # rc=0, quarantine superseded on success). The captured raw text is
+    # DECODED through the measured escape table (_decode_incbin_string)
+    # and the DECODED name is protected under every candidate dir (the
+    # name the assembler actually opens); the raw literal stays a
+    # candidate too (over-protection, safe class).
     inc_re = re.compile(
-        r"""\.(?:include|incbin)(?:[ \t]|/\*.*?\*/)*(?:"([^"]*)"|(\S+))""",
+        r"""\.(?:include|incbin)(?:[ \t]|/\*.*?\*/)*(?:"((?:[^"\\]|\\.)*)"|(\S+))""",
         re.IGNORECASE)
     # C preprocessor include (the .S class): MEASURED — the preprocessor
     # enumerates C-included files under -M, and a C-included file's
@@ -753,7 +868,13 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
         it is already on the recursion stack is a true include cycle (the
         pinned assembler hangs on it — D-1 residual item 2), recorded for
         fail-closed refusal; a non-stack revisit is a diamond, not a cycle.
+        v1.0.17 F-25: a NUL byte in a candidate (a `\0`-decoded name —
+        MEASURED: `\0` decodes to NUL) can NEVER exist on this OS (the
+        assembler's own open fails: 'embedded null byte') — nothing to
+        protect; skip before realpath (which raises ValueError on NUL).
         """
+        if "\x00" in c:
+            return
         try:
             rp = os.path.realpath(c)
         except OSError:
@@ -811,13 +932,30 @@ def scan_asm_includes(inputs, input_langs, opts, cc, lib_include):
             # body remain visible to the scan (D-1 requirement:
             # literal-only macro bodies stay buildable).
             for m in inc_re.finditer(line):
-                lit = (m.group(1) if m.group(1) is not None
-                       else m.group(2))
+                quoted = m.group(1) is not None
+                lit = (m.group(1) if quoted else m.group(2))
                 if not lit:
                     continue
-                for c in [lit, os.path.join(srcdir, lit)] \
-                        + [os.path.join(d, lit) for d in idirs]:
-                    protect_and_recurse(c, True)
+                # v1.0.17 F-25: the QUOTED capture is escape-aware raw
+                # text; the name the assembler actually opens is the
+                # DECODED string (measured escape table). Protect BOTH
+                # the decoded name (the real read — the fix) and the raw
+                # literal (over-protection, safe class): an unparseable
+                # escape shape reads NOTHING (the assembler rejects the
+                # directive), so the raw literal is its only candidate
+                # there. The D-1 recording below keeps the RAW literal
+                # (macro-body `"\f"` is parameter substitution, NOT the
+                # FF escape — decoding there would be wrong; policy-(b)
+                # resolution is unaffected).
+                names = [lit]
+                if quoted:
+                    dec, ok = _decode_incbin_string(lit)
+                    if ok and dec and dec != lit:
+                        names.append(dec)
+                for name in names:
+                    for c in [name, os.path.join(srcdir, name)] \
+                            + [os.path.join(d, name) for d in idirs]:
+                        protect_and_recurse(c, True)
                 # D-1: a backslash inside a macro-body file
                 # directive argument is a parameter reference (or
                 # an escape the pin may interpret); record it for

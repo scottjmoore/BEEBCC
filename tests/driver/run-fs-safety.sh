@@ -215,12 +215,19 @@
 #     command-line -D (+twin), #ifdef selection, nested CPP include
 #     (+twin), combined CPP + asm macro, -x assembler-with-cpp, missing
 #     header fail-closed, '-E' zero-write oracle
+#   F250..F254 F-25 family — escaped-quote name capture (QA delta,
+#     PRE-EXISTING): `.incbin "a\"b.img"` — the `[^"]*` capture stopped at
+#     the escaped quote, the real asset went unprotected, primary/derived
+#     collision OVERWROTE it rc=0 (silent loss). Escape-aware capture +
+#     MEASURED decode table; collision (.incbin primary + derived, .include,
+#     `\\`, octal `\077`) + oracle-verified-name twins
 #   Q1..Q5 quarantine lifecycle — failure retention + sha + recovery,
 #     success supersede, overflow retention, user-modified bytes,
 #     rejection zero-mutation
-#   N-F23/N-F23I/N-F23M/N-F23MI/N-F24A/N-F24B + RE-* — negctl @ 8116e91
-#     (v1.0.16): pre-fix impl DELETES; fixed impl refuses preserving
-#     everything (N-F23M/N-F23MI = F-23-QA-1 multi-line separator forms)
+#   N-F23/N-F23I/N-F23M/N-F23MI/N-F24A/N-F24B/N-F25 + RE-* — negctl @
+#     8116e91 (v1.0.16): pre-fix impl DELETES; fixed impl refuses
+#     preserving everything (N-F23M/N-F23MI = F-23-QA-1 multi-line
+#     separator forms; N-F25 = F-25 escaped-quote SILENT overwrite rc=0)
 #
 # Cases (F-series) — isolated disposable /tmp fixtures ONLY, NEVER
 # destructive against actual project sources (repo files are only READ as
@@ -2819,6 +2826,116 @@ else
 fi
 
 # ============================================================================
+# v1.0.17 — F-25 family: ESCAPED-QUOTE name capture (.incbin/.include).
+# `.incbin "a\"b.img"` — ORACLE (pinned clang, 2026-12-24, first-hand):
+# `\"` IS an escape, the string CONTINUES past it, and the assembler
+# opens the file named `a"b.img` (the 'Could not find incbin file'
+# diagnostic names the parsed file). The v1.0.16/17 quoted capture
+# `[^"]*` STOPPED at the escaped quote (extracted `a\`): the real asset
+# went unprotected as an input, and a primary collision (-c -o
+# 'a"b.img', single input) OVERWROTE it with rc=0 — silent data loss
+# (QA-delta-reproduced, identical on 8116e91/498799c/63955a9; strace:
+# the cleaner moves the asset, clang creates the output FIRST, the
+# incbin read opens the fresh EMPTY output as the "asset", quarantine
+# superseded on success). Fix: escape-aware capture + the MEASURED
+# escape table decoded to the real name (_decode_incbin_string). Base
+# negctl N-F25 @ 8116e91 below; RE-F25 proves the fix.
+# ============================================================================
+
+# ---- F250 F-25 exact QA repro: escaped-quote asset, PRIMARY collision ------
+d=f250; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/a\"b.img"
+printf 'X: .incbin "a\\"b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a"b.img'); RC=$?
+check_reject "$d" "input" || true
+# Twin (non-conflicting): the same escaped form builds; the ORACLE-verified
+# name `a"b.img` is genuinely consumed (SENTINEL lands in the artifact) and
+# the asset survives.
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit/c.img'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit/c.img" \
+   && grep -q SENTINEL "$RUN/$d/a\"b.img"; then
+    pass "F250b: escaped-quote twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F250b: legitimate escaped-quote workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F250d F-25 DERIVED-NAME collision: -o 'a"b.ssd' derives a"b.img -------
+d=f250d; mkdir -p "$RUN/$d"
+printf 'int main(void){return 0;}\n' > "$RUN/$d/main.c"
+printf 'SENTINEL' > "$RUN/$d/a\"b.img"
+printf '.text\nX: .incbin "a\\"b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o 'a"b.ssd'); RC=$?
+check_reject "$d" "input" || true
+# Twin: non-conflicting link build succeeds, asset intact.
+(cd "$RUN/$d" && bc -mtarget=model-b main.c data.s -o prog.ssd); RC=$?
+if [ "$RC" = 0 ] && [ -s "$RUN/$d/prog.ssd" ] \
+   && grep -q SENTINEL "$RUN/$d/a\"b.img"; then
+    pass "F250db: derived-name escaped-quote twin SUCCEEDS"
+else
+    badl "F250db: legitimate derived-name workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F252 `\\`-in-string: the escape decodes to ONE backslash (MEASURED) ----
+# ORACLE: `.incbin "a\\b.img"` opens `a\b.img` (single backslash — `\\` is
+# the escape pair). The asset is the single-backslash file; the collision
+# target is that real name.
+d=f252; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/a\\b.img"
+printf 'X: .incbin "a\\\\b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a\b.img'); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit2/b.img'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit2/b.img" \
+   && grep -q SENTINEL "$RUN/$d/a\\b.img"; then
+    pass "F252b: backslash-escape twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F252b: legitimate backslash-escape workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F253 .include variant: escaped quote, same decode (MEASURED) -----------
+# ORACLE: `.include "a\"b.inc"` opens `a"b.inc` (the include parser shares
+# the string escapes). Content is VALID assembler for the twin.
+d=f253; mkdir -p "$RUN/$d"
+printf '.ascii "SENTINEL"\n' > "$RUN/$d/a\"b.inc"
+printf '.include "a\\"b.inc"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a"b.inc'); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit3/x.o'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit3/x.o" \
+   && grep -q SENTINEL "$RUN/$d/a\"b.inc"; then
+    pass "F253b: escaped-quote .include twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F253b: legitimate escaped-quote .include workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ---- F254 octal-escape decode: `\077` -> `?` (MEASURED) ---------------------
+# ORACLE: `\ddd` (1-3 octal digits) decodes to chr(value); `\077` = 63 =
+# `?` — the assembler opens `a?b.img`. The scan must protect the DECODED
+# name (a different decode branch: octal, not the \" pair).
+d=f254; mkdir -p "$RUN/$d"
+printf 'SENTINEL' > "$RUN/$d/a?b.img"
+printf 'X: .incbin "a\\077b.img"\n' > "$RUN/$d/data.s"
+snapshot "$RUN/$d" "$RUN/$d.before"
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'a?b.img'); RC=$?
+check_reject "$d" "input" || true
+(cd "$RUN/$d" && bc -mtarget=model-b -c data.s -o 'lit4/x.img'); RC=$?
+if [ "$RC" = 0 ] && grep -q SENTINEL "$RUN/$d/lit4/x.img" \
+   && grep -q SENTINEL "$RUN/$d/a?b.img"; then
+    pass "F254b: octal-escape twin SUCCEEDS, oracle-verified name consumed"
+else
+    badl "F254b: legitimate octal-escape workflow broken (rc=$RC)"
+    sed 's/^/   /' "$BCLOG" >> "$SUM"
+fi
+
+# ============================================================================
 # Negative controls: the PRE-FIX impl (v1.0.12 @ $FS_REF) must SHOW the
 # v1.0.13 defects (F-14A deletion / F-14B clobber / F-15 deletion); the
 # fixed impl must reject/preserve on the same fixtures.
@@ -3356,6 +3473,34 @@ if [ "$NEGCTL" = 1 ]; then
                 badl "RE-$fx: fixed impl misbehaved (rc=$RC)"
             fi
         done
+        # N-F25: escaped-quote asset (F-25 — QA delta, PRE-EXISTING:
+        # identical on 8116e91/498799c/63955a9). The pre-fix scan's
+        # `[^"]*` capture STOPS at the escaped quote (extracts `a\`),
+        # the real asset `a"b.img` goes unprotected; the unlink-era
+        # cleaner removes it, clang creates the output FIRST and the
+        # incbin read opens the fresh EMPTY output — rc=0 SILENT
+        # OVERWRITE (strace-confirmed; QA-reproduced). RE-f25 below:
+        # the fixed impl refuses, asset intact.
+        n="$NEG17/f25"; mkdir -p "$n"
+        printf 'SENTINEL' > "$n/a\"b.img"
+        printf 'X: .incbin "a\\"b.img"\n' > "$n/data.s"
+        (cd "$n" && old17 -mtarget=model-b -c data.s -o 'a"b.img'); RC=$?
+        if [ "$RC" = 0 ] && [ -e "$n/a\"b.img" ] \
+           && ! grep -q SENTINEL "$n/a\"b.img" 2>/dev/null; then
+            pass "N-F25: pre-fix impl SILENTLY OVERWROTE the escaped-quote asset (rc=0) — F-25 reproduced"
+        else
+            badl "N-F25: pre-fix impl preserved the asset (rc=$RC) — defect NOT reproduced"
+        fi
+        # RE-F25: the FIXED impl refuses the same fixture, asset intact.
+        n="$NEG17/re-f25"; mkdir -p "$n"
+        printf 'SENTINEL' > "$n/a\"b.img"
+        printf 'X: .incbin "a\\"b.img"\n' > "$n/data.s"
+        (cd "$n" && bc -mtarget=model-b -c data.s -o 'a"b.img'); RC=$?
+        if [ "$RC" -ne 0 ] && grep -q SENTINEL "$n/a\"b.img" 2>/dev/null; then
+            pass "RE-F25: fixed impl refuses, escaped-quote asset intact"
+        else
+            badl "RE-F25: fixed impl misbehaved (rc=$RC)"
+        fi
     fi
 fi
 
