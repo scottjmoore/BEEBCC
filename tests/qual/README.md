@@ -82,7 +82,7 @@ M9.3a-ii as standalone runners — see tests/m3/README.md):
 | gen_corpus.py | DETERMINISTIC corpus generator (v1): frozen 30 verbatim (stable IDs) + 120 widened records; ONE source per case (typed AST → expr_c printer + fixture emitter, so AST↔C-text divergence is structurally excluded); expected type/value computed by evaluator.py at generation; unexpected Reject/Ledger = hard error. No timestamps/randomness — byte-stable output. |
 | corpus150.json | Corpus schema v2 (`corpus_version: "2"`, per-record `stage`; the evaluator's version gate rejects unknown versions — §3.2): frozen 30 (29 executed + S5 evaluator-only) + 120 new = 150 records (149 executed). abi_facts extended with MEASURED packed layouts (struct_P 3/a@0/b@1, struct_N 5/p@0/c@3, union_U 2, BF2 1, BF3 2, BF4 1 — probe 2026-12-25) + ftypes; ledger LD1–LD6 unchanged. |
 | fixtures/corpus150.c | GENERATED program under test (150 cases; volatile operands; uint32_t loop counters with explicit termination — never a wrapping uint8_t loop). Payload measured 8.7–11.5 KB vs ~23 KB budget — single image, no batch split. |
-| evaluator.py (v2) | New rules, each with a self-test check: conditional operator (pure-branch type rule + short-circuit), counted loops, switch fall-through/break/default, params + recursion (defined depth), varargs (C99 6.5.2.2 default promotions; repeated va_start re-reads), structs by value (param/return/compound literal), unions (same-member round-trips), funcptr tables, BSS/pointer-BSS statics, enum constants as int. corpus30 frame byte-identical after the extension; `--corpus PATH` on all modes. |
+| evaluator.py (v2) | New rules, each with a self-test check: conditional operator (v2: pure-branch type rule + short-circuit — SUPERSEDED by the M9-F06 fix, see below: v2.2 establishes BOTH operand types by PURE type analysis, never executes an unselected branch), counted loops, switch fall-through/break/default, params + recursion (defined depth), varargs (C99 6.5.2.2 default promotions; repeated va_start re-reads), structs by value (param/return/compound literal), unions (same-member round-trips), funcptr tables, BSS/pointer-BSS statics, enum constants as int. corpus30 frame byte-identical after the extension; `--corpus PATH` on all modes. |
 | run-corpus.sh | Leg runner: corpus150 × 3 bounded configs (O0-flto/O2-noflto/Os-noflto) = 447 comparisons + 7 NCs + replay; `QUAL-CORPUS VERDICT:`; env QUAL_CORPUS_EV/QUAL_CORPUS_BUILD. |
 
 Category coverage vs the plan table (stage-150 new counts; the 600
@@ -679,6 +679,98 @@ promotion — all REJECT; legitimate matching intermediate (m9/m10),
 expected-milestone promotion, recognised+approved maintenance, mirror
 agreement — all PRESERVE. Fails against c6a0dcf by design (R1/R3 rc=0
 there; R2 rc=2).
+
+## M9 corrective PR-A — F06 conditional-operator type/value separation (work/m9/10-oracle-replay-hardening, v1.0.33)
+
+External audit (ADR 0020 family) reproduced **M9-F06 (HIGH)** at 4c057a1
+(pinned compiler O0 AND O2, normal completion — compiler NOT implicated):
+the evaluator `cond` node COUPLED type to value. (a) It EXECUTED pure
+unselected branches to establish their type — rejecting well-defined
+programs (an unselected division/remainder by zero, an unselected
+invalid shift count). (b) When the unselected branch was impure it
+ASSUMED compatible branch types — returning the selected branch's type
+verbatim (no promotion, no usual arithmetic conversion, no destination
+conversion). Independent expected results hand-derived from C99 + the
+declared target model (NOT from the evaluator):
+
+| Repro | Correct | At 4c057a1 |
+|---|---|---|
+| E1 `sizeof(c ? x : (y = 1))` (x u8=255, y u8=0, c=1) | **2** bytes — both branches promote to `int` (6.3.1.1; assignment-expr type = promoted LHS, 6.5.16), sizeof(int)=2 | 1 (uint8_t verbatim) |
+| E2 `(c ? -1 : (u = 1u)) < 0` (u unsigned int) | **0** — equal rank, unsigned wins: type `unsigned int`, -1 → 65535; 65535 < 0 false | 1 (int -1 verbatim) |
+| E3 `c ? 7 : (1 / zero)` (zero=0) | **7** — the unselected branch is NEVER evaluated (6.5.15); no UB reached | Reject (executed it) |
+
+**Fix (evaluator v2.1 → v2.2) — concerns separated:** A. TYPE — new pure
+`type_of(ast, env)` (no execution, NO env mutation, fail-closed Reject
+for unanalysable constructs — documented extension mechanism: add a
+pure handler + self-test; unhandled kinds are rejected, never typed) +
+`cond_common_type()` (C99 6.5.15: struct same-layout only; pointer/null
+subset — the evaluator's pointer model carries no pointee class,
+documented; arithmetic = promotions + usual arithmetic conversions —
+the discipline the pinned target implements and standard compilers
+accept even with -pedantic-errors). B. VALUE — condition evaluated
+EXACTLY ONCE; ONLY the selected branch executed. C. CONV — selected
+value converted to the established common type (pointer/None/struct
+passthrough; signed out-of-range → ledger, never guessed). D. EFFECTS —
+only the selected branch can produce them; an unselected
+potentially-undefined operation is NOT UB actually reached and is
+never diagnosed. E. REJECT — unsupported combinations (pointer vs
+int, struct vs int, runtime-callee callfp, `break`, unknown nodes)
+rejected explicitly, never guessed. `_is_pure`/`IMPURE_KINDS` removed
+(the type rule no longer evaluates anything). New self-test rule block
+(~35 checks incl. the non-mutation proof: env snapshot equality +
+`eval_expr` stubbed-to-raise during `type_of`).
+
+**Adjacent-expression inspection:** every other `eval_expr` kind was
+inspected for the same type/value coupling — `assign` (returns the
+promoted LHS type: C99-correct), `un "-"`/`~` (promote), `un "!"`
+(stage-2 fixed), shifts (separate promotion), logical/comparison ops
+(int result; None-as-false matches C pointer semantics), `loop`/
+`switch`/`vararg`/struct nodes (value-carried types) — **none couples
+type to value the way `cond` did; `cond` was the only instance**.
+
+**Regression** (`regression-m9f06-condop.sh` + `…-driver.py`, 38
+cases — accounted SEPARATELY): leg F (fixed tree) 38/38 PASS — every
+case checks result TYPE and VALUE independently + final evaluator
+state/side-effect counts (E1/E2/E3 true AND false, nested conditionals,
+equal AND unequal rank signed/unsigned, uint8_t/int8_t promotions,
+uint16_t-vs-int, 16- AND 32-bit arithmetic, selected AND unselected
+assignment expressions, unselected division AND remainder by zero,
+unselected invalid runtime shift count, selected/unselected calls with
+observable effects, nested `&&`/`||`, `!` inside cond, cond inside
+sizeof (result-type width) and comparisons, compatible pointer +
+null-pointer operands, incompatible → explicit Reject, type-analysis
+non-mutation, unsupported → explicit rejection, stage-2 `!` corpus
+cases CF077-CF080 re-run). Leg O (base 4c057a1 extracted via git):
+the **16 `repro` cases MUST mismatch there** (discriminating power —
+a regression that passes at the base proves nothing), the 19 `boundary`
+cases MUST still PASS (behaviour the fix must not change), the 3
+`newcap` cases are honest NOTEs (type_of API absent at base — new
+capability, NOT defect reproducers). Leg T (ADR 0020 rule 4 mutation
+probe, DISPOSABLE copy): a `type_of` that EVALUATES (assign handler)
+is DETECTED by the state/separation cases (F06-15/35/36 FAIL).
+Original failure evidence preserved:
+`build/qual-regression/f06-evidence/repro-at-4c057a1.txt`.
+
+**Fast-check outcomes (this package):** evaluator `--self-test` PASS
+(170 checks); `--ledger` 6/6; run-qual-eval.sh PASS 174/174 + NC 7/7
+(corpus30 CPU matrix — frame byte-identical); regression-m9f06 8/8;
+stage-2 `!` cases CF077-CF080 = 1/0/0/1 + self-test `!` rules;
+regressions f05 32/32, f03 14/14, f04 17/17. The corpus600 CPU matrix
+(10,800 checks) was NOT re-run: the frame is provably byte-identical
+(self-test cross-checks every one of the 1,819 records' type AND
+value; `emit_hex` depends only on result-type width + value; corpus30
+matrix re-run green) — full-matrix rerun remains the Phase-5/O-3
+promotion prerequisite, recorded as such. f01 (~30 min) likewise not
+re-run (sweep path untouched by this change).
+
+Reproduction (PR-A):
+
+```sh
+sh tests/qual/regression-m9f06-condop.sh          # legs F/O/T: 0/1/3
+python3 tests/qual/evaluator.py --self-test       # 170 checks
+python3 tests/qual/evaluator.py --ledger
+sh tests/qual/run-qual-eval.sh                    # 174/174 + NC 7/7
+```
 
 ## py65 route (optional, explicitly prepared — never silently required)
 

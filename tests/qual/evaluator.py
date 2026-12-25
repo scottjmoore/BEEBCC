@@ -34,6 +34,11 @@ Rule-table coverage (rule -> implementation):
                  -> 16-bit unsigned stays
   Mixed operands   usual_arith()        equal AND unequal rank, incl.
                  32-bit long with 16-bit unsigned int
+  Type analysis    type_of() +          PURE C type derivation for the
+                 cond_common_type()     supported subset — NO execution,
+                 (M9-F06 fix)           NO env mutation, fail-closed
+                                        Reject for unanalysable
+                                        constructs (never guessed)
   Conversion       convert()            unsigned: mod 2^N; signed
                  out-of-range: LEDGER
   Division         div_mod()            truncation toward zero WITHOUT
@@ -84,14 +89,28 @@ AST nodes (tuples; corpus JSON carries them as arrays). v1 (M9.2):
   ("abi_offset", struct, field)      measured packed offset (ptrdiff)
 
 v2 additions (M9.3 corpus widening; each has a self-test rule check):
-  ("cond", c, a, b)                  conditional operator — ONLY the
-                                     selected branch is evaluated (rule:
-                                     Sequencing). Result type: C99 6.5.15
-                                     common type of the two branches; for
-                                     pure (side-effect-free) branches both
-                                     are evaluated for the type; otherwise
-                                     the corpus discipline is same-type
-                                     branches (rule text per case).
+  ("cond", c, a, b)                  conditional operator — the
+                                     condition is evaluated EXACTLY
+                                     ONCE; BOTH operand types are
+                                     established by PURE type analysis
+                                     (type_of: no execution, no env
+                                     mutation); C99 6.5.15 result type
+                                     (integer promotions + usual
+                                     arithmetic conversions; pointer /
+                                     null-pointer subset per the
+                                     declared scope); ONLY the selected
+                                     branch is executed; its value is
+                                     converted to the established common
+                                     type. M9-F06 fix: the v2 discipline
+                                     EXECUTED pure unselected branches
+                                     to establish their type (rejecting
+                                     well-defined programs, e.g. an
+                                     unselected division by zero) and
+                                     ASSUMED compatible branch types
+                                     when the unselected branch was
+                                     impure (returning the selected
+                                     branch's type verbatim — wrong
+                                     result type and conversion).
   ("param", name)                    function parameter / loop variable
                                      reference (call/loop scope)
   ("loop", var, start, end, step, body)
@@ -140,7 +159,9 @@ import os
 import subprocess
 import sys
 
-EVALUATOR_VERSION = "2.1"   # 2.1 = stage-2 `!` C99 correction (6.5.3.3)
+EVALUATOR_VERSION = "2.2"   # 2.2 = M9-F06 cond type/value separation
+                            # (pure type analysis; 2.1 = stage-2 `!` C99
+                            # correction 6.5.3.3)
 CORPUS_VERSIONS = ("1", "2")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -321,17 +342,227 @@ def from_pattern(pattern, t):
     return pattern
 
 
-IMPURE_KINDS = {"call", "callfp", "assign", "unwrite", "loop", "switch"}
+# --------------------------------------------------------------------------
+# PURE type analysis (M9-F06 fix) — concerns separated:
+#   A. TYPE  : type_of(ast, env)   — no execution, NO env mutation
+#   B. VALUE : eval_expr(ast, env) — evaluation + observable effects
+#   C. CONV  : to_common()         — selected value -> common type
+#   D. EFFECTS: only eval_expr produces them; type_of never does
+#   E. REJECT: unsupported constructs are rejected explicitly, never
+#              guessed (fail-closed)
+# type_of returns a CType for scalar/pointer types and the layout-tag
+# STRING for struct values (mirrors eval_expr's struct representation).
+# Extension mechanism: add a kind handler below following the existing
+# pattern (pure derivation from sub-expression types + env DECLARATIONS
+# only); anything unanalysable raises Reject with a named diagnostic —
+# a new kind that is not handled is rejected, never silently typed.
+# --------------------------------------------------------------------------
 
 
-def _is_pure(e):
-    """True when evaluating e cannot have side effects (sequencing rule:
-    only pure branches may be evaluated twice for the cond type rule)."""
-    if not isinstance(e, (list, tuple)):
-        return True
-    if e and e[0] in IMPURE_KINDS:
-        return False
-    return all(_is_pure(x) for x in e[1:]) if e else True
+def _tkey(t):
+    """Structural equality key for a type (CType has no __eq__)."""
+    if isinstance(t, str):
+        return ("struct", t)
+    return (t.name, t.width, t.signed, t.rank)
+
+
+def _fn_ret_type(env, fname):
+    """Return type of a named function (layout tag or CType)."""
+    if fname not in env["funcs"]:
+        raise Reject("type analysis: unknown function %r" % fname)
+    ret = env["funcs"][fname]["ret"]
+    return ret if ret.startswith("struct_") else ty(ret)
+
+
+def _callfp_callee(env, fp_node):
+    """Statically resolvable callee of a callfp pointer node.
+    Only fpaddr and literal-index reads of a funcptr table are
+    resolvable without execution; anything else is REJECTED —
+    callee selection from a runtime pointer value is an explicit
+    extension point, never guessed."""
+    k = fp_node[0]
+    if k == "fpaddr":
+        return fp_node[1]
+    if k == "idx" and len(fp_node) == 3:
+        arr_name, idx_node = fp_node[1], fp_node[2]
+        arr = env["arrays"].get(arr_name)
+        if (arr is not None and arr.get("type") == "funcptr"
+                and idx_node[0] == "lit"):
+            i = idx_node[1]
+            vals = arr["values"]
+            if not (0 <= i < len(vals)):
+                raise Reject("callfp: table index %r outside funcptr "
+                             "table %s" % (i, arr_name))
+            return vals[i]
+    raise Reject("callfp: callee depends on a runtime pointer value — "
+                 "type analysis unsupported (explicit extension point; "
+                 "never guessed)")
+
+
+def type_of(e, env):
+    """C99 type of expression e — PURE: never evaluates, never mutates
+    env (reads declarations only: static/func/array/abi types, scope
+    parameter types). Fail-closed: unsupported constructs raise Reject
+    with a named diagnostic (rule: Type analysis / M9-F06)."""
+    kind = e[0]
+
+    if kind == "lit":
+        return ty(e[2])
+
+    if kind == "var":
+        if e[1] not in env["statics"]:
+            raise Reject("type analysis: unknown static %r" % e[1])
+        return ty(env["statics"][e[1]]["type"])
+
+    if kind == "nulllit":
+        return ty("pointer")
+
+    if kind == "cast":
+        return ty(e[1])
+
+    if kind == "un":
+        op = e[1]
+        if op == "!":
+            return INT                       # C99 6.5.3.3: int result
+        if op in ("-", "~"):
+            return promote(type_of(e[2], env))
+        raise Reject("type analysis: unknown unary op %r" % op)
+
+    if kind == "assign":
+        # C99 6.5.16: assignment-expression type = promoted type of the
+        # (converted) left operand — mirrors eval_expr exactly.
+        if e[1] not in env["statics"]:
+            raise Reject("type analysis: unknown static %r" % e[1])
+        return promote(ty(env["statics"][e[1]]["type"]))
+
+    if kind == "comma":
+        return type_of(e[2], env)
+
+    if kind == "idx":
+        arr = env["arrays"].get(e[1])
+        if arr is None:
+            raise Reject("type analysis: unknown array %r" % e[1])
+        if arr.get("type") == "funcptr":
+            return ty("pointer")
+        return ty(arr["type"])
+
+    if kind in ("addr", "fpaddr"):
+        return ty("pointer")
+
+    if kind == "ptrsub":
+        return ty("ptrdiff_t")
+
+    if kind in ("call",):
+        return _fn_ret_type(env, e[1])
+
+    if kind == "callfp":
+        return _fn_ret_type(env, _callfp_callee(env, e[1]))
+
+    if kind == "abi_sizeof":
+        return ty("size_t")
+
+    if kind == "abi_offset":
+        return ty("ptrdiff_t")
+
+    if kind == "bin":
+        op = e[1]
+        if op in LOG_OPS or op in CMP_OPS:
+            return INT                       # C99 6.5.8/6.5.9/6.5.12/13/14
+        if op in SHIFT_OPS:
+            # C99 6.5.7: result type = promoted type of the LHS
+            return promote(type_of(e[2], env))
+        if op in ARITH_OPS or op in BIT_OPS:
+            return usual_arith(type_of(e[2], env), type_of(e[3], env))
+        raise Reject("type analysis: unknown binary op %r" % op)
+
+    if kind == "cond":
+        return cond_common_type(type_of(e[2], env), type_of(e[3], env))
+
+    if kind == "param":
+        return _scope_lookup(env, e[1])[0]   # read-only scope lookup
+
+    if kind == "loop":
+        return type_of(e[5], env)            # result = last body value
+
+    if kind == "switch":
+        # result = last EXECUTED statement value; the executed statement
+        # is not statically known — supported only when every statement
+        # of every case carries the SAME type; otherwise REJECT (never
+        # guessed). break statements are not expressions.
+        types = []
+        for case in e[2]:
+            for stmt in case[1]:
+                if stmt[0] == "break":
+                    continue
+                types.append(type_of(tuple(stmt), env))
+        if not types:
+            raise Reject("switch: no executable statement — type "
+                         "analysis unsupported")
+        if any(_tkey(t) != _tkey(types[0]) for t in types[1:]):
+            raise Reject("switch: case statements carry differing "
+                         "result types — type analysis unsupported")
+        return types[0]
+
+    if kind == "break":
+        raise Reject("break is a statement, not an expression — no type")
+
+    if kind == "vararg":
+        return ty(e[2]) if len(e) > 2 else INT
+
+    if kind == "structval":
+        return e[1]                          # layout tag (struct value)
+
+    if kind == "sref":
+        if e[1] not in env["structs"]:
+            raise Reject("type analysis: unknown struct static %r" % e[1])
+        return env["structs"][e[1]][1]       # layout tag
+
+    if kind == "sfield":
+        lt = type_of(e[1], env)
+        if not (isinstance(lt, str) and lt.startswith("struct_")):
+            raise Reject("sfield on non-struct type %r" % (lt,))
+        ftypes = env["abi_facts"].get(lt, {}).get("ftypes", {})
+        if e[2] not in ftypes:
+            raise Reject("no recorded field type for %s.%s" % (lt, e[2]))
+        ftype = ftypes[e[2]]
+        return ftype if ftype.startswith("struct_") else ty(ftype)
+
+    if kind in ("unwrite", "unread"):
+        return INT                           # corpus union discipline
+
+    raise Reject("type analysis: no rule for AST node kind %r — "
+                 "unsupported (fail-closed; extension: add a pure "
+                 "handler + self-test)" % (kind,))
+
+
+def cond_common_type(t1, t2):
+    """C99 6.5.15 result type of a conditional expression — from the
+    TWO operand types alone (no branch execution):
+      - struct layout tags: compatible (same layout) -> that layout;
+        differing layouts -> Reject (C99 requires compatible types).
+      - pointer operands: declared-subset discipline — pointers are
+        modelled uniformly (the evaluator's pointer type carries no
+        pointee class to compare); both pointer -> pointer; a null
+        pointer constant carries the pointer type. Mixed pointer vs
+        integer -> Reject.
+      - arithmetic: integer promotions on BOTH operands (6.3.1.1),
+        then the usual arithmetic conversions (equal rank with one
+        unsigned -> unsigned; rank ladder otherwise). This is the
+        discipline the pinned target implements (audit E2: unsigned
+        wins, -1 converts to 65535) and standard compilers accept
+        even with -pedantic-errors.
+    Anything else -> explicit Reject (rule E: never guessed)."""
+    if isinstance(t1, str) or isinstance(t2, str):
+        if _tkey(t1) == _tkey(t2) and isinstance(t1, str):
+            return t1                        # same struct layout
+        raise Reject("incompatible conditional operand types: %r vs %r"
+                     % (t1, t2))
+    if t1.name == "pointer" or t2.name == "pointer":
+        if t1.name == "pointer" and t2.name == "pointer":
+            return t1                        # pointer/null-pointer subset
+        raise Reject("incompatible conditional operand types: pointer "
+                     "vs %s" % (t1 if t2.name == "pointer" else t2,))
+    return usual_arith(t1, t2)               # promotions inside
 
 
 # --------------------------------------------------------------------------
@@ -601,17 +832,24 @@ def eval_expr(e, env):
     # ---- v2 nodes (M9.3 corpus widening; self-test per rule) ------------
 
     if kind == "cond":
+        # M9-F06 corrected discipline — concerns separated:
+        #   A. type:  type_of() on BOTH operands — PURE, no execution
+        #   B. value: condition EXACTLY ONCE; ONLY the selected branch
+        #   C. conv:  selected value -> established common type
+        #   D. effects: only the selected branch can produce them; an
+        #      unselected potentially-undefined operation (zero divisor,
+        #      invalid shift, ...) is NEVER reached and must NOT be
+        #      diagnosed — it is not UB actually executed.
+        #   E. unsupported operand constructs: type_of rejects
+        #      explicitly (fail-closed; never guessed).
         _, cv = eval_expr(e[1], env)
+        common = cond_common_type(type_of(e[2], env), type_of(e[3], env))
         chosen = e[2] if cv not in (0, None) else e[3]
-        other = e[3] if cv not in (0, None) else e[2]
-        t, v = eval_expr(chosen, env)
-        if not _is_pure(other):
-            # same-type-branch discipline (rule text per case): the common
-            # type of mixed branches cannot be established without
-            # evaluating the unselected branch (sequencing).
-            return t, v
-        t2, v2 = eval_expr(other, env)     # pure: safe to evaluate for type
-        common = usual_arith(t, t2)
+        _t, v = eval_expr(chosen, env)
+        if isinstance(common, str):
+            return common, v               # struct value: no scalar conv
+        if v is None or isinstance(v, tuple):
+            return common, v               # null pointer / pointer value
         return common, to_common(v, common)
 
     if kind == "param":
@@ -1293,6 +1531,253 @@ def self_test(verbose=False, corpus_path=CORPUS_PATH):
           ev2(["call", "vu", [["lit", 0, "int"]], [65535]])[1], 65535)
     check("v2 pointer BSS reads NULL (None)",
           ev2(["var", "wp"])[1], None)
+
+    # ---- rule: cond type/value separation (M9-F06 correction) ------
+    # The v2 discipline EXECUTED pure unselected branches to establish
+    # their type and ASSUMED compatible types for impure ones. Both are
+    # wrong: the unselected branch must never execute (well-defined
+    # programs must not be rejected), and the result type comes from
+    # PURE type analysis of BOTH operands (C99 6.5.15 + promotions +
+    # usual arithmetic conversions). Every check below asserts TYPE and
+    # VALUE independently + final env state (side-effect counts).
+    t3 = {
+        "statics": {"c": {"type": "int", "value": 1},
+                    "c0": {"type": "int", "value": 0},
+                    "zero": {"type": "int", "value": 0},
+                    "x": {"type": "uint8_t", "value": 255},
+                    "y": {"type": "uint8_t", "value": 0},
+                    "u": {"type": "unsigned int", "value": 0},
+                    "s8": {"type": "int8_t", "value": -1},
+                    "u16": {"type": "uint16_t", "value": 65535},
+                    "i32": {"type": "int32_t", "value": 70000},
+                    "vp": {"type": "pointer", "value": None},
+                    "cnt": {"type": "int", "value": 0}},
+        "arrays": {"varr": {"type": "uint16_t",
+                            "values": [10, 20, 30, 40, 50, 60]}},
+        "funcs": {"bump": {"ret": "int",
+                           "body": ["assign", "cnt",
+                                    ["bin", "+", ["var", "cnt"],
+                                     ["lit", 1, "int"]]]}},
+        "abi_facts": {}, "unions": {}, "structs": {}, "scope": [],
+    }
+    ev3 = lambda e: eval_expr(tuple(e), copy.deepcopy(t3))  # noqa: E731
+
+    def ev3_state(e, name):
+        envc = copy.deepcopy(t3)
+        eval_expr(tuple(e), envc)
+        return envc["statics"][name]["value"]
+
+    # E1 shape: sizeof context — promoted int (2 bytes), NOT uint8_t
+    e1 = ["cond", ["var", "c"], ["var", "x"],
+          ["assign", "y", ["lit", 1, "int"]]]
+    check("F06-E1 type int (promoted, both branches)",
+          ev3(e1)[0].name, "int")
+    check("F06-E1 sizeof bytes = 2", ev3(e1)[0].width // 8, 2)
+    check("F06-E1 value 255 (selected x)", ev3(e1)[1], 255)
+    check("F06-E1 unselected assign NOT executed (y==0)",
+          ev3_state(e1, "y"), 0)
+    check("F06-E1 false condition selects assign (value 1)",
+          ev3(["cond", ["var", "c0"], ["var", "x"],
+               ["assign", "y", ["lit", 1, "int"]]])[1], 1)
+    check("F06-E1 false condition: selected assign executed (y==1)",
+          ev3_state(["cond", ["var", "c0"], ["var", "x"],
+                     ["assign", "y", ["lit", 1, "int"]]], "y"), 1)
+    # E2 shape: unsigned wins; -1 converts to 65535; comparison -> 0
+    e2c = ["cond", ["var", "c"], ["un", "-", ["lit", 1, "int"]],
+           ["assign", "u", ["lit", 1, "unsigned int"]]]
+    check("F06-E2 cond type unsigned int", ev3(e2c)[0].name,
+          "unsigned int")
+    check("F06-E2 cond value 65535 (converted -1)", ev3(e2c)[1], 65535)
+    check("F06-E2 unselected assign NOT executed (u==0)",
+          ev3_state(e2c, "u"), 0)
+    check("F06-E2 (cond) < 0 == 0",
+          ev3(["bin", "<", e2c, ["lit", 0, "int"]])[1], 0)
+    # E3 shape: unselected division/remainder by zero never reached
+    check("F06-E3 type int", ev3(["cond", ["var", "c"],
+          ["lit", 7, "int"],
+          ["bin", "/", ["lit", 1, "int"], ["var", "zero"]]])[0].name,
+          "int")
+    check("F06-E3 value 7 (unselected div-by-zero NOT evaluated)",
+          ev3(["cond", ["var", "c"], ["lit", 7, "int"],
+               ["bin", "/", ["lit", 1, "int"], ["var", "zero"]]])[1],
+          7)
+    check("F06 unselected remainder-by-zero NOT evaluated",
+          ev3(["cond", ["var", "c"], ["lit", 5, "int"],
+               ["bin", "%", ["lit", 7, "int"], ["var", "zero"]]])[1],
+          5)
+    # nested conditionals
+    check("F06 nested cond: type+value",
+          [ev3(["cond", ["var", "c"],
+               ["cond", ["var", "c0"], ["lit", 1, "int"],
+                ["lit", 2, "unsigned int"]],
+               ["lit", 3, "unsigned int"]])[0].name,
+           ev3(["cond", ["var", "c"],
+                ["cond", ["var", "c0"], ["lit", 1, "int"],
+                 ["lit", 2, "unsigned int"]],
+                ["lit", 3, "unsigned int"]])[1]],
+          ["unsigned int", 2])
+    # signed/unsigned equal rank + different rank
+    check("F06 equal rank s/u: unsigned wins",
+          [ev3(["cond", ["var", "c"], ["lit", -1, "int"],
+                ["lit", 1, "unsigned int"]])[0].name,
+           ev3(["cond", ["var", "c"], ["lit", -1, "int"],
+                ["lit", 1, "unsigned int"]])[1]],
+          ["unsigned int", 65535])
+    check("F06 equal rank false condition: selected value",
+          ev3(["cond", ["var", "c0"], ["lit", -1, "int"],
+               ["lit", 1, "unsigned int"]])[1], 1)
+    check("F06 unequal rank long vs uint16: long wins",
+          [ev3(["cond", ["var", "c"], ["var", "i32"],
+                ["cast", "uint16_t", ["lit", 65535, "unsigned int"]]])
+           [0].name,
+           ev3(["cond", ["var", "c"], ["var", "i32"],
+                ["cast", "uint16_t", ["lit", 65535, "unsigned int"]]])
+           [1]],
+          ["long", 70000])
+    # uint8_t / int8_t promotions (declaration width would give u8/s8)
+    check("F06 u8 vs s8: both promote to int",
+          [ev3(["cond", ["var", "c"], ["var", "x"], ["var", "s8"]])
+           [0].name,
+           ev3(["cond", ["var", "c"], ["var", "x"], ["var", "s8"]])[1]],
+          ["int", 255])
+    # uint16_t vs signed int (equal rank, unsigned wins)
+    check("F06 u16 vs int: unsigned int",
+          [ev3(["cond", ["var", "c"], ["var", "u16"],
+                ["lit", 1, "int"]])[0].name,
+           ev3(["cond", ["var", "c"], ["var", "u16"],
+                ["lit", 1, "int"]])[1]],
+          ["unsigned int", 65535])
+    # 32-bit arithmetic through cond
+    check("F06 32-bit: long + long -> long",
+          [ev3(["cond", ["var", "c"], ["var", "i32"],
+                ["cast", "int32_t", ["lit", -5, "int"]]])[0].name,
+           ev3(["cond", ["var", "c"], ["var", "i32"],
+                ["cast", "int32_t", ["lit", -5, "int"]]])[1]],
+          ["long", 70000])
+    # selected assignment expression: executed + promoted type
+    check("F06 selected assign: value + side effect",
+          [ev3(["cond", ["var", "c"], ["assign", "y",
+                                    ["lit", 9, "int"]],
+                ["lit", 0, "int"]])[1],
+           ev3_state(["cond", ["var", "c"],
+                      ["assign", "y", ["lit", 9, "int"]],
+                      ["lit", 0, "int"]], "y")],
+          [9, 9])
+    # unselected invalid runtime shift count
+    check("F06 unselected invalid shift NOT evaluated",
+          ev3(["cond", ["var", "c"], ["lit", 7, "int"],
+               ["bin", "<<", ["cast", "uint16_t",
+                             ["lit", 1, "unsigned int"]],
+                ["lit", 16, "int"]]])[1], 7)
+    # calls with observable effects: unselected skipped, selected runs
+    check("F06 unselected call: cnt untouched",
+          [ev3(["cond", ["var", "c"], ["lit", 5, "int"],
+                ["call", "bump", []]])[1],
+           ev3_state(["cond", ["var", "c"], ["lit", 5, "int"],
+                      ["call", "bump", []]], "cnt")],
+          [5, 0])
+    check("F06 selected call: cnt bumped",
+          ev3_state(["cond", ["var", "c0"], ["lit", 5, "int"],
+                     ["call", "bump", []]], "cnt"), 1)
+    # nested logical AND/OR inside branches keep short-circuit effects
+    check("F06 && short-circuit inside selected branch: cnt 0",
+          [ev3(["cond", ["var", "c"],
+                ["bin", "&&", ["lit", 0, "int"], ["call", "bump", []]],
+                ["lit", 2, "int"]])[1],
+           ev3_state(["cond", ["var", "c"],
+                      ["bin", "&&", ["lit", 0, "int"],
+                       ["call", "bump", []]],
+                      ["lit", 2, "int"]], "cnt")],
+          [0, 0])
+    check("F06 && nonzero left inside selected branch: bump runs, value 1",
+          [ev3(["cond", ["var", "c"],
+                ["bin", "&&", ["lit", 1, "int"], ["call", "bump", []]],
+                ["lit", 2, "int"]])[1],
+           ev3_state(["cond", ["var", "c"],
+                      ["bin", "&&", ["lit", 1, "int"],
+                       ["call", "bump", []]],
+                      ["lit", 2, "int"]], "cnt")],
+          [1, 1])
+    check("F06 || short-circuit inside selected branch: cnt 0",
+          ev3_state(["cond", ["var", "c0"], ["call", "bump", []],
+                     ["bin", "||", ["lit", 1, "int"],
+                      ["call", "bump", []]]], "cnt"), 0)
+    # unary ! inside cond (stage-2 fix must stay effective)
+    check("F06 !0 inside cond = 1, unselected assign skipped",
+          [ev3(["cond", ["var", "c"], ["un", "!", ["lit", 0, "int"]],
+                ["assign", "y", ["lit", 1, "int"]]])[1],
+           ev3_state(["cond", ["var", "c"],
+                      ["un", "!", ["lit", 0, "int"]],
+                      ["assign", "y", ["lit", 1, "int"]]], "y")],
+          [1, 0])
+    # conditional inside a comparison
+    check("F06 cond == 255 -> 1",
+          ev3(["bin", "==", ["cond", ["var", "c"], ["var", "x"],
+                            ["lit", 0, "int"]],
+               ["lit", 255, "int"]])[1], 1)
+    # compatible pointer operands + null pointer (declared subset)
+    check("F06 pointer vs null: selected ptr",
+          ev3(["cond", ["var", "c"], ["addr", "varr",
+                                      ["lit", 2, "int"]],
+               ["nulllit",]])[1], ("ptr", "varr", 2))
+    check("F06 pointer vs null: selected null -> None",
+          ev3(["cond", ["var", "c0"], ["addr", "varr",
+                                       ["lit", 0, "int"]],
+                ["nulllit",]])[1], None)
+    check("F06 pointer result type", ev3(["cond", ["var", "c"],
+          ["addr", "varr", ["lit", 1, "int"]],
+          ["addr", "varr", ["lit", 4, "int"]]])[0].name, "pointer")
+    # incompatible operands -> explicit Reject (never guessed)
+    for nm, bad in [
+            ("pointer vs int", ["cond", ["var", "c"],
+                                ["lit", 1, "int"],
+                                ["addr", "varr", ["lit", 0, "int"]]]),
+            ("struct vs int", ["cond", ["var", "c"],
+                               ["structval", "struct_P", {"a": 1}],
+                               ["lit", 1, "int"]]),
+            ("runtime-callee callfp", ["cond", ["var", "c"],
+                                       ["callfp", ["var", "vp"], []],
+                                       ["lit", 1, "int"]]),
+    ]:
+        try:
+            ev3(bad)
+            fails.append("F06 incompatible %s not rejected" % nm)
+        except Reject:
+            pass
+    # type analysis alone does NOT mutate the evaluation environment
+    env3n = copy.deepcopy(t3)
+    snap = json.dumps(env3n, sort_keys=True)
+    type_of(["assign", "y", ["lit", 5, "int"]], env3n)
+    type_of(["call", "bump", []], env3n)
+    type_of(e1, env3n)
+    type_of(e2c, env3n)
+    check("type_of does not mutate env", json.dumps(env3n,
+          sort_keys=True), snap)
+    check("type_of returns promoted type without executing",
+          type_of(e1, env3n).name, "int")
+    # separation proof: type_of succeeds while eval_expr is a RAISER
+    def _eval_raiser(e, env):
+        raise AssertionError("eval_expr called during type analysis")
+
+    saved_eval = globals()["eval_expr"]
+    globals()["eval_expr"] = _eval_raiser
+    try:
+        t_iso = type_of(e1, copy.deepcopy(t3))
+        check("type_of never evaluates (eval_expr stubbed to raise)",
+              t_iso.name, "int")
+    finally:
+        globals()["eval_expr"] = saved_eval
+    # unsupported constructs -> explicit rejection (fail-closed)
+    for nm, bad, want in [
+            ("break", ["break",], "break is a statement"),
+            ("unknown node", ["bogus",], "no rule for AST node kind"),
+    ]:
+        try:
+            type_of(bad, copy.deepcopy(t3))
+            fails.append("type_of %s not rejected" % nm)
+        except Reject as rx:
+            if want not in str(rx):
+                fails.append("type_of %s: wrong diagnostic %r" % (nm, rx))
 
     # ---- frame determinism
     check("frame deterministic", expected_frame(corpus),
