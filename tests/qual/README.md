@@ -630,11 +630,41 @@ distinctness claims were false. Owner decision: **strict + automate**.
   — replaced with ~(s7f&s80).
 * **Counts unchanged** (27 in / 27 out, all unique): 2,491 executed /
   2,405 unique / 2,417 canonical / 86 = 57+29 / gaps 0 / remaining
-  -5. Evidence: matrix 14,946/14,946 + NC 7/7 (run
-  20261225T232655Z-952260), replay IDENTICAL, regression 14/14,
-  payloads max 22,922 B (margin 630), sn-window batch 12.
+  -5. Evidence: matrix 14,946/14,946 + NC 7/7, replay IDENTICAL,
+  regression green, sn-window batch 12. Payload figure (corrected per
+  QA re-QA observation D2): max **22,910 B / margin 642 B** (QA
+  re-QA observed; the implementer's range-based estimate was 22,922 /
+  630 — conservative direction, same batch-19 peak).
   The padded original history is preserved (commits 3cd1f33/6317984)
   as honest evidence of what happened; the rework rides on top.
+* **Re-QA condition D1 fix (cross-category commutation):** QA found
+  A246 (`vneg + v16b`, integer arithmetic) commutes historical IN079
+  (`v16b + vneg`, initialisation) — identical state, CROSS-category,
+  evading the per-category guard, the global canon guard AND the
+  category-scoped detector. FIXED: A246 replaced in place
+  (`v16b - vneg` = 10001, arith allocation unchanged — subtraction,
+  non-commutative top level); `audit_authoring` extended to
+  CROSS-category commutation via a two-pass check (historical owners
+  are position-independent — IN079 sits LATER in corpus order than
+  the arith additions; logical/comparison ops stay OUT of the
+  commutative set so short-circuit state cannot false-positive).
+  New regression leg D4 injects the A246/IN079 class (init -> arith):
+  RED at 151b668 (category-scoped detector accepted — proven),
+  GREEN with the extension. Suite: 15/15. Matrix re-run at the fix:
+  14,946/14,946 + NC 7/7 (run 20261225T234800Z-1055998), replay
+  IDENTICAL. The 42 historical commuted pairs remain append-only
+  EXEMPT (the detector guards NEW stage-2400 additions, not frozen
+  history).
+* **D3 disclosed residual (value-equivalence, NOT a contract
+  violation):** 18 kept arrays records are value-equivalent to other
+  records (13 mixed-object varr/m2 pairs + AR131 + 4 carr/varr2
+  same-value AR126/128/146/148). They are convention-consistent and
+  AST-distinct under the contract's AST+state counting policy — the
+  contract counts unique CANONICAL SIGNATURES, not value-distinctness.
+  The STRICTEST value-based reading would put the distinct floor at
+  2,386 (< 2,400); disclosed as a residual risk for the landing
+  record, not acted on (changing it would violate append-only / the
+  exact-allocation contract).
 
 ## M9.4a — generated cases: generator strand (work/m9/04-generator)
 
