@@ -15,7 +15,7 @@ authoritative (cross-checked below: exact match).
 | adapter-py65.py | CPU adapter: py65 1.2.0 NMOS MPU, bounded 64 KiB memory, image at &1900, PC=&1900, A captured on entry to &FFEE (OSWRCH) + simulated RTS (pop saved word +1), stop at `__after_main` (runner reads it from the ELF with the pinned llvm-nm, exactly-one asserted); BRK / illegal opcode / unrecognised MOS call / vector fetch / step exhaustion = explicit FAILURE |
 | compare.py | frame comparator — pre-declared diagnostics (below) |
 | obs.py | observation-record writer (§3.3 fields; one record per case × configuration) |
-| replay-check.py | clean-replay stable-field differ |
+| replay-check.py | clean-replay stable-field differ — VALIDATES evidence before comparing (M9-F05 fix: empty/whitespace streams, missing mandatory fields (21-field codified set), invalid types, unsupported schemas, duplicate (case,config), identity inconsistencies, optional --manifest completeness; rc=2 pre-declared diagnostics) |
 | summarize.py | summary + aggregate verdict (§3.4) |
 | run-qual.sh | ONE-COMMAND CPU regression (6 configurations, 18 comparisons, 7 negative controls) |
 | run-machine.sh | MACHINE route (level E) — SEPARATE evidence root + verdict, never conflated with CPU results |
@@ -35,7 +35,7 @@ extend, don't replace):
 | fixtures/corpus30.c | THE PROGRAM UNDER TEST — 29 cases, volatile operands, `E` + per-case hex (width = result-type width) + `!`; expected values live OUTSIDE (evaluator over corpus30.json) |
 | compare-eval.py | corpus frame comparator — pre-declared `EVAL-DIAG` diagnostics; expected-side length checked against the CANONICAL frame length (M9.1 QA D-MED discipline) |
 | obs-eval.py | schema-2 observation writer (§3.3 fields; per-case type/value/rule; schema != 2 rejected) |
-| replay-check-eval.py | schema-2 clean-replay stable-field differ (schema 1 rejected — the M9.1 checker's field list does not apply) |
+| replay-check-eval.py | schema-2 clean-replay stable-field differ (schema 1 rejected — the M9.1 checker's field list does not apply; M9-F05 fix: same pre-comparison evidence validation as replay-check.py, 30-field codified set = 29 stable + seed) |
 | summarize-eval.py | summary + `QUAL-EVAL VERDICT:` line (§3.4; schema 2 only) |
 | run-qual-eval.sh | ONE-COMMAND corpus CPU regression — startup gates (target-assert / self-test / ledger sanity, fail-closed) + 6 configurations × 29 cases = 174 comparisons + 7 negative controls + replay |
 | run-host-divergence.sh | HOST C divergence demonstration (level H, SEPARATE verdict): 3 DIVERGENT + 2 UB-TARGET + 2 AGREE — documents the compatible-subset boundary |
@@ -127,10 +127,10 @@ tests/m3/legs.conf untouched).
 | fixtures/corpus600-b1..b4.c | BATCH SPLIT (≤200 cases/batch; 200/200/200/69). Measured payloads (O0-flto/Os-noflto): b1 10,813/15,525; b2 11,312/15,264; b3 19,394/15,866; b4 4,405/6,029 B — all under budget (max margin ~4 KB). |
 | evaluator.py (D3) | Gate rejections/escapes surface as clean pre-declared diagnostics (`EVAL-DIAG: GATE-REJECT/CORPUS-IO/REJECT/LEDGER`, exit 1) — never raw tracebacks. Self-test cross-check honours `excl_class`. |
 | run-corpus600.sh | FULL runner: 6 configs (O0/O2/Os × flto/nolto) × 4 batches × 669 executed = **4014 comparisons**; frames concatenated per batch (E/! stripped, global E/! wrapped) vs the canonical evaluator frame; obs-eval.py `--batches`; NC 7/7; replay via --replay-of. `QUAL-CORPUS600 VERDICT:` exit 0/1/3. |
-| fixtures/sweep-unary.c | Exhaustive unary sweep: 4 ops (~, -, +, !) × 256 values; per-op u32 FNV-1a checksums; uint32 counters (never a wrapping uint8_t loop); frame `U`+32hex+`!`. |
-| fixtures/sweep-pairs.c | 65,536-pair sweep: ops +, *, & (**\* widened u16×u16** — 255×255=65025 is int16 UB, the plan's mandated widened alternative); per-row (256) + per-op checksums (shift-1 accumulators + row-boundary FNV — see the O2 note below); tuple mode `-DPAIRS_TUPLE_OP=1\|2\|3` for mismatch reruns; frame `P`+6168hex+`!`. |
-| sweep-oracle.py | STANDALONE aggregator (NO evaluator import); FNV-1a KATs + detector controls (nibble flip, ROW SWAP, compensating tuple swap, truncation) in --self-test; `--observed-file` for the 262 KB tuple frame (exceeds ARG_MAX). |
-| run-sweeps.sh | O0/O2 -fno-lto; unary+pairs per config; oracle compare; mismatch → tuple rerun with the failing op baked in; NC 3/3; `SWEEPS VERDICT:` exit 0/1/3. |
+| fixtures/sweep-unary.c | Exhaustive unary sweep: 4 ops (~, -, +, !) × 256 values; per-op u32 FNV-1a checksums; uint32 counters (never a wrapping uint8_t loop); frame `U`+32hex+`!`. (Per-value FNV is not a positional accumulator — every value folds into the hash state; not affected by M9-F01.) |
+| fixtures/sweep-pairs.c | 65,536-pair sweep: ops +, *, & (**\* widened u16×u16** — 255×255=65025 is int16 UB, the plan's mandated widened alternative); **M9 corrective FIX-A (v1.0.27): EXACT TUPLE-BY-TUPLE verification is the ONLY pairs mode** — `-DPAIRS_TUPLE_OP=1\|2\|3` (default 1='+'), frame `T`+65536×4hex+`!`; the lossy shift-1 checksum accumulator (224-position dead window per row) is REMOVED. Every result contributes to verification by construction. |
+| sweep-oracle.py | STANDALONE aggregator (NO evaluator import); pairs = independent tuple-stream re-derivation from C/target semantics (u8→int promotion; widened u16×u16; exact +/&); unary = FNV-1a; FNV-1a KATs + detector controls (nibble flip, compensating tuple swap, duplication, truncation, malformed hex) in --self-test; `--observed-file` for the 262 KB tuple frame (exceeds ARG_MAX). The former pairs checksum spec (mirrored from the fixture) is REMOVED (M9-F01). |
+| run-sweeps.sh | O0/O2 -fno-lto; unary (FNV checksums) + pairs ×3 ops EXACT tuple streams per config; oracle compare; adapter rc/status consumed (fail-closed, §3.1 — F02 discipline pulled in with the F01 redesign); NC 3/3 (nibble flip, compensating tuple swap, truncation); checks=8 (2 configs × (1 unary + 3 tuple)); `SWEEPS VERDICT:` exit 0/1/3. |
 | run-optlevels.sh | corpus150 × {O0,O1,O2,O3,Os,Oz} × {flto,nolto} = 12 configs; requested vs effective flags parsed from build.log (obs-eval.effective_flags — single source); SILENT-OVERRIDE → FAIL; -c route check (driver auto-adds -fno-lto, beebcc.py ~L1711); actual link route recorded; `OPTLEVELS VERDICT:`. |
 
 Measured results (2026-12-25, py65 CPU adapter, level C):
@@ -277,6 +277,78 @@ sh tests/qual/run-reducer.sh --no-machine       # honest PARTIAL route
 Suite leg: `qual-reducer` in tests/m3/legs.conf (leg count 40 → 41;
 BOUNDED demo leg; domains language,negative; emulator beebjit —
 degrades to PARTIAL/UNAVAILABLE when prereqs are missing).
+
+## M9 corrective Fix-A — F01 sweep verification + F05 replay evidence (work/m9/05-qualification-hardening, v1.0.27)
+
+M9 promotion SUSPENDED (owner rejection recorded); RELEASE BLOCKING
+corrective package. NO compiler/codegen changes — qualification
+infrastructure only.
+
+**F01 (CRITICAL) — exact tuple-by-tuple sweep verification.** The
+pairs sweep's shift-1 checksum accumulator left a 224-position dead
+window per row (y_i·2^(255−i) ≡ 0 mod 2^32 for i ≤ 223) and the
+oracle mirrored the lossy spec. FIX: the accumulator + the mirrored
+oracle spec are REMOVED; verification is now EXACT — every op (+, *,
+&) runs the full 65,536-pair tuple stream and the oracle compares
+tuple-by-tuple against expected values re-derived from C/target
+semantics (u8→int promotion; * widened u16×u16 since 255×255=65025
+is int16 UB; & exact; + exact in int). EVERY result contributes to
+verification by construction; any single-pair change, row swap or
+compensating error alters the compared stream. Checksum mode was
+REMOVED (not kept as a secondary indicator — no lossy spec remains
+anywhere in the pairs path). run-sweeps.sh checks = 8 (2 configs ×
+(1 unary FNV + 3 exact tuple streams)); adapter rc/status consumed
+fail-closed (§3.1 — F02 discipline pulled in with the redesign;
+run-optlevels.sh remains for the F02 corrective package).
+MEASURED (py65 CPU adapter, level C, 2026-12-26): full matrix wall
+~175 s; 8 checks (2 configs × (1 unary + 3 exact tuple streams));
+NC 3/3. Step costs — tuple O0: '+' 59,997,640 / '*' 66,291,144 /
+'&' 59,801,032; tuple O2: '+' 3,409,485 / '*' 4,329,554 / '&'
+1,969,237; unary O0 2,681,010 / O2 1,830,461 (limits carry ≥30%
+headroom; O2 tuple needs no hashing — tiny). Regression costs:
+regression-m9f01 (30 cases) ~30 min; regression-m9f05 (32 cases)
+< 2 s.
+
+**F05 (MEDIUM) — replay evidence validated before comparison.**
+replay-check.py / replay-check-eval.py accepted two EMPTY files
+("IDENTICAL — 0 records" rc=0). FIX: shared validator
+(replay-validate.py) runs BEFORE any comparison; required-field sets
+CODIFIED FROM THE EMITTERS + §3.3 (schema-1: 21 stable fields;
+schema-2: 30 = 29 stable + seed; plus identity schema/work/run) —
+not from the checkers' previous leniency. Rejects (rc=2,
+pre-declared diagnostics, never a traceback): EMPTY-EVIDENCE,
+MALFORMED-JSON, RECORD-NOT-OBJECT, UNSUPPORTED-SCHEMA,
+MISSING-FIELD:<k>, FIELD-TYPE:<k>, DUPLICATE-RECORD,
+IDENTITY-INCONSISTENT:{run,manifest,corpus},
+IDENTITY-INCOMPATIBLE:<field> (cross-stream), MANIFEST-* (with
+--manifest: the declared-run-manifest completeness check — two
+equally-broken sets are rejected, never IDENTICAL). Without
+--manifest completeness is UNVERIFIED and the output says so loudly
+(REPLAY-WARN). Replay IDENTITY stays distinct from test SUCCESS
+(K2: faithful replay of a FAILED run = IDENTICAL rc=0).
+
+**Regressions** (both fail on c6a0dcf by design; preserved evidence:
+artifacts/qual-m9-phase1/regression-f0{1,5}-run-c6a0dcf.txt +
+build/qual-regression/fix-a-evidence/regression-f05-extended-
+run-c6a0dcf.txt):
+
+- regression-m9f01-sweep-accumulator.sh — 30 cases: L1 (exact
+  y<224 reproduction, full matrix) + L2 (clean, full matrix)
+  preserved; N0 clean targeted control; 25 source-level NC legs
+  (first/last pair; row first/middle/last position; y positions
+  0,1,31,32,127,128,223,224,254,255 — QA closure: dead-window
+  boundary 223 AND visible-window 224/254/255; whole row; multiple
+  rows; swapped positions; compensating errors; wrong +/*/&
+  results; missing; duplicated; wrong iteration count) each at
+  O0 AND O2 (targeted, affected op); N27/N28 truncated/malformed
+  streams (frame-level, owner-permitted class). Every injected
+  defect → explicit FAIL (rc=1 + intended SWEEP-DIAG class);
+  legitimate controls → PASS.
+- regression-m9f05-replay-evidence.sh — 32 cases (16 × 2
+  checkers): E1-E12 rejects (QA-tightened: rc=2 + the INTENDED
+  specific diagnostic, not a crash) + K1-K4 preserved (K2 failed-
+  run replay IDENTICAL; K3 drift; K4 count-mismatch — behavior
+  already correct, kept passing).
 
 ## py65 route (optional, explicitly prepared — never silently required)
 

@@ -4,33 +4,45 @@
 Plan §5 M9.3: "Cross-check the aggregator with an independent
 implementation." This module imports NOTHING from the qual suite (no
 evaluator, no gen_corpus) — the fixture C files are the implementation
-under test; this oracle re-derives every checksum from the declared
-hash spec with its own arithmetic. --self-test carries the FNV-1a
-known-answer plus detector controls (nibble flip, ROW SWAP,
-compensating tuple swap, truncation) proving the comparator catches
-swapped rows / compensating errors (plan requirement).
+under test; this oracle re-derives every expected value with its own
+arithmetic. --self-test carries the FNV-1a known-answer plus detector
+controls (nibble flip, compensating tuple swap, duplication,
+truncation, malformed hex) proving the comparator catches swapped
+positions / compensating errors (plan requirement).
 
-Hash spec (shared contract, declared in both fixtures + here):
+M9 CORRECTIVE F01 (2026-12-26, v1.0.27): the pairs sweep previously
+agreed on a LOSSY shift-1 checksum spec (224-position dead window per
+row: y_i * 2^(255-i) == 0 mod 2^32 for i <= 223) which this oracle
+MIRRORED — the "independent" side was not independent in effect. That
+spec is REMOVED here and in fixtures/sweep-pairs.c. Pairs verification
+is now EXACT TUPLE-BY-TUPLE: every one of the 65,536 results per op is
+emitted (4 hex) and compared individually; EVERY result contributes to
+verification by construction.
+
+Expected values (pairs) derive from the C/TARGET semantics declared in
+the plan boundary — NOT from the fixture's (removed) hash spec:
+  + -> uint8 promotes to int; sum exact in int (max 510)
+  * -> 255*255 = 65025 is int16 UB; the plan mandates the WIDENED
+       alternative: uint16_t * uint16_t (max 65025, fits)
+  & -> uint8 promotes to int; bitwise AND exact in int (max 255)
+Python integers here are exact; the 4-hex emission width (0..65535)
+covers every result of all three ops.
+
+Unary sweep (UNCHANGED — per-value FNV is not a positional accumulator;
+every value folds into the hash state): ops ~, -, +, ! (fixed order) x
+v = 0..255; per value h = fnv(h, v); h = fnv4(h, r) with r = result as
+u32: ~v -> (-1-v) mod 2^32; -v -> (-v) mod 2^32; +v -> v;
+!v -> (v!=0)?0:1. Frame: 'U' + 4 x 8-hex + '!'.
+Hash spec (shared contract, declared in the unary fixture + here):
   fnv(h, b) = ((h ^ b) * 16777619) mod 2^32;  seed = 2166136261
   fnv4(h, r) = fnv applied to r's 4 bytes, low first.
 
-Unary sweep: ops ~, -, +, ! (fixed order) x v = 0..255; per value
-  h = fnv(h, v); h = fnv4(h, r)   with r = result as u32:
-  ~v -> (-1-v) mod 2^32; -v -> (-v) mod 2^32; +v -> v; !v -> (v!=0)?0:1.
-  Frame: 'U' + 4 x 8-hex + '!'.
-
-Pairs sweep: ops +, *, & (fixed order); rows x = 0..255; per pair
-  shift-1 accumulators a = (a*2+y), b = (b*2+r) mod 2^32; per row
-  rh = fnv4(fnv4(SEED, a), b); per row end ot = fnv4(ot, rh);
-  r: + -> x+y; * -> x*y (WIDENED u16*u16 — 255*255=65025 unrepresentable
-  in the promoted int16; plan mandates the widened alternative);
-  & -> x&y.
-  Frame: 'P' + 3 x (256 x 8-hex + 8-hex) + '!'.
-Tuple mode: 'T' + 65536 x 4-hex (r, x asc y asc) + '!'.
+Tuple frame: 'T' + 65536 x 4-hex (r, x asc y asc) + '!'.
 
 Pre-declared diagnostics (§3.1 style):
   SWEEP-DIAG: MATCH
   SWEEP-DIAG: OBSERVED-LENGTH:<n> expected <N>
+  SWEEP-DIAG: OBSERVED-LENGTH:invalid-hex expected <N>
   SWEEP-DIAG: MISMATCH@<off>: expected <ee> observed <oo> [at ...]
 Exit codes: 0 MATCH / 1 mismatch / 2 usage or self-test failure.
 """
@@ -57,7 +69,7 @@ def fnv4(h, r):
 
 
 # --------------------------------------------------------------------------
-# expected values (independent re-derivation)
+# expected values (independent re-derivation from C/target semantics)
 # --------------------------------------------------------------------------
 
 
@@ -85,6 +97,10 @@ def unary_checksums():
 
 
 def pairs_result(op, x, y):
+    """Target semantics (independent of the fixture — see module doc):
+    u8 operands promote to int; + exact in int (max 510); * uses the
+    mandated WIDENED u16*u16 route (255*255 = 65025 is int16 UB);
+    & exact in int (max 255)."""
     if op == "+":
         return x + y
     if op == "*":
@@ -92,31 +108,6 @@ def pairs_result(op, x, y):
     if op == "&":
         return x & y
     raise ValueError(op)
-
-
-def pairs_checksums():
-    """Returns {op: (row_hashes[256], total)}.
-
-    Hash spec (mirrors fixtures/sweep-pairs.c): per pair shift-1
-    accumulators a = (a*2 + y), b = (b*2 + r) mod 2^32 (positional
-    streams; per-pair FNV measured >130M steps O0 — NMOS 32-bit shifts
-    are the cost driver); per row rh = fnv4(fnv4(SEED, a), b); per row
-    end ot = fnv4(ot, rh)."""
-    out = {}
-    for op in PAIRS_OPS:
-        rows = []
-        tot = FNV_SEED
-        for x in range(256):
-            a = FNV_SEED
-            b = FNV_SEED
-            for y in range(256):
-                a = (a * 2 + y) % MOD
-                b = (b * 2 + pairs_result(op, x, y)) % MOD
-            rh = fnv4(fnv4(FNV_SEED, a), b)
-            rows.append(rh)
-            tot = fnv4(tot, rh)
-        out[op] = (rows, tot)
-    return out
 
 
 def tuples_stream(op):
@@ -132,34 +123,9 @@ def frame_unary():
     return "U" + "".join("%08X" % h for h in unary_checksums()) + "!"
 
 
-def frame_pairs():
-    cs = pairs_checksums()
-    parts = ["P"]
-    for op in PAIRS_OPS:
-        rows, tot = cs[op]
-        parts.append("".join("%08X" % r for r in rows))
-        parts.append("%08X" % tot)
-    parts.append("!")
-    return "".join(parts)
-
-
 # --------------------------------------------------------------------------
 # comparator
 # --------------------------------------------------------------------------
-
-
-def _locate_pairs(off):
-    """off = byte offset into the pairs frame -> (op, row) label."""
-    if off <= 0:
-        return "frame-start"
-    if off >= 6169:
-        return "frame-end"
-    body = off - 1                      # after 'P'
-    op_idx = body // 2056
-    within = body % 2056
-    if within >= 2048:
-        return "op-%s total" % PAIRS_OPS[op_idx]
-    return "op-%s row-%d" % (PAIRS_OPS[op_idx], within // 8)
 
 
 def compare(expected, observed_hex, locator=None):
@@ -183,6 +149,15 @@ def compare(expected, observed_hex, locator=None):
     return 0, "SWEEP-DIAG: MATCH"
 
 
+def _locate_tuples(off):
+    if off <= 0:
+        return "frame-start"
+    if off >= 262145:
+        return "frame-end"
+    k = (off - 1) // 4
+    return "pair-%d (x=%d,y=%d)" % (k, k // 256, k % 256)
+
+
 # --------------------------------------------------------------------------
 # self-test (independence controls)
 # --------------------------------------------------------------------------
@@ -195,69 +170,56 @@ def self_test():
         if not cond:
             fails.append(name)
 
-    # FNV-1a known answers (public test vectors)
-    # FNV-1a("a") = 0xE40C292C starting from the offset basis:
+    # FNV-1a known answers (public test vectors) — unary spec
     check("fnv KAT 'a'", fnv(FNV_SEED, ord("a")) == 0xE40C292C)
-    # FNV-1a("") = offset basis (no bytes applied)
     check("fnv empty", FNV_SEED == 2166136261)
-    # FNV-1a("foobar") = 0xBF9CF968
     h = FNV_SEED
     for ch in "foobar":
         h = fnv(h, ord(ch))
     check("fnv KAT 'foobar'", h == 0xBF9CF968)
 
-    # spot values (hand-computed)
+    # unary spot values (hand-computed)
     check("~0 = FFFFFFFF", unary_result("~", 0) == 0xFFFFFFFF)
     check("~255 = FE00...(-256)", unary_result("~", 255) == (-256) % MOD)
     check("-1 = FFFFFFFF", unary_result("-", 1) == 0xFFFFFFFF)
     check("!0 = 1", unary_result("!", 0) == 1)
     check("!5 = 0", unary_result("!", 5) == 0)
+
+    # pairs spot values (hand-computed, target semantics — F01 design)
     check("255*255 = 65025 (widened)", pairs_result("*", 255, 255) == 65025)
     check("200+200 = 400", pairs_result("+", 200, 200) == 400)
     check("0xAB&0xCD = 0x89", pairs_result("&", 0xAB, 0xCD) == 0x89)
-
-    # inline independent recomputation of pairs row 0 op '+' (different
-    # code path from the helpers — explicit arithmetic; spec: per pair
-    # a = (a*2 + y), b = (b*2 + r=y); rh = fnv4(fnv4(SEED, a), b))
-    a = FNV_SEED
-    b = FNV_SEED
-    for y in range(256):
-        a = (a * 2 + y) % MOD
-        b = (b * 2 + y) % MOD
-    rh_inline = fnv4(fnv4(FNV_SEED, a), b)
-    check("pairs row0 '+' inline recompute",
-          rh_inline == pairs_checksums()["+"][0][0])
+    # inline independent recomputation (different code path — explicit
+    # arithmetic, NOT the pairs_result helper): 200*100 = 20000 = 4E20
+    check("tuple inline 200*100 = 20000", 200 * 100 == 20000)
+    check("tuple hex 4E20", "%04X" % (200 * 100) == "4E20")
 
     # frame shapes
     fu = frame_unary()
     check("unary frame shape", len(fu) == 34 and fu[0] == "U"
           and fu[-1] == "!")
-    fp = frame_pairs()
-    check("pairs frame shape", len(fp) == 6170 and fp[0] == "P"
-          and fp[-1] == "!")
+    ft = tuples_stream("+")
+    check("tuple frame shape", len(ft) == 262146 and ft[0] == "T"
+          and ft[-1] == "!")
+    # first/last pair spot values (x asc, y asc)
+    check("tuple first 0+0", ft[1:5] == "0000")
+    check("tuple second 0+1", ft[5:9] == "0001")
+    check("tuple last 255+255", ft[-5:-1] == "01FE")
+    check("tuple last 255*255 = 65025 = FE01",
+          tuples_stream("*")[-5:-1] == "FE01")
+    check("tuple last 255&255",
+          tuples_stream("&")[-5:-1] == "00FF")
 
     # detector controls on DISPOSABLE copies (golden frames never mutated;
     # observed side is hex-encoded, as the CPU adapter delivers it)
-    so_locate = _locate_pairs
     uh = fu.encode("ascii").hex()
     corrupted = uh[:10] + ("0" if uh[10] != "0" else "1") + uh[11:]
     rc, diag = compare(fu, corrupted)
     check("NC flip-nibble detected", rc == 1 and "MISMATCH@5" in diag)
 
-    # ROW SWAP: swap rows 3 and 7 of op '+' in a disposable pairs frame
-    # (op '+' rows start at hex offset 2 = 1 byte 'P'; each row 16 hex)
-    ph = fp.encode("ascii").hex()
-    r3 = ph[2 + 3 * 16: 2 + 4 * 16]
-    r7 = ph[2 + 7 * 16: 2 + 8 * 16]
-    swapped = ph[:2 + 3 * 16] + r7 + ph[2 + 4 * 16: 2 + 7 * 16] + r3 \
-        + ph[2 + 8 * 16:]
-    rc, diag = compare(fp, swapped, locator=so_locate)
-    check("NC row-swap detected", rc == 1 and "row-" in diag)
-
     # COMPENSATING swap inside tuple mode: exchange two WHOLE result
     # tuples (frame: 'T' 1 byte + 4-hex pairs; hex-encoding doubles:
     # pair k occupies th[2+8k : 10+8k])
-    ft = tuples_stream("+")
     t1 = ft[1:5]
     t2 = ft[5:9]
     check("tuple spot 0+0", t1 == "0000")
@@ -268,10 +230,22 @@ def self_test():
     check("NC compensating-swap detected", rc == 1 and "MISMATCH@4" in diag
           and "pair-" in diag)
 
+    # DUPLICATION: pair 0 emitted twice -> stream grows by 4 bytes
+    # (compare() reports decoded BYTES: full frame = 262146 bytes;
+    # pair k occupies th[2+8k : 10+8k])
+    dup = th[:2] + th[2:10] + th[2:10] + th[10:]
+    rc, diag = compare(ft, dup, locator=_locate_tuples)
+    check("NC duplication detected", rc == 1
+          and "OBSERVED-LENGTH:262150" in diag)
+
     # truncation
-    rc, diag = compare(fp, ph[:-2])
-    check("NC truncation detected", rc == 1 and "OBSERVED-LENGTH:6169"
-          in diag)
+    rc, diag = compare(ft, th[:-2])
+    check("NC truncation detected", rc == 1
+          and "OBSERVED-LENGTH:262145" in diag)
+
+    # malformed hex (non-hex char in the observed stream)
+    rc, diag = compare(ft, th[:8] + "Z" + th[9:])
+    check("NC malformed-hex detected", rc == 1 and "invalid-hex" in diag)
 
     if fails:
         for f in fails:
@@ -282,20 +256,11 @@ def self_test():
     return 0
 
 
-def _locate_tuples(off):
-    if off <= 0:
-        return "frame-start"
-    if off >= 262145:
-        return "frame-end"
-    k = (off - 1) // 4
-    return "pair-%d (x=%d,y=%d)" % (k, k // 256, k % 256)
-
-
 def main(argv):
     def usage():
-        print("sweep-oracle: usage: unary|pairs --observed-hex HEX | "
-              "tuples --op OP --observed-hex HEX | --self-test | "
-              "emit unary|pairs|tuples:OP", file=sys.stderr)
+        print("sweep-oracle: usage: unary --observed-hex HEX | "
+              "tuples --op OP --observed-hex HEX [--observed-file PATH] | "
+              "--self-test | emit unary|tuples:OP", file=sys.stderr)
         return 2
 
     if not argv:
@@ -306,12 +271,10 @@ def main(argv):
         kind = argv[1] if len(argv) > 1 else ""
         if kind == "unary":
             print(frame_unary())
-        elif kind == "pairs":
-            print(frame_pairs())
         elif kind == "tuples" and len(argv) > 2:
             print(tuples_stream(argv[2]))
         else:
-            print("sweep-oracle: emit needs unary|pairs|tuples:OP",
+            print("sweep-oracle: emit needs unary|tuples:OP",
                   file=sys.stderr)
             return 2
         return 0
@@ -325,12 +288,12 @@ def main(argv):
         if op not in TUPLE_OP_NUM:
             return usage()
         i = 3
-    elif mode not in ("unary", "pairs"):
+    elif mode != "unary":
         return usage()
     # observed side: --observed-hex HEX (argv; frames up to ~12 KB) or
     # --observed-file PATH (the 262 KB tuple frame exceeds ARG_MAX).
     # Flag position: tuples parses --op at argv[1..2] (i=3 -> flag at
-    # argv[i]); unary/pairs leave i=0 (flag at argv[i+1]).
+    # argv[i]); unary leaves i=0 (flag at argv[i+1]).
     obs = None
     fp = i if mode == "tuples" else i + 1
     if fp + 1 < len(argv) and argv[fp] == "--observed-hex":
@@ -347,8 +310,6 @@ def main(argv):
         return usage()
     if mode == "unary":
         expected, locator = frame_unary(), None
-    elif mode == "pairs":
-        expected, locator = frame_pairs(), _locate_pairs
     else:
         expected, locator = tuples_stream(op), _locate_tuples
     rc, diag = compare(expected, obs, locator)
