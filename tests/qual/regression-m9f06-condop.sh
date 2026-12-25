@@ -48,6 +48,15 @@
 #                                      -> 14 state/UB cases FAIL
 #                     N6 Reject swallowed on unsupported kind
 #                                      -> F06-37 FAIL
+#   Mutation-survival note (ADR 0020 rule 4): the promote-ONLY N3
+#   variant (skip promote() but KEEP the represents_all_of fallback)
+#   SURVIVES the 38-case set (verified 2026-12-25: rc=0, 0 FAILs) —
+#   type_of pre-promotes in most operand positions (assign/un/bin-
+#   shift), and for the remaining raw pairings the target promotion
+#   coincides with the fallback (unsigned_version(int) ==
+#   promote(uint16_t) == unsigned int). The shipped N3 injection
+#   therefore skips the promote step (raw-type ladder incl. no
+#   fallback) — DETECTED 4/4.
 #
 # Fails against 4c057a1 by design (leg O repro cases mismatch there;
 # evidence preserved: build/qual-regression/f06-evidence/).
