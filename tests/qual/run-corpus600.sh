@@ -3,19 +3,24 @@
 #
 # Plan §5 M9.3 / M9.3a deferred remainder: the full widened corpus
 # (tests/qual/corpus600.json — frozen 30 + 150-stage + 600-stage +
-# 1200-stage (S1 coverage stage 1); 1200 executed cases) x 6
-# configurations (Model B MODE 7; -O0/-O2/-Os x explicit -flto/
-# -fno-lto; whole-program) = 7200 comparisons against the INDEPENDENT
-# evaluator stream (evaluator.py v2 --corpus corpus600.json --frame).
+# 1200-stage (S1 coverage stage 1) + 1800-stage (S1 coverage stage 2);
+# 1800 executed cases) x 6 configurations (Model B MODE 7; -O0/-O2/-Os
+# x explicit -flto/-fno-lto; whole-program) = 10800 comparisons
+# against the INDEPENDENT evaluator stream (evaluator.py v2.1
+# --corpus corpus600.json --frame).
 #
 # BATCH SPLIT (measured 2026-12-26): the single-image corpus600.c
-# overflows the region; gen_corpus.py splits the 1200 executed cases
-# into 8 batches (<= 150 cases — 200 overflowed O2-flto by 890 B;
-# measured max 20,994 B vs the 23,552 B budget). This
-# runner builds each batch, strips each batch frame's E/!, concatenates
-# the case hex into the full frame, and compares it against the
-# canonical evaluator frame (compare-eval.py, expected-side length
-# checked against the CANONICAL length — M9.1 QA D-MED discipline).
+# overflows the region; gen_corpus.py splits the 1800 executed cases
+# into 15 batches (<= 120 cases — stage 1 measured 200 overflowed
+# O2-flto by 890 B -> 150; stage 2 measured 150 overflowed O0-flto on
+# the control-dense batch-11 by 1,028 B, and 130 FAILED the matrix on
+# the cross-batch sn window (ST049/ST050); 120 keeps the whole window
+# in one program and measures max 18,038 B vs the 23,552 B budget,
+# margin 5,514 B). This runner builds each batch, strips each batch
+# frame's E/!, concatenates the case hex into the full frame, and
+# compares it against the canonical evaluator frame (compare-eval.py,
+# expected-side length checked against the CANONICAL length — M9.1 QA
+# D-MED discipline).
 #
 # Startup gates (fail-closed, §3.1): target width assertion, evaluator
 # self-test (incl. corpus600 cross-check), ledger sanity.

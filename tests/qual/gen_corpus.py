@@ -873,6 +873,44 @@ def b_arith():
              "INT16_MIN / -1.",
              "Reject", "unrepresentable quotient"),
     ]
+    # ---- S2 stage-1800 (+61 executed; appended — stage-150/600/1200
+    # frozen) — S1 stage-2 allocation per the refreshed Appendix 1 gaps
+    # (largest-remainder over gap x 600/1205). Mandatory boundaries:
+    # 0/±1/min/max, carry/borrow across bytes, multiplication, valid
+    # division only. Both-cast u16 form (structural distinctness vs the
+    # bare-var and single-cast historical blocks); distinct-AST guard
+    # enforced at generation.
+    _pa18 = [("w7fff", "wffff"), ("wffff", "w7fff"), ("w8000", "w0100"),
+             ("w8000", "w00"), ("w7fff", "wabcd"), ("wabcd", "w7fff"),
+             ("w00", "w8000"), ("wffff", "w0100"), ("w0100", "wffff"),
+             ("wabcd", "wffff"), ("wff", "w0100"), ("w0100", "wff"),
+             ("wff", "wffff"), ("w01", "wffff"), ("wabcd", "w0100"),
+             ("w00", "w7fff"), ("w7fff", "w00"), ("w0100", "w00")]
+    for l, r in _pa18:
+        for op in ("+", "-", "*"):
+            c.append(mk(bin(op, cast("uint16_t", var(l)),
+                            cast("uint16_t", var(r))),
+                        "S2 boundary pair (%s uint16_t) %s (%s uint16_t): "
+                        "carry/borrow/wrap family, 0/±1/min/max statics."
+                        % (l, op, r)))
+    c += [
+        mk(bin("*", var("s80"), var("sff")),
+           "S2 8-bit boundary: (-128) * (-1) = 128 (int, in range)."),
+        mk(bin("+", var("bff"), var("sff")),
+           "S2 promoted 8-bit sum: 255 + (-1) = 254 (int)."),
+        mk(bin("-", var("bff"), var("sff")),
+           "S2 promoted 8-bit difference: 255 - (-1) = 256 (int)."),
+        mk(bin("/", var("bff"), var("sff")),
+           "S2 valid division: 255 / (-1) = -255 (int, truncation)."),
+        mk(bin("%", var("bff"), var("sff")),
+           "S2 valid modulo: 255 % (-1) = 0 (int)."),
+        mk(bin("+", var("v32b"), var("w0100")),
+           "S2 uint32 + u16: 1000000000 + 256 = 1000000256 (unsigned "
+           "long)."),
+        mk(bin("/", var("lu32max"), var("wff")),
+           "S2 valid division: 4294967295 / 255 = 16843009 (unsigned "
+           "long)."),
+    ]
     return c
 
 
@@ -1041,6 +1079,43 @@ def b_conv():
         excl(cast("signed char", lit(200, "int")),
              "Out-of-range signed char conversion: 200 (LD3 original).",
              "impl-defined", "signed char out-of-range (LD3 original)"),
+    ]
+    # ---- S2 stage-1800 (+60 executed; appended — stage-150/600/1200
+    # frozen) — boundary value sets per destination width (7F/80, FF/100,
+    # 7FFF/8000, FFFF/10000 families + widening/narrowing); every signed
+    # destination value IN RANGE (out-of-range signed conversion stays
+    # excluded — LD1/LD3, never guessed); signatures distinct from the
+    # stage-600 value sets (the --check dedup guard enforces this).
+    conv18 = [
+        ("uint8_t", [1, 253, 258, 385, 513, 768, 1025, 4096]),
+        ("int8_t", [3, -3, 10, -10, 50, -50, 120, -120]),
+        ("int16_t", [3, -3, 10000, -10000, 32765, -32765, 256, -256]),
+        ("uint16_t", [3, 65533, 258, 32770, 4097, 8192, 16383, 32765]),
+        ("uint32_t", [5, 4294967293, 2147483650, 1073741825, 536870913,
+                      268435457, 134217729, 67108864]),
+        ("int32_t", [7, -7, 100000, -100000, 2147483646, -2147483645,
+                     100000000, -100000000]),
+        ("uint64_t", [6, 4294967297, 137438953472, 4611686018427387904,
+                      1000000000000000001, 36028797018963968,
+                      144115188075855872, 18446744073709551613]),
+    ]
+    for dst, vals in conv18:
+        for v in vals:
+            t = lit_t(v)
+            c.append(mk(cast(dst, lit(v, t)),
+                        "S2 boundary value set: %d -> %s (source literal "
+                        "type %s; widening/narrowing family)."
+                        % (v, dst, t)))
+    c += [
+        mk(cast("uint16_t", cast("uint8_t", lit(300, "int"))),
+           "S2 narrowing-then-widening chain: 300 -> u8 44 -> u16 44."),
+        mk(cast("int32_t", cast("int16_t", lit(30000, "int"))),
+           "S2 sign-extending widening chain: 30000 -> i16 -> i32 30000."),
+        mk(cast("uint8_t", cast("uint32_t", lit(770, "int"))),
+           "S2 double-narrowing chain: 770 -> u32 770 -> u8 4."),
+        mk(cast("uint64_t", cast("uint16_t", lit(70000, "int"))),
+           "S2 narrowing-then-widening chain: 70000 -> u16 4464 -> u64 "
+           "4464."),
     ]
     return c
 
@@ -1243,6 +1318,96 @@ def b_promo():
                 c_text="vtwice(0, 15000, 300)"),
            "S1 repeated va_start: 15000 + 15000 = 30000 (int, in "
            "range; third actual 300 unread)."),
+    ]
+    # ---- S2 stage-1800 (+37 executed; appended — stage-150/600/1200
+    # frozen) — character arithmetic / conditional operator / enum /
+    # bitfield / variadic promotions (plan boundaries; signatures
+    # distinct from the stage-600 block; per-category distinct-AST guard).
+    c += [
+        # character arithmetic (plain char UNSIGNED on target)
+        mk(bin("-", idx("strlit", lit(1, "int")), idx("strlit", lit(0, "int"))),
+           "S2 string char difference: 'B' - 'A' = 1 (int)."),
+        mk(bin("-", idx("strlit", lit(2, "int")), idx("strlit", lit(2, "int"))),
+           "S2 repeated char read: 'C' - 'C' = 0 (int)."),
+        mk(bin("-", idx("strlit", lit(2, "int")), idx("strlit", lit(1, "int"))),
+           "S2 string char difference: 'C' - 'B' = 1 (int)."),
+        mk(bin("^", idx("strlit", lit(0, "int")), idx("strlit", lit(1, "int"))),
+           "S2 char XOR: 'A' ^ 'B' = 65 ^ 66 = 3 (int)."),
+        mk(bin("^", idx("strlit", lit(1, "int")), idx("strlit", lit(2, "int"))),
+           "S2 char XOR: 'B' ^ 'C' = 66 ^ 67 = 1 (int)."),
+        mk(bin("+", var("vch2"), lit(1, "int")),
+           "S2 char + 1 promoted: 56 + 1 = 57 (int)."),
+        mk(bin("-", var("vch1"), lit(1, "int")),
+           "S2 char - 1 promoted: 200 - 1 = 199 (int)."),
+        # enum constants (EA=0, EB=7, EC=300) — int-compatible
+        mk(bin(">>", lit(7, "int", "EB"), lit(1, "int")),
+           "S2 enum promoted then shifted right: 7 >> 1 = 3 (int)."),
+        mk(bin("<<", lit(300, "int", "EC"), lit(1, "int")),
+           "S2 enum promoted << 1: 300 << 1 = 600 (int)."),
+        mk(bin("^", lit(0, "int", "EA"), lit(300, "int", "EC")),
+           "S2 enum XOR: EA ^ EC = 300 (int)."),
+        mk(bin("|", lit(7, "int", "EB"), lit(1, "int")),
+           "S2 enum OR: 7 | 1 = 7 (int)."),
+        mk(bin("&", lit(300, "int", "EC"), lit(15, "int")),
+           "S2 enum AND nibble: 0x12C & 0xF = 0xC = 12 (int)."),
+        mk(bin("==", lit(7, "int", "EB"), lit(7, "int")),
+           "S2 enum equality: EB == 7 -> 1 (int)."),
+        # bitfield promotions (reads; L3 precedent)
+        mk(bin("*", var("bf1a"), var("bf1b")),
+           "S2 bitfield product: a 3 * b 17 = 51 (int)."),
+        mk(bin("+", var("bf2x"), lit(2, "int")),
+           "S2 bitfield sum: x(-1) + 2 = 1 (int)."),
+        mk(bin("-", var("bf2x"), lit(2, "int")),
+           "S2 bitfield difference: x(-1) - 2 = -3 (int)."),
+        mk(bin("*", var("bf2y"), lit(3, "int")),
+           "S2 bitfield product: y 15 * 3 = 45 (int)."),
+        mk(bin(">>", var("bf2y"), lit(3, "int")),
+           "S2 bitfield promoted >> 3: 15 >> 3 = 1 (int)."),
+        mk(bin("&", var("bf2y"), lit(5, "int")),
+           "S2 bitfield AND: 15 & 5 = 5 (int)."),
+        mk(bin("*", var("bf2x"), lit(3, "int")),
+           "S2 bitfield product: x(-1) * 3 = -3 (int)."),
+        mk(bin("%", var("bf2y"), lit(4, "int")),
+           "S2 bitfield modulo: 15 % 4 = 3 (int)."),
+        mk(bin(">>", var("bf3hi"), lit(1, "int")),
+           "S2 bitfield promoted >> 1: 171 >> 1 = 85 (int)."),
+        mk(bin("<<", var("bf3lo"), lit(1, "int")),
+           "S2 bitfield promoted << 1: 205 << 1 = 410 (int)."),
+        mk(bin("&", var("bf3hi"), lit(128, "int")),
+           "S2 bitfield AND top bit: 171 & 128 = 128 (int)."),
+        mk(bin("|", var("bf3hi"), lit(15, "int")),
+           "S2 bitfield OR low nibble: 171 | 15 = 0xAF = 175 (int)."),
+        mk(bin("^", var("bf3lo"), lit(85, "int")),
+           "S2 bitfield XOR: 205 ^ 85 = 0xC2 = 194 (int)."),
+        mk(bin("/", var("bf3lo"), lit(10, "int")),
+           "S2 bitfield division: 205 / 10 = 20 (unsigned int)."),
+        mk(bin("*", var("bf4b"), lit(3, "int")),
+           "S2 bitfield product: b 12 * 3 = 36 (int)."),
+        mk(bin(">>", var("bf4b"), lit(1, "int")),
+           "S2 bitfield promoted >> 1: 12 >> 1 = 6 (int)."),
+        mk(bin("&", var("bf4b"), lit(7, "int")),
+           "S2 bitfield AND: 12 & 7 = 4 (int)."),
+        mk(bin("<<", var("bf4b"), lit(1, "int")),
+           "S2 bitfield promoted << 1: 12 << 1 = 24 (int)."),
+        # variadic default promotions (explicit casts fix actual-arg types)
+        mk(call("vsum_u8", [lit(4, "int")], [2],
+                c_text="vsum_u8(4, (uint8_t)2)"),
+           "S2 variadic promotion: 4 + 2 = 6 (int)."),
+        mk(call("vsum_u16", [lit(4, "int")], [6],
+                c_text="vsum_u16(4, (uint16_t)6)"),
+           "S2 u16 variadic promotion: 4 + 6 = 10 (unsigned int)."),
+        mk(call("vsum_u32", [lit(4, "int")], [8],
+                c_text="vsum_u32(4, (uint32_t)8ul)"),
+           "S2 u32 variadic (no promotion): 4 + 8 = 12 (unsigned long)."),
+        mk(call("vtwice", [lit(1, "int")], [2], c_text="vtwice(1, 2, 3)"),
+           "S2 repeated va_start: 2 + 2 = 4 (third actual 3 unread)."),
+        # conditional operator (pure branches)
+        mk(cond(bin("==", var("vch1"), lit(200, "int")), lit(1, "int"),
+                lit(2, "int")),
+           "S2 cond with char equality: 200 == 200 -> select 1 (int)."),
+        mk(cond(bin("<", var("vch2"), lit(100, "int")), lit(7, "int"),
+                lit(8, "int")),
+           "S2 cond with char comparison: 56 < 100 -> select 7 (int)."),
     ]
     return c
 
@@ -1456,6 +1621,125 @@ def b_bitwise():
            "S1 sparse XOR: 0xABCD ^ 0xF = 0xABC2."),
         mk(bin("^", var("b00"), var("bff")), "S1 zero XOR max = 255."),
     ]
+    # ---- S2 stage-1800 (+52 executed; appended — stage-150/600/1200
+    # frozen) — complement / sparse+dense masks / byte ops / explicit
+    # unsigned widths (plan boundaries; signatures distinct from the
+    # stage-600 block; per-category distinct-AST guard).
+    c += [
+        # complements (fresh statics/values; promoted widths)
+        mk(un("~", var("vch2")), "S2 complement of promoted char: ~56 = "
+           "-57 (int)."),
+        mk(un("~", var("vforty")), "S2 complement: ~42 = -43 (int)."),
+        mk(un("~", var("v65535")), "S2 complement: ~65535 (unsigned int) "
+           "= 0."),
+        mk(un("~", var("v32b")), "S2 complement: ~1000000000 (unsigned "
+           "long) = 3294967295."),
+        mk(un("~", var("vb")), "S2 complement: ~10000 = -10001 (int)."),
+        mk(un("~", var("bfb")), "S2 complement: ~31 = -32 (int)."),
+        # AND family (fresh pairs)
+        mk(bin("&", var("w7fff"), var("w0100")),
+           "S2 AND: 0x7FFF & 0x0100 = 0x0100 (unsigned int)."),
+        mk(bin("&", var("w8000"), var("w0100")),
+           "S2 AND: 0x8000 & 0x0100 = 0 (unsigned int)."),
+        mk(bin("&", var("wffff"), var("wabcd")),
+           "S2 AND dense: 0xFFFF & 0xABCD = 0xABCD (unsigned int)."),
+        mk(bin("&", var("wabcd"), var("wff")),
+           "S2 AND low byte: 0xABCD & 0x00FF = 0xCD (unsigned int)."),
+        mk(bin("&", var("w7fff"), var("w7fff")),
+           "S2 AND self: 0x7FFF & 0x7FFF = 0x7FFF (unsigned int)."),
+        mk(bin("&", var("w8000"), var("w8000")),
+           "S2 AND self: 0x8000 & 0x8000 = 0x8000 (unsigned int)."),
+        mk(bin("&", var("sff"), var("b00")),
+           "S2 AND zero: (-1) & 0 = 0 (int)."),
+        mk(bin("&", var("bff"), var("bfa")),
+           "S2 promoted 8-bit AND: 255 & 1 = 1 (int)."),
+        mk(bin("&", var("v32b"), lit(255, "int")),
+           "S2 widened mask: 1000000000 & 0xFF (unsigned long)."),
+        mk(bin("&", var("q32"), lit(255, "int")),
+           "S2 64-bit low mask: 2^32 & 0xFF = 0 (unsigned long long)."),
+        mk(bin("&", var("w0100"), var("wabcd")),
+           "S2 high-byte extract (order variant): 0x0100 & 0xABCD = 0x0100."),
+        mk(bin("&", var("wff"), var("wffff")),
+           "S2 AND max: 0x00FF & 0xFFFF = 0xFF (unsigned int)."),
+        mk(bin("&", var("w7fff"), var("wff")),
+           "S2 AND: 0x7FFF & 0x00FF = 0xFF (unsigned int)."),
+        mk(bin("&", var("v16a"), lit(255, "int")),
+           "S2 promoted int16 AND: 20000 & 0xFF = 0x50 = 80 (int)."),
+        # OR family (fresh pairs)
+        mk(bin("|", var("w7fff"), var("w00")),
+           "S2 OR zero: 0x7FFF | 0 = 32767 (unsigned int)."),
+        mk(bin("|", var("w8000"), var("w01")),
+           "S2 OR: 0x8000 | 1 = 0x8001 (unsigned int)."),
+        mk(bin("|", var("wffff"), var("w7fff")),
+           "S2 OR max: 0xFFFF | 0x7FFF = 0xFFFF (unsigned int)."),
+        mk(bin("|", var("w0100"), var("w0100")),
+           "S2 OR self: 0x0100 | 0x0100 = 0x0100."),
+        mk(bin("|", var("wff"), var("w00")),
+           "S2 OR zero: 0x00FF | 0 = 255 (unsigned int)."),
+        mk(bin("|", var("sff"), var("w00")),
+           "S2 signed + unsigned OR: (-1 -> 0xFFFF) | 0 = 0xFFFF."),
+        mk(bin("|", var("bff"), var("bfb")),
+           "S2 promoted 8-bit OR: 255 | 31 = 255 (int)."),
+        mk(bin("|", var("w7fff"), var("w0100")),
+           "S2 OR bit already set: 0x7FFF | 0x0100 = 0x7FFF."),
+        mk(bin("|", var("wabcd"), var("wff")),
+           "S2 OR low byte: 0xABCD | 0x00FF = 0xABFF (unsigned int)."),
+        mk(bin("|", var("w01"), var("wffff")),
+           "S2 OR max: 1 | 0xFFFF = 0xFFFF (unsigned int)."),
+        mk(bin("|", var("wff"), var("wffff")),
+           "S2 OR max: 0x00FF | 0xFFFF = 0xFFFF (unsigned int)."),
+        mk(bin("|", var("v16a"), lit(1, "int")),
+           "S2 promoted int16 OR: 20000 | 1 = 20001 (int)."),
+        # XOR family (fresh pairs)
+        mk(bin("^", var("w7fff"), var("w0100")),
+           "S2 XOR: 0x7FFF ^ 0x0100 = 0x7EFF (unsigned int)."),
+        mk(bin("^", var("w8000"), var("w0100")),
+           "S2 XOR: 0x8000 ^ 0x0100 = 0x8100 (unsigned int)."),
+        mk(bin("^", var("wffff"), var("wff")),
+           "S2 XOR: 0xFFFF ^ 0x00FF = 0xFF00 (unsigned int)."),
+        mk(bin("^", var("wabcd"), var("w01")),
+           "S2 XOR flip bit 0: 0xABCD ^ 1 = 0xABCC (unsigned int)."),
+        mk(bin("^", var("w00"), var("w0100")),
+           "S2 XOR: 0 ^ 0x0100 = 0x0100 (unsigned int)."),
+        mk(bin("^", var("sff"), var("w01")),
+           "S2 signed + unsigned XOR: (-1 -> 0xFFFF) ^ 1 = 0xFFFE."),
+        mk(bin("^", var("bff"), var("vsh1")),
+           "S2 promoted 8-bit XOR: 255 ^ 1 = 254 (int)."),
+        mk(bin("^", var("wff"), var("w01")),
+           "S2 XOR (16-bit widths): 0x00FF ^ 1 = 0xFFFE (unsigned int)."),
+        mk(bin("^", var("w0100"), var("wabcd")),
+           "S2 XOR high bit (order variant): 0x0100 ^ 0xABCD = 0xAACD."),
+        mk(bin("^", var("w00"), var("wabcd")),
+           "S2 XOR zero: 0 ^ 0xABCD = 0xABCD (unsigned int)."),
+        mk(bin("^", var("wff"), var("w7fff")),
+           "S2 XOR: 0x00FF ^ 0x7FFF = 0x7F00 (unsigned int)."),
+        mk(bin("^", var("bff"), var("b00")),
+           "S2 promoted 8-bit XOR: 255 ^ 0 = 255 (int)."),
+        # byte operations + explicit unsigned widths
+        mk(bin("|", bin(">>", var("wabcd"), lit(8, "int")),
+                bin("<<", var("wff"), lit(8, "int"))),
+           "S2 byte glue: (0xABCD >> 8) | (0x00FF << 8) = 0xAB | 0xFF00 "
+           "= 0xABFF (unsigned int)."),
+        mk(bin("|", bin(">>", var("wffff"), lit(8, "int")),
+                bin("<<", var("wff"), lit(8, "int"))),
+           "S2 byte swap variant: (0xFFFF >> 8) | (0x00FF << 8) = 0xFF | "
+           "0xFF00 = 0xFFFF (unsigned int)."),
+        mk(cast("uint16_t", un("~", var("w7fff"))),
+           "S2 explicit unsigned width complement: (uint16_t)~32767 = "
+           "32768."),
+        mk(cast("uint8_t", bin("^", var("wffff"), var("w0100"))),
+           "S2 explicit width after XOR: (uint8_t)(0xFFFF ^ 0x0100) = "
+           "0xFF."),
+        mk(bin("&", bin("<<", var("w01"), lit(8, "int")),
+                lit(0xFF00, "unsigned int")),
+           "S2 shift-then-mask: (1 << 8) & 0xFF00 = 0x0100."),
+        mk(bin("&", var("wffff"), lit(0x0F0F, "unsigned int")),
+           "S2 nibble mask on max: 0xFFFF & 0x0F0F = 0x0F0F."),
+        mk(un("~", var("vone32")),
+           "S2 complement 32-bit: ~1 (unsigned long) = 4294967294."),
+        mk(bin("&", var("w01"), var("wffff")),
+           "S2 AND sparse bit 0: 1 & 0xFFFF = 1 (unsigned int)."),
+    ]
     return c
 
 
@@ -1633,6 +1917,42 @@ def b_shifts():
         excl(bin("<<", cast("uint16_t", lit(1, "int")), lit(31, "int")),
              "Count 31 on promoted 16-bit unsigned (width 16) excluded.",
              "Reject", "count >= width"),
+    ]
+    # ---- S2 stage-1800 (+37 executed; appended — stage-150/600/1200
+    # frozen) — counts 0/1/7/8/width-1 family extensions (plan
+    # boundaries; exclusions validated elsewhere; signatures distinct
+    # from the stage-600 block).
+    for k in (0, 2, 3, 4, 5, 8, 9, 10, 11, 12):
+        c.append(mk(bin("<<", var("wffff"), lit(k, "int")),
+                    "S2 left shift count %d on 0xFFFF (unsigned int "
+                    "wrap family; count < promoted width 16)." % k))
+    for k in (0, 1, 2, 3, 5, 6, 7, 9, 10, 11):
+        c.append(mk(bin("<<", var("w0100"), lit(k, "int")),
+                    "S2 left shift count %d on 0x0100 (wrap family; "
+                    "count < promoted width 16)." % k))
+    for k in (11, 12, 13, 14):
+        c.append(mk(bin(">>", var("wabcd"), lit(k, "int")),
+                    "S2 right shift count %d on 0xABCD." % k))
+    for k in (3, 5, 6, 7):
+        c.append(mk(bin(">>", var("lu32max"), lit(k, "int")),
+                    "S2 uint32 right shift count %d." % k))
+    for k in (3, 4, 5, 6):
+        c.append(mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(k, "int")),
+                    "S2 uint32 left shift count %d (32-bit width family)."
+                    % k))
+    for k in (1, 32):
+        c.append(mk(bin("<<", var("q32"), lit(k, "int")),
+                    "S2 64-bit left shift count %d (< promoted width 64; "
+                    "unsigned wrap defined)." % k))
+    c += [
+        mk(bin("<<", var("bff"), lit(7, "int")),
+           "S2 u8 promoted << 7: 255 << 7 = 32640 (int, in range)."),
+        mk(bin("<<", var("s7f"), lit(6, "int")),
+           "S2 signed char promoted << 6: 127 << 6 = 8128 (int, in "
+           "range)."),
+        mk(bin(">>", var("s7f"), lit(4, "int")),
+           "S2 positive signed char promoted >> 4: 127 >> 4 = 7 (int, "
+           "defined — negative signed >> stays LD2-excluded)."),
     ]
     return c
 
@@ -1844,6 +2164,61 @@ def b_ptrs():
              "Pointer index outside [0, len] excluded (varr has 6).",
              "Reject", "index out of one-past range"),
     ]
+    # ---- S2 stage-1800 (+50 executed; appended — stage-150/600/1200
+    # frozen) — array offsets / one-past / const qualification / callback
+    # tables (plan boundaries; every (object, i, j) signature distinct
+    # from the stage-600 block; relational pointer ops stay excluded).
+    _pt18 = [
+        # varr (len 6) offset pairs — cast u16 / bare ptrdiff mix
+        ("varr", 0, 3, True), ("varr", 0, 4, False), ("varr", 0, 5, True),
+        ("varr", 0, 6, False), ("varr", 1, 4, False), ("varr", 1, 5, True),
+        ("varr", 1, 6, False), ("varr", 2, 4, False), ("varr", 2, 6, True),
+        ("varr", 3, 4, True), ("varr", 3, 5, False), ("varr", 3, 6, True),
+        ("varr", 4, 5, True), ("varr", 4, 6, False),
+        ("varr", 5, 6, True), ("varr", 6, 1, True),
+        ("varr", 6, 4, True), ("varr", 6, 5, False),
+        # m2 (len 6)
+        ("m2", 0, 2, True), ("m2", 0, 3, False), ("m2", 1, 2, True),
+        ("m2", 1, 3, False), ("m2", 2, 3, True), ("m2", 2, 4, False),
+        ("m2", 4, 3, False), ("m2", 5, 1, False),
+        ("m2", 5, 4, True), ("m2", 6, 1, False), ("m2", 6, 3, True),
+        ("m2", 6, 4, False),
+        # varr2 (len 4)
+        ("varr2", 0, 2, True), ("varr2", 1, 2, False), ("varr2", 1, 3, True),
+        ("varr2", 2, 2, False), ("varr2", 3, 1, True),
+        # strlit (len 3)
+        ("strlit", 0, 2, True), ("strlit", 2, 1, False),
+        ("strlit", 3, 2, False),
+        # carr (len 3; const qualification)
+        ("carr", 0, 2, True), ("carr", 1, 1, False), ("carr", 2, 1, True),
+        ("carr", 3, 0, False),
+    ]
+    for arr, i, j, use_cast in _pt18:
+        sub = ptrsub(addr(arr, lit(i, "int")), addr(arr, lit(j, "int")))
+        expr = cast("uint16_t", sub) if use_cast else sub
+        c.append(mk(expr,
+                    "S2 offset pair &%s[%d] - &%s[%d] = %d (%s)."
+                    % (arr, i, arr, j, i - j,
+                       "cast u16" if use_cast else "ptrdiff (int)")))
+    c += [
+        # equality / inequality family (distinct pairs)
+        mk(bin("!=", addr("m2", lit(4, "int")), addr("m2", lit(5, "int"))),
+           "S2 in-array inequality (m2): &m2[4] != &m2[5] -> 1."),
+        mk(bin("!=", addr("varr", lit(4, "int")), addr("varr", lit(5, "int"))),
+           "S2 in-array inequality (varr): &varr[4] != &varr[5] -> 1."),
+        mk(bin("==", addr("strlit", lit(0, "int")), addr("strlit", lit(0, "int"))),
+           "S2 char-array self-equality -> 1."),
+        mk(bin("==", addr("varr", lit(3, "int")), addr("varr", lit(3, "int"))),
+           "S2 frozen-array self-equality: &varr[3] == &varr[3] -> 1."),
+        mk(bin("!=", addr("strlit", lit(0, "int")), addr("strlit", lit(2, "int"))),
+           "S2 char-array inequality: &strlit[0] != &strlit[2] -> 1."),
+        mk(bin("!=", addr("carr", lit(0, "int")), addr("carr", lit(2, "int"))),
+           "S2 const-array inequality: &carr[0] != &carr[2] -> 1."),
+        mk(bin("==", addr("varr2", lit(0, "int")), addr("varr2", lit(0, "int"))),
+           "S2 designated-array self-equality -> 1."),
+        mk(bin("!=", addr("m2", lit(0, "int")), addr("m2", lit(1, "int"))),
+           "S2 in-array inequality (m2 pair): -> 1."),
+    ]
     return c
 
 
@@ -2004,6 +2379,92 @@ def b_arrays():
            "S1 const pair product: 8 * 9 = 72."),
         mk(bin("+", idx("varr2", lit(1, "int")), idx("varr2", lit(3, "int"))),
            "S1 designated pair sum: varr2[1] + varr2[3] = 9 + 0 = 9."),
+    ]
+    # ---- S2 stage-1800 (+38 executed; appended — stage-150/600/1200
+    # frozen) — rows placed by the linker (value semantics unaffected),
+    # multidimensional indexing, strings, designated/const arrays (plan
+    # boundaries; element-pair signatures distinct from the stage-600
+    # block).
+    c += [
+        # m2 2-D element pairs (flat index; values 10..60)
+        mk(bin("+", idx("m2", lit(2, "int")), idx("m2", lit(5, "int"))),
+           "S2 2-D pair sum: 30 + 60 = 90."),
+        mk(bin("+", idx("m2", lit(1, "int")), idx("m2", lit(2, "int"))),
+           "S2 2-D pair sum: 20 + 30 = 50."),
+        mk(bin("+", idx("m2", lit(2, "int")), idx("m2", lit(3, "int"))),
+           "S2 2-D pair sum: 30 + 40 = 70."),
+        mk(bin("+", idx("m2", lit(3, "int")), idx("m2", lit(5, "int"))),
+           "S2 2-D pair sum: 40 + 60 = 100."),
+        mk(bin("-", idx("m2", lit(0, "int")), idx("m2", lit(1, "int"))),
+           "S2 2-D pair difference: 10 - 20 = -10 (int)."),
+        mk(bin("-", idx("m2", lit(1, "int")), idx("m2", lit(2, "int"))),
+           "S2 2-D pair difference: 20 - 30 = -10 (int)."),
+        mk(bin("-", idx("m2", lit(5, "int")), idx("m2", lit(4, "int"))),
+           "S2 2-D pair difference: 60 - 50 = 10."),
+        mk(bin("*", idx("m2", lit(4, "int")), idx("m2", lit(3, "int"))),
+           "S2 2-D pair product: 50 * 40 = 2000."),
+        mk(bin("*", idx("m2", lit(4, "int")), idx("m2", lit(4, "int"))),
+           "S2 2-D square: 50 * 50 = 2500."),
+        mk(bin("/", idx("m2", lit(3, "int")), idx("m2", lit(1, "int"))),
+           "S2 2-D valid division: 40 / 20 = 2 (unsigned int)."),
+        mk(bin("%", idx("m2", lit(3, "int")), idx("m2", lit(2, "int"))),
+           "S2 2-D valid modulo: 40 % 30 = 10."),
+        mk(bin("<", idx("m2", lit(0, "int")), idx("m2", lit(1, "int"))),
+           "S2 2-D element comparison: 10 < 20 -> 1."),
+        # varr pairs (frozen array; values 10..60)
+        mk(bin("+", idx("varr", lit(1, "int")), idx("varr", lit(2, "int"))),
+           "S2 frozen pair sum: 20 + 30 = 50."),
+        mk(bin("+", idx("varr", lit(2, "int")), idx("varr", lit(3, "int"))),
+           "S2 frozen pair sum: 30 + 40 = 70."),
+        mk(bin("+", idx("varr", lit(3, "int")), idx("varr", lit(4, "int"))),
+           "S2 frozen pair sum: 40 + 50 = 90."),
+        mk(bin("-", idx("varr", lit(0, "int")), idx("varr", lit(5, "int"))),
+           "S2 frozen pair difference: 10 - 60 = -50 (int)."),
+        mk(bin("*", idx("varr", lit(1, "int")), idx("varr", lit(2, "int"))),
+           "S2 frozen pair product: 20 * 30 = 600."),
+        mk(bin("*", idx("varr", lit(3, "int")), idx("varr", lit(4, "int"))),
+           "S2 frozen pair product: 40 * 50 = 2000."),
+        mk(bin("/", idx("varr", lit(1, "int")), idx("varr", lit(2, "int"))),
+           "S2 frozen valid division: 20 / 30 = 0."),
+        mk(bin("%", idx("varr", lit(5, "int")), idx("varr", lit(3, "int"))),
+           "S2 frozen valid modulo: 60 % 40 = 20."),
+        mk(bin("<", idx("varr", lit(1, "int")), idx("varr", lit(2, "int"))),
+           "S2 frozen element comparison: 20 < 30 -> 1."),
+        mk(bin("==", idx("varr", lit(2, "int")), idx("varr", lit(2, "int"))),
+           "S2 frozen element self-equality -> 1."),
+        # string / const / designated arrays
+        mk(bin("*", idx("strlit", lit(1, "int")), idx("strlit", lit(2, "int"))),
+           "S2 string char product: 'B' * 'C' = 66 * 67 = 4422 (int)."),
+        mk(bin("^", idx("strlit", lit(0, "int")), idx("strlit", lit(1, "int"))),
+           "S2 string char XOR: 'A' ^ 'B' = 65 ^ 66 = 3 (int)."),
+        mk(bin("^", idx("strlit", lit(1, "int")), idx("strlit", lit(2, "int"))),
+           "S2 string char XOR: 'B' ^ 'C' = 66 ^ 67 = 1 (int)."),
+        mk(bin("-", idx("strlit", lit(2, "int")), idx("strlit", lit(0, "int"))),
+           "S2 string char difference: 'C' - 'A' = 2 (int)."),
+        mk(bin("==", idx("strlit", lit(1, "int")), idx("strlit", lit(2, "int"))),
+           "S2 string char equality: 'B' == 'C' -> 0."),
+        mk(bin(">", idx("strlit", lit(2, "int")), idx("strlit", lit(0, "int"))),
+           "S2 string char comparison: 'C' > 'A' -> 1 (int)."),
+        mk(bin(">", idx("strlit", lit(2, "int")), idx("strlit", lit(1, "int"))),
+           "S2 string char comparison: 'C' > 'B' -> 1 (int)."),
+        mk(bin("*", idx("carr", lit(0, "int")), idx("carr", lit(2, "int"))),
+           "S2 const pair product: 7 * 9 = 63."),
+        mk(bin("+", idx("carr", lit(1, "int")), idx("carr", lit(2, "int"))),
+           "S2 const pair sum: 8 + 9 = 17."),
+        mk(bin("-", idx("carr", lit(2, "int")), idx("carr", lit(0, "int"))),
+           "S2 const pair difference: 9 - 7 = 2."),
+        mk(bin("%", idx("carr", lit(2, "int")), idx("carr", lit(1, "int"))),
+           "S2 const pair modulo: 9 % 8 = 1."),
+        mk(bin("+", idx("varr2", lit(1, "int")), idx("varr2", lit(1, "int"))),
+           "S2 designated pair sum: varr2[1] + varr2[1] = 9 + 9 = 18."),
+        mk(bin("*", idx("varr2", lit(1, "int")), idx("varr2", lit(1, "int"))),
+           "S2 designated pair product: 9 * 9 = 81."),
+        mk(bin("-", idx("varr2", lit(1, "int")), idx("varr2", lit(3, "int"))),
+           "S2 designated pair difference: 9 - 0 = 9."),
+        mk(bin("<", idx("varr2", lit(1, "int")), idx("varr2", lit(3, "int"))),
+           "S2 designated pair comparison: 9 < 0 -> 0."),
+        mk(bin("==", idx("varr2", lit(3, "int")), idx("varr2", lit(3, "int"))),
+           "S2 designated element self-equality: 0 == 0 -> 1."),
     ]
     return c
 
@@ -2270,6 +2731,128 @@ def b_structs():
            "S1 nested field comparison: sn.p.a <= sn.c -> 1.",
            stmts=["sn.p.a = 2;", "sn.p.b = 300;", "sn.c = 7;"]),
     ]
+    # ---- S2 stage-1800 (+51 executed; appended — stage-150/600/1200
+    # frozen) — nested fields / initialisation / by-value calls and
+    # return / packed offsets (plan boundaries; measured ABI facts;
+    # signatures distinct from the stage-600 block).
+    _bp18 = [(3, 5), (8, 8), (64, 64), (6, 7), (129, 127), (200, 55),
+             (5, 10), (50, 50), (7, 100), (1, 65534), (2, 127), (254, 1)]
+    for a, b in _bp18:
+        c.append(mk(call("byvalp", [structval("struct_P", {"a": a, "b": b})]),
+                    "S2 by-value pair (%d, %d): u8 + u16 promotions -> "
+                    "unsigned int sum mod 2^16 -> u16 = %d."
+                    % (a, b, (a + b) % 65536)))
+    _bn18 = [(4, 5, 6), (20, 30, 40), (255, 255, 255), (0, 0, 65535),
+             (7, 300, 7), (100, 200, 100)]
+    for a, b, cc in _bn18:
+        c.append(mk(call("byvalN",
+                         [structval("struct_N",
+                                    {"p": {"a": a, "b": b}, "c": cc})]),
+                    "S2 nested by-value (%d, %d, %d): reads .p.b = %d."
+                    % (a, b, cc, b)))
+    c += [
+        # by-value return field arithmetic (retP: a=9, b=100)
+        mk(bin("-", sfield(call("retP", []), "a"), sfield(call("retP", []),
+                                                          "b")),
+           "S2 returned fields difference (a-b): 9 - 100 = -91 (int)."),
+        mk(bin("-", sfield(call("retP", []), "b"), sfield(call("retP", []),
+                                                          "b")),
+           "S2 returned field self-difference: 100 - 100 = 0 (int)."),
+        mk(bin(">>", sfield(call("retP", []), "a"), lit(1, "int")),
+           "S2 returned field shifted right: 9 >> 1 = 4 (int)."),
+        mk(bin("<<", sfield(call("retP", []), "a"), lit(3, "int")),
+           "S2 returned field shifted left: 9 << 3 = 72 (int)."),
+        mk(bin("&", sfield(call("retP", []), "a"), sfield(call("retP", []),
+                                                          "b")),
+           "S2 returned fields AND: 9 & 100 = 0 (int)."),
+        mk(bin("|", sfield(call("retP", []), "a"), sfield(call("retP", []),
+                                                          "b")),
+           "S2 returned fields OR: 9 | 100 = 109 (int)."),
+        mk(bin("^", sfield(call("retP", []), "a"), sfield(call("retP", []),
+                                                          "b")),
+           "S2 returned fields XOR: 9 ^ 100 = 109 (int)."),
+        mk(bin("*", sfield(call("retP", []), "a"), sfield(call("retP", []),
+                                                          "a")),
+           "S2 returned field squared: 9 * 9 = 81 (int)."),
+        # measured sizes arithmetic (size_t; sizeof nodes nest safely —
+        # the offset printer's unparenthesised difference does NOT nest)
+        mk(bin("+", sizeof("struct_S"), sizeof("struct_N")),
+           "S2 measured sizes sum: struct_S 8 + struct_N 5 = 13 (size_t)."),
+        mk(bin("+", sizeof("struct_S"), sizeof("struct_BF3")),
+           "S2 measured sizes sum: struct_S 8 + BF3 2 = 10 (size_t)."),
+        mk(bin("+", sizeof("struct_BF3"), sizeof("struct_BF4")),
+           "S2 measured sizes sum: BF3 2 + BF4 1 = 3 (size_t)."),
+        mk(bin("+", sizeof("union_U"), sizeof("struct_P")),
+           "S2 measured sizes sum: union_U 2 + struct_P 3 = 5 (size_t)."),
+        mk(bin("+", sizeof("struct_N"), sizeof("union_U")),
+           "S2 measured sizes sum: struct_N 5 + union_U 2 = 7 (size_t)."),
+        mk(bin("-", sizeof("struct_S"), sizeof("struct_BF2")),
+           "S2 measured sizes difference: 8 - 1 = 7 (size_t)."),
+        mk(bin("-", sizeof("struct_S"), sizeof("struct_BF3")),
+           "S2 measured sizes difference: 8 - 2 = 6 (size_t)."),
+        mk(bin("-", sizeof("union_U"), sizeof("struct_BF4")),
+           "S2 measured sizes difference: 2 - 1 = 1 (size_t)."),
+        mk(bin("-", sizeof("struct_N"), sizeof("struct_BF4")),
+           "S2 measured sizes difference: 5 - 1 = 4 (size_t)."),
+        mk(bin("-", sizeof("struct_BF2"), sizeof("struct_BF4")),
+           "S2 measured sizes difference: 1 - 1 = 0 (size_t)."),
+        mk(bin("+", sizeof("struct_S"), sizeof("struct_BF2")),
+           "S2 measured sizes sum: struct_S 8 + BF2 1 = 9 (size_t)."),
+        mk(bin("+", sizeof("union_U"), sizeof("struct_BF3")),
+           "S2 measured sizes sum: union_U 2 + BF3 2 = 4 (size_t)."),
+        # union round-trips (same-member only; distinct values)
+        mk(["comma", unwrite("su", "u", lit(0x2222, "unsigned int")),
+            unread("su", "u")],
+           "S2 union round-trip 0x2222 (same-member).",
+           stmts=["su.u = 0x2222;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x3333, "unsigned int")),
+            unread("su", "u")],
+           "S2 union round-trip 0x3333 (same-member).",
+           stmts=["su.u = 0x3333;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x4444, "unsigned int")),
+            unread("su", "u")],
+           "S2 union round-trip 0x4444 (same-member).",
+           stmts=["su.u = 0x4444;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x5555, "unsigned int")),
+            unread("su", "u")],
+           "S2 union round-trip 0x5555 (same-member).",
+           stmts=["su.u = 0x5555;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x6666, "unsigned int")),
+            unread("su", "u")],
+           "S2 union round-trip 0x6666 (same-member).",
+           stmts=["su.u = 0x6666;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x7777, "unsigned int")),
+            unread("su", "u")],
+           "S2 union round-trip 0x7777 (same-member).",
+           stmts=["su.u = 0x7777;"], form="raw", final_c="su.u"),
+        # static struct field arithmetic (stmts mirror STRUCTS_V2)
+        mk(["comma", assign("vobs", lit(0, "int")),
+            bin("+", sfield(sref("sp"), "a"), sfield(sref("sp"), "a"))],
+           "S2 static field doubled: sp.a + sp.a = 1 + 1 = 2.",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            bin(">>", sfield(sref("sp"), "b"), lit(4, "int"))],
+           "S2 static field shifted: sp.b >> 4 = 515 >> 4 = 32 (int).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            bin("&", sfield(sref("sp"), "a"), sfield(sref("sp"), "b"))],
+           "S2 static field AND: sp.a & sp.b = 1 & 515 = 1 (int).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            bin("|", sfield(sref("sp"), "a"), sfield(sref("sp"), "b"))],
+           "S2 static field OR: sp.a | sp.b = 1 | 515 = 515 (int).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            bin("^", sfield(sref("sp"), "a"), sfield(sref("sp"), "b"))],
+           "S2 static field XOR: sp.a ^ sp.b = 1 ^ 515 = 514 (int).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(bin(">>", sfield(sfield(sref("sn"), "p"), "b"), lit(4, "int")),
+           "S2 nested path shifted: sn.p.b >> 4 = 300 >> 4 = 18 (int).",
+           stmts=["sn.p.a = 2;", "sn.p.b = 300;", "sn.c = 7;"]),
+        mk(bin("%", sfield(sfield(sref("sn"), "p"), "b"), lit(7, "int")),
+           "S2 nested path modulo: sn.p.b % 7 = 300 % 7 = 6 (int).",
+           stmts=["sn.p.a = 2;", "sn.p.b = 300;", "sn.c = 7;"]),
+    ]
     return c
 
 
@@ -2462,6 +3045,95 @@ def b_bitfields():
         mk(bin("<<", var("bf4b"), lit(4, "int")), "S1 b << 4 = 192.",
            stmts=bf4w, cvar=cv4),
     ]
+    # ---- S2 stage-1800 (+38 executed; appended — stage-150/600/1200
+    # frozen) — across-byte fields / neighbour preservation / signedness
+    # / zero-width separators (plan boundaries; reads via the L3
+    # stmt-write precedent; signatures distinct from the stage-600
+    # block).
+    c += [
+        # bf1 (a:3=3, b:5=17 — same byte 0; neighbour preservation)
+        mk(bin("+", var("bf1a"), lit(1, "int")), "S2 a + 1 = 4.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("-", var("bf1a"), lit(1, "int")), "S2 a - 1 = 2.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("&", var("bf1a"), lit(1, "int")), "S2 a & 1 = 1.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("|", var("bf1a"), lit(1, "int")), "S2 a | 1 = 3.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("<<", var("bf1a"), lit(4, "int")), "S2 a << 4 = 48.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin(">>", var("bf1a"), lit(2, "int")), "S2 a >> 2 = 0.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("*", var("bf1a"), lit(5, "int")), "S2 a * 5 = 15.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("*", var("bf1b"), lit(2, "int")), "S2 b * 2 = 34.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("+", var("bf1b"), lit(2, "int")), "S2 b + 2 = 19.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("-", var("bf1b"), lit(2, "int")), "S2 b - 2 = 15.",
+           stmts=bf1w, cvar=cv1),
+        # bf2 (x:4 int8=-1, y:4 uint8=15 — signedness; signed >> excluded)
+        mk(bin("*", var("bf2x"), lit(4, "int")),
+           "S2 signedness product: (-1) * 4 = -4 (int).",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("&", var("bf2x"), lit(1, "int")),
+           "S2 signedness AND: (-1) & 1 = 1 (unsigned int).",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("%", var("bf2y"), lit(2, "int")), "S2 y % 2 = 1.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("<<", var("bf2y"), lit(1, "int")), "S2 y << 1 = 30.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("&", var("bf2y"), lit(1, "int")), "S2 y & 1 = 1.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("|", var("bf2y"), lit(1, "int")), "S2 y | 1 = 15.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("^", var("bf2y"), lit(1, "int")), "S2 y ^ 1 = 14.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin(">>", var("bf2y"), lit(2, "int")), "S2 y >> 2 = 3.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("<<", var("bf2y"), lit(2, "int")), "S2 y << 2 = 60.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("*", var("bf2y"), lit(5, "int")), "S2 y * 5 = 75.",
+           stmts=bf2w, cvar=cv2),
+        # bf3 (hi:8=171, lo:8=205 — across byte boundary in a u16)
+        mk(bin(">>", var("bf3hi"), lit(1, "int")), "S2 hi >> 1 = 85.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("<<", var("bf3hi"), lit(1, "int")), "S2 hi << 1 = 342.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("&", var("bf3hi"), lit(240, "int")), "S2 hi & 0xF0 = 0xA0 "
+           "= 160.", stmts=bf3w, cvar=cv3),
+        mk(bin("|", var("bf3hi"), lit(15, "int")), "S2 hi | 0x0F = 0xAF "
+           "= 175.", stmts=bf3w, cvar=cv3),
+        mk(bin("^", var("bf3hi"), lit(255, "int")), "S2 hi ^ 0xFF = 0x54 "
+           "= 84.", stmts=bf3w, cvar=cv3),
+        mk(bin("/", var("bf3hi"), lit(10, "int")), "S2 hi / 10 = 17.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("%", var("bf3hi"), lit(7, "int")), "S2 hi % 7 = 3.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("*", var("bf3lo"), lit(3, "int")), "S2 lo * 3 = 615.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin(">>", var("bf3lo"), lit(1, "int")), "S2 lo >> 1 = 102.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("&", var("bf3lo"), lit(15, "int")), "S2 lo & 0x0F = 0xD = "
+           "13.", stmts=bf3w, cvar=cv3),
+        # bf4 (zero-width separator; b:4=12)
+        mk(bin("+", var("bf4b"), lit(1, "int")), "S2 b + 1 = 13.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("-", var("bf4b"), lit(1, "int")), "S2 b - 1 = 11.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("&", var("bf4b"), lit(3, "int")), "S2 b & 3 = 0.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("<<", var("bf4b"), lit(1, "int")), "S2 b << 1 = 24.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin(">>", var("bf4b"), lit(1, "int")), "S2 b >> 1 = 6.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin(">>", var("bf4b"), lit(3, "int")), "S2 b >> 3 = 1.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("%", var("bf4b"), lit(7, "int")), "S2 b % 7 = 5.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("/", var("bf4b"), lit(3, "int")), "S2 b / 3 = 4.",
+           stmts=bf4w, cvar=cv4),
+    ]
     return c
 
 
@@ -2596,6 +3268,85 @@ def b_fptrs():
                  callfp(idx("fptab", lit(2, "int")), [])),
            "S1 distinct table call results: 42 != 33 -> 1."),
     ]
+    # ---- S2 stage-1800 (+26 executed; appended — stage-150/600/1200
+    # frozen) — indirect calls / callbacks / tables (plan boundaries;
+    # signatures distinct from the stage-600 block).
+    c += [
+        mk(callfp(["fpaddr", "fact"], [lit(7, "int")]),
+           "S2 indirect recursive call: fact(7) = 5040 (largest int16-"
+           "safe factorial)."),
+        mk(callfp(["fpaddr", "deep16"], [lit(1, "int")]),
+           "S2 indirect deep recursion: deep16(1) = 1."),
+        mk(callfp(["fpaddr", "deep16"], [lit(2, "int")]),
+           "S2 indirect deep recursion: deep16(2) = 2."),
+        mk(callfp(["fpaddr", "deep16"], [lit(6, "int")]),
+           "S2 indirect deep recursion: deep16(6) = 6."),
+        mk(callfp(["fpaddr", "deep16"], [lit(14, "int")]),
+           "S2 indirect deep recursion: deep16(14) = 14."),
+        mk(callfp(["fpaddr", "iseven"], [lit(2, "int")]),
+           "S2 indirect mutual recursion: is_even(2) = 1."),
+        mk(callfp(["fpaddr", "iseven"], [lit(8, "int")]),
+           "S2 indirect mutual recursion: is_even(8) = 1."),
+        mk(callfp(["fpaddr", "isodd"], [lit(0, "int")]),
+           "S2 indirect mutual recursion: is_odd(0) = 0."),
+        mk(callfp(["fpaddr", "isodd"], [lit(3, "int")]),
+           "S2 indirect mutual recursion: is_odd(3) = 1."),
+        mk(callfp(["fpaddr", "isodd"], [lit(8, "int")]),
+           "S2 indirect mutual recursion: is_odd(8) = 0."),
+        # table-call arithmetic (distinct from stage-600 combinations)
+        mk(bin("+", callfp(idx("fptab", lit(0, "int")), []), lit(22, "int")),
+           "S2 table call result + 22: 42 + 22 = 64."),
+        mk(bin("*", callfp(idx("fptab", lit(1, "int")), []), lit(3, "int")),
+           "S2 table call result tripled: 22 * 3 = 66."),
+        mk(bin(">>", callfp(idx("fptab", lit(0, "int")), []), lit(4, "int")),
+           "S2 table call result shifted: 42 >> 4 = 2."),
+        mk(bin("<<", callfp(idx("fptab", lit(2, "int")), []), lit(1, "int")),
+           "S2 table call result shifted left: 33 << 1 = 66."),
+        mk(bin("&", callfp(idx("fptab", lit(0, "int")), []), lit(7, "int")),
+           "S2 table call result masked: 42 & 7 = 2."),
+        mk(bin("|", callfp(idx("fptab", lit(0, "int")), []),
+                callfp(idx("fptab", lit(2, "int")), [])),
+           "S2 two table calls OR: 42 | 33 = 59."),
+        mk(bin("^", callfp(idx("fptab", lit(0, "int")), []),
+                callfp(idx("fptab", lit(2, "int")), [])),
+           "S2 two table calls XOR: 42 ^ 33 = 11."),
+        # table iteration (loop form; distinct bounds/steps)
+        mk(["comma",
+            loop("i", 0, 3, 2,
+                 assign("vobs", bin("+", var("vobs"),
+                                    callfp(idx("fptab", ["param", "i"]),
+                                           [])))),
+            var("vobs")],
+           "S2 table iteration step 2: fptab[0] + fptab[2] = 42 + 33 = 75 "
+           "(loop form).",
+           form="loop", prelude=[assign("vobs", lit(0, "int"))]),
+        mk(["comma",
+            loop("i", 2, 0, -1,
+                 assign("vobs", bin("+", var("vobs"),
+                                    callfp(idx("fptab", ["param", "i"]),
+                                           [])))),
+            var("vobs")],
+           "S2 table iteration descending: fptab[2] + fptab[1] = 33 + 22 "
+           "= 55 (loop form; end 0 — the uint32 counter printer makes a "
+           "negative end comparison vacuous).",
+           form="loop", prelude=[assign("vobs", lit(0, "int"))]),
+        # designator / table consistency (distinct pairs)
+        mk(bin("!=", idx("fptab", lit(0, "int")), fpaddr("f22")),
+           "S2 distinct table entry: fptab[0] != f22 -> 1."),
+        mk(bin("!=", idx("fptab", lit(1, "int")), fpaddr("f33")),
+           "S2 distinct table entry: fptab[1] != f33 -> 1."),
+        mk(bin("!=", fpaddr("f22"), fpaddr("f33")),
+           "S2 distinct designators (f22 != f33) -> 1."),
+        mk(bin("==", callfp(idx("fptab", lit(1, "int")), []), lit(22, "int")),
+           "S2 table call result equality: fptab[1]() == 22 -> 1."),
+        mk(bin("==", callfp(idx("fptab", lit(2, "int")), []), lit(33, "int")),
+           "S2 table call result equality: fptab[2]() == 33 -> 1."),
+        mk(bin("==", callfp(["fpaddr", "f22"], []), lit(22, "int")),
+           "S2 indirect call result equality: f22() == 22 -> 1."),
+        mk(bin("+", callfp(idx("fptab", lit(1, "int")), []),
+                call("f22", [])),
+           "S2 indirect + direct same function: 22 + 22 = 44."),
+    ]
     return c
 
 
@@ -2718,6 +3469,47 @@ def b_varargs():
                 c_text="vtwice(10, 20, 30)"),
            "S1 repeated va_start: 20 + 20 = 40 (third actual 30 unread)."),
     ]
+    # ---- S2 stage-1800 (+26 executed; appended — stage-150/600/1200
+    # frozen) — default promotions / mixed widths / repeated va_start
+    # (plan boundaries; fixed args stay int-representable; signatures
+    # distinct from the stage-600 block).
+    _w8 = [(3, 4), (700, 50), (1000, 200), (250, 5), (12, 243),
+           (32000, 200), (1, 254), (31000, 200)]
+    for a, v in _w8:
+        c.append(mk(call("vsum_u8", [lit(a, "int")], [v],
+                         c_text="vsum_u8(%d, (uint8_t)%d)" % (a, v)),
+                    "S2 u8 variadic promotion: %d + %d = %d (int)."
+                    % (a, v, a + v)))
+    _w16 = [(3, 4), (1000, 2000), (25000, 40000), (2, 65533),
+            (5000, 60000), (31000, 34000), (12345, 12346),
+            (20000, 45535)]
+    for a, v in _w16:
+        c.append(mk(call("vsum_u16", [lit(a, "int")], [v],
+                         c_text="vsum_u16(%d, (uint16_t)%d)" % (a, v)),
+                    "S2 u16 variadic promotion: %d + %d = %d (unsigned "
+                    "int, mod 2^16)." % (a, v, (a + v) % 65536)))
+    _w32 = [(3, 4), (2000, 3000), (31000, 4000000000),
+            (30000, 4294937295), (30000, 270000), (32000, 4294935295)]
+    for a, v in _w32:
+        c.append(mk(call("vsum_u32", [lit(a, "int")], [v],
+                         c_text="vsum_u32(%d, (uint32_t)%dul)" % (a, v)),
+                    "S2 u32 variadic mixed widths: %d + %d = %d "
+                    "(unsigned long, mod 2^32)."
+                    % (a, v, (a + v) % 4294967296)))
+    c += [
+        mk(call("vtwice", [lit(7, "int")], [8], c_text="vtwice(7, 8, 9)"),
+           "S2 repeated va_start: 8 + 8 = 16 (third actual 9 unread)."),
+        mk(call("vtwice", [lit(100, "int")], [200],
+                c_text="vtwice(100, 200, 300)"),
+           "S2 repeated va_start: 200 + 200 = 400 (third actual 300 "
+           "unread)."),
+        mk(call("vtwice", [lit(1000, "int")], [2000],
+                c_text="vtwice(1000, 2000, 3000)"),
+           "S2 repeated va_start: 2000 + 2000 = 4000 (third actual 3000 "
+           "unread)."),
+        mk(call("vtwice", [lit(2, "int")], [3], c_text="vtwice(2, 3, 4)"),
+           "S2 repeated va_start: 3 + 3 = 6 (third actual 4 unread)."),
+    ]
     return c
 
 
@@ -2800,6 +3592,69 @@ def b_recursion():
         # NOTE: the S1 recursion allocation is 18 NEW cases because the
         # stage-1200 slice re-executes the 5-case historical trailing
         # slack first (STAGE1200_BASELINE) — total stays at the plan's 48.
+    ]
+    # ---- S2 stage-1800 (+26 executed; appended — stage-150/600/1200
+    # frozen) — defined depth / mutual recursion / large locals (plan
+    # boundaries; depth <= 16 measured; signatures distinct from the
+    # stage-600 block).
+    c += [
+        mk(call("iseven", [lit(5, "int")]), "S2 mutual: is_even(5) = 0."),
+        mk(call("iseven", [lit(9, "int")]), "S2 mutual: is_even(9) = 1."),
+        mk(call("iseven", [lit(13, "int")]), "S2 mutual: is_even(13) = 1."),
+        mk(call("isodd", [lit(5, "int")]), "S2 mutual: is_odd(5) = 1."),
+        mk(call("isodd", [lit(8, "int")]), "S2 mutual: is_odd(8) = 0."),
+        mk(call("isodd", [lit(11, "int")]), "S2 mutual: is_odd(11) = 1."),
+        mk(call("isodd", [lit(12, "int")]), "S2 mutual: is_odd(12) = 0."),
+        mk(call("deep16", [lit(2, "int")]),
+           "S2 defined depth 2 (pad[16] locals): 2."),
+        mk(call("deep16", [lit(6, "int")]),
+           "S2 defined depth 6 (pad[16] locals): 6."),
+        mk(call("deep16", [lit(9, "int")]),
+           "S2 defined depth 9 (pad[16] locals): 9."),
+        mk(call("deep16", [lit(11, "int")]),
+           "S2 defined depth 11 (pad[16] locals): 11."),
+        mk(call("deep16", [lit(14, "int")]),
+           "S2 defined depth 14 (pad[16] locals): 14."),
+        mk(bin("+", call("fact", [lit(4, "int")]),
+                call("fact", [lit(2, "int")])),
+           "S2 two recursive results summed: 24 + 2 = 26."),
+        mk(bin("+", call("fact", [lit(3, "int")]),
+                call("fact", [lit(2, "int")])),
+           "S2 two recursive results summed: 6 + 2 = 8."),
+        mk(bin("-", call("fact", [lit(4, "int")]),
+                call("fact", [lit(3, "int")])),
+           "S2 two recursive results differenced: 24 - 6 = 18."),
+        mk(bin("-", call("fact", [lit(5, "int")]),
+                call("fact", [lit(4, "int")])),
+           "S2 two recursive results differenced: 120 - 24 = 96."),
+        mk(bin("*", call("fact", [lit(3, "int")]),
+                call("fact", [lit(2, "int")])),
+           "S2 two recursive results multiplied: 6 * 2 = 12."),
+        mk(bin("*", call("fact", [lit(4, "int")]),
+                call("fact", [lit(2, "int")])),
+           "S2 two recursive results multiplied: 24 * 2 = 48."),
+        mk(bin("/", call("fact", [lit(5, "int")]),
+                call("fact", [lit(4, "int")])),
+           "S2 two recursive results divided: 120 / 24 = 5."),
+        mk(bin("/", call("fact", [lit(4, "int")]),
+                call("fact", [lit(3, "int")])),
+           "S2 two recursive results divided: 24 / 6 = 4."),
+        mk(bin("%", call("fact", [lit(5, "int")]),
+                call("fact", [lit(3, "int")])),
+           "S2 two recursive results modulo: 120 % 6 = 0."),
+        mk(bin("%", call("fact", [lit(4, "int")]),
+                call("fact", [lit(3, "int")])),
+           "S2 two recursive results modulo: 24 % 6 = 0."),
+        mk(bin(">>", call("fact", [lit(5, "int")]), lit(3, "int")),
+           "S2 recursive result shifted: 120 >> 3 = 15."),
+        mk(bin("<", call("fact", [lit(4, "int")]),
+                call("fact", [lit(5, "int")])),
+           "S2 recursive results compared: 24 < 120 -> 1."),
+        mk(bin("==", call("fact", [lit(7, "int")]), lit(5040, "int")),
+           "S2 factorial value equality: fact(7) == 5040 -> 1."),
+        mk(bin("==", call("iseven", [lit(5, "int")]),
+                call("isodd", [lit(5, "int")])),
+           "S2 mutual recursion complement: is_even(5) == is_odd(5) -> 0."),
     ]
     return c
 
@@ -3156,6 +4011,189 @@ def b_control():
            "S1 descending loop step -5: trips 100,95 -> sum 195.",
            prelude=[assign("vobs", lit(0, "int"))], form="loop"),
     ]
+    # ---- S2 stage-1800 (+36 executed; appended — stage-150/600/1200
+    # frozen) — short circuit / fallthrough / nested loops / switch
+    # density and exits (plan boundaries; signatures distinct from the
+    # stage-600 block). Includes the FOUR stage-2 unary `!` cases that
+    # make the evaluator `!` C99 fix load-bearing (C99 6.5.3.3: !x is 1
+    # iff x == 0 — under the pre-fix inverted oracle their expected
+    # values flip and the target matrix FAILs).
+    c += [
+        # unary ! (C99 6.5.3.3) — 0 / nonzero / boundary values
+        mk(un("!", lit(0, "int")),
+           "S2 unary ! on zero: !0 = 1 (C99 6.5.3.3; stage-2 evaluator "
+           "fix — the pre-fix oracle was inverted)."),
+        mk(un("!", lit(5, "int")),
+           "S2 unary ! on nonzero: !5 = 0 (C99 6.5.3.3)."),
+        mk(un("!", var("wffff")),
+           "S2 unary ! on nonzero u16: !0xFFFF = 0 (promoted unsigned "
+           "int nonzero)."),
+        mk(un("!", var("w00")),
+           "S2 unary ! on zero u16: !0x0000 = 1 (boundary value)."),
+        # short-circuit combos (observable via vside; prelude resets)
+        mk(["comma", bin("||", bin("&&", lit(0, "int"), lit(0, "int")),
+                         call("bump", [])), var("vside")],
+           "S2 || with false && left: inner bump skipped, outer bump runs "
+           "-> 1.", prelude=reset),
+        mk(["comma", bin("&&", bin("||", lit(1, "int"), call("bump", [])),
+                         call("bump", [])), var("vside")],
+           "S2 && with || left: left || true -> its bump skipped, right "
+           "bump runs -> 1.", prelude=reset),
+        mk(["comma", bin("||", bin("&&", lit(1, "int"), call("bump", [])),
+                         call("bump", [])), var("vside")],
+           "S2 || with && left: && runs its bump -> true -> outer bump "
+           "skipped -> 1.", prelude=reset),
+        mk(["comma", bin("&&", lit(0, "int"),
+                         bin("||", call("bump", []), lit(0, "int"))),
+            var("vside")],
+           "S2 && with || right: left false -> right NOT evaluated -> 0.",
+           prelude=reset),
+        mk(["comma", bin("||", lit(1, "int"),
+                         bin("&&", call("bump", []), lit(0, "int"))),
+            var("vside")],
+           "S2 || with && right: left true -> right NOT evaluated -> 0.",
+           prelude=reset),
+        mk(["comma", bin("&&", bin("||", lit(0, "int"), call("bump", [])),
+                         bin("||", lit(1, "int"), call("bump", []))),
+            var("vside")],
+           "S2 && of two ||: left || runs bump -> 1; right || true -> "
+           "bump skipped -> 1.", prelude=reset),
+    ]
+    # switch: dense4 family — fresh scrut values (all default)
+    for scrut in (1, 2, 3, 100):
+        c.append(mk(["comma", sw(lit(scrut, "int"), dense4), var("swr2")],
+                    "S2 switch default family: scrut %d -> 600." % scrut,
+                    prelude=[assign("swr2", lit(0, "int"))],
+                    form="switch"))
+    # switch: dense16 family — fresh scrut values (cases 4..7)
+    for scrut in (4, 5, 6, 7):
+        c.append(mk(["comma", sw(lit(scrut, "int"), dense16), var("swr2")],
+                    "S2 switch density 16: case %d -> %d." % (scrut, scrut * 10),
+                    prelude=[assign("swr2", lit(0, "int"))],
+                    form="switch"))
+    c += [
+        # loops (steps / bounds / nesting / conditional bodies)
+        mk(["comma",
+            loop("i", 0, 10, 2,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 2 from 0: trips 0,2,4,6,8 -> sum 20.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 15, 3,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 3 from 0: trips 0,3,6,9,12 -> sum 30.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 30, 6,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 6 from 0: trips 0,6,12,18,24 -> sum 60.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 5, 15, 2,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 2 from 5: trips 5,7,9,11,13 -> sum 45.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 2, 12, 3,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 3 from 2: trips 2,5,8,11 -> sum 26.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 25, 5,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 5 from 0: trips 0,5,10,15,20 -> sum 50.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 35, 50, 5,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 loop step 5 from 35: trips 35,40,45 -> sum 120.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 30, 20, -1,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 descending loop 30..21: sum 255.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 50, 40, -5,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 descending loop step -5: trips 50,45 -> sum 95.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 1, 7, 1,
+                 assign("vobs", bin("+", var("vobs"),
+                                    bin("*", ["param", "i"],
+                                          ["param", "i"])))),
+            var("vobs")],
+           "S2 loop sum of squares 1..6: 1+4+9+16+25+36 = 91.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 1, 5, 1,
+                 assign("vobs", bin("*", var("vobs"),
+                                    bin("+", ["param", "i"], lit(2, "int"))))),
+            var("vobs")],
+           "S2 loop product: 3*4*5*6 = 360 (vobs seeded 1).",
+           prelude=[assign("vobs", lit(1, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 2, 1,
+                 loop("j", 0, 3, 1,
+                      assign("vobs", bin("+", var("vobs"), lit(1, "int"))))),
+            var("vobs")],
+           "S2 nested loops 2x3: vobs = 6.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 2, 1,
+                 loop("j", 0, 5, 1,
+                      assign("vobs", bin("+", var("vobs"), lit(1, "int"))))),
+            var("vobs")],
+           "S2 nested loops 2x5: vobs = 10.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 4, 1,
+                 loop("j", 0, 4, 1,
+                      assign("vobs", bin("+", var("vobs"), lit(1, "int"))))),
+            var("vobs")],
+           "S2 nested loops 4x4: vobs = 16.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 5, 1,
+                 loop("j", 0, 3, 1,
+                      assign("vobs", bin("+", var("vobs"), lit(1, "int"))))),
+            var("vobs")],
+           "S2 nested loops 5x3: vobs = 15.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 7, 1,
+                 assign("vobs", bin("+", var("vobs"),
+                                    cond(bin(">", ["param", "i"],
+                                             lit(4, "int")),
+                                         lit(1, "int"), lit(10, "int"))))),
+            var("vobs")],
+           "S2 loop with conditional body: 5x1 + 2x10 = 25.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 7, 1,
+                 assign("vobs", bin("+", var("vobs"),
+                                    bin("*", ["param", "i"],
+                                          ["param", "i"])))),
+            var("vobs")],
+           "S2 loop sum of squares 0..6: 0+1+4+9+16+25+36 = 91.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 100, 90, -1,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "S2 descending loop 100..91: sum 955.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+    ]
     return c
 
 
@@ -3323,6 +4361,102 @@ def b_volatile():
         mk(comma(assign("vobs2", var("w0100")), var("vobs2")),
            "S1 copy through volatile: vobs2 = 0x0100 = 256."),
     ]
+    # ---- S2 stage-1800 (+26 executed; appended — stage-150/600/1200
+    # frozen) — exact read/write order / repeated reads (plan boundaries;
+    # every case writes the statics it reads first — fixture static state
+    # is shared across cases; BSS statics stay READ-ONLY here so the
+    # initialisation category's zero-init expectations hold — the
+    # stage-1 first-attempt FAIL lesson).
+    c += [
+        mk(comma(assign("vobs", lit(300, "int")), var("vobs")),
+           "S2 write-then-read order: vobs = 300 then read -> 300."),
+        mk(comma(assign("vobs", lit(1000, "int")), var("vobs")),
+           "S2 write-then-read order: vobs = 1000 then read -> 1000."),
+        mk(comma(assign("vobs", lit(30000, "int")), var("vobs")),
+           "S2 write-then-read order: vobs = 30000 then read -> 30000."),
+        mk(comma(assign("vobs", lit(512, "int")), var("vobs")),
+           "S2 write-then-read order: vobs = 512 then read -> 512."),
+        mk(comma(assign("vobs", lit(100, "int")),
+                 comma(assign("vobs2", lit(200, "int")),
+                       bin("+", var("vobs"), var("vobs2")))),
+           "S2 interleaved writes then reads: 100 + 200 = 300 (sequence "
+           "preserved)."),
+        mk(comma(assign("vobs", lit(3, "int")),
+                 comma(assign("vobs2", lit(5, "int")),
+                       bin("+", var("vobs"), var("vobs2")))),
+           "S2 interleaved writes then reads: 3 + 5 = 8 (sequence "
+           "preserved)."),
+        mk(comma(assign("vobs", lit(7, "int")),
+                 comma(assign("vobs2", lit(3, "int")),
+                       bin("+", var("vobs"), var("vobs2")))),
+           "S2 interleaved writes then reads: 7 + 3 = 10 (sequence "
+           "preserved)."),
+        mk(comma(assign("vobs", lit(17, "int")),
+                 comma(assign("vobs2", lit(23, "int")),
+                       bin("+", var("vobs"), var("vobs2")))),
+           "S2 interleaved writes then reads: 17 + 23 = 40 (sequence "
+           "preserved)."),
+        mk(comma(assign("vobs", lit(1000, "int")),
+                 comma(assign("vobs2", lit(2000, "int")),
+                       bin("+", var("vobs"), var("vobs2")))),
+           "S2 interleaved writes then reads: 1000 + 2000 = 3000 "
+           "(sequence preserved)."),
+        mk(comma(assign("vobs2", bin("*", var("wff"), lit(127, "int"))),
+                 var("vobs2")),
+           "S2 compute-then-store-then-read: vobs2 = 255 * 127 = 32385 "
+           "(int, representable)."),
+        mk(comma(assign("vobs2", bin("<<", var("wffff"), lit(1, "int"))),
+                 var("vobs2")),
+           "S2 compute-then-store-then-read: vobs2 = 0xFFFF << 1 = 65534 "
+           "(unsigned int)."),
+        mk(comma(assign("vobs", bin("+", var("wffff"), var("w01"))),
+                 var("vobs")),
+           "S2 wrap-through-volatile: vobs = 65535 + 1 mod 2^16 = 0."),
+        mk(comma(assign("vobs", var("lu32max")), var("vobs")),
+           "S2 wide-source narrowing copy: 4294967295 mod 2^16 = 65535."),
+        mk(comma(assign("vobs", var("q32")), var("vobs")),
+           "S2 wide-source narrowing copy: 2^32 mod 2^16 = 0."),
+        mk(comma(assign("vobs", var("v32b")), var("vobs")),
+           "S2 wide-source narrowing copy: 1000000000 mod 2^16."),
+        mk(bin("+", var("bss2"), lit(1, "int")),
+           "S2 BSS volatile read + 1: 0 + 1 = 1 (read-only — the "
+           "initialisation category writes it later)."),
+        mk(bin("+", var("bss1"), lit(2, "int")),
+           "S2 BSS volatile read + 2: 0 + 2 = 2 (read-only)."),
+        mk(bin("==", var("bss2"), var("bss2")),
+           "S2 repeated BSS volatile read: bss2 == bss2 -> 1 (read-only)."),
+        mk(comma(assign("vside", lit(0, "int")),
+                 bin("||", lit(0, "int"), call("bump", []))),
+           "S2 evaluated || through volatile: bump runs -> vside 1 -> 1."),
+        mk(comma(assign("vside", lit(0, "int")),
+                 bin("||", lit(1, "int"), call("bump", []))),
+           "S2 short-circuit || through volatile: bump skipped -> vside 0 "
+           "-> 0."),
+        mk(["comma", unwrite("su", "u", lit(0xAAAA, "unsigned int")),
+            unread("su", "u")],
+           "S2 union volatile write-read: 0xAAAA (distinct value).",
+           stmts=["su.u = 0xAAAA;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x5555, "unsigned int")),
+            unread("su", "u")],
+           "S2 union volatile write-read: 0x5555 (distinct value).",
+           stmts=["su.u = 0x5555;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x2468, "unsigned int")),
+            unread("su", "u")],
+           "S2 union volatile write-read: 0x2468 (distinct value).",
+           stmts=["su.u = 0x2468;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x1357, "unsigned int")),
+            unread("su", "u")],
+           "S2 union volatile write-read: 0x1357 (distinct value).",
+           stmts=["su.u = 0x1357;"], form="raw", final_c="su.u"),
+        mk(comma(assign("vobs", lit(1, "int")),
+                 comma(assign("vobs2", lit(1, "int")),
+                       bin("<", var("vobs"), var("vobs2")))),
+           "S2 compare written volatile pair: 1 < 1 -> 0."),
+        mk(comma(assign("vobs", lit(65535, "int")),
+                 comma(assign("vobs2", lit(65534, "int")),
+                       bin(">", var("vobs"), var("vobs2")))),
+           "S2 compare written volatile pair: 65535 > 65534 -> 1."),
+    ]
     return c
 
 
@@ -3473,6 +4607,99 @@ def b_init():
            "S1 startup pair sum: vb + v16b = 10000 + 10000 = 20000 "
            "(unsigned int)."),
     ]
+    # ---- S2 stage-1800 (+36 executed; appended — stage-150/600/1200
+    # frozen) — BSS / static lifetime / local aggregates / designated
+    # fields / startup ordering (plan boundaries; every case writes
+    # mutable statics before reading them — no history assumptions;
+    # signatures distinct from the stage-600 block).
+    c += [
+        # startup static combinations (initialised statics; never
+        # written by earlier categories)
+        mk(bin("+", var("vb"), var("vone")),
+           "S2 startup pair sum: vb + vone = 10000 + 1 = 10001."),
+        mk(bin("+", var("v16b"), var("vneg")),
+           "S2 startup mixed-width pair sum: 10000 + (-1) = 9999."),
+        mk(bin("-", var("vb"), var("vone")),
+           "S2 startup pair difference: 10000 - 1 = 9999."),
+        mk(bin("*", var("vone"), var("v65535")),
+           "S2 startup product: 1 * 65535 = 65535 (unsigned int)."),
+        mk(bin("+", var("v65535"), var("vone")),
+           "S2 startup wrap sum: 65535 + 1 mod 2^16 = 0 (unsigned int)."),
+        mk(bin("+", var("vone32"), var("vone")),
+           "S2 startup mixed-width sum: 1 + 1 = 2 (unsigned long)."),
+        mk(bin("-", var("v65535"), var("vone")),
+           "S2 startup pair difference: 65535 - 1 = 65534 (unsigned "
+           "int)."),
+        mk(bin("-", var("vone32"), var("vone")),
+           "S2 startup mixed-width difference: 1 - 1 = 0 (unsigned "
+           "long)."),
+        mk(bin("-", var("vone32"), lit(2, "int")),
+           "S2 startup wrap difference: 1 - 2 mod 2^32 = 4294967294 "
+           "(unsigned long)."),
+        mk(bin("+", var("bfa"), var("bfb")),
+           "S2 startup uint8 pair sum: 1 + 31 = 32 (int)."),
+        mk(bin("-", var("bfb"), var("bfa")),
+           "S2 startup uint8 pair difference: 31 - 1 = 30 (int)."),
+        mk(bin("*", var("bfb"), lit(2, "int")),
+           "S2 startup uint8 promoted product: 31 * 2 = 62 (int)."),
+        mk(bin("+", var("vforty"), var("vsh1")),
+           "S2 startup pair sum: 42 + 1 = 43 (unsigned int)."),
+        mk(bin("^", var("vforty"), var("vsh1")),
+           "S2 startup pair XOR: 42 ^ 1 = 43 (unsigned int)."),
+        # BSS then assign (static lifetime; init category runs LAST —
+        # earlier categories read these BSS statics as zero)
+        mk(["comma", assign("bss1", lit(7, "int")), var("bss1")],
+           "S2 BSS then assign: static lifetime -> 7."),
+        mk(["comma", assign("bss2", lit(9, "int")), var("bss2")],
+           "S2 BSS then assign: static lifetime -> 9."),
+        mk(["comma", assign("bss1", lit(300, "int")), var("bss1")],
+           "S2 BSS then assign: static lifetime -> 300."),
+        mk(["comma", assign("bss1", lit(1, "int")),
+            ["comma", assign("bss2", lit(2, "int")),
+             bin("+", var("bss1"), var("bss2"))]],
+           "S2 BSS computed sum: bss1 + bss2 = 1 + 2 = 3 (static "
+           "lifetime)."),
+        mk(["comma", assign("bss2", lit(40, "int")),
+            ["comma", assign("bss1", lit(60, "int")),
+             bin("+", var("bss1"), var("bss2"))]],
+           "S2 BSS ordered writes: bss1 + bss2 = 60 + 40 = 100."),
+        mk(["comma", assign("bss2", lit(65535, "int")), var("bss2")],
+           "S2 BSS then assign through u16: static lifetime -> 65535."),
+        # array / string / const / designated initialiser reads
+        mk(idx("varr", lit(1, "int")), "S2 frozen array init: varr[1] = 20."),
+        mk(idx("varr", lit(2, "int")), "S2 frozen array init: varr[2] = 30."),
+        mk(idx("varr", lit(3, "int")), "S2 frozen array init: varr[3] = 40."),
+        mk(idx("varr", lit(4, "int")), "S2 frozen array init: varr[4] = 50."),
+        mk(idx("m2", lit(1, "int")), "S2 array init: m2[1] = 20."),
+        mk(idx("m2", lit(2, "int")), "S2 array init: m2[2] = 30."),
+        # union init write-read (distinct values)
+        mk(["comma", unwrite("su", "u", lit(8, "int")), unread("su", "u")],
+           "S2 union init write-read: su.u = 8.",
+           stmts=["su.u = 8;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x8000, "unsigned int")),
+            unread("su", "u")],
+           "S2 union init write-read: su.u = 0x8000 (sign-bit pattern).",
+           stmts=["su.u = 0x8000;"], form="raw", final_c="su.u"),
+        # enum initialiser arithmetic
+        mk(bin("+", lit(0, "int", "EA"), lit(300, "int", "EC")),
+           "S2 enum sum: EA + EC = 300 (int)."),
+        mk(bin("-", lit(300, "int", "EC"), lit(7, "int", "EB")),
+           "S2 enum difference: EC - EB = 293 (int)."),
+        mk(bin("*", lit(7, "int", "EB"), lit(7, "int", "EB")),
+           "S2 enum product: EB * EB = 49 (int)."),
+        mk(bin("==", lit(7, "int", "EB"), lit(7, "int")),
+           "S2 enum equality: EB == 7 -> 1 (int)."),
+        mk(bin("<", lit(0, "int", "EA"), lit(7, "int", "EB")),
+           "S2 enum comparison: EA < EB -> 1 (int)."),
+        # local aggregates (deep16 pad[16] locals; depth <= 16 measured)
+        mk(call("deep16", [lit(3, "int")]),
+           "S2 local aggregate: deep16 pad[16] locals per call; depth 3 "
+           "-> 3."),
+        mk(call("deep16", [lit(5, "int")]),
+           "S2 local aggregate: deep16 depth 5 -> 5."),
+        mk(call("deep16", [lit(16, "int")]),
+           "S2 local aggregate: deep16 depth 16 (budget boundary) -> 16."),
+    ]
     return c
 
 
@@ -3481,24 +4708,29 @@ def b_init():
 # --------------------------------------------------------------------------
 
 CATEGORY_PLAN = [
-    # (category label, builder, n600, n150, n1200, id prefix)
+    # (category label, builder, n600, n150, n1200, n1800, id prefix)
     # n1200 = M9 corrective Phase 2b S1 stage-1 widening (669 -> 1,200
     # executed; +531 proportional to the Appendix 1 per-category gaps).
-    ("integer arithmetic", b_arith, 70, 13, 124, "A"),
-    ("conversions", b_conv, 70, 13, 124, "V"),
-    ("promotions", b_promo, 40, 7, 72, "PR"),
-    ("bitwise", b_bitwise, 50, 9, 96, "B"),
-    ("shifts", b_shifts, 40, 9, 73, "SH"),
-    ("pointers", b_ptrs, 50, 10, 94, "PT"),
-    ("arrays", b_arrays, 40, 7, 74, "AR"),
-    ("structs/unions", b_structs, 50, 9, 95, "ST"),
-    ("bitfields", b_bitfields, 40, 7, 74, "BF"),
-    ("function pointers", b_fptrs, 25, 5, 48, "FP"),
-    ("variadic calls", b_varargs, 25, 5, 48, "VC"),
-    ("recursion/stack", b_recursion, 25, 5, 48, "RC"),
-    ("control flow", b_control, 45, 9, 76, "CF"),
-    ("volatile access", b_volatile, 25, 4, 48, "VO"),
-    ("initialisation", b_init, 45, 8, 77, "IN"),
+    # n1800 = S1 stage-2 widening (1,200 -> 1,800 executed; +600, the
+    # same largest-remainder method over the refreshed Appendix 1 gaps:
+    # arith 61, conv 60, promo 37, bitwise 52, shifts 37, ptrs 50,
+    # arrays 38, structs 51, bitfields 38, fptrs 26, varargs 26,
+    # recursion 26, control 36, volatile 26, init 36 = 600).
+    ("integer arithmetic", b_arith, 70, 13, 124, 185, "A"),
+    ("conversions", b_conv, 70, 13, 124, 184, "V"),
+    ("promotions", b_promo, 40, 7, 72, 109, "PR"),
+    ("bitwise", b_bitwise, 50, 9, 96, 148, "B"),
+    ("shifts", b_shifts, 40, 9, 73, 110, "SH"),
+    ("pointers", b_ptrs, 50, 10, 94, 144, "PT"),
+    ("arrays", b_arrays, 40, 7, 74, 112, "AR"),
+    ("structs/unions", b_structs, 50, 9, 95, 146, "ST"),
+    ("bitfields", b_bitfields, 40, 7, 74, 112, "BF"),
+    ("function pointers", b_fptrs, 25, 5, 48, 74, "FP"),
+    ("variadic calls", b_varargs, 25, 5, 48, 74, "VC"),
+    ("recursion/stack", b_recursion, 25, 5, 48, 74, "RC"),
+    ("control flow", b_control, 45, 9, 76, 112, "CF"),
+    ("volatile access", b_volatile, 25, 4, 48, 74, "VO"),
+    ("initialisation", b_init, 45, 8, 77, 113, "IN"),
 ]
 
 # M9.3a-ii batch-split model (MEASURED, not estimated from nothing):
@@ -3513,7 +4745,19 @@ CATEGORY_PLAN = [
 # under budget (see artifacts/qual-corpus600-measure/). The runner
 # re-measures every batch with the driver's memory report (loud
 # overflow refusal, never a claim).
-BATCH_CASES = 150
+# M9 corrective Phase 2b S1 stage-2 (1,800 cases): MEASURED at 150 —
+# batch-11 (control-flow/volatile-dense slice, 112 control cases)
+# OVERFLOWS O0-flto by 1,028 B (ld.lld region refusal, driver loud).
+# 130 was measured FIT but FAILED the matrix (run 20261225T175004Z,
+# first-attempt FAIL preserved): the stage-600 sn-dependent cases
+# ST049/ST050 (executed 1070/1071, no stmts — they read sn written by
+# earlier cases) were split across batches 8/9 at 130 — separate
+# programs, sn zero-initialised, observed 0000. BATCH_CASES = 120
+# (15 batches): batch 9 = executed 961..1080 keeps the whole sn
+# dependency window (writers 1029..1047, readers 1070/1071) in ONE
+# program; every batch x 6 configs re-measured under budget before
+# landing (payloads.txt in the measurement artifact directory).
+BATCH_CASES = 120
 BUDGET_BYTES = 23552
 
 
@@ -3560,7 +4804,7 @@ def build_records(frozen, env):
     records = []
     seen_ids = set()
     coverage = []
-    for cat, builder, n6, n15, _n12, prefix in CATEGORY_PLAN:
+    for cat, builder, n6, n15, _n12, _n18, prefix in CATEGORY_PLAN:
         c = builder()
         executed = [sp for sp in c if sp["executed"]]
         if len(executed) < n15:
@@ -3634,48 +4878,65 @@ STAGE1200_BASELINE = {
 }
 
 
-def _build_stage_records(frozen, env, with_1200):
+def _build_stage_records(frozen, env, stage_num):
     """Shared stage builder. frozen 30 verbatim + per category the first
     n EXECUTED cases (stage '150' up to n15, '600' up to n600, '1200' up
-    to n1200 when with_1200) + ALL exclusion-validation cases (stage
-    '600', executed=false, excl_class — asserted here AND by the
-    evaluator self-test cross-check). The stage-150/600 prefixes are
-    byte-identical across stages (append-only widening). Hard-errors on
-    count shortfall, duplicate ID, duplicate logical check among S1
-    additions (AST signature vs the baseline), or a wrong Reject/Ledger
-    class."""
+    to n1200, '1800' up to n1800 - stage_num selects the target) + ALL
+    exclusion-validation cases (stage '600', executed=false, excl_class,
+    asserted here AND by the evaluator self-test cross-check). The
+    stage-150/600/1200 prefixes are byte-identical across stages
+    (append-only widening). Hard-errors on count shortfall, duplicate ID,
+    duplicate logical check among widening additions (AST signature vs
+    the baseline), or a wrong Reject/Ledger class.
+
+    Distinct-AST guard: enabled for stage_num >= 1200. Baseline = the
+    stage-600 slice (plus the historical slack, STAGE1200_BASELINE, at
+    stage 1200; the n1200 executed count at stage 1800 - no new slack
+    exists): cases at i > baseline must carry an AST distinct from every
+    earlier executed case of their category."""
     records = []
     seen_ids = set()
     coverage = []
-    for cat, builder, n6, n15, n12, prefix in CATEGORY_PLAN:
+    for cat, builder, n6, n15, n12, n18, prefix in CATEGORY_PLAN:
         c = builder()
         executed = [sp for sp in c if sp["executed"]]
-        want = n12 if with_1200 else n6
+        want = {600: n6, 1200: n12, 1800: n18}[stage_num]
         if len(executed) < want:
             raise SystemExit("gen_corpus: %s has %d executed (want >= %d "
-                             "for stage %s)"
-                             % (cat, len(executed), want,
-                                "1200" if with_1200 else "600"))
-        coverage.append((cat, n15, n6, len(executed)))
+                             "for stage %d)"
+                             % (cat, len(executed), want, stage_num))
+        coverage.append((cat, n15, n6, n12, len(executed)))
         sigs = set()
-        baseline = STAGE1200_BASELINE.get(cat, n6) if with_1200 else n6
+        if stage_num == 600:
+            baseline = n6
+        elif stage_num == 1200:
+            baseline = STAGE1200_BASELINE.get(cat, n6)
+        else:
+            baseline = n12
         for i, spec in enumerate(executed[:want], 1):
             cid = "%s%03d" % (prefix, i)
             if cid in seen_ids:
                 raise SystemExit("gen_corpus: duplicate id %s" % cid)
             seen_ids.add(cid)
-            if with_1200:
+            if stage_num >= 1200:
                 sig = repr(tuple(spec["ast"]))
                 if i > baseline and sig in sigs:
-                    raise SystemExit("gen_corpus: %s: stage-1200 case %d "
-                                     "duplicates the AST of an earlier "
-                                     "%s check (distinct logical checks "
-                                     "required)" % (cat, i, cat))
+                    raise SystemExit("gen_corpus: %s: stage-%d case %d "
+                                      "duplicates the AST of an earlier "
+                                      "%s check (distinct logical checks "
+                                      "required)" % (cat, stage_num, i, cat))
                 sigs.add(sig)
+            if i <= n15:
+                stage = "150"
+            elif i <= n6:
+                stage = "600"
+            elif i <= n12:
+                stage = "1200"
+            else:
+                stage = "1800"
             rec = {
                 "id": cid, "category": cat,
-                "stage": ("150" if i <= n15 else
-                          "600" if i <= n6 else "1200"),
+                "stage": stage,
                 "executed": True, "rule": spec["rule"],
                 "ast": spec["ast"],
             }
@@ -3727,14 +4988,14 @@ def _build_stage_records(frozen, env, with_1200):
             except EV.Reject:
                 if spec["expected"] != "Reject":
                     raise SystemExit("gen_corpus: %s expected %s, got "
-                                     "Reject" % (cid, spec["expected"]))
+                                      "Reject" % (cid, spec["expected"]))
             except EV.Ledger as lx:
                 if (spec["expected"] != "impl-defined"
                         or getattr(lx, "cls", None) != "impl-defined"):
                     raise SystemExit("gen_corpus: %s expected %s, got "
-                                     "Ledger(%s)"
-                                     % (cid, spec["expected"],
-                                        getattr(lx, "cls", "?")))
+                                      "Ledger(%s)"
+                                      % (cid, spec["expected"],
+                                         getattr(lx, "cls", "?")))
             else:
                 raise SystemExit("gen_corpus: %s expected %s, got value %r"
                                  % (cid, spec["expected"], res))
@@ -3757,7 +5018,7 @@ def build_records600(frozen, env):
     evaluator self-test cross-check). The stage-150 prefix is
     byte-identical to build_records (append-only widening). Hard-errors
     on count shortfall, duplicate ID, or a wrong Reject/Ledger class."""
-    return _build_stage_records(frozen, env, with_1200=False)
+    return _build_stage_records(frozen, env, 600)
 
 
 def build_records1200(frozen, env):
@@ -3767,7 +5028,17 @@ def build_records1200(frozen, env):
     Append-only: every frozen/150/600 record keeps its ID, stage, AST,
     type and value; stage-1200 additions are checked for distinct ASTs
     within their category (distinct logical checks)."""
-    return _build_stage_records(frozen, env, with_1200=True)
+    return _build_stage_records(frozen, env, 1200)
+
+
+def build_records1800(frozen, env):
+    """Build + VALIDATE the STAGE-1800 records (M9 corrective Phase 2b,
+    S1 stage-2): identical to build_records1200 plus the appended
+    per-category stage-'1800' executed cases (n1200 < i <= n1800, +600).
+    Append-only: every frozen/150/600/1200 record keeps its ID, stage,
+    AST, type and value; stage-1800 additions are checked for distinct
+    ASTs within their category (distinct logical checks)."""
+    return _build_stage_records(frozen, env, 1800)
 
 
 def write_corpus(path, corpus_id, cases, env, batches=None, note=None):
@@ -3828,6 +5099,7 @@ def main(argv):
     records, coverage = build_records(frozen, env)
     records600, coverage600 = build_records600(frozen, env)
     records1200, coverage1200 = build_records1200(frozen, env)
+    records1800, coverage1800 = build_records1800(frozen, env)
 
     cases150 = [r for r in records if r["stage"] in ("frozen30", "150")]
     n15_ex = sum(1 for r in cases150 if not r["executed"])
@@ -3839,16 +5111,21 @@ def main(argv):
           % (len(records600), len(executed600), n600_ex))
     executed1200 = [r for r in records1200 if r["executed"]]
     n1200_ex = len(records1200) - len(executed1200)
-    print("corpus600 (stage-1200 S1 widening): %d records (%d executed, "
+    print("corpus600 (stage-1200 S1 stage-1): %d records (%d executed, "
           "%d exclusion-validation)"
           % (len(records1200), len(executed1200), n1200_ex))
-    print("%-20s %5s %5s %6s %9s" % ("category", "150", "600", "1200",
-                                     "exec-available"))
-    for (cat, n15, navail), (_c, _n15, n6, _nav6), plan_row in zip(
-            coverage, coverage600, CATEGORY_PLAN):
-        print("%-20s %5d %5d %6d %9d"
-              % (cat, n15, n6, plan_row[4], navail))
-    nb = (len(executed1200) + BATCH_CASES - 1) // BATCH_CASES
+    executed1800 = [r for r in records1800 if r["executed"]]
+    n1800_ex = len(records1800) - len(executed1800)
+    print("corpus600 (stage-1800 S1 stage-2): %d records (%d executed, "
+          "%d exclusion-validation)"
+          % (len(records1800), len(executed1800), n1800_ex))
+    print("%-20s %5s %5s %6s %6s %9s"
+          % ("category", "150", "600", "1200", "1800", "exec-available"))
+    for (cat, n15, _n6, _n12, navail), plan_row in zip(
+            coverage1800, CATEGORY_PLAN):
+        print("%-20s %5d %5d %6d %6d %9d"
+              % (cat, n15, plan_row[2], plan_row[4], plan_row[5], navail))
+    nb = (len(executed1800) + BATCH_CASES - 1) // BATCH_CASES
     print("batch plan: %d batch(es) x <= %d cases (budget %d B, "
           "measured ~77 B/case)" % (nb, BATCH_CASES, BUDGET_BYTES))
     if check_only:
@@ -3866,34 +5143,36 @@ def main(argv):
 
     # corpus600: single image (measurement artifact) + batch splits
     # (batch map recorded in the JSON; the runner concatenates the batch
-    # frames — E/! stripped per batch — into the full expected frame).
-    # M9 corrective Phase 2b S1 stage-1: the corpus file carries the
-    # FULL stage-1200 record set (append-only: the stage-150/600 prefix
-    # is unchanged); batches are computed from the 1,200 executed cases.
+    # frames - E/! stripped per batch - into the full expected frame).
+    # M9 corrective Phase 2b S1 stage-2: the corpus file carries the
+    # FULL stage-1800 record set (append-only: the stage-150/600/1200
+    # prefix is unchanged); batches are computed from the 1,800 executed
+    # cases (BATCH_CASES unchanged at 150 - re-measured for 12 batches).
     batches = None
     if not single_only:
-        batches = [[r["id"] for r in executed1200[k:k + BATCH_CASES]]
-                   for k in range(0, len(executed1200), BATCH_CASES)]
+        batches = [[r["id"] for r in executed1800[k:k + BATCH_CASES]]
+                   for k in range(0, len(executed1800), BATCH_CASES)]
     write_corpus(os.path.join(out_dir, "corpus600.json"), "corpus600",
-                 records1200, env, batches=batches,
+                 records1800, env, batches=batches,
                  note=("M9.3a widened corpus (plan §5 M9.3) + M9 "
-                       "corrective Phase 2b S1 stage-1: frozen 30 "
+                       "corrective Phase 2b S1 stages 1-2: frozen 30 "
                        "(corpus30.json v1, stable IDs) + stage-150/600 "
-                       "records preserved verbatim + 531 appended "
-                       "stage-'1200' records (669 -> 1,200 executed). "
-                       "Expected stream derived by evaluator.py — never "
-                       "inside the program under test. "
-                       "Exclusion-validation cases (executed=false) "
-                       "validate Reject/Ledger rules; ledger_cases are "
-                       "tracked separately (LD1-LD6, unchanged)."))
+                       "records preserved verbatim + 531 stage-'1200' "
+                       "records (stage 1) + 600 stage-'1800' records "
+                       "(stage 2) - 669 -> 1,800 executed. Expected "
+                       "stream derived by evaluator.py - never inside "
+                       "the program under test. Exclusion-validation "
+                       "cases (executed=false) validate Reject/Ledger "
+                       "rules; ledger_cases are tracked separately "
+                       "(LD1-LD6, unchanged)."))
     emit_fixture(os.path.join(fx_dir, "corpus600.c"),
                  {"corpus_id": "corpus600", "statics": env["statics"],
-                  "arrays": env["arrays"]}, records1200)
+                  "arrays": env["arrays"]}, records1800)
     print("wrote %s/corpus600.json + fixtures/corpus600.c (single image)"
           % out_dir)
     if batches is not None:
         for k, b in enumerate(batches, 1):
-            bcases = [r for r in executed1200 if r["id"] in set(b)]
+            bcases = [r for r in executed1800 if r["id"] in set(b)]
             emit_fixture(os.path.join(fx_dir, "corpus600-b%d.c" % k),
                          {"corpus_id": "corpus600-b%d" % k,
                           "statics": env["statics"],
@@ -3901,6 +5180,7 @@ def main(argv):
         print("wrote fixtures/corpus600-b%d.c (batches of <= %d cases)"
               % (len(batches), BATCH_CASES))
     return 0
+
 
 
 if __name__ == "__main__":
