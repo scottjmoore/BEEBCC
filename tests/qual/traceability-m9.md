@@ -60,8 +60,8 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 
 | ID | Requirement | PR / revision | Evidence | Verdict |
 |---|---|---|---|---|
-| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2) | **1,800 executed** distinct corpus cases (1,819 records incl. 18 exclusion-validation + S5): 669 historical (verbatim, stable IDs) + 531 stage-'1200' + 600 stage-'1800' (all S2-generated; largest-remainder over the refreshed Appendix-1 gaps). Per-category refresh in Appendix 1 — 2,400 NOT complete (stage 3 queued: +600) | GAP (G-1, staged — S1 stages 1-2 delivered) |
-| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800) | corpus150.json (150, byte-identical), corpus600.json (1,819 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 19 non-executed; 1,800 executed); stage field; single-count discipline (configs are observations, never case count); append-only verified (1,219 historical records, 0 field diffs). 2,400 stage NOT reached | GAP (G-1, staged) |
+| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2) | **1,800 executed records = 1,714 UNIQUE AST signatures** (QA-corrected accounting, disclosure only; independent recount reconciles with QA): 86 duplicate surplus = 62 cross-category + 24 within-category; historical (base a9beefb) 61 = 37 cross + 24 within; stage-2 adds +25, ALL cross-category (per-category guard held: 0 new within-category dupes). 1,819 records incl. 18 exclusion-validation + S5: 669 historical (verbatim, stable IDs) + 531 stage-'1200' + 600 stage-'1800' (all S2-generated; largest-remainder over the refreshed Appendix-1 gaps). The Appendix-1 per-category table counts RECORDS per category; the distinct-logical-check figure is the unique AST count — 2,400 NOT complete (stage 3 queued: +600; global cross-category distinct-AST guard = stage-3 item) | GAP (G-1, staged — S1 stages 1-2 delivered) |
+| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800) | corpus150.json (150, byte-identical), corpus600.json (1,819 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 19 non-executed; 1,800 executed); stage field; single-count discipline holds per config (configs are observations, never case count) — QA-corrected caveat: it does NOT hold across categories, the same AST tallied in two plan categories is double-counted (1,800 executed records vs 1,714 unique ASTs; the generator distinct-AST guard is per-category only, cross-category duplication passes --check — stage-3 item: global guard); append-only verified (1,219 historical records, 0 field diffs). 2,400 stage NOT reached | GAP (G-1, staged) |
 | M93-3 | Exhaustive unary byte sweeps + selected 65,536-pair sweeps, batched (§5 M9.3) | #24 / a3bed7a + Fix-A / a7903d1 | run-sweeps.sh: unary 4 ops × 256 (FNV), pairs 3 ops × 65,536 EXACT tuples (+,*, widened u16×u16) × O0/O2; SWEEPS VERDICT: PASS, checks=8, NC 3/3 | MET |
 | M93-4 | Checksum batches for speed, rerun mismatches with full tuples; retain data revealing swapped rows / compensating errors (§5 M9.3) | #24 → Fix-A deviation | F01 removed the lossy checksum path entirely: verification is EXACT tuple-by-tuple for every result (stronger than the plan's checksum-then-rerun; deviation recorded + owner-approved in Fix-A). NC legs cover row swaps + compensating errors | MET (recorded deviation) |
 | M93-5 | Cross-check the aggregator with an independent implementation (§5 M9.3) | #24 / a3bed7a | sweep-oracle.py: STANDALONE (no evaluator import), independent re-derivation from C/target semantics; FNV KATs + 5 detector controls | MET |
@@ -170,6 +170,28 @@ load-bearing corpus `!` cases (CF077-CF080) — a `!` case under the
 old inverted oracle flips the expected value and the matrix FAILs
 (differential proof in tests/qual/README.md).
 
+**QA CORRECTION 2026-12-25 (coverage accounting — DISCLOSURE ONLY;
+corpus/evaluator/matrix/generator UNCHANGED):** an independent recount
+over corpus600.json (AST signature = repr(tuple(ast)); reconciles with
+the QA recount) finds **1,800 executed records but only 1,714 UNIQUE
+AST signatures** — 86 duplicate surplus = **62 cross-category + 24
+within-category**. Historical (base a9beefb, 1,200 executed): surplus
+61 = 37 cross + 24 within; the stage-2 contribution is +25, ALL
+cross-category (0 new within-category duplicates — the per-category
+guard held). 25 cross-category signature groups touch stage-2, covering
+33 stage-2 records: 17 duplicate a historical signature (all
+cross-category) + 8 signatures shared between two stage-2 records
+across categories (16 records). The per-category table below counts
+RECORDS per category; the distinct-logical-check figure is the unique
+AST count (1,714) — the earlier "executed (unique)" framing and the
+"count once" rule were INFLATED when the same AST is tallied in two
+categories. Generator guard gap: the distinct-AST guard is
+PER-CATEGORY only (verified in-memory: a synthetic arrays→control
+duplicate passes the stage-1800 builder without error) — a global
+cross-category guard for new additions is a Stage-3 item; existing
+duplicates are historical and the guard is NOT changed by this
+correction (append-only).
+
 **UPDATE 2026-12-25 (M9 corrective Phase 2b S1 stage-1):** the owner
 chose S1 (progress v1.0.30 decision 1) and STAGE 1 (669 → 1,200, +531)
 is DELIVERED by work/m9/07-coverage-stage1 — the table below is
@@ -179,13 +201,16 @@ The "PROPOSAL ONLY — corpus was NOT expanded" status statement
 applied to the analysis package at 481a21d; it no longer does.
 
 Counting rule (plan §5 M9.3 + §3.3): each distinct logical case counted
-ONCE regardless of flags/platforms/stages. Executed = target-executed
-corpus records. Frozen-30 categories mapped onto the plan table
+ONCE regardless of flags/platforms/stages — QA-corrected caveat: true
+per config, NOT across categories (the same AST tallied in two plan
+categories is double-counted; distinct logical checks = 1,714 unique
+ASTs, see QA CORRECTION above). Executed = target-executed corpus
+records. Frozen-30 categories mapped onto the plan table
 (division→integer arithmetic; conversion→conversions; addresses→pointers;
 layout→structs/unions; sequencing→control flow; representation = M9.2
 type-width rule, outside the 15-category table, counted separately).
 
-| Plan category | Goal | Executed (unique) | Gap |
+| Plan category | Goal | Executed records | Gap |
 |---|---:|---:|---:|
 | Integer arithmetic | 250 | 188 (3 div + 13 + 57 + 54 + 61) | 62 |
 | Signed/unsigned conversions | 250 | 188 (4 + 13 + 57 + 54 + 60) | 62 |
@@ -209,7 +234,10 @@ Breakdowns are frozen-30-mapped + stage-150 + stage-600 + stage-1200 +
 stage-1800 executed contributions. Stage-1200 includes 14 historical-slack
 re-executions (arith wider-width 9 + recursion trailing 5; the other 517
 are S1-generated). Stage-1800 is all S2-generated (600; no slack
-re-execution at stage 2).
+re-execution at stage 2). Per-category figures are RECORD counts
+(incl. the 24 within-category duplicate records and cross-category
+shared records); the total 1,795 is a record count — distinct logical
+checks = 1,714 unique AST signatures (QA CORRECTION above).
 
 Corpus total: 1,800 executed of 1,819 records (the 5 representation
 cases are additional evaluator-rule coverage outside the plan table).
@@ -312,6 +340,7 @@ I01-I09 byte-exact); ABI.md §1 aggregate row [M] + §3 residual resolved.
 
 ```sh
 python3 -c "import json;d=json.load(open('tests/qual/corpus600.json'));print(len(d['cases']),sum(1 for c in d['cases'] if c.get('executed')))"   # 1819 1800
+python3 -c "import json;d=json.load(open('tests/qual/corpus600.json'));print(len({repr(tuple(c['ast'])) for c in d['cases'] if c.get('executed')}))"   # 1714 unique ASTs
 grep -n "I0[5-9]" tests/m2/interop-main.c | head   # aggregate probes I05-I09
 grep -n "RUNNER VERDICT" artifacts/m2/m2-agg-summary-3.txt
 git log --oneline milestone/m9 | head -30           # PR/revision key

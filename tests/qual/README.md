@@ -191,8 +191,9 @@ don't replace).
 | fixtures/corpus600.c | Single-image program under test (1,200 cases) — measurement artifact; overflows the region (as at 669); the batch split is what runs. |
 | corpus150.json / fixtures/corpus150.c / fixtures/corpus30.c | BYTE-IDENTICAL after the widening (git-verified; append-only builders + frozen corpus30 input untouched). |
 
-Category coverage vs the plan table after stage 1 (executed unique, plan
-categories): integer arithmetic 127/250, conversions 128/250, promotions
+Category coverage vs the plan table after stage 1 (executed RECORDS per
+plan category — NOT distinct logical checks; see the stage-2
+QA-corrected accounting): integer arithmetic 127/250, conversions 128/250, promotions
 76/150, bitwise 96/200, shifts 76/150, pointers 99/200, arrays 74/150,
 structs/unions 98/200, bitfields 74/150, function pointers 48/100,
 variadic 48/100, recursion 48/100, control flow 78/150, volatile 48/100,
@@ -251,7 +252,7 @@ compiler changes; append-only discipline preserved (frozen + stage-150/
 | File | Role |
 |---|---|
 | evaluator.py (v2 → **v2.1**) | **`!` C99 fix**: `un "!"` was C99-INVERTED (`!x` returned 1 iff x was NONzero; C99 6.5.3.3: `!x` = 1 iff x == 0). LATENT — zero corpus exercise pre-stage-2 (sweep-oracle.py:84 had its own correct oracle). Fixed: `1 if v == 0 else 0`; the None case is resolved DELIBERATELY — **Reject**, never silently read as 0 (None is otherwise UNREACHABLE for scalar operands: BSS statics resolve at var-read, call returns coerce None→0, unions initialised; only a nulllit pointer operand reaches it — outside corpus scope, null tests use ==/!=). NEW self-test rule (5 checks incl. the nulllit Reject) — the gap that let the defect survive. EVALUATOR_VERSION 2 → 2.1. |
-| gen_corpus.py (v1 ext) | APPEND-ONLY widening to stage "1800": every frozen-30 / stage-150 / stage-600 / stage-1200 record preserved VERBATIM (verified: 1,219 historical records, 0 field diffs); +600 stage-'1800' records (all S2-generated; largest-remainder allocation over the refreshed Appendix-1 gaps). CATEGORY_PLAN gains the n1800 column; `build_records1800()` via the generalized `_build_stage_records(stage_num)`. Distinct-AST guard on stage-1800 additions (per category, vs the whole baseline). **FOUR load-bearing `!` corpus cases** (CF077-CF080: `!0`=1, `!5`=0, `!0xFFFF`=0, `!0x0000`=1) — under the old inverted oracle their expected values flip and the matrix FAILs (differential proof below). BATCH_CASES 150 → **120** (MEASURED + matrix-verified — see below). |
+| gen_corpus.py (v1 ext) | APPEND-ONLY widening to stage "1800": every frozen-30 / stage-150 / stage-600 / stage-1200 record preserved VERBATIM (verified: 1,219 historical records, 0 field diffs); +600 stage-'1800' records (all S2-generated; largest-remainder allocation over the refreshed Appendix-1 gaps). CATEGORY_PLAN gains the n1800 column; `build_records1800()` via the generalized `_build_stage_records(stage_num)`. Distinct-AST guard on stage-1800 additions (per category, vs the whole baseline; PER-CATEGORY ONLY — a cross-category duplicate passes --check, verified in-memory; Stage-3 item: global cross-category guard for new additions). **FOUR load-bearing `!` corpus cases** (CF077-CF080: `!0`=1, `!5`=0, `!0xFFFF`=0, `!0x0000`=1) — under the old inverted oracle their expected values flip and the matrix FAILs (differential proof below). BATCH_CASES 150 → **120** (MEASURED + matrix-verified — see below). |
 | corpus600.json | Schema v2: **1,819 records = 669 historical (verbatim) + 531 stage-'1200' + 600 stage-'1800'; 1,800 executed** + 19 exclusion-validation. Per-category n1800: arith 185, conv 184, promo 109, bitwise 148, shifts 110, ptrs 144, arrays 112, structs 146, bitfields 112, fptrs 74, varargs 74, recursion 74, control 112, volatile 74, init 113 (+ frozen 29 executed = 1,800). Batches: 15 × 120. |
 | fixtures/corpus600-b1..b15.c | BATCH SPLIT at 120 cases/batch (positional chunks of the executed order; the frozen contract is the JSON records + the canonical evaluator frame, NOT batch positions). Measured payloads (15 batches × 6 configs, 2026-12-25): max 18,038 B (b14 O0-flto; margin 5,514 B); every batch under the 23,552 B budget — driver/lld enforce the real fit loudly. |
 | fixtures/corpus600.c | Single-image program under test (1,800 cases) — measurement artifact; overflows the region (as at 669/1200); the batch split is what runs. |
@@ -261,10 +262,15 @@ compiler changes; append-only discipline preserved (frozen + stage-150/
 (control/volatile-dense slice, 112 control cases) OVERFLOWED O0-flto by
 1,028 B (ld.lld region refusal; first measurement preserved). 130
 MEASURED FIT (max 18,670 B) but FAILED the matrix (run
-20261225T175004Z-191026, preserved): the stage-600 sn-dependent cases
+20261225T175004Z-191026, preserved; 48 comparisons = 8 cases × 6
+configs — QA-corrected cause list): the stage-600 sn-dependent cases
 ST049/ST050 (executed 1070/1071, no stmts — they read `sn` written by
 earlier cases) were split across batches 8/9 at 130 — separate
-programs, `sn` zero-initialised, observed 0000. **120** keeps the whole
+programs, `sn` zero-initialised, observed 0000; the SAME run also
+failed FP067 (negative-end loop: the uint32 counter printer makes
+`i > -1` vacuous — observed 0000) and five varargs authoring errors
+VC051/VC054/VC056/VC069/VC070 (uint8 actual > 255; int fixed-arg >
+32767). **120** keeps the whole
 sn dependency window (writers 1029..1047, readers 1070/1071) in ONE
 program (batch 9 = executed 961..1080) and re-measured max 18,038 B
 (b14 O0-flto; margin 5,514 B). Lesson recorded: batch splits must
@@ -279,8 +285,9 @@ implements C99 `!` correctly, so the observed target frame matches the
 FIXED expectation: run-corpus600 PASS 10800/10800 (CF077-CF080 green).
 Under the old oracle the same matrix would FAIL at those 4 positions.
 
-Category coverage vs the plan table after stage 2 (executed unique,
-plan categories): integer arithmetic 188/250, conversions 188/250,
+Category coverage vs the plan table after stage 2 (executed RECORDS per
+plan category — NOT distinct logical checks; see the QA-corrected
+accounting below): integer arithmetic 188/250, conversions 188/250,
 promotions 113/150, bitwise 148/200, shifts 113/150, pointers 149/200,
 arrays 112/150, structs/unions 149/200, bitfields 112/150, function
 pointers 74/100, variadic 74/100, recursion 74/100, control flow
@@ -297,6 +304,24 @@ histogram unchanged (the S2 additions were authored oracle-valid — the
 generator hard-errors on any unexpected Reject/Ledger; five first-attempt
 authoring errors were caught that way: negative-signed `<<`, 255×255 int
 overflow, uint8 actual > 255, int fixed-arg > 32767, negative-end loop).
+
+**Coverage accounting (QA-corrected 2026-12-25 — DISCLOSURE ONLY;
+corpus/evaluator/matrix/generator unchanged):** the per-category figures
+above are RECORD counts. Independent recount over corpus600.json (AST
+signature = repr(tuple(ast)); reconciles with the QA recount): **1,800
+executed records = 1,714 unique AST signatures** — 86 duplicate surplus =
+62 cross-category + 24 within-category. Historical (base a9beefb, 1,200
+executed): 61 = 37 cross + 24 within; the stage-2 contribution is +25,
+ALL cross-category (the per-category distinct-AST guard held: 0 new
+within-category duplicates). 25 cross-category signature groups touch
+stage-2, covering 33 stage-2 records: 17 duplicate a historical signature
+(all cross-category) + 8 signatures shared between two stage-2 records
+across categories (16 records). The plan's "count a case once regardless
+of flags/platforms" holds per config, NOT across categories; the
+generator distinct-AST guard is PER-CATEGORY only (a synthetic
+cross-category duplicate passes --check) — Stage-3 item: global
+cross-category guard for new additions (existing duplicates are
+historical; the guard is NOT changed by this correction).
 
 Measured results (2026-12-25, py65 CPU adapter, level C):
 
