@@ -1,0 +1,5278 @@
+{
+ "abi_facts": {},
+ "arrays": {},
+ "batches": [
+  [
+   "R0001",
+   "R0002",
+   "R0003",
+   "R0004",
+   "R0005",
+   "R0006",
+   "R0007",
+   "R0008",
+   "R0009",
+   "R0010",
+   "R0011",
+   "R0012",
+   "R0013",
+   "R0014",
+   "R0015",
+   "R0016",
+   "R0017",
+   "R0018",
+   "R0019",
+   "R0020",
+   "R0021",
+   "R0022",
+   "R0023",
+   "R0024",
+   "R0025",
+   "R0026",
+   "R0027",
+   "R0028",
+   "R0029",
+   "R0030",
+   "R0031",
+   "R0032",
+   "R0033",
+   "R0034",
+   "R0035",
+   "R0036",
+   "R0037",
+   "R0038",
+   "R0039",
+   "R0040",
+   "R0041",
+   "R0042",
+   "R0043",
+   "R0044",
+   "R0045",
+   "R0046",
+   "R0047",
+   "R0048",
+   "R0049",
+   "R0050",
+   "R0051",
+   "R0052",
+   "R0053",
+   "R0054",
+   "R0055",
+   "R0056",
+   "R0057",
+   "R0058",
+   "R0059",
+   "R0060",
+   "R0061",
+   "R0062",
+   "R0063",
+   "R0064",
+   "R0065",
+   "R0066",
+   "R0067",
+   "R0068",
+   "R0069",
+   "R0070",
+   "R0071",
+   "R0072",
+   "R0073",
+   "R0074",
+   "R0075",
+   "R0076",
+   "R0077",
+   "R0078",
+   "R0079",
+   "R0080",
+   "R0081",
+   "R0082",
+   "R0083",
+   "R0084",
+   "R0085",
+   "R0086",
+   "R0087",
+   "R0088",
+   "R0089",
+   "R0090",
+   "R0091",
+   "R0092",
+   "R0093",
+   "R0094",
+   "R0095",
+   "R0096",
+   "R0097",
+   "R0098",
+   "R0099",
+   "R0100"
+  ]
+ ],
+ "cases": [
+  {
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "lit",
+      12,
+      "unsigned int"
+     ]
+    ],
+    [
+     "lit",
+     3,
+     "unsigned int"
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(((uint32_t)(12u)) >> 3u)",
+   "hex": "00000001",
+   "id": "R0001",
+   "inputs": [
+    "r0001a",
+    "r0001b",
+    "r0001c"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "!=",
+    [
+     "bin",
+     ">=",
+     [
+      "lit",
+      232,
+      "unsigned int"
+     ],
+     [
+      "lit",
+      2147483647,
+      "unsigned long"
+     ]
+    ],
+    [
+     "bin",
+     ">",
+     [
+      "var",
+      "r0002a"
+     ],
+     [
+      "bin",
+      "<=",
+      [
+       "var",
+       "r0002b"
+      ],
+      [
+       "lit",
+       255,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "((232u >= 2147483647uL) != (r0002a > (r0002b <= 255u)))",
+   "hex": "0001",
+   "id": "R0002",
+   "inputs": [
+    "r0002a",
+    "r0002b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "var",
+    "r0003b"
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "r0003b",
+   "hex": "00000001",
+   "id": "R0003",
+   "inputs": [
+    "r0003a",
+    "r0003b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1
+  },
+  {
+   "ast": [
+    "lit",
+    1,
+    "unsigned int"
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "1u",
+   "hex": "0001",
+   "id": "R0004",
+   "inputs": [
+    "r0004a",
+    "r0004b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "var",
+      "r0005c"
+     ]
+    ],
+    [
+     "lit",
+     3,
+     "unsigned int"
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(((uint8_t)(r0005c)) << 3u)",
+   "hex": "0458",
+   "id": "R0005",
+   "inputs": [
+    "r0005a",
+    "r0005b",
+    "r0005c"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1112
+  },
+  {
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "bin",
+     "||",
+     [
+      "bin",
+      "||",
+      [
+       "var",
+       "r0006c"
+      ],
+      [
+       "lit",
+       65535,
+       "unsigned int"
+      ]
+     ],
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       2,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "((uint8_t)(((r0006c || 65535u) || (~2u))))",
+   "hex": "01",
+   "id": "R0006",
+   "inputs": [
+    "r0006a",
+    "r0006b",
+    "r0006c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 1
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "bin",
+     ">>",
+     [
+      "cast",
+      "uint32_t",
+      [
+       "var",
+       "r0007a"
+      ]
+     ],
+     [
+      "lit",
+      1,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(~(((uint32_t)(r0007a)) >> 1u))",
+   "hex": "BFFFFFFF",
+   "id": "R0007",
+   "inputs": [
+    "r0007a",
+    "r0007b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 3221225471
+  },
+  {
+   "ast": [
+    "bin",
+    "&&",
+    [
+     "lit",
+     34844,
+     "unsigned int"
+    ],
+    [
+     "bin",
+     "&&",
+     [
+      "var",
+      "r0008a"
+     ],
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0008a"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "(34844u && (r0008a && (~r0008a)))",
+   "hex": "0000",
+   "id": "R0008",
+   "inputs": [
+    "r0008a",
+    "r0008b",
+    "r0008c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "+",
+    [
+     "bin",
+     "+",
+     [
+      "lit",
+      746233269,
+      "unsigned long"
+     ],
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0009a"
+      ],
+      [
+       "var",
+       "r0009a"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "+",
+      [
+       "var",
+       "r0009b"
+      ],
+      [
+       "var",
+       "r0009a"
+      ]
+     ],
+     [
+      "bin",
+      "-",
+      [
+       "var",
+       "r0009b"
+      ],
+      [
+       "lit",
+       2147483648,
+       "unsigned long"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((746233269uL + (r0009a / r0009a)) + ((r0009b + r0009a) / (r0009b - 2147483648uL)))",
+   "hex": "2C7A9DB6",
+   "id": "R0009",
+   "inputs": [
+    "r0009a",
+    "r0009b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 746233270
+  },
+  {
+   "ast": [
+    "bin",
+    ">",
+    [
+     "var",
+     "r0010a"
+    ],
+    [
+     "var",
+     "r0010c"
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(r0010a > r0010c)",
+   "hex": "0000",
+   "id": "R0010",
+   "inputs": [
+    "r0010a",
+    "r0010b",
+    "r0010c"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "bin",
+     ">=",
+     [
+      "lit",
+      255,
+      "unsigned int"
+     ],
+     [
+      "lit",
+      8830,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(~(255u >= 8830u))",
+   "hex": "FFFF",
+   "id": "R0011",
+   "inputs": [
+    "r0011a",
+    "r0011b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": -1
+  },
+  {
+   "ast": [
+    "bin",
+    "%",
+    [
+     "bin",
+     "+",
+     [
+      "bin",
+      "*",
+      [
+       "lit",
+       4020911509,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0012a"
+      ]
+     ],
+     [
+      "bin",
+      "*",
+      [
+       "var",
+       "r0012a"
+      ],
+      [
+       "var",
+       "r0012a"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "-",
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       4294967294,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "+",
+      [
+       "var",
+       "r0012b"
+      ],
+      [
+       "var",
+       "r0012a"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((4020911509uL * r0012a) + (r0012a * r0012a)) % ((~4294967294uL) - (r0012b + r0012a)))",
+   "hex": "DF547B2E",
+   "id": "R0012",
+   "inputs": [
+    "r0012a",
+    "r0012b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 3746855726
+  },
+  {
+   "ast": [
+    "bin",
+    "||",
+    [
+     "bin",
+     "||",
+     [
+      "var",
+      "r0013a"
+     ],
+     [
+      "bin",
+      "&&",
+      [
+       "lit",
+       2147483648,
+       "unsigned long"
+      ],
+      [
+       "lit",
+       39446,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "&&",
+     [
+      "bin",
+      "&&",
+      [
+       "var",
+       "r0013c"
+      ],
+      [
+       "lit",
+       2282280066,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "||",
+      [
+       "lit",
+       127,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0013b"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "((r0013a || (2147483648uL && 39446u)) || ((r0013c && 2282280066uL) && (127u || r0013b)))",
+   "hex": "0001",
+   "id": "R0013",
+   "inputs": [
+    "r0013a",
+    "r0013b",
+    "r0013c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "bin",
+      "%",
+      [
+       "cast",
+       "uint32_t",
+       [
+        "var",
+        "r0014b"
+       ]
+      ],
+      [
+       "var",
+       "r0014b"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     3,
+     "unsigned int"
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(((uint32_t)((((uint32_t)(r0014b)) % r0014b))) >> 3u)",
+   "hex": "00000000",
+   "id": "R0014",
+   "inputs": [
+    "r0014a",
+    "r0014b",
+    "r0014c"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "+",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "lit",
+      205,
+      "unsigned int"
+     ]
+    ],
+    [
+     "var",
+     "r0015a"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((uint32_t)(205u)) + r0015a)",
+   "hex": "0000014C",
+   "id": "R0015",
+   "inputs": [
+    "r0015a",
+    "r0015b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 332
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "bin",
+     ">>",
+     [
+      "cast",
+      "uint16_t",
+      [
+       "bin",
+       "%",
+       [
+        "lit",
+        0,
+        "unsigned int"
+       ],
+       [
+        "lit",
+        1,
+        "unsigned int"
+       ]
+      ]
+     ],
+     [
+      "lit",
+      1,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(~(((uint16_t)((0u % 1u))) >> 1u))",
+   "hex": "FFFF",
+   "id": "R0016",
+   "inputs": [
+    "r0016a",
+    "r0016b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 65535
+  },
+  {
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "lit",
+     255,
+     "unsigned int"
+    ],
+    [
+     "bin",
+     ">>",
+     [
+      "cast",
+      "uint32_t",
+      [
+       "lit",
+       2,
+       "unsigned int"
+      ]
+     ],
+     [
+      "lit",
+      7,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(255u << (((uint32_t)(2u)) >> 7u))",
+   "hex": "00FF",
+   "id": "R0017",
+   "inputs": [
+    "r0017a",
+    "r0017b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 255
+  },
+  {
+   "ast": [
+    "bin",
+    "<",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "var",
+      "r0018b"
+     ]
+    ],
+    [
+     "bin",
+     "<",
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0018b"
+      ]
+     ],
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       2147483648,
+       "unsigned long"
+      ]
+     ]
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(((uint32_t)(r0018b)) < ((~r0018b) < (~2147483648uL)))",
+   "hex": "0000",
+   "id": "R0018",
+   "inputs": [
+    "r0018a",
+    "r0018b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "/",
+    [
+     "bin",
+     "%",
+     [
+      "bin",
+      "-",
+      [
+       "lit",
+       215,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       2111209357,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "-",
+      [
+       "var",
+       "r0019a"
+      ],
+      [
+       "var",
+       "r0019c"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     2,
+     "unsigned int"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((215u - 2111209357uL) % (r0019a - r0019c)) / 2u)",
+   "hex": "4114C0A5",
+   "id": "R0019",
+   "inputs": [
+    "r0019a",
+    "r0019b",
+    "r0019c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1091879077
+  },
+  {
+   "ast": [
+    "bin",
+    "%",
+    [
+     "lit",
+     1,
+     "unsigned int"
+    ],
+    [
+     "lit",
+     32768,
+     "unsigned int"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(1u % 32768u)",
+   "hex": "0001",
+   "id": "R0020",
+   "inputs": [
+    "r0020a",
+    "r0020b",
+    "r0020c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "-",
+    [
+     "bin",
+     "+",
+     [
+      "bin",
+      "+",
+      [
+       "var",
+       "r0021b"
+      ],
+      [
+       "lit",
+       4194187104,
+       "unsigned long"
+      ]
+     ],
+     [
+      "cast",
+      "uint8_t",
+      [
+       "var",
+       "r0021c"
+      ]
+     ]
+    ],
+    [
+     "var",
+     "r0021c"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((r0021b + 4194187104uL) + ((uint8_t)(r0021c))) - r0021c)",
+   "hex": "3B95544A",
+   "id": "R0021",
+   "inputs": [
+    "r0021a",
+    "r0021b",
+    "r0021c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 999642186
+  },
+  {
+   "ast": [
+    "bin",
+    "*",
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "+",
+      [
+       "var",
+       "r0022a"
+      ],
+      [
+       "lit",
+       65535,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "*",
+      [
+       "var",
+       "r0022a"
+      ],
+      [
+       "var",
+       "r0022a"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "+",
+      [
+       "lit",
+       32767,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0022b"
+      ]
+     ],
+     [
+      "cast",
+      "uint32_t",
+      [
+       "lit",
+       254,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((r0022a + 65535u) / (r0022a * r0022a)) * ((32767u + r0022b) / ((uint32_t)(254u))))",
+   "hex": "00000000",
+   "id": "R0022",
+   "inputs": [
+    "r0022a",
+    "r0022b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "bin",
+      "-",
+      [
+       "var",
+       "r0023b"
+      ],
+      [
+       "lit",
+       2147483647,
+       "unsigned long"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "unsigned int"
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(((uint8_t)((r0023b - 2147483647uL))) << 1u)",
+   "hex": "00D2",
+   "id": "R0023",
+   "inputs": [
+    "r0023a",
+    "r0023b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 210
+  },
+  {
+   "ast": [
+    "lit",
+    1,
+    "unsigned int"
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "1u",
+   "hex": "0001",
+   "id": "R0024",
+   "inputs": [
+    "r0024a",
+    "r0024b",
+    "r0024c"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "&",
+    [
+     "bin",
+     "|",
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       159,
+       "unsigned int"
+      ]
+     ],
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       2,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "^",
+     [
+      "cast",
+      "uint16_t",
+      [
+       "var",
+       "r0025a"
+      ]
+     ],
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "(((~159u) | (~2u)) & (((uint16_t)(r0025a)) ^ (~1u)))",
+   "hex": "0001",
+   "id": "R0025",
+   "inputs": [
+    "r0025a",
+    "r0025b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "%",
+      [
+       "lit",
+       0,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0026a"
+      ]
+     ],
+     [
+      "var",
+      "r0026b"
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(~((0u % r0026a) / r0026b))",
+   "hex": "FFFFFFFF",
+   "id": "R0026",
+   "inputs": [
+    "r0026a",
+    "r0026b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294967295
+  },
+  {
+   "ast": [
+    "bin",
+    "/",
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "*",
+      [
+       "lit",
+       4246665388,
+       "unsigned long"
+      ],
+      [
+       "lit",
+       0,
+       "unsigned int"
+      ]
+     ],
+     [
+      "lit",
+      1,
+      "unsigned int"
+     ]
+    ],
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "*",
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0027b"
+      ]
+     ],
+     [
+      "var",
+      "r0027b"
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((4246665388uL * 0u) / 1u) / ((1u * r0027b) / r0027b))",
+   "hex": "00000000",
+   "id": "R0027",
+   "inputs": [
+    "r0027a",
+    "r0027b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "*",
+    [
+     "bin",
+     "%",
+     [
+      "bin",
+      "*",
+      [
+       "var",
+       "r0028c"
+      ],
+      [
+       "var",
+       "r0028c"
+      ]
+     ],
+     [
+      "var",
+      "r0028b"
+     ]
+    ],
+    [
+     "bin",
+     "*",
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0028b"
+      ],
+      [
+       "lit",
+       3,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "%",
+      [
+       "lit",
+       16458,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       153,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((r0028c * r0028c) % r0028b) * ((r0028b / 3u) * (16458u % 153u)))",
+   "hex": "7B2C",
+   "id": "R0028",
+   "inputs": [
+    "r0028a",
+    "r0028b",
+    "r0028c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 31532
+  },
+  {
+   "ast": [
+    "bin",
+    "|",
+    [
+     "bin",
+     "|",
+     [
+      "lit",
+      2306222803,
+      "unsigned long"
+     ],
+     [
+      "bin",
+      "^",
+      [
+       "lit",
+       819319605,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0029c"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "^",
+     [
+      "var",
+      "r0029a"
+     ],
+     [
+      "bin",
+      "|",
+      [
+       "var",
+       "r0029a"
+      ],
+      [
+       "lit",
+       65535,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "((2306222803uL | (819319605uL ^ r0029c)) | (r0029a ^ (r0029a | 65535u)))",
+   "hex": "E9FFFFFF",
+   "id": "R0029",
+   "inputs": [
+    "r0029a",
+    "r0029b",
+    "r0029c"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 3925868543
+  },
+  {
+   "ast": [
+    "lit",
+    1,
+    "unsigned int"
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "1u",
+   "hex": "0001",
+   "id": "R0030",
+   "inputs": [
+    "r0030a",
+    "r0030b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "var",
+    "r0031b"
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "r0031b",
+   "hex": "F816",
+   "id": "R0031",
+   "inputs": [
+    "r0031a",
+    "r0031b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 63510
+  },
+  {
+   "ast": [
+    "bin",
+    ">=",
+    [
+     "bin",
+     "!=",
+     [
+      "bin",
+      ">=",
+      [
+       "lit",
+       128,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "<=",
+      [
+       "var",
+       "r0032c"
+      ],
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "cast",
+     "uint32_t",
+     [
+      "lit",
+      19504,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(((128u >= 1u) != (r0032c <= 1u)) >= ((uint32_t)(19504u)))",
+   "hex": "0000",
+   "id": "R0032",
+   "inputs": [
+    "r0032a",
+    "r0032b",
+    "r0032c"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    ">",
+    [
+     "bin",
+     "<",
+     [
+      "var",
+      "r0033b"
+     ],
+     [
+      "bin",
+      ">=",
+      [
+       "var",
+       "r0033b"
+      ],
+      [
+       "var",
+       "r0033c"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     ">=",
+     [
+      "bin",
+      "!=",
+      [
+       "var",
+       "r0033a"
+      ],
+      [
+       "var",
+       "r0033a"
+      ]
+     ],
+     [
+      "bin",
+      ">=",
+      [
+       "var",
+       "r0033b"
+      ],
+      [
+       "var",
+       "r0033c"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "((r0033b < (r0033b >= r0033c)) > ((r0033a != r0033a) >= (r0033b >= r0033c)))",
+   "hex": "0000",
+   "id": "R0033",
+   "inputs": [
+    "r0033a",
+    "r0033b",
+    "r0033c"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "<=",
+    [
+     "var",
+     "r0034b"
+    ],
+    [
+     "bin",
+     "!=",
+     [
+      "cast",
+      "uint8_t",
+      [
+       "var",
+       "r0034b"
+      ]
+     ],
+     [
+      "bin",
+      ">=",
+      [
+       "var",
+       "r0034b"
+      ],
+      [
+       "var",
+       "r0034b"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(r0034b <= (((uint8_t)(r0034b)) != (r0034b >= r0034b)))",
+   "hex": "0000",
+   "id": "R0034",
+   "inputs": [
+    "r0034a",
+    "r0034b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "bin",
+      "%",
+      [
+       "bin",
+       "*",
+       [
+        "var",
+        "r0035a"
+       ],
+       [
+        "lit",
+        65535,
+        "unsigned int"
+       ]
+      ],
+      [
+       "lit",
+       16,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "unsigned int"
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(((uint16_t)(((r0035a * 65535u) % 16u))) << 1u)",
+   "hex": "0000",
+   "id": "R0035",
+   "inputs": [
+    "r0035a",
+    "r0035b",
+    "r0035c"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "var",
+    "r0036c"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "r0036c",
+   "hex": "7FFFFFFF",
+   "id": "R0036",
+   "inputs": [
+    "r0036a",
+    "r0036b",
+    "r0036c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 2147483647
+  },
+  {
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "bin",
+     ">>",
+     [
+      "cast",
+      "uint8_t",
+      [
+       "bin",
+       "/",
+       [
+        "lit",
+        4209728585,
+        "unsigned long"
+       ],
+       [
+        "lit",
+        2,
+        "unsigned int"
+       ]
+      ]
+     ],
+     [
+      "lit",
+      0,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "((uint8_t)((((uint8_t)((4209728585uL / 2u))) >> 0u)))",
+   "hex": "24",
+   "id": "R0037",
+   "inputs": [
+    "r0037a",
+    "r0037b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 36
+  },
+  {
+   "ast": [
+    "var",
+    "r0038b"
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "r0038b",
+   "hex": "165A",
+   "id": "R0038",
+   "inputs": [
+    "r0038a",
+    "r0038b",
+    "r0038c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 5722
+  },
+  {
+   "ast": [
+    "bin",
+    "<",
+    [
+     "bin",
+     "==",
+     [
+      "bin",
+      "==",
+      [
+       "lit",
+       2147483647,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0039b"
+      ]
+     ],
+     [
+      "bin",
+      ">",
+      [
+       "var",
+       "r0039b"
+      ],
+      [
+       "var",
+       "r0039b"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     127,
+     "unsigned int"
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(((2147483647uL == r0039b) == (r0039b > r0039b)) < 127u)",
+   "hex": "0001",
+   "id": "R0039",
+   "inputs": [
+    "r0039a",
+    "r0039b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "*",
+    [
+     "lit",
+     65536,
+     "unsigned long"
+    ],
+    [
+     "bin",
+     "+",
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0040b"
+      ],
+      [
+       "lit",
+       255,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "+",
+      [
+       "lit",
+       2905109226,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0040a"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(65536uL * ((r0040b / 255u) + (2905109226uL + r0040a)))",
+   "hex": "72EB0000",
+   "id": "R0040",
+   "inputs": [
+    "r0040a",
+    "r0040b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1928003584
+  },
+  {
+   "ast": [
+    "bin",
+    "*",
+    [
+     "bin",
+     "-",
+     [
+      "var",
+      "r0041b"
+     ],
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0041a"
+      ],
+      [
+       "var",
+       "r0041b"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     1558810973,
+     "unsigned long"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((r0041b - (r0041a / r0041b)) * 1558810973uL)",
+   "hex": "74C8AE80",
+   "id": "R0041",
+   "inputs": [
+    "r0041a",
+    "r0041b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1959308928
+  },
+  {
+   "ast": [
+    "bin",
+    ">",
+    [
+     "bin",
+     ">=",
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       65536,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "==",
+      [
+       "var",
+       "r0042a"
+      ],
+      [
+       "var",
+       "r0042b"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "<",
+     [
+      "var",
+      "r0042b"
+     ],
+     [
+      "bin",
+      ">",
+      [
+       "var",
+       "r0042b"
+      ],
+      [
+       "var",
+       "r0042b"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(((~65536uL) >= (r0042a == r0042b)) > (r0042b < (r0042b > r0042b)))",
+   "hex": "0001",
+   "id": "R0042",
+   "inputs": [
+    "r0042a",
+    "r0042b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "var",
+     "r0043b"
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "((uint8_t)(r0043b))",
+   "hex": "01",
+   "id": "R0043",
+   "inputs": [
+    "r0043a",
+    "r0043b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "*",
+    [
+     "bin",
+     "%",
+     [
+      "bin",
+      "+",
+      [
+       "lit",
+       254,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0044a"
+      ]
+     ],
+     [
+      "lit",
+      16,
+      "unsigned int"
+     ]
+    ],
+    [
+     "bin",
+     "-",
+     [
+      "var",
+      "r0044c"
+     ],
+     [
+      "var",
+      "r0044c"
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((254u + r0044a) % 16u) * (r0044c - r0044c))",
+   "hex": "0000",
+   "id": "R0044",
+   "inputs": [
+    "r0044a",
+    "r0044b",
+    "r0044c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "bin",
+      "%",
+      [
+       "var",
+       "r0045a"
+      ],
+      [
+       "lit",
+       256,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     3,
+     "unsigned int"
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(((uint16_t)((r0045a % 256u))) >> 3u)",
+   "hex": "001F",
+   "id": "R0045",
+   "inputs": [
+    "r0045a",
+    "r0045b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 31
+  },
+  {
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "bin",
+     "&",
+     [
+      "bin",
+      "|",
+      [
+       "var",
+       "r0046b"
+      ],
+      [
+       "var",
+       "r0046a"
+      ]
+     ],
+     [
+      "lit",
+      0,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "((uint16_t)(((r0046b | r0046a) & 0u)))",
+   "hex": "0000",
+   "id": "R0046",
+   "inputs": [
+    "r0046a",
+    "r0046b",
+    "r0046c"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "/",
+    [
+     "var",
+     "r0047b"
+    ],
+    [
+     "lit",
+     65534,
+     "unsigned int"
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(r0047b / 65534u)",
+   "hex": "0000",
+   "id": "R0047",
+   "inputs": [
+    "r0047a",
+    "r0047b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "+",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      4294967294,
+      "unsigned long"
+     ]
+    ],
+    [
+     "bin",
+     "/",
+     [
+      "var",
+      "r0048b"
+     ],
+     [
+      "bin",
+      "%",
+      [
+       "lit",
+       3135058639,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0048b"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((uint16_t)(4294967294uL)) + (r0048b / (3135058639uL % r0048b)))",
+   "hex": "00010000",
+   "id": "R0048",
+   "inputs": [
+    "r0048a",
+    "r0048b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 65536
+  },
+  {
+   "ast": [
+    "bin",
+    "&",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0049a"
+      ]
+     ]
+    ],
+    [
+     "var",
+     "r0049a"
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(((uint8_t)((~r0049a))) & r0049a)",
+   "hex": "0000",
+   "id": "R0049",
+   "inputs": [
+    "r0049a",
+    "r0049b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "|",
+    [
+     "bin",
+     "&",
+     [
+      "var",
+      "r0050a"
+     ],
+     [
+      "bin",
+      "^",
+      [
+       "var",
+       "r0050b"
+      ],
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     4294967294,
+     "unsigned long"
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "((r0050a & (r0050b ^ 1u)) | 4294967294uL)",
+   "hex": "FFFFFFFE",
+   "id": "R0050",
+   "inputs": [
+    "r0050a",
+    "r0050b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294967294
+  },
+  {
+   "ast": [
+    "bin",
+    "||",
+    [
+     "bin",
+     "||",
+     [
+      "bin",
+      "&&",
+      [
+       "var",
+       "r0051b"
+      ],
+      [
+       "var",
+       "r0051a"
+      ]
+     ],
+     [
+      "bin",
+      "||",
+      [
+       "var",
+       "r0051b"
+      ],
+      [
+       "lit",
+       13439,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "||",
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0051a"
+      ]
+     ],
+     [
+      "bin",
+      "||",
+      [
+       "lit",
+       32768,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       0,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "(((r0051b && r0051a) || (r0051b || 13439u)) || ((~r0051a) || (32768u || 0u)))",
+   "hex": "0001",
+   "id": "R0051",
+   "inputs": [
+    "r0051a",
+    "r0051b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "|",
+    [
+     "var",
+     "r0052b"
+    ],
+    [
+     "cast",
+     "uint16_t",
+     [
+      "var",
+      "r0052c"
+     ]
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "(r0052b | ((uint16_t)(r0052c)))",
+   "hex": "A24DCD7D",
+   "id": "R0052",
+   "inputs": [
+    "r0052a",
+    "r0052b",
+    "r0052c"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 2723007869
+  },
+  {
+   "ast": [
+    "lit",
+    22,
+    "unsigned int"
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "22u",
+   "hex": "0016",
+   "id": "R0053",
+   "inputs": [
+    "r0053a",
+    "r0053b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 22
+  },
+  {
+   "ast": [
+    "lit",
+    108,
+    "unsigned int"
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "108u",
+   "hex": "006C",
+   "id": "R0054",
+   "inputs": [
+    "r0054a",
+    "r0054b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 108
+  },
+  {
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "lit",
+      32767,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "((uint16_t)(((uint32_t)(32767u))))",
+   "hex": "7FFF",
+   "id": "R0055",
+   "inputs": [
+    "r0055a",
+    "r0055b",
+    "r0055c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 32767
+  },
+  {
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "lit",
+     129,
+     "unsigned int"
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "((uint16_t)(129u))",
+   "hex": "0081",
+   "id": "R0056",
+   "inputs": [
+    "r0056a",
+    "r0056b",
+    "r0056c"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 129
+  },
+  {
+   "ast": [
+    "bin",
+    "-",
+    [
+     "var",
+     "r0057b"
+    ],
+    [
+     "var",
+     "r0057b"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(r0057b - r0057b)",
+   "hex": "0000",
+   "id": "R0057",
+   "inputs": [
+    "r0057a",
+    "r0057b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "%",
+    [
+     "un",
+     "~",
+     [
+      "bin",
+      "/",
+      [
+       "lit",
+       33666,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       4125978696,
+       "unsigned long"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "%",
+     [
+      "bin",
+      "-",
+      [
+       "var",
+       "r0058a"
+      ],
+      [
+       "var",
+       "r0058b"
+      ]
+     ],
+     [
+      "lit",
+      46033,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((~(33666u / 4125978696uL)) % ((r0058a - r0058b) % 46033u))",
+   "hex": "000032CD",
+   "id": "R0058",
+   "inputs": [
+    "r0058a",
+    "r0058b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 13005
+  },
+  {
+   "ast": [
+    "bin",
+    "-",
+    [
+     "bin",
+     "-",
+     [
+      "var",
+      "r0059b"
+     ],
+     [
+      "bin",
+      "-",
+      [
+       "lit",
+       34,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0059a"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "-",
+     [
+      "lit",
+      50,
+      "unsigned int"
+     ],
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0059b"
+      ],
+      [
+       "lit",
+       16,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((r0059b - (34u - r0059a)) - (50u - (r0059b / 16u)))",
+   "hex": "FFFF7FAB",
+   "id": "R0059",
+   "inputs": [
+    "r0059a",
+    "r0059b",
+    "r0059c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294934443
+  },
+  {
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "bin",
+      "+",
+      [
+       "bin",
+       "*",
+       [
+        "lit",
+        122,
+        "unsigned int"
+       ],
+       [
+        "var",
+        "r0060a"
+       ]
+      ],
+      [
+       "bin",
+       "-",
+       [
+        "var",
+        "r0060a"
+       ],
+       [
+        "lit",
+        1,
+        "unsigned int"
+       ]
+      ]
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "unsigned int"
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "(((uint8_t)(((122u * r0060a) + (r0060a - 1u)))) << 1u)",
+   "hex": "01FE",
+   "id": "R0060",
+   "inputs": [
+    "r0060a",
+    "r0060b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 510
+  },
+  {
+   "ast": [
+    "bin",
+    "||",
+    [
+     "bin",
+     "&&",
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0061a"
+      ]
+     ],
+     [
+      "var",
+      "r0061b"
+     ]
+    ],
+    [
+     "bin",
+     "&&",
+     [
+      "var",
+      "r0061b"
+     ],
+     [
+      "bin",
+      "&&",
+      [
+       "lit",
+       59059,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0061b"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "(((~r0061a) && r0061b) || (r0061b && (59059u && r0061b)))",
+   "hex": "0001",
+   "id": "R0061",
+   "inputs": [
+    "r0061a",
+    "r0061b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "|",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "var",
+      "r0062a"
+     ]
+    ],
+    [
+     "var",
+     "r0062b"
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "(((uint32_t)(r0062a)) | r0062b)",
+   "hex": "FFFFFFFF",
+   "id": "R0062",
+   "inputs": [
+    "r0062a",
+    "r0062b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294967295
+  },
+  {
+   "ast": [
+    "bin",
+    "|",
+    [
+     "bin",
+     "&",
+     [
+      "bin",
+      "&",
+      [
+       "lit",
+       31,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       2785359867,
+       "unsigned long"
+      ]
+     ],
+     [
+      "lit",
+      59061,
+      "unsigned int"
+     ]
+    ],
+    [
+     "cast",
+     "uint8_t",
+     [
+      "bin",
+      "^",
+      [
+       "var",
+       "r0063b"
+      ],
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "(((31u & 2785359867uL) & 59061u) | ((uint8_t)((r0063b ^ 1u))))",
+   "hex": "0000007B",
+   "id": "R0063",
+   "inputs": [
+    "r0063a",
+    "r0063b",
+    "r0063c"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 123
+  },
+  {
+   "ast": [
+    "var",
+    "r0064a"
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "r0064a",
+   "hex": "A380073B",
+   "id": "R0064",
+   "inputs": [
+    "r0064a",
+    "r0064b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 2743076667
+  },
+  {
+   "ast": [
+    "var",
+    "r0065c"
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "r0065c",
+   "hex": "00010000",
+   "id": "R0065",
+   "inputs": [
+    "r0065a",
+    "r0065b",
+    "r0065c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 65536
+  },
+  {
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "bin",
+     "-",
+     [
+      "var",
+      "r0066a"
+     ],
+     [
+      "bin",
+      "*",
+      [
+       "var",
+       "r0066b"
+      ],
+      [
+       "var",
+       "r0066a"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((uint8_t)((r0066a - (r0066b * r0066a))))",
+   "hex": "F1",
+   "id": "R0066",
+   "inputs": [
+    "r0066a",
+    "r0066b",
+    "r0066c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 241
+  },
+  {
+   "ast": [
+    "bin",
+    "&&",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "lit",
+      2704025880,
+      "unsigned long"
+     ]
+    ],
+    [
+     "bin",
+     "||",
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       544063992,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "&&",
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       2,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "(((uint8_t)(2704025880uL)) && ((~544063992uL) || (1u && 2u)))",
+   "hex": "0001",
+   "id": "R0067",
+   "inputs": [
+    "r0067a",
+    "r0067b",
+    "r0067c"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "lit",
+      128,
+      "unsigned int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "unsigned int"
+    ]
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(((uint8_t)(128u)) >> 1u)",
+   "hex": "0040",
+   "id": "R0068",
+   "inputs": [
+    "r0068a",
+    "r0068b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 64
+  },
+  {
+   "ast": [
+    "bin",
+    "||",
+    [
+     "bin",
+     "&&",
+     [
+      "bin",
+      "&&",
+      [
+       "lit",
+       254,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       254,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "&&",
+      [
+       "lit",
+       65536,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0069a"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "&&",
+     [
+      "bin",
+      "||",
+      [
+       "lit",
+       256,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       32768,
+       "unsigned int"
+      ]
+     ],
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0069b"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "(((254u && 254u) && (65536uL && r0069a)) || ((256u || 32768u) && (~r0069b)))",
+   "hex": "0001",
+   "id": "R0069",
+   "inputs": [
+    "r0069a",
+    "r0069b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "*",
+    [
+     "bin",
+     "+",
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0070a"
+      ],
+      [
+       "lit",
+       256,
+       "unsigned int"
+      ]
+     ],
+     [
+      "var",
+      "r0070b"
+     ]
+    ],
+    [
+     "bin",
+     "+",
+     [
+      "var",
+      "r0070b"
+     ],
+     [
+      "bin",
+      "/",
+      [
+       "lit",
+       255,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       7,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((r0070a / 256u) + r0070b) * (r0070b + (255u / 7u)))",
+   "hex": "50DD",
+   "id": "R0070",
+   "inputs": [
+    "r0070a",
+    "r0070b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 20701
+  },
+  {
+   "ast": [
+    "var",
+    "r0071a"
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "r0071a",
+   "hex": "FFFE",
+   "id": "R0071",
+   "inputs": [
+    "r0071a",
+    "r0071b",
+    "r0071c"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 65534
+  },
+  {
+   "ast": [
+    "var",
+    "r0072b"
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "r0072b",
+   "hex": "7F",
+   "id": "R0072",
+   "inputs": [
+    "r0072a",
+    "r0072b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 127
+  },
+  {
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "bin",
+     "+",
+     [
+      "var",
+      "r0073a"
+     ],
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0073b"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((uint16_t)((r0073a + (~r0073b))))",
+   "hex": "1E0B",
+   "id": "R0073",
+   "inputs": [
+    "r0073a",
+    "r0073b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned short",
+   "value": 7691
+  },
+  {
+   "ast": [
+    "var",
+    "r0074b"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "r0074b",
+   "hex": "7F",
+   "id": "R0074",
+   "inputs": [
+    "r0074a",
+    "r0074b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 127
+  },
+  {
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "r0075a"
+    ],
+    [
+     "bin",
+     "+",
+     [
+      "bin",
+      "-",
+      [
+       "lit",
+       2830867586,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0075b"
+      ]
+     ],
+     [
+      "bin",
+      "*",
+      [
+       "lit",
+       2675968408,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0075a"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(r0075a + ((2830867586uL - r0075b) + (2675968408uL * r0075a)))",
+   "hex": "42D1ABAB",
+   "id": "R0075",
+   "inputs": [
+    "r0075a",
+    "r0075b",
+    "r0075c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1121037227
+  },
+  {
+   "ast": [
+    "bin",
+    "-",
+    [
+     "un",
+     "~",
+     [
+      "bin",
+      "&",
+      [
+       "lit",
+       198248428,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0076b"
+      ]
+     ]
+    ],
+    [
+     "un",
+     "~",
+     [
+      "var",
+      "r0076b"
+     ]
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "((~(198248428uL & r0076b)) - (~r0076b))",
+   "hex": "00000000",
+   "id": "R0076",
+   "inputs": [
+    "r0076a",
+    "r0076b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    "==",
+    [
+     "bin",
+     "!=",
+     [
+      "bin",
+      "<=",
+      [
+       "lit",
+       154,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0077a"
+      ]
+     ],
+     [
+      "bin",
+      "<",
+      [
+       "lit",
+       2147483647,
+       "unsigned long"
+      ],
+      [
+       "lit",
+       255,
+       "unsigned int"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "==",
+     [
+      "cast",
+      "uint32_t",
+      [
+       "lit",
+       4294967295,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "<",
+      [
+       "var",
+       "r0077b"
+      ],
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(((154u <= r0077a) != (2147483647uL < 255u)) == (((uint32_t)(4294967295uL)) == (r0077b < 1u)))",
+   "hex": "0000",
+   "id": "R0077",
+   "inputs": [
+    "r0077a",
+    "r0077b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "var",
+    "r0078a"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "r0078a",
+   "hex": "FFFFFFFF",
+   "id": "R0078",
+   "inputs": [
+    "r0078a",
+    "r0078b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294967295
+  },
+  {
+   "ast": [
+    "bin",
+    ">",
+    [
+     "var",
+     "r0079b"
+    ],
+    [
+     "bin",
+     "==",
+     [
+      "bin",
+      ">",
+      [
+       "lit",
+       36882,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0079b"
+      ]
+     ],
+     [
+      "bin",
+      "==",
+      [
+       "var",
+       "r0079b"
+      ],
+      [
+       "var",
+       "r0079b"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(r0079b > ((36882u > r0079b) == (r0079b == r0079b)))",
+   "hex": "0001",
+   "id": "R0079",
+   "inputs": [
+    "r0079a",
+    "r0079b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "var",
+    "r0080b"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "r0080b",
+   "hex": "89",
+   "id": "R0080",
+   "inputs": [
+    "r0080a",
+    "r0080b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 137
+  },
+  {
+   "ast": [
+    "bin",
+    "-",
+    [
+     "bin",
+     "%",
+     [
+      "un",
+      "~",
+      [
+       "var",
+       "r0081b"
+      ]
+     ],
+     [
+      "var",
+      "r0081a"
+     ]
+    ],
+    [
+     "bin",
+     "/",
+     [
+      "bin",
+      "-",
+      [
+       "var",
+       "r0081a"
+      ],
+      [
+       "var",
+       "r0081b"
+      ]
+     ],
+     [
+      "lit",
+      256,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((~r0081b) % r0081a) - ((r0081a - r0081b) / 256u))",
+   "hex": "FF6FF524",
+   "id": "R0081",
+   "inputs": [
+    "r0081a",
+    "r0081b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4285527332
+  },
+  {
+   "ast": [
+    "var",
+    "r0082b"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "r0082b",
+   "hex": "0000FFFF",
+   "id": "R0082",
+   "inputs": [
+    "r0082a",
+    "r0082b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 65535
+  },
+  {
+   "ast": [
+    "lit",
+    195,
+    "unsigned int"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "195u",
+   "hex": "00C3",
+   "id": "R0083",
+   "inputs": [
+    "r0083a",
+    "r0083b",
+    "r0083c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 195
+  },
+  {
+   "ast": [
+    "bin",
+    "&",
+    [
+     "bin",
+     "<<",
+     [
+      "cast",
+      "uint8_t",
+      [
+       "var",
+       "r0084b"
+      ]
+     ],
+     [
+      "lit",
+      3,
+      "unsigned int"
+     ]
+    ],
+    [
+     "bin",
+     ">>",
+     [
+      "cast",
+      "uint8_t",
+      [
+       "bin",
+       "%",
+       [
+        "var",
+        "r0084c"
+       ],
+       [
+        "lit",
+        1,
+        "unsigned int"
+       ]
+      ]
+     ],
+     [
+      "lit",
+      7,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "((((uint8_t)(r0084b)) << 3u) & (((uint8_t)((r0084c % 1u))) >> 7u))",
+   "hex": "0000",
+   "id": "R0084",
+   "inputs": [
+    "r0084a",
+    "r0084b",
+    "r0084c"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "bin",
+    ">",
+    [
+     "lit",
+     2,
+     "unsigned int"
+    ],
+    [
+     "bin",
+     "<=",
+     [
+      "lit",
+      24736,
+      "unsigned int"
+     ],
+     [
+      "bin",
+      ">",
+      [
+       "var",
+       "r0085b"
+      ],
+      [
+       "var",
+       "r0085a"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(2u > (24736u <= (r0085b > r0085a)))",
+   "hex": "0001",
+   "id": "R0085",
+   "inputs": [
+    "r0085a",
+    "r0085b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "%",
+    [
+     "var",
+     "r0086b"
+    ],
+    [
+     "lit",
+     256,
+     "unsigned int"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(r0086b % 256u)",
+   "hex": "00FE",
+   "id": "R0086",
+   "inputs": [
+    "r0086a",
+    "r0086b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 254
+  },
+  {
+   "ast": [
+    "var",
+    "r0087a"
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "r0087a",
+   "hex": "7F",
+   "id": "R0087",
+   "inputs": [
+    "r0087a",
+    "r0087b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 127
+  },
+  {
+   "ast": [
+    "bin",
+    "&&",
+    [
+     "var",
+     "r0088a"
+    ],
+    [
+     "bin",
+     "||",
+     [
+      "bin",
+      "&&",
+      [
+       "var",
+       "r0088a"
+      ],
+      [
+       "lit",
+       1,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "||",
+      [
+       "var",
+       "r0088a"
+      ],
+      [
+       "var",
+       "r0088b"
+      ]
+     ]
+    ]
+   ],
+   "category": "logical",
+   "executed": true,
+   "expr_c": "(r0088a && ((r0088a && 1u) || (r0088a || r0088b)))",
+   "hex": "0001",
+   "id": "R0088",
+   "inputs": [
+    "r0088a",
+    "r0088b"
+   ],
+   "rule": "generated logical tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "bin",
+    "%",
+    [
+     "bin",
+     "%",
+     [
+      "bin",
+      "/",
+      [
+       "lit",
+       178,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       3,
+       "unsigned int"
+      ]
+     ],
+     [
+      "bin",
+      "*",
+      [
+       "var",
+       "r0089a"
+      ],
+      [
+       "var",
+       "r0089a"
+      ]
+     ]
+    ],
+    [
+     "lit",
+     255,
+     "unsigned int"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(((178u / 3u) % (r0089a * r0089a)) % 255u)",
+   "hex": "003B",
+   "id": "R0089",
+   "inputs": [
+    "r0089a",
+    "r0089b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 59
+  },
+  {
+   "ast": [
+    "lit",
+    255,
+    "unsigned int"
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "255u",
+   "hex": "00FF",
+   "id": "R0090",
+   "inputs": [
+    "r0090a",
+    "r0090b"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 255
+  },
+  {
+   "ast": [
+    "bin",
+    ">=",
+    [
+     "var",
+     "r0091b"
+    ],
+    [
+     "lit",
+     4294967294,
+     "unsigned long"
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(r0091b >= 4294967294uL)",
+   "hex": "0000",
+   "id": "R0091",
+   "inputs": [
+    "r0091a",
+    "r0091b",
+    "r0091c"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 0
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "bin",
+     "!=",
+     [
+      "bin",
+      ">=",
+      [
+       "lit",
+       4294967294,
+       "unsigned long"
+      ],
+      [
+       "var",
+       "r0092b"
+      ]
+     ],
+     [
+      "bin",
+      ">",
+      [
+       "lit",
+       28186,
+       "unsigned int"
+      ],
+      [
+       "lit",
+       2,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(~((4294967294uL >= r0092b) != (28186u > 2u)))",
+   "hex": "FFFF",
+   "id": "R0092",
+   "inputs": [
+    "r0092a",
+    "r0092b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": -1
+  },
+  {
+   "ast": [
+    "bin",
+    "-",
+    [
+     "bin",
+     "*",
+     [
+      "var",
+      "r0093a"
+     ],
+     [
+      "bin",
+      "/",
+      [
+       "var",
+       "r0093c"
+      ],
+      [
+       "lit",
+       791310792,
+       "unsigned long"
+      ]
+     ]
+    ],
+    [
+     "bin",
+     "*",
+     [
+      "bin",
+      "*",
+      [
+       "var",
+       "r0093c"
+      ],
+      [
+       "var",
+       "r0093a"
+      ]
+     ],
+     [
+      "un",
+      "~",
+      [
+       "lit",
+       32768,
+       "unsigned int"
+      ]
+     ]
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "((r0093a * (r0093c / 791310792uL)) - ((r0093c * r0093a) * (~32768u)))",
+   "hex": "FFFFFFFC",
+   "id": "R0093",
+   "inputs": [
+    "r0093a",
+    "r0093b",
+    "r0093c"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294967292
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "bin",
+     "|",
+     [
+      "bin",
+      "&",
+      [
+       "var",
+       "r0094a"
+      ],
+      [
+       "lit",
+       65534,
+       "unsigned int"
+      ]
+     ],
+     [
+      "var",
+      "r0094b"
+     ]
+    ]
+   ],
+   "category": "bitwise",
+   "executed": true,
+   "expr_c": "(~((r0094a & 65534u) | r0094b))",
+   "hex": "FFFF0001",
+   "id": "R0094",
+   "inputs": [
+    "r0094a",
+    "r0094b"
+   ],
+   "rule": "generated bitwise tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 4294901761
+  },
+  {
+   "ast": [
+    "lit",
+    65535,
+    "unsigned int"
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "65535u",
+   "hex": "FFFF",
+   "id": "R0095",
+   "inputs": [
+    "r0095a",
+    "r0095b"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 65535
+  },
+  {
+   "ast": [
+    "var",
+    "r0096b"
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "r0096b",
+   "hex": "6C04E7F8",
+   "id": "R0096",
+   "inputs": [
+    "r0096a",
+    "r0096b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned long",
+   "value": 1812260856
+  },
+  {
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "bin",
+     "|",
+     [
+      "bin",
+      "-",
+      [
+       "var",
+       "r0097a"
+      ],
+      [
+       "lit",
+       2147483647,
+       "unsigned long"
+      ]
+     ],
+     [
+      "bin",
+      "<=",
+      [
+       "var",
+       "r0097b"
+      ],
+      [
+       "var",
+       "r0097b"
+      ]
+     ]
+    ]
+   ],
+   "category": "mix",
+   "executed": true,
+   "expr_c": "((uint8_t)(((r0097a - 2147483647uL) | (r0097b <= r0097b))))",
+   "hex": "D5",
+   "id": "R0097",
+   "inputs": [
+    "r0097a",
+    "r0097b"
+   ],
+   "rule": "generated mix tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned char",
+   "value": 213
+  },
+  {
+   "ast": [
+    "un",
+    "~",
+    [
+     "var",
+     "r0098a"
+    ]
+   ],
+   "category": "arith",
+   "executed": true,
+   "expr_c": "(~r0098a)",
+   "hex": "4932",
+   "id": "R0098",
+   "inputs": [
+    "r0098a",
+    "r0098b"
+   ],
+   "rule": "generated arith tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 18738
+  },
+  {
+   "ast": [
+    "bin",
+    ">=",
+    [
+     "lit",
+     230,
+     "unsigned int"
+    ],
+    [
+     "bin",
+     ">",
+     [
+      "bin",
+      "!=",
+      [
+       "var",
+       "r0099b"
+      ],
+      [
+       "var",
+       "r0099b"
+      ]
+     ],
+     [
+      "bin",
+      ">=",
+      [
+       "lit",
+       2,
+       "unsigned int"
+      ],
+      [
+       "var",
+       "r0099c"
+      ]
+     ]
+    ]
+   ],
+   "category": "relational",
+   "executed": true,
+   "expr_c": "(230u >= ((r0099b != r0099b) > (2u >= r0099c)))",
+   "hex": "0001",
+   "id": "R0099",
+   "inputs": [
+    "r0099a",
+    "r0099b",
+    "r0099c"
+   ],
+   "rule": "generated relational tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "int",
+   "value": 1
+  },
+  {
+   "ast": [
+    "lit",
+    128,
+    "unsigned int"
+   ],
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "128u",
+   "hex": "0080",
+   "id": "R0100",
+   "inputs": [
+    "r0100a",
+    "r0100b",
+    "r0100c"
+   ],
+   "rule": "generated shifts tree (depth<=3, nodes<=12); evaluator pipeline: C type (promotions + usual arith conversions) -> exact integer value -> destination conversion (mod 2^N unsigned); every intermediate validated",
+   "stage": "random",
+   "type": "unsigned int",
+   "value": 128
+  }
+ ],
+ "corpus_id": "random100-seed20261225",
+ "corpus_version": "2",
+ "count_generated": 100,
+ "count_requested": 100,
+ "funcs": {},
+ "generated_by": "gen_random.py v1",
+ "generator_version": "1",
+ "ledger_cases": [],
+ "ledger_exclusions": [],
+ "note": "M9.4 seeded random unsigned-first corpus. Expected values derived by tests/qual/evaluator.py (independent oracle) \u2014 never inside the program under test. Rejects/ledgers excluded per policy; histogram recorded.",
+ "params": {
+  "attempt_cap": 40,
+  "categories": [
+   "arith",
+   "bitwise",
+   "shifts",
+   "relational",
+   "logical",
+   "mix"
+  ],
+  "max_depth": 3,
+  "max_nodes": 12,
+  "widths": [
+   "uint8_t",
+   "uint16_t",
+   "uint32_t"
+  ]
+ },
+ "python_version": "3.14.10",
+ "reject_histogram": {
+  "shift-count-out-of-range": 8,
+  "zero-divisor": 5
+ },
+ "seed": 20261225,
+ "statics": {
+  "r0001a": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "r0001b": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "r0001c": {
+   "type": "uint16_t",
+   "value": 100
+  },
+  "r0002a": {
+   "type": "uint32_t",
+   "value": 2147483648
+  },
+  "r0002b": {
+   "type": "uint16_t",
+   "value": 65534
+  },
+  "r0003a": {
+   "type": "uint8_t",
+   "value": 239
+  },
+  "r0003b": {
+   "type": "uint32_t",
+   "value": 1
+  },
+  "r0004a": {
+   "type": "uint8_t",
+   "value": 17
+  },
+  "r0004b": {
+   "type": "uint16_t",
+   "value": 65534
+  },
+  "r0005a": {
+   "type": "uint8_t",
+   "value": 250
+  },
+  "r0005b": {
+   "type": "uint16_t",
+   "value": 30116
+  },
+  "r0005c": {
+   "type": "uint32_t",
+   "value": 2074774155
+  },
+  "r0006a": {
+   "type": "uint16_t",
+   "value": 14877
+  },
+  "r0006b": {
+   "type": "uint8_t",
+   "value": 202
+  },
+  "r0006c": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "r0007a": {
+   "type": "uint32_t",
+   "value": 2147483648
+  },
+  "r0007b": {
+   "type": "uint8_t",
+   "value": 75
+  },
+  "r0008a": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "r0008b": {
+   "type": "uint32_t",
+   "value": 2147483648
+  },
+  "r0008c": {
+   "type": "uint8_t",
+   "value": 128
+  },
+  "r0009a": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0009b": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "r0010a": {
+   "type": "uint8_t",
+   "value": 141
+  },
+  "r0010b": {
+   "type": "uint8_t",
+   "value": 86
+  },
+  "r0010c": {
+   "type": "uint16_t",
+   "value": 36708
+  },
+  "r0011a": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "r0011b": {
+   "type": "uint32_t",
+   "value": 2147483647
+  },
+  "r0012a": {
+   "type": "uint32_t",
+   "value": 2
+  },
+  "r0012b": {
+   "type": "uint32_t",
+   "value": 2
+  },
+  "r0013a": {
+   "type": "uint16_t",
+   "value": 47171
+  },
+  "r0013b": {
+   "type": "uint16_t",
+   "value": 6408
+  },
+  "r0013c": {
+   "type": "uint16_t",
+   "value": 5375
+  },
+  "r0014a": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0014b": {
+   "type": "uint8_t",
+   "value": 7
+  },
+  "r0014c": {
+   "type": "uint8_t",
+   "value": 169
+  },
+  "r0015a": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0015b": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "r0016a": {
+   "type": "uint16_t",
+   "value": 62535
+  },
+  "r0016b": {
+   "type": "uint16_t",
+   "value": 23081
+  },
+  "r0017a": {
+   "type": "uint16_t",
+   "value": 256
+  },
+  "r0017b": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0018a": {
+   "type": "uint8_t",
+   "value": 159
+  },
+  "r0018b": {
+   "type": "uint8_t",
+   "value": 251
+  },
+  "r0019a": {
+   "type": "uint8_t",
+   "value": 236
+  },
+  "r0019b": {
+   "type": "uint32_t",
+   "value": 65535
+  },
+  "r0019c": {
+   "type": "uint32_t",
+   "value": 209895871
+  },
+  "r0020a": {
+   "type": "uint32_t",
+   "value": 2
+  },
+  "r0020b": {
+   "type": "uint8_t",
+   "value": 255
+  },
+  "r0020c": {
+   "type": "uint16_t",
+   "value": 63103
+  },
+  "r0021a": {
+   "type": "uint16_t",
+   "value": 18252
+  },
+  "r0021b": {
+   "type": "uint8_t",
+   "value": 234
+  },
+  "r0021c": {
+   "type": "uint32_t",
+   "value": 3194545308
+  },
+  "r0022a": {
+   "type": "uint16_t",
+   "value": 24525
+  },
+  "r0022b": {
+   "type": "uint8_t",
+   "value": 5
+  },
+  "r0023a": {
+   "type": "uint32_t",
+   "value": 2
+  },
+  "r0023b": {
+   "type": "uint16_t",
+   "value": 36456
+  },
+  "r0024a": {
+   "type": "uint32_t",
+   "value": 2163263409
+  },
+  "r0024b": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0024c": {
+   "type": "uint16_t",
+   "value": 32767
+  },
+  "r0025a": {
+   "type": "uint32_t",
+   "value": 65535
+  },
+  "r0025b": {
+   "type": "uint8_t",
+   "value": 207
+  },
+  "r0026a": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0026b": {
+   "type": "uint32_t",
+   "value": 2147483648
+  },
+  "r0027a": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "r0027b": {
+   "type": "uint8_t",
+   "value": 88
+  },
+  "r0028a": {
+   "type": "uint8_t",
+   "value": 255
+  },
+  "r0028b": {
+   "type": "uint16_t",
+   "value": 44823
+  },
+  "r0028c": {
+   "type": "uint8_t",
+   "value": 82
+  },
+  "r0029a": {
+   "type": "uint32_t",
+   "value": 1
+  },
+  "r0029b": {
+   "type": "uint8_t",
+   "value": 230
+  },
+  "r0029c": {
+   "type": "uint32_t",
+   "value": 1364103513
+  },
+  "r0030a": {
+   "type": "uint32_t",
+   "value": 3518251087
+  },
+  "r0030b": {
+   "type": "uint8_t",
+   "value": 255
+  },
+  "r0031a": {
+   "type": "uint8_t",
+   "value": 105
+  },
+  "r0031b": {
+   "type": "uint16_t",
+   "value": 63510
+  },
+  "r0032a": {
+   "type": "uint32_t",
+   "value": 65535
+  },
+  "r0032b": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "r0032c": {
+   "type": "uint8_t",
+   "value": 173
+  },
+  "r0033a": {
+   "type": "uint16_t",
+   "value": 42268
+  },
+  "r0033b": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0033c": {
+   "type": "uint32_t",
+   "value": 3145007913
+  },
+  "r0034a": {
+   "type": "uint32_t",
+   "value": 0
+  },
+  "r0034b": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0035a": {
+   "type": "uint8_t",
+   "value": 0
+  },
+  "r0035b": {
+   "type": "uint8_t",
+   "value": 128
+  },
+  "r0035c": {
+   "type": "uint32_t",
+   "value": 976616231
+  },
+  "r0036a": {
+   "type": "uint16_t",
+   "value": 256
+  },
+  "r0036b": {
+   "type": "uint8_t",
+   "value": 10
+  },
+  "r0036c": {
+   "type": "uint32_t",
+   "value": 2147483647
+  },
+  "r0037a": {
+   "type": "uint8_t",
+   "value": 211
+  },
+  "r0037b": {
+   "type": "uint16_t",
+   "value": 3939
+  },
+  "r0038a": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0038b": {
+   "type": "uint16_t",
+   "value": 5722
+  },
+  "r0038c": {
+   "type": "uint8_t",
+   "value": 49
+  },
+  "r0039a": {
+   "type": "uint16_t",
+   "value": 46783
+  },
+  "r0039b": {
+   "type": "uint16_t",
+   "value": 41508
+  },
+  "r0040a": {
+   "type": "uint8_t",
+   "value": 0
+  },
+  "r0040b": {
+   "type": "uint16_t",
+   "value": 256
+  },
+  "r0041a": {
+   "type": "uint8_t",
+   "value": 0
+  },
+  "r0041b": {
+   "type": "uint8_t",
+   "value": 128
+  },
+  "r0042a": {
+   "type": "uint8_t",
+   "value": 0
+  },
+  "r0042b": {
+   "type": "uint16_t",
+   "value": 255
+  },
+  "r0043a": {
+   "type": "uint32_t",
+   "value": 2
+  },
+  "r0043b": {
+   "type": "uint32_t",
+   "value": 1
+  },
+  "r0044a": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "r0044b": {
+   "type": "uint16_t",
+   "value": 10175
+  },
+  "r0044c": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0045a": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0045b": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "r0046a": {
+   "type": "uint16_t",
+   "value": 4458
+  },
+  "r0046b": {
+   "type": "uint8_t",
+   "value": 85
+  },
+  "r0046c": {
+   "type": "uint16_t",
+   "value": 26781
+  },
+  "r0047a": {
+   "type": "uint8_t",
+   "value": 223
+  },
+  "r0047b": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0048a": {
+   "type": "uint8_t",
+   "value": 74
+  },
+  "r0048b": {
+   "type": "uint8_t",
+   "value": 82
+  },
+  "r0049a": {
+   "type": "uint16_t",
+   "value": 44449
+  },
+  "r0049b": {
+   "type": "uint32_t",
+   "value": 1
+  },
+  "r0050a": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "r0050b": {
+   "type": "uint32_t",
+   "value": 2621069681
+  },
+  "r0051a": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0051b": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0052a": {
+   "type": "uint8_t",
+   "value": 187
+  },
+  "r0052b": {
+   "type": "uint32_t",
+   "value": 2723006557
+  },
+  "r0052c": {
+   "type": "uint32_t",
+   "value": 208293221
+  },
+  "r0053a": {
+   "type": "uint32_t",
+   "value": 3876282148
+  },
+  "r0053b": {
+   "type": "uint32_t",
+   "value": 4294967294
+  },
+  "r0054a": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0054b": {
+   "type": "uint32_t",
+   "value": 2716535590
+  },
+  "r0055a": {
+   "type": "uint8_t",
+   "value": 187
+  },
+  "r0055b": {
+   "type": "uint16_t",
+   "value": 16206
+  },
+  "r0055c": {
+   "type": "uint32_t",
+   "value": 4019299325
+  },
+  "r0056a": {
+   "type": "uint32_t",
+   "value": 4294967294
+  },
+  "r0056b": {
+   "type": "uint16_t",
+   "value": 19108
+  },
+  "r0056c": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0057a": {
+   "type": "uint32_t",
+   "value": 4012151900
+  },
+  "r0057b": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0058a": {
+   "type": "uint8_t",
+   "value": 120
+  },
+  "r0058b": {
+   "type": "uint32_t",
+   "value": 2147483647
+  },
+  "r0059a": {
+   "type": "uint16_t",
+   "value": 32767
+  },
+  "r0059b": {
+   "type": "uint32_t",
+   "value": 0
+  },
+  "r0059c": {
+   "type": "uint32_t",
+   "value": 2147483647
+  },
+  "r0060a": {
+   "type": "uint16_t",
+   "value": 32768
+  },
+  "r0060b": {
+   "type": "uint32_t",
+   "value": 3390422690
+  },
+  "r0061a": {
+   "type": "uint32_t",
+   "value": 3838437965
+  },
+  "r0061b": {
+   "type": "uint8_t",
+   "value": 240
+  },
+  "r0062a": {
+   "type": "uint8_t",
+   "value": 128
+  },
+  "r0062b": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0063a": {
+   "type": "uint16_t",
+   "value": 41735
+  },
+  "r0063b": {
+   "type": "uint8_t",
+   "value": 122
+  },
+  "r0063c": {
+   "type": "uint32_t",
+   "value": 4294967294
+  },
+  "r0064a": {
+   "type": "uint32_t",
+   "value": 2743076667
+  },
+  "r0064b": {
+   "type": "uint16_t",
+   "value": 32767
+  },
+  "r0065a": {
+   "type": "uint32_t",
+   "value": 2147483648
+  },
+  "r0065b": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0065c": {
+   "type": "uint32_t",
+   "value": 65536
+  },
+  "r0066a": {
+   "type": "uint16_t",
+   "value": 26609
+  },
+  "r0066b": {
+   "type": "uint32_t",
+   "value": 0
+  },
+  "r0066c": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0067a": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0067b": {
+   "type": "uint16_t",
+   "value": 18470
+  },
+  "r0067c": {
+   "type": "uint32_t",
+   "value": 2196376191
+  },
+  "r0068a": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0068b": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0069a": {
+   "type": "uint32_t",
+   "value": 2374631374
+  },
+  "r0069b": {
+   "type": "uint8_t",
+   "value": 7
+  },
+  "r0070a": {
+   "type": "uint8_t",
+   "value": 151
+  },
+  "r0070b": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0071a": {
+   "type": "uint16_t",
+   "value": 65534
+  },
+  "r0071b": {
+   "type": "uint8_t",
+   "value": 255
+  },
+  "r0071c": {
+   "type": "uint32_t",
+   "value": 1584297703
+  },
+  "r0072a": {
+   "type": "uint8_t",
+   "value": 128
+  },
+  "r0072b": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0073a": {
+   "type": "uint32_t",
+   "value": 3592167140
+  },
+  "r0073b": {
+   "type": "uint8_t",
+   "value": 216
+  },
+  "r0074a": {
+   "type": "uint32_t",
+   "value": 2776519990
+  },
+  "r0074b": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0075a": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "r0075b": {
+   "type": "uint32_t",
+   "value": 90831472
+  },
+  "r0075c": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0076a": {
+   "type": "uint16_t",
+   "value": 29588
+  },
+  "r0076b": {
+   "type": "uint32_t",
+   "value": 0
+  },
+  "r0077a": {
+   "type": "uint16_t",
+   "value": 25314
+  },
+  "r0077b": {
+   "type": "uint16_t",
+   "value": 32767
+  },
+  "r0078a": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0078b": {
+   "type": "uint8_t",
+   "value": 235
+  },
+  "r0079a": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "r0079b": {
+   "type": "uint32_t",
+   "value": 901469993
+  },
+  "r0080a": {
+   "type": "uint8_t",
+   "value": 73
+  },
+  "r0080b": {
+   "type": "uint8_t",
+   "value": 137
+  },
+  "r0081a": {
+   "type": "uint32_t",
+   "value": 2416696558
+  },
+  "r0081b": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0082a": {
+   "type": "uint16_t",
+   "value": 8522
+  },
+  "r0082b": {
+   "type": "uint32_t",
+   "value": 65535
+  },
+  "r0083a": {
+   "type": "uint16_t",
+   "value": 7046
+  },
+  "r0083b": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "r0083c": {
+   "type": "uint16_t",
+   "value": 255
+  },
+  "r0084a": {
+   "type": "uint32_t",
+   "value": 161371517
+  },
+  "r0084b": {
+   "type": "uint32_t",
+   "value": 0
+  },
+  "r0084c": {
+   "type": "uint8_t",
+   "value": 214
+  },
+  "r0085a": {
+   "type": "uint16_t",
+   "value": 15457
+  },
+  "r0085b": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0086a": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "r0086b": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0087a": {
+   "type": "uint8_t",
+   "value": 127
+  },
+  "r0087b": {
+   "type": "uint16_t",
+   "value": 4859
+  },
+  "r0088a": {
+   "type": "uint32_t",
+   "value": 3410294508
+  },
+  "r0088b": {
+   "type": "uint32_t",
+   "value": 1
+  },
+  "r0089a": {
+   "type": "uint16_t",
+   "value": 16127
+  },
+  "r0089b": {
+   "type": "uint16_t",
+   "value": 32767
+  },
+  "r0090a": {
+   "type": "uint16_t",
+   "value": 256
+  },
+  "r0090b": {
+   "type": "uint8_t",
+   "value": 196
+  },
+  "r0091a": {
+   "type": "uint16_t",
+   "value": 60278
+  },
+  "r0091b": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "r0091c": {
+   "type": "uint32_t",
+   "value": 65535
+  },
+  "r0092a": {
+   "type": "uint16_t",
+   "value": 50973
+  },
+  "r0092b": {
+   "type": "uint32_t",
+   "value": 65536
+  },
+  "r0093a": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0093b": {
+   "type": "uint32_t",
+   "value": 3071324414
+  },
+  "r0093c": {
+   "type": "uint16_t",
+   "value": 65534
+  },
+  "r0094a": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "r0094b": {
+   "type": "uint16_t",
+   "value": 32768
+  },
+  "r0095a": {
+   "type": "uint16_t",
+   "value": 44090
+  },
+  "r0095b": {
+   "type": "uint16_t",
+   "value": 6764
+  },
+  "r0096a": {
+   "type": "uint8_t",
+   "value": 0
+  },
+  "r0096b": {
+   "type": "uint32_t",
+   "value": 1812260856
+  },
+  "r0097a": {
+   "type": "uint32_t",
+   "value": 3098026964
+  },
+  "r0097b": {
+   "type": "uint32_t",
+   "value": 2147483648
+  },
+  "r0098a": {
+   "type": "uint16_t",
+   "value": 46797
+  },
+  "r0098b": {
+   "type": "uint8_t",
+   "value": 254
+  },
+  "r0099a": {
+   "type": "uint16_t",
+   "value": 52369
+  },
+  "r0099b": {
+   "type": "uint16_t",
+   "value": 32768
+  },
+  "r0099c": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "r0100a": {
+   "type": "uint8_t",
+   "value": 2
+  },
+  "r0100b": {
+   "type": "uint16_t",
+   "value": 32767
+  },
+  "r0100c": {
+   "type": "uint8_t",
+   "value": 28
+  }
+ },
+ "structs": {},
+ "target": "model-b",
+ "unions": {}
+}

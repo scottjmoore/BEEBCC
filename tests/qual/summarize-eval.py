@@ -40,7 +40,17 @@ def main(argv):
                     help="work-package tag for the summary header")
     ap.add_argument("--verdict-prefix", default="QUAL-EVAL",
                     help="verdict line prefix (e.g. QUAL-CORPUS)")
+    ap.add_argument("--extra", action="append", default=[],
+                    help="published count KEY=VALUE (M9.4: completed/"
+                         "rejected/unrun); repeatable")
     args = ap.parse_args(argv)
+    extra = {}
+    for kv in args.extra:
+        if "=" not in kv:
+            print("SUMMARY-ERROR: --extra %r not KEY=VALUE" % kv)
+            return 2
+        k, v = kv.split("=", 1)
+        extra[k] = v
 
     recs = []
     with open(args.obs) as fh:
@@ -89,6 +99,8 @@ def main(argv):
     for l in nc_lines:
         print("# " + l)
     print("# REPLAY: %s" % replay_state)
+    for k in sorted(extra):
+        print("# extra: %s=%s" % (k, extra[k]))
     for r in fail_recs[:10]:
         print("# FAIL record: case=%s config=%s expected=%s observed=%s adapter=%s"
               % (r.get("case"), r.get("config"), r.get("expected_hex"),
@@ -110,6 +122,14 @@ def main(argv):
               % (args.verdict_prefix,
                  ", ".join(sorted({str(r.get("verdict"))
                                    for r in unavail_recs}))))
+        return 3
+    # M9.4: a quota stop leaves cases UNRUN — the run is incomplete by
+    # design, nothing failed: PARTIAL, never a pass (§3.4).
+    if extra.get("unrun", "0") not in ("0", ""):
+        print("%s VERDICT: PARTIAL — quota stop: unrun=%s (completed=%s, "
+              "rejected=%s); incomplete by design, NOT a pass"
+              % (args.verdict_prefix, extra.get("unrun"),
+                 extra.get("completed", "?"), extra.get("rejected", "?")))
         return 3
     print("%s VERDICT: PASS — %d/%d comparisons PASS (%d configs × %d "
           "executed expressions); negative controls %d/%d detected; "
