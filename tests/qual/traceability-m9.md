@@ -60,8 +60,8 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 
 | ID | Requirement | PR / revision | Evidence | Verdict |
 |---|---|---|---|---|
-| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2) | **1,800 executed records = 1,714 UNIQUE AST signatures** (QA-corrected accounting, disclosure only; independent recount reconciles with QA): 86 duplicate surplus = 62 cross-category + 24 within-category; historical (base a9beefb) 61 = 37 cross + 24 within; stage-2 adds +25, ALL cross-category (per-category guard held: 0 new within-category dupes). 1,819 records incl. 18 exclusion-validation + S5: 669 historical (verbatim, stable IDs) + 531 stage-'1200' + 600 stage-'1800' (all S2-generated; largest-remainder over the refreshed Appendix-1 gaps). The Appendix-1 per-category table counts RECORDS per category; the distinct-logical-check figure is the unique AST count — 2,400 NOT complete (stage 3 queued: +600; global cross-category distinct-AST guard = stage-3 item) | GAP (G-1, staged — S1 stages 1-2 delivered) |
-| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800) | corpus150.json (150, byte-identical), corpus600.json (1,819 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 19 non-executed; 1,800 executed); stage field; single-count discipline holds per config (configs are observations, never case count) — QA-corrected caveat: it does NOT hold across categories, the same AST tallied in two plan categories is double-counted (1,800 executed records vs 1,714 unique ASTs; the generator distinct-AST guard is per-category only, cross-category duplication passes --check — stage-3 item: global guard); append-only verified (1,219 historical records, 0 field diffs). 2,400 stage NOT reached | GAP (G-1, staged) |
+| M93-1 | 2,400 DISTINCT LOGICAL CHECKS across the 15-category table (§5 M9.3 table, lines 293-310; owner directive Part 4: DISTINCT, not executed records) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2), PR-C mechanism (work/m9/12-coverage-accounting, v1.0.36) | **1,800 executed records = 1,714 UNIQUE AST signatures** (QA-corrected accounting; PR-C dual-count tool coverage-account.py reconciles): 86 duplicate surplus (PR-C attribution: 57 cross + 29 within, mapped-category corpus-order owner rule; QA-cited 62/24 differs in frozen-30 attribution only — totals identical). Canonical (AST+state) unique = 1,726 (+12 state-variant groups). GLOBAL cross-category distinct-AST guard IMPLEMENTED by PR-C (regression N1, RED at base 36fd5ec); historical duplicates append-only exempt; ≥686 distinct checks remaining before category gaps (gap table: Appendix 1 PR-C). 2,400 NOT complete (PR-D stage 3 queued) | GAP (G-1, staged — S1 stages 1-2 delivered; PR-C mechanism + readiness delivered) |
+| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800), PR-C (work/m9/12-coverage-accounting, v1.0.36) | corpus150.json (150, byte-identical), corpus600.json (1,819 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 19 non-executed; 1,800 executed); stage field; single-count discipline per config; QA-corrected caveat (cross-category double-count) now MECHANICALLY CLOSED for NEW additions: PR-C global guard rejects a new addition whose canonical signature (AST+prelude+stmts+form) repeats any earlier record (PR-C global guard; tests/qual/regression-coverage-accounting.sh leg N1 RED at base 36fd5ec); historical records append-only exempt (86 surplus stand). Determinism + stable identities re-verified (2x --out byte-identical; corpus unchanged). 2,400 stage NOT reached | GAP (G-1, staged) |
 | M93-3 | Exhaustive unary byte sweeps + selected 65,536-pair sweeps, batched (§5 M9.3) | #24 / a3bed7a + Fix-A / a7903d1 | run-sweeps.sh: unary 4 ops × 256 (FNV), pairs 3 ops × 65,536 EXACT tuples (+,*, widened u16×u16) × O0/O2; SWEEPS VERDICT: PASS, checks=8, NC 3/3 | MET |
 | M93-4 | Checksum batches for speed, rerun mismatches with full tuples; retain data revealing swapped rows / compensating errors (§5 M9.3) | #24 → Fix-A deviation | F01 removed the lossy checksum path entirely: verification is EXACT tuple-by-tuple for every result (stronger than the plan's checksum-then-rerun; deviation recorded + owner-approved in Fix-A). NC legs cover row swaps + compensating errors | MET (recorded deviation) |
 | M93-5 | Cross-check the aggregator with an independent implementation (§5 M9.3) | #24 / a3bed7a | sweep-oracle.py: STANDALONE (no evaluator import), independent re-derivation from C/target semantics; FNV KATs + 5 detector controls | MET |
@@ -153,7 +153,7 @@ that package lands.
 | Verdict | Count | IDs |
 |---|---|---|
 | MET | 53 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-3..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F08 |
-| GAP | 3 | G-1 (M93-1/M93-2: 2,400 target, 1,200 delivered — S1 stage 1; stages 2–3 queued), G-2 (M93-8: line-316 ABI remainder) |
+| GAP | 3 | G-1 (M93-1/M93-2: 2,400 DISTINCT target; 1,800 executed / 1,714 unique ASTs delivered — S1 stages 1-2; PR-C global guard + dual-count accounting delivered v1.0.36; stage 3 (PR-D, >= 686 distinct) queued), G-2 (M93-8: line-316 ABI remainder) |
 | OMISSION | 1 | O-1 (M92-3 hardware-trace oracle not built) |
 | PENDING | 6 | G1, C16-2..C16-6 (promotion-phase, correctly suspended) |
 | OPEN | 1 | C16-7 (owner re-acceptance after rework) |
@@ -166,6 +166,98 @@ Audit rows: 7/7 accounted. Overall MET/accounted: 53 of 63.
 ---
 
 ## Appendix 1 — coverage gap by category + staged-delivery PROPOSAL
+
+**UPDATE 2026-12-26 (M9 corrective PR-C — coverage-accounting
+enforcement + Stage 3 readiness; work/m9/12-coverage-accounting,
+v1.0.36):** OWNER DIRECTIVE Part 4 (definitive): the S1 target is
+**2,400 DISTINCT LOGICAL QUALIFICATION CHECKS** — NOT 2,400 executed
+records. Stage 2: 1,800 executed / **1,714 unique ASTs** / 86
+duplicate surplus; remaining **AT LEAST 686 distinct checks** before
+category-specific gaps. Executed records may exceed 2,400 at Stage 3 —
+acceptable (append-only). PR-C delivered MECHANISM + READINESS (no
+corpus expansion; no compiler changes):
+
+1. **Global duplicate detection** — `GLOBAL_DISTINCT_GUARD`
+   (gen_corpus.py): a NEW addition (executed position i beyond the
+   frozen `HIST_EXECUTED_MAX` stage-1800 bound) whose canonical
+   signature repeats ANY earlier record (frozen30, any category, any
+   stage, exclusions included) is a hard error — cross- OR
+   within-category. Test-first: synthetic cross-category duplicate
+   (arith A001 -> control flow i=113) PASSED at base 36fd5ec
+   (evidence build/qual-regression/prc-evidence/base-repro-36fd5ec.txt)
+   and is REJECTED after the fix. Historical duplicates are
+   append-only exempt (never flagged; the 86 surplus stand).
+2. **Canonicalisation rules** — signature = (AST, prelude, stmts,
+   form), compact JSON. Preserves operator, operand/evaluation order,
+   type widths, signedness, casts, literal boundaries, enum names,
+   variable names/indices, statement order, prelude STATE. Same AST +
+   different state = DIFFERENT check (12 historical groups; guard
+   accepts — regression N5). cvar excluded (printing only). LIMIT:
+   the signature is a MINIMUM — cosmetic renaming / redundant casts /
+   repeated constants change it but are prohibited authoring routes
+   (owner directive), not detectable duplicates.
+3. **Counting policy** — a check counts ONCE toward the global
+   distinct requirement (unique-signature count, surplus-free by
+   construction); per-category allocation uses a single PRIMARY
+   category (first carrier in corpus order); secondary memberships
+   disclosed (2ndry column), never allocated. Representation R1-R5
+   sit OUTSIDE the plan table — contribution reported SEPARATELY
+   (5 records / 5 unique ASTs; included in the global 1,714 total).
+4. **Dual counts (never conflated)** — executed 1,800 (1,795 plan +
+   5 representation); unique AST 1,714 (owner baseline); canonical
+   (AST+state) 1,726; surplus 86 = 57 cross + 29 within (PR-C
+   attribution; QA-cited 62/24 differs in frozen-30 attribution only —
+   totals identical); remaining >= 686. Tool: coverage-account.py
+   (--json pins in regression G2).
+5. **Semantic-duplicate inspection** — 2 same-(cat,type,value,rule)
+   distinct-AST groups (B024/B040 XOR-self: semantically THIN;
+   CF008/CF009 switch scrutinee 9 vs 0: defensible); 38 commuted-
+   operand pairs (retained — operand order is evaluation-relevant —
+   but flagged thin; PR-D must not add commuted variants); 137
+   (cat,value) groups span multiple result types (type-differentiated
+   = meaningful, not duplicates). AST uniqueness is the MINIMUM, not
+   proof of semantic diversity.
+6. **Determinism + stable identities** — 2x --out byte-identical;
+   shipped corpus600/corpus150 + all generated fixtures UNCHANGED
+   after regeneration (regression C1).
+7. **Regression** — regression-coverage-accounting.sh, 11 legs
+   (G1/G2/C1 controls; N1-N5 incl. state preservation; M1/M2
+   mutation-proven; C2 accounting tamper). RED at base on N1/M1/M2 by
+   design; GREEN at fix (11/11).
+
+**PR-C coverage-gap table (PR-D input)** — per plan category: goal,
+executed records, unique ASTs touching the category (any membership),
+PRIMARY-assigned distinct (counting policy), secondary memberships
+(disclosed), remaining distinct gap (goal - primary). Gaps sum to
+691 (primary basis; representation not allocated — the owner's
+global figure is 2,400 - 1,714 = 686):
+
+| Plan category | Goal | Executed records | Unique ASTs (any) | Primary distinct | 2ndry | Gap (distinct) |
+|---|---:|---:|---:|---:|---:|---:|
+| Integer arithmetic | 250 | 188 | 181 | 181 | 0 | 69 |
+| Signed/unsigned conversions | 250 | 188 | 186 | 186 | 0 | 64 |
+| Promotions | 150 | 113 | 113 | 112 | 1 | 38 |
+| Bitwise | 200 | 148 | 147 | 147 | 0 | 53 |
+| Shifts | 150 | 113 | 110 | 108 | 2 | 42 |
+| Pointers | 200 | 149 | 148 | 148 | 0 | 52 |
+| Arrays | 150 | 112 | 111 | 106 | 5 | 44 |
+| Structures/unions | 200 | 149 | 145 | 145 | 0 | 55 |
+| Bitfields | 150 | 112 | 112 | 102 | 10 | 48 |
+| Function pointers | 100 | 74 | 73 | 71 | 2 | 29 |
+| Variadic calls | 100 | 74 | 74 | 67 | 7 | 33 |
+| Recursion and stack | 100 | 74 | 71 | 71 | 0 | 29 |
+| Control flow | 150 | 114 | 110 | 110 | 0 | 40 |
+| Volatile access | 100 | 74 | 73 | 71 | 2 | 29 |
+| Initialisation | 150 | 113 | 112 | 84 | 28 | 66 |
+| (representation — M9.2 rule, outside table) | — | 5 | 5 | — | — | separate |
+| **Total (plan categories)** | **2,400** | **1,795** | — | **1,709** | — | **691** |
+
+Global distinct: 1,714 unique ASTs (1,709 plan-primary + 5
+representation; R4's signature is shared with promotions but
+corpus-order primary owner is representation). Remaining to 2,400:
+**>= 686** (owner global framing) / 691 on the primary-allocation
+basis. PR-D must satisfy BOTH the global distinct floor and the
+per-category gaps above, with GLOBALLY unique canonical signatures.
 
 **UPDATE 2026-12-26 (M9 corrective Phase 2b S1 stage-2):** STAGE 2
 (1,200 → 1,800, +600) is DELIVERED by work/m9/09-coverage-stage2 —
