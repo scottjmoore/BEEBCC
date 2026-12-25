@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A + Fix-B + Fix-C landed) —
-v1.0.29). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A/B/C landed; Phase 2a reconciliation — all five findings fixed) —
+v1.0.30). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
