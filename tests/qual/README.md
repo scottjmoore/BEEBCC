@@ -186,7 +186,7 @@ satisfied by M9.4b's reducer demo, recorded there).
 
 | File | Role |
 |---|---|
-| gen_random.py | VERSIONED (v1) deterministic SEEDED typed-expression-tree generator. Unsigned-first (uint8_t/uint16_t/uint32_t fixed widths; C-correct literal types), bounded depth (--max-depth, default 3) + node budget (--max-nodes, default 12, enforced structurally), explicit inputs (2-3 boundary-biased volatile statics/case, recorded in JSON), result types + exact values from the INDEPENDENT evaluator (M9.2/M9.3 oracle — every intermediate validated: overflow, shift counts, division, sequencing). Randomness HOST-SIDE ONLY (random.Random(seed)); same seed → same bytes VERIFIED by --determinism-gate. Rejection policy: Reject → excluded + reason histogram; Ledger → excluded, recorded (LD1-LD6 boundary), never guessed. Corpus = schema-2 compatible (corpus_version "2", stage "random"); batches ≤ 200 cases (gen_corpus discipline; ~23 KB planning budget — the driver/lld enforce the real fit loudly). --check regenerates and hash-compares committed outputs. |
+| gen_random.py | VERSIONED (v1) deterministic SEEDED typed-expression-tree generator. Unsigned-first (uint8_t/uint16_t/uint32_t fixed widths; C-correct literal types), bounded depth (--max-depth, default 3) + node budget (--max-nodes, default 12, enforced structurally), explicit inputs (2-3 boundary-biased volatile statics/case, recorded in JSON), result types + exact values from the INDEPENDENT evaluator (M9.2/M9.3 oracle — every intermediate validated: overflow, shift counts, division, sequencing). Randomness HOST-SIDE ONLY (random.Random(seed)); same seed → same bytes VERIFIED by --determinism-gate. Rejection policy: Reject → excluded + reason histogram; Ledger → excluded, recorded (LD1-LD6 boundary), never guessed. Corpus = schema-2 compatible (corpus_version "2", stage "random"); batches ≤ 200 cases (gen_corpus discipline; ~23 KB planning budget — the driver/lld enforce the real fit loudly). --check regenerates and compares CANONICAL IDENTITY (M9-F03: sha256 of the stable serialisation of CANONICAL_IDENTITY_FIELDS — seed/generator_version/params/statics/cases/batches/reject_histogram — plus whole-file fixture hashes; python_version etc. are PROVENANCE: recorded, never identity). |
 | random100-seed20261225.json + fixtures/random100-seed20261225.c | COMMITTED frozen pilot corpus (100 executed cases; 13 rejects at generation: 8 shift-count-out-of-range, 5 zero-divisor; 0 ledger; frame 516 B). Expected values live OUTSIDE (evaluator over the JSON). |
 | run-random.sh | Pilot + SCALE/nightly runner. Gates (fail-closed): target-assert, evaluator self-test, ledger sanity, generation gate (pilot: regeneration hash check; scale: DETERMINISM GATE FIRST — §5 M9.4 item 3), independent corpus cross-check (every record re-evaluated; frame reconstructed from recorded hex). Batch images built per config; frames concatenated vs the canonical evaluator frame (compare-eval.py; expected-side length vs CANONICAL length — D-MED). Quotas: --wall-time-secs (default 3600) / --disk-quota-mb (default 512) — stop at the fixed quota, publish completed/rejected/unrun (a quota stop is PARTIAL — incomplete by design, never a pass). NC 7/7 + replay via --replay-of. `QUAL-RANDOM VERDICT:` exit 0/1/3. |
 
@@ -417,6 +417,85 @@ never a pass. Evidence: build/qual-regression/<stamp>-<pid>-fam-audit/.
 **Deferred cosmetic closed** (QA Fix-A discrepancy 2): sweep-oracle.py
 usage string now says `emit unary | emit tuples OP` (the parsing form —
 `emit tuples:OP` was never accepted).
+
+## M9 corrective Fix-C — F03 generator reproducibility + F04 branch governance (work/m9/05-qualification-hardening, v1.0.29)
+
+RELEASE BLOCKING corrective package; M9 promotion SUSPENDED. NO
+compiler/codegen changes — qualification infrastructure + governance
+config only. Both defects reproduced on c6a0dcf (Phase-1 regressions
+exit 1 by design) and root-caused; fixes below.
+
+**F03 (HIGH) — canonical corpus identity separated from environmental
+provenance.** gen_random.py embedded `sys.version` in the corpus JSON
+and --check compared WHOLE-FILE sha256: regenerating under a different
+supported interpreter failed the gate on the python_version line alone
+(C fixture byte-identical). FIX: the corpus JSON is split conceptually
+into CANONICAL IDENTITY — `CANONICAL_IDENTITY_FIELDS` (corpus_version,
+corpus_id, generated_by, generator_version, seed, count_requested,
+count_generated, params, target, note, abi_facts, statics, arrays,
+funcs, structs, unions, cases [expressions/values/types], ledger_cases,
+reject_histogram, ledger_exclusions, batches) — and PROVENANCE
+(python_version and any future host metadata; `PROVENANCE_FIELDS`).
+--check now compares sha256 of the STABLE serialisation (json
+sort_keys + fixed indent, the same parameters write_corpus uses) of the
+canonical fields + whole-file sha256 of the fixtures (which embed no
+provenance); a missing identity field on the committed corpus is a
+loud malformed-corpus FAIL. The committed corpus is NOT regenerated —
+it stays byte-identical; the interpreter is printed as run evidence.
+SUPPORTED-PYTHON POLICY: CPython 3.12.x / 3.14.x — verified on this
+host 3.12.16 + 3.14.10; 3.13.x UNAVAILABLE here (audit host recorded
+the same) — honest UNAVAILABLE, never a silent pass. Determinism
+basis: only random.Random(seed) MT19937 calls used here
+(random/choice/randrange/choices — stream-stable across those
+versions); sort_keys JSON; no host/time/locale/hash-seed dependence.
+Regression EXTENDED (`regression-m9f03-genrepro.sh`, 14 cases): L1a/L1b
+same seed same interpreter (repeat), L2a every AVAILABLE interpreter
+(3.12 + 3.14 PASS; 3.13 honest UNAVAILABLE note), L2b1 metadata-only
+diff must NOT false-fail, L2b2 extra provenance field must NOT
+false-fail, L3a add-key+reformat FAIL, **L3v VALUE-FLIP** (QA gap —
+expected hex AND value of a case tampered; stronger than L3a) FAIL,
+L3e expression FAIL, L3t type FAIL (never-a-no-op flip), L3p generation
+parameter FAIL, L3h reject histogram FAIL, L3g generator version FAIL,
+L3b fixture .c FAIL. Fails against c6a0dcf by design (L1b/L2a/L2b*).
+
+**F04 (HIGH) — branch governance enforced via trusted destination
+information.** pair_policy() accepted any non-milestone source → main
+as "maintenance" (no feature-PR rejection), any source → milestone as
+"intermediate" (no work↔milestone matching), any milestone → main as
+"promotion" (no expected milestone): the audit's 3 invalid combos
+passed. FIX (tools/check-version-bump.py): the checker takes TRUSTED
+destination inputs — `--expected-milestone milestone/mN` (the milestone
+currently being integrated; pinned in the workflow) and
+`--allow-maintenance` (passed only on the explicitly approved
+maintenance route): work branches (`work/mN/...`) target their MATCHING
+milestone ONLY (intermediate +0.0.1); only the EXPECTED milestone
+promotes (milestone/mN→main, +0.1.0 patch-zero); direct feature PRs to
+main (any other source, incl. EMPTY source) are REJECTED; maintenance/
+hotfix requires BOTH the recognised `work/hotfix-*` routing AND the
+explicit approval flag; malformed names (milestone/foo, work without a
+milestone segment) and a promotion pair without --expected-milestone
+fail loudly; both mirrors at both ends; stale target stays in the
+workflow. PR-cannot-redefine-policy: the workflow gains an IMMUTABILITY
+step — if the PR touches tools/check-version-bump.py,
+.github/workflows/version-bump.yml or tests/ci/test-version-bump.sh it
+FAILS loudly (governance config is trusted: it rides the separate
+approved landing route with local fixture evidence, §2.2 manual
+equivalent); the policy a PR is judged by is therefore never changed
+by that PR itself. Fixture suite EXTENDED
+(tests/ci/test-version-bump.sh): all valid/invalid milestone combos
+(m9–m17 matching intermediates; cross-milestone; malformed
+milestone/m01/milestone/m1x), empty/malformed sources, expected-
+milestone promotion (right/wrong/missing), unapproved maintenance,
+maintenance arithmetic, mirror mismatches, patch skips, missing/
+malformed versions, stale bases, concurrent PRs. Regression EXTENDED
+(`regression-m9f04-pair-policy.sh`, 17 cases): audit R1/R2/R3 +
+QA-devised cross-milestone work/m9→milestone/m10, malformed
+milestone/foo dest, empty source→main, unapproved hotfix, malformed
+work source, promotion without expected milestone, wrong-milestone
+promotion — all REJECT; legitimate matching intermediate (m9/m10),
+expected-milestone promotion, recognised+approved maintenance, mirror
+agreement — all PRESERVE. Fails against c6a0dcf by design (R1/R3 rc=0
+there; R2 rc=2).
 
 ## py65 route (optional, explicitly prepared — never silently required)
 

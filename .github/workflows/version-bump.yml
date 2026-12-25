@@ -1,12 +1,23 @@
 # Branch governance (owner directive 2026-12-24 + BEEBCC-Development-
 # Plan.md §2.2 — supersedes the 2026-12-21 main-only guidance):
 # PRs targeting main AND milestone/mN integration branches. Enforces
-# the pair-specific bump policy (intermediate -> milestone: +0.0.1;
-# promotion milestone->main: +0.1.0 patch-zero; approved maintenance
-# ->main: +0.0.1; direct feature PRs to main rejected), checks both
-# mirrors at both ends, verifies the event's EXACT base and head
-# commits (actual head, not the synthetic merge commit), and fails a
-# STALE target (PR base != destination tip — refresh required).
+# the owner-mandated pair policy from TRUSTED destination information
+# (M9-F04): work branches target their MATCHING milestone only
+# (intermediate +0.0.1); only the EXPECTED milestone promotes
+# (milestone/mN -> main, +0.1.0 patch-zero); direct feature PRs to
+# main are rejected; maintenance/hotfix requires the recognised
+# work/hotfix-* routing AND explicit approval (the
+# approved-maintenance label). Checks both mirrors at both ends,
+# verifies the event's EXACT base and head commits (actual head, not
+# the synthetic merge commit), and fails a STALE target (PR base !=
+# destination tip — refresh required).
+#
+# PR-cannot-redefine-policy (M9-F04): this workflow, the checker and
+# the CI fixture suite are TRUSTED config — the immutability step
+# below FAILS any PR that modifies them, so a PR can never silently
+# change the policy it is judged by. Governance changes ride the
+# separate approved landing route with local fixture evidence
+# (tests/ci/test-version-bump.sh; plan §2.2 manual-equivalent rule).
 # Read-only permissions, no secrets for PR code. The check name
 # "version-bump" is retained (main branch protection depends on it).
 # Until enforcement is demonstrated on a live PR, record the manual
@@ -21,13 +32,23 @@ permissions:
   contents: read
   pull-requests: read
 
+env:
+  # TRUSTED pin: the milestone currently being integrated. Updated
+  # ONLY via an approved governance change (the immutability step
+  # below rejects PRs that modify this file).
+  EXPECTED_MILESTONE: milestone/m9
+
 jobs:
   version-bump:
     runs-on: ubuntu-latest
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+      # Explicit approval channel for the maintenance route: a
+      # maintainer-applied label (the approval record; owner review).
+      MAINT_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'approved-maintenance') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,12 +67,31 @@ jobs:
           fi
           echo "destination fresh: $BASE_BRANCH tip == PR base $BASE_SHA"
 
+      - name: Verify trusted governance config immutable (PR cannot redefine policy)
+        run: |
+          CHANGED=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- \
+            tools/check-version-bump.py \
+            .github/workflows/version-bump.yml \
+            tests/ci/test-version-bump.sh)
+          if [ -n "$CHANGED" ]; then
+            echo "::error::trusted governance config modified by this PR: $CHANGED"
+            echo "::error::a PR must not redefine the policy against which it is judged. Governance changes ride the separate approved landing route; run tests/ci/test-version-bump.sh locally against the proposed checker (plan §2.2 manual equivalent)."
+            exit 1
+          fi
+          echo "trusted governance config immutable at base revision"
+
       - name: Check version bump (pair policy)
         run: |
+          MAINT_FLAG=""
+          if [ "$MAINT_APPROVED" = "true" ]; then
+            MAINT_FLAG="--allow-maintenance"
+          fi
           python3 tools/check-version-bump.py --repo-root . \
             --head-driver driver/beebcc.py \
             --head-makefile Makefile \
             --base-driver "$BASE_SHA:driver/beebcc.py" \
             --base-makefile "$BASE_SHA:Makefile" \
             --dest "$BASE_BRANCH" \
-            --source "$HEAD_BRANCH"
+            --source "$HEAD_BRANCH" \
+            --expected-milestone "$EXPECTED_MILESTONE" \
+            $MAINT_FLAG

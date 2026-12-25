@@ -8126,3 +8126,56 @@ integrates into recon §7 + design on landing.
   configs skip batch validation by design (PARTIAL/unrun published);
   regressions remain unwired from M3 (Phase-3).
 - Version 1.0.27 → 1.0.28 (intermediate — both mirrors; no tag).
+
+## v1.0.29 — M9 corrective Fix-C: F03 generator reproducibility + F04 branch governance (2026-12-26, milestone/m9; base 1acbfab = v1.0.28; branch work/m9/05-qualification-hardening; commits 4887871 F03 + 4764d31 F04 + 26c0bb1 version bump)
+
+- F03 HIGH closed: gen_random.py separates canonical corpus IDENTITY
+  (CANONICAL_IDENTITY_FIELDS: 21 fields — corpus_version, corpus_id,
+  generator_version, seed, counts, params, target, abi_facts, statics,
+  arrays, funcs, structs, unions, cases, ledger_cases, reject_histogram,
+  ledger_exclusions, batches) from environmental PROVENANCE
+  (python_version + future host metadata — recorded in run evidence,
+  printed by --check when it differs, NEVER compared). --check compares
+  the stable canonical serialisation (json indent=1 sort_keys) + fixture
+  hashes. Integrity checking STRENGTHENED (allow-list); committed corpus
+  NOT regenerated (byte-identical to c6a0dcf verified). Python policy
+  3.12.x/3.14.x (verified 3.12.16 + 3.14.10); 3.13.x UNAVAILABLE honest.
+  Determinism: random.Random(seed) MT19937 only; sort_keys JSON; sorted()
+  set iteration; no host/time/locale/hash-seed dependence.
+- F04 HIGH closed: tools/check-version-bump.py trusted-destination
+  policy — --expected-milestone (workflow-pinned) + --allow-maintenance
+  (approval flag); work/mN/... → MATCHING milestone/mN only (intermediate
+  +0.0.1); milestone/mN→main only when source == expected (+0.1.0
+  patch-zero); promotion without expected-milestone rejected; feature→main
+  prohibited; maintenance needs work/hotfix-* routing AND --allow-
+  maintenance; malformed names (incl. leading-zero m01) rejected loudly.
+  Workflow: EXPECTED_MILESTONE pin + approved-maintenance LABEL channel +
+  IMMUTABILITY step (a PR editing the 3 trusted governance files fails —
+  a PR cannot silently redefine the policy it is judged by). CI suite
+  tests/ci/test-version-bump.sh extended 23→46 (matching intermediates
+  m9-m17, promotion arithmetic, audit/QA combos, patch skips, stale
+  targets, concurrent PRs, immutability sims).
+- Regressions: F03 14/14 + F04 17/17 + CI 46/46 PASS on fixed; c6a0dcf
+  still-FAIL preserved (F03 3 FAIL metadata coupling; F04 12 FAIL accepted
+  combos); run-random pilot integration 200/200 + NC 7/7.
+- QA (independent): SOUND — zero functional FAILs across ~90 cases; F03
+  no false-fail + value-flip/semantic tamper FAIL + provenance allow-list
+  + corpus byte-identical + 3.13 honest UNAVAILABLE; F04 audit combos +
+  QA-devised rejected, legitimate preserved; immutability step works as
+  designed; no weakening (CI 23→46, old labels preserved, only the two
+  rc=0 cases encoding the F04 defects removed); version governance PASS.
+- LANDING ROUTE (owner decision 2026-12-26): Fix-C edits the 3 trusted
+  governance files, so its own immutability step blocks it from an
+  ordinary PR (by design). Owner APPROVED the director landing route:
+  Fix-C lands by direct commit/merge to milestone/m9 (not a PR); owner
+  approval is the governance record; compensating controls = 46-case
+  fixture suite + independent QA + director verification + §2.2 manual
+  version-bump equivalent (QA-verified PASS). Future governance
+  self-changes ride this same approved route.
+- Residual: 3.13.x unverified (UNAVAILABLE); immutability verified by
+  local simulation (no live governance PR by design); approval channel is
+  label-based (owner review remains the record); EXPECTED_MILESTONE pin
+  (milestone/m9) must be updated by the director as the active milestone
+  changes; allow-list coupling (a new corpus field must join
+  CANONICAL_IDENTITY_FIELDS); regressions still unwired from M3 (Phase-3).
+- Version 1.0.28 → 1.0.29 (intermediate — both mirrors; no tag).
