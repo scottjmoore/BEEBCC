@@ -125,13 +125,17 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 | C16-6 | Golden comparison, machine evidence, installed consumer run, benchmarks, rollback, release notes attached | Not applicable until promotion (benchmarks = M10 scope per §2 table) | PENDING |
 | C16-7 | Independent QA verdict + owner acceptance identify exact candidate and main base | Owner REJECTED the v1.0.25 dossier (a550d44, 2026-12-26); corrective work landed since; re-acceptance pending a fresh candidate | OPEN |
 
-## J. Audit findings F01-F06 and their fixes (accounted-for rows)
+## J. Audit findings F01-F06 + F08 and their fixes (accounted-for rows)
 
 Independent external audit reproduced five defects at c6a0dcf (progress
 v1.0.26 entry; green qualification results were insufficient —
 deliberately defective programs received PASS). F06 was reproduced by
 the subsequent independent audit (ADR 0020 family, 2026-12-26) at
-4c057a1 (v1.0.32).
+4c057a1 (v1.0.32). M9-F08 (shift-RHS double-evaluation) was found by
+independent QA during the PR-A adjacent review at 46b288c (v1.0.33);
+PRE-EXISTING (also verified at 4c057a1 — NOT an F06 regression).
+M9-F07 (replay-manifest) is being fixed in PR-B; its row is added when
+that package lands.
 
 | ID | Finding | Fix / revision | Evidence | Verdict |
 |---|---|---|---|---|
@@ -141,20 +145,22 @@ the subsequent independent audit (ADR 0020 family, 2026-12-26) at
 | F04 | HIGH — governance: pair_policy accepted feature→main, cross-milestone, malformed names; 3 audit combos passed | Fix-C / 4764d31 (v1.0.29) | Trusted-destination policy (--expected-milestone + --allow-maintenance); work/mN→matching milestone only; promotion only from expected milestone; immutability step; CI suite 23→46; regression 17/17; owner-approved director landing route recorded (governance files self-change is blocked from ordinary PR by design) | accounted |
 | F05 | MEDIUM — empty replay: two empty files → IDENTICAL 0 records rc=0 | Fix-A / 080a782 (v1.0.27) | replay-validate.py validates BEFORE comparison (codified field sets from emitters + §3.3); rejects rc=2 pre-declared; --manifest completeness optional (loud REPLAY-WARN without); replay identity ≠ test success preserved; regression 32 cases | accounted |
 | F06 | HIGH — conditional-operator type/value coupling: the evaluator `cond` EXECUTED pure unselected branches to establish their type (rejecting well-defined programs — unselected division/remainder by zero, invalid shift counts) and ASSUMED compatible branch types when the unselected branch was impure (selected branch type verbatim — no promotion, no usual arithmetic conversion, no destination conversion). External audit reproduced at 4c057a1 (pinned compiler O0 AND O2, normal completion — compiler NOT implicated): E1 `sizeof(c?x:(y=1))` → 1 byte instead of 2 (promoted int); E2 `(c?-1:(u=1u))<0` → 1 instead of 0 (unsigned wins, -1→65535); E3 `c?7:(1/zero)` → Reject instead of 7 (unselected branch never evaluated). | PR-A / this package (evaluator v2.2): PURE type analysis `type_of()` + `cond_common_type()` (C99 6.5.15: promotions + usual arithmetic conversions; pointer/null subset; fail-closed Reject — never guessed) + condition evaluated exactly once + ONLY the selected branch executed + selected value converted to the established common type; type/value/effects/rejection separated (concerns A-E). Adjacent `eval_expr` kinds inspected — `cond` was the only type/value-coupled instance. | regression-m9f06-condop.sh 38 cases (16 repro MUST mismatch at 4c057a1 — original failure evidence preserved build/qual-regression/f06-evidence/repro-at-4c057a1.txt; 19 boundary preserve; 3 newcap honest NOTEs) + tamper leg (type-analysis mutation DETECTED, ADR 0020 rule 4); evaluator self-test 170 checks PASS; run-qual-eval 174/174 + NC 7/7; stage-2 `!` CF077-CF080 re-run effective. corpus600 CPU matrix NOT re-run — frame provably byte-identical (self-test cross-checks all 1,819 records' type+value); full-matrix rerun remains the Phase-5/O-3 promotion prerequisite. | accounted |
+| F08 | LOW/MEDIUM — evaluator shift-RHS double-evaluation: the bin branch evaluated a shift's right operand TWICE (type/value pass + shift-count pass); C99 6.5.7 evaluates it EXACTLY ONCE — an impure RHS fired its side effects twice and the second read could see a mutated env (wrong count). Found by independent QA during the PR-A adjacent review at 46b288c (v1.0.33); PRE-EXISTING — identical code verified at 4c057a1 (NOT an F06 regression). QA probe `1 << (comma(assign ia+=1,2))` → ia=2; C requires ia=1. No corpus frame impact (no corpus case exercises an impure shift RHS). | F08 follow-up / this package (evaluator v2.3): the first evaluation already yields rt/rv — rv feeds the shift value, rt still drives promote(rt); the redundant RHS re-evaluation REMOVED. Pure-RHS type/value unchanged (rv == b for pure RHS). | regression-m9f08-shift-rhs.sh 23 cases (6 repro MUST mismatch at 46b288c; 17 boundary preserve — constants/variables/uint8+int8 promotion/16+32-bit/shift-by-0/wider RHS/nested pure + recorded Reject/Ledger exclusions; tamper leg: re-injected double-eval DETECTED 6/6, 17 pure boundary unaffected) + 9 F08 self-test rule checks + QA N3-N6 mutations folded into regression-m9f06-condop.sh leg M (N3 skip-promotion / N4 no-to_common / N5 unselected-evaluated / N6 Reject-swallowed — all 4 DETECTED; F06 fix unchanged, 12/12 legs). FRAME-IDENTICAL: corpus30/150/600 frames byte-identical base vs fix; self-test cross-checks all 1,800 executed records type+value; run-qual-eval 174/174 + NC 7/7; ledger 6/6. corpus600 CPU matrix NOT re-run — frame provably byte-identical; full-matrix rerun remains the Phase-5/O-3 promotion prerequisite. | accounted |
 
 ## Summary
 
 | Verdict | Count | IDs |
 |---|---|---|
-| MET | 51 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-3..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F06 |
+| MET | 52 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-3..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F06, F08 |
 | GAP | 3 | G-1 (M93-1/M93-2: 2,400 target, 1,200 delivered — S1 stage 1; stages 2–3 queued), G-2 (M93-8: line-316 ABI remainder) |
 | OMISSION | 1 | O-1 (M92-3 hardware-trace oracle not built) |
 | PENDING | 6 | G1, C16-2..C16-6 (promotion-phase, correctly suspended) |
 | OPEN | 1 | C16-7 (owner re-acceptance after rework) |
 
-Rows assessed: 62 = 56 requirement rows + 6 audit-finding rows.
+Rows assessed: 63 = 56 requirement rows + 7 audit-finding rows (F07 row
+pending PR-B landing).
 Requirement rows: MET 45 · GAP 3 · OMISSION 1 · PENDING 6 · OPEN 1.
-Audit rows: 6/6 accounted. Overall MET/accounted: 51 of 62.
+Audit rows: 7/7 accounted. Overall MET/accounted: 52 of 63.
 
 ---
 

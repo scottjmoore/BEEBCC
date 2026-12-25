@@ -50,8 +50,15 @@ Rule-table coverage (rule -> implementation):
                  C99-INVERTED — LATENT (zero corpus exercise); fixed
                  here + self-test rule + stage-2 corpus `!` cases
   Shifts           shift_op()           operands promoted SEPARATELY;
-                 0 <= count < promoted LHS width; invalid signed left
-                 shifts excluded; negative signed right shift -> LEDGER
+                 + M9-F08 fix           RHS evaluated EXACTLY ONCE
+                 (single evaluation     (C99 6.5.7; the v2.2 path
+                  feeds type + count)   re-evaluated it — impure RHS
+                 0 <= count < promoted  fired twice / read a mutated
+                 LHS width; invalid     env); 0 <= count < promoted
+                 signed left shifts     LHS width; invalid signed
+                 excluded; negative     left shifts excluded;
+                 signed right shift ->  negative signed right shift
+                 LEDGER                 -> LEDGER
   Sequencing       comma/assign/logical  short-circuit with observable
                  counters; sequence points preserved
   Addresses        addr/idx/ptrsub/null  offsets within one live array,
@@ -159,8 +166,9 @@ import os
 import subprocess
 import sys
 
-EVALUATOR_VERSION = "2.2"   # 2.2 = M9-F06 cond type/value separation
-                            # (pure type analysis; 2.1 = stage-2 `!` C99
+EVALUATOR_VERSION = "2.3"   # 2.3 = M9-F08 shift-RHS evaluated exactly
+                            # once (2.2 = M9-F06 cond type/value
+                            # separation; 2.1 = stage-2 `!` C99
                             # correction 6.5.3.3)
 CORPUS_VERSIONS = ("1", "2")
 
@@ -771,8 +779,13 @@ def eval_expr(e, env):
         rt, rv = eval_expr(e[3], env)
 
         if op in SHIFT_OPS:
-            _, b = eval_expr(e[3], env)   # RHS promoted separately
-            r, _ = _shift(op, lv, b, promote(lt), promote(rt))
+            # C99 6.5.7: the shift RHS is evaluated EXACTLY ONCE — the
+            # evaluation above already yielded rt (type) / rv (value).
+            # (M9-F08 correction: this path used to RE-EVALUATE the RHS
+            # here — an impure RHS fired its effects twice and the second
+            # read could see a mutated env. rv is the single evaluation;
+            # rt still drives promote(rt).)
+            r, _ = _shift(op, lv, rv, promote(lt), promote(rt))
             return promote(lt), r
 
         if op in CMP_OPS:
@@ -1778,6 +1791,63 @@ def self_test(verbose=False, corpus_path=CORPUS_PATH):
         except Reject as rx:
             if want not in str(rx):
                 fails.append("type_of %s: wrong diagnostic %r" % (nm, rx))
+
+    # ---- rule: shift RHS evaluated EXACTLY ONCE (M9-F08 correction) --
+    # C99 6.5.7: a shift's right operand is evaluated exactly once. The
+    # v2.2 bin branch evaluated it TWICE (type/value pass + shift-count
+    # pass) — an impure RHS fired its side effects twice and the second
+    # read could see a mutated env (wrong count). Every check below
+    # asserts VALUE and the final side-effect counter independently.
+    t4 = {
+        "statics": {"ia": {"type": "int", "value": 0},
+                    "cnt": {"type": "int", "value": 0}},
+        "arrays": {},
+        "funcs": {"bump": {"ret": "int",
+                           "body": ["assign", "cnt",
+                                    ["bin", "+", ["var", "cnt"],
+                                     ["lit", 1, "int"]]]}},
+        "abi_facts": {}, "unions": {}, "structs": {}, "scope": [],
+    }
+    ev4 = lambda e: eval_expr(tuple(e), copy.deepcopy(t4))  # noqa: E731
+
+    def ev4_state(e, name):
+        envc = copy.deepcopy(t4)
+        eval_expr(tuple(e), envc)
+        return envc["statics"][name]["value"]
+
+    inc_ia = ["assign", "ia",
+              ["bin", "+", ["var", "ia"], ["lit", 1, "int"]]]
+    # QA probe: 1 << (ia+=1, 2) — C: effect ONCE (ia==1), count 2, 4
+    p1 = ["bin", "<<", ["lit", 1, "int"],
+          ["comma", inc_ia, ["lit", 2, "int"]]]
+    check("F08 impure shift RHS side effect fires ONCE (ia==1)",
+          ev4_state(p1, "ia"), 1)
+    check("F08 impure shift RHS value 4 (count 2)", ev4(p1)[1], 4)
+    # count read AFTER the mutation, once: C: ia==1, count 1, result 2
+    p2 = ["bin", "<<", ["lit", 1, "int"],
+          ["comma", inc_ia, ["var", "ia"]]]
+    check("F08 mutated-env count read once (ia==1)",
+          ev4_state(p2, "ia"), 1)
+    check("F08 mutated-env count used once (value 2, not 4)",
+          ev4(p2)[1], 2)
+    # call RHS: C: cnt==1, count 1, 2 << 1 = 4
+    p3 = ["bin", "<<", ["lit", 2, "int"], ["call", "bump", []]]
+    check("F08 impure call RHS side effect fires ONCE (cnt==1)",
+          ev4_state(p3, "cnt"), 1)
+    check("F08 impure call RHS value 4 (count 1)", ev4(p3)[1], 4)
+    # >> variant: C: ia==1, 16 >> 3 = 2
+    p4 = ["bin", ">>", ["lit", 16, "int"],
+          ["comma", inc_ia, ["lit", 3, "int"]]]
+    check("F08 impure >> RHS fires ONCE (ia==1)",
+          ev4_state(p4, "ia"), 1)
+    check("F08 impure >> RHS value 2", ev4(p4)[1], 2)
+    # pure RHS unchanged (the fix changes nothing it shouldn't)
+    check("F08 pure RHS boundary: 1 << 3 = 8 (int)",
+          [ev4(["bin", "<<", ["lit", 1, "int"],
+                ["lit", 3, "int"]])[0].name,
+           ev4(["bin", "<<", ["lit", 1, "int"],
+                ["lit", 3, "int"]])[1]],
+          ["int", 8])
 
     # ---- frame determinism
     check("frame deterministic", expected_frame(corpus),
