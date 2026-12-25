@@ -36,6 +36,10 @@ def main(argv):
     ap.add_argument("--build-dir", required=True)
     ap.add_argument("--replay-file", default="")
     ap.add_argument("--ledger-count", type=int, default=0)
+    ap.add_argument("--work", default="M9.2",
+                    help="work-package tag for the summary header")
+    ap.add_argument("--verdict-prefix", default="QUAL-EVAL",
+                    help="verdict line prefix (e.g. QUAL-CORPUS)")
     args = ap.parse_args(argv)
 
     recs = []
@@ -76,8 +80,9 @@ def main(argv):
     npass = sum(1 for r in comparisons if r.get("verdict") == "PASS")
     ncmp = len(comparisons)
 
-    print("# BeebCC M9.2 qual-eval summary — run %s — %s"
-          % (args.run_id, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    print("# BeebCC %s qual summary — run %s — %s"
+          % (args.work, args.run_id,
+             datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
     print("# revision %s (dirty=%s) — step limit %d" % (args.rev, args.dirty, args.limit))
     print("# evidence: %s — build products: %s" % (args.ev_dir, args.build_dir))
     print("# contract + pre-declared diagnostics: tests/qual/README.md (M9.2)")
@@ -94,19 +99,23 @@ def main(argv):
              len(nc_ok), len(nc_lines), args.ledger_count))
 
     if fail_recs or build_fails or nc_bad or replay_bad:
-        print("QUAL-EVAL VERDICT: FAIL — comparisons %d/%d PASS; negative "
+        print("%s VERDICT: FAIL — comparisons %d/%d PASS; negative "
               "controls %d/%d detected; replay: %s"
-              % (npass, ncmp, len(nc_ok), len(nc_lines), replay_state))
+              % (args.verdict_prefix, npass, ncmp, len(nc_ok), len(nc_lines),
+                 replay_state))
         return 1
     if unavail_recs:
-        print("QUAL-EVAL VERDICT: PARTIAL — unavailable routes recorded (NOT "
-              "passes): %s" % ", ".join(sorted({str(r.get("verdict"))
-                                                for r in unavail_recs})))
+        print("%s VERDICT: PARTIAL — unavailable routes recorded (NOT "
+              "passes): %s"
+              % (args.verdict_prefix,
+                 ", ".join(sorted({str(r.get("verdict"))
+                                   for r in unavail_recs}))))
         return 3
-    print("QUAL-EVAL VERDICT: PASS — %d/%d comparisons PASS (%d configs × %d "
-          "executed expressions); negative controls %d/%d detected; replay: %s"
-          % (npass, ncmp, configs, expressions, len(nc_ok), len(nc_lines),
-             replay_state))
+    print("%s VERDICT: PASS — %d/%d comparisons PASS (%d configs × %d "
+          "executed expressions); negative controls %d/%d detected; "
+          "replay: %s"
+          % (args.verdict_prefix, npass, ncmp, configs, expressions,
+             len(nc_ok), len(nc_lines), replay_state))
     return 0
 
 

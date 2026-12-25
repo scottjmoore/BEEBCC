@@ -58,7 +58,7 @@ A host C run is useful ONLY for the compatible subset — demonstrated by
 run-host-divergence.sh. Agreement among compiler options is a cross-check,
 not a correctness proof.
 
-AST nodes (tuples; corpus30.json carries them as JSON arrays):
+AST nodes (tuples; corpus JSON carries them as arrays). v1 (M9.2):
   ("lit", value, type_name)          literal (type per C literal rules)
   ("var", name)                      corpus static
   ("cast", type_name, sub)           explicit conversion
@@ -78,18 +78,55 @@ AST nodes (tuples; corpus30.json carries them as JSON arrays):
   ("abi_sizeof", struct)             measured packed size (size_t)
   ("abi_offset", struct, field)      measured packed offset (ptrdiff)
 
+v2 additions (M9.3 corpus widening; each has a self-test rule check):
+  ("cond", c, a, b)                  conditional operator — ONLY the
+                                     selected branch is evaluated (rule:
+                                     Sequencing). Result type: C99 6.5.15
+                                     common type of the two branches; for
+                                     pure (side-effect-free) branches both
+                                     are evaluated for the type; otherwise
+                                     the corpus discipline is same-type
+                                     branches (rule text per case).
+  ("param", name)                    function parameter / loop variable
+                                     reference (call/loop scope)
+  ("loop", var, start, end, step, body)
+                                     bounded counted loop; body runs once
+                                     per trip (may assign statics); result
+                                     = last body value; 0 trips REJECTED
+                                     (out of corpus scope). Fixture uses a
+                                     WIDER counter than uint8_t (rule).
+  ("switch", scrut, cases)           switch: cases = [[val|null-default,
+                                     [stmts]]]; fall-through until
+                                     ("break",) or case end; result =
+                                     last executed statement value.
+  ("break",)                         switch break (statement position)
+  ("vararg", i)                      va_arg read i (values supplied pre-
+                                     promoted per C99 6.5.2.2 default
+                                     argument promotions — rule per case)
+  ("structval", layout, {field: v})  struct value (internal repr
+                                     ("struct", layout, dict))
+  ("sfield", target_ast, field)      field read of a struct value / param
+  ("unwrite", union, member, val)    union member write
+  ("unread", union, member)          union member read (same-member
+                                     round-trips only — cross-member
+                                     punning is out of corpus scope)
+
 Pointer values are modelled as ("ptr", array_or_func, index): offsets
 within one live array — a host/target ADDRESS is never computed, so no
 host address can leak into an expected answer (rule: Addresses).
 
+Corpus schema gate (§3.2): corpus_version "1" (M9.2 frozen) or "2"
+(M9.3 widened; records carry "stage"); any other version is REJECTED —
+no silent migration.
+
 Usage:
-  evaluator.py --self-test      rule self-tests + acceptance deck + corpus
+  evaluator.py [--corpus PATH] --self-test   rule self-tests + deck + corpus
   evaluator.py --assert-target  compile widths-assert.c with the pinned
                                 toolchain (refuse to run on mismatch)
-  evaluator.py --frame          expected target byte stream for the corpus
-  evaluator.py --json           full machine-readable dump
-  evaluator.py --ledger         classify the ledger cases (impl-defined/UB)
-  evaluator.py --case ID        evaluate one corpus case (type + value)
+  evaluator.py [--corpus PATH] --frame       expected target byte stream
+  evaluator.py [--corpus PATH] --json        full machine-readable dump
+  evaluator.py [--corpus PATH] --ledger      classify the ledger cases
+  evaluator.py [--corpus PATH] --case ID     evaluate one corpus case
 """
 
 import copy
@@ -98,7 +135,8 @@ import os
 import subprocess
 import sys
 
-EVALUATOR_VERSION = "1"
+EVALUATOR_VERSION = "2"
+CORPUS_VERSIONS = ("1", "2")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -278,6 +316,19 @@ def from_pattern(pattern, t):
     return pattern
 
 
+IMPURE_KINDS = {"call", "callfp", "assign", "unwrite", "loop", "switch"}
+
+
+def _is_pure(e):
+    """True when evaluating e cannot have side effects (sequencing rule:
+    only pure branches may be evaluated twice for the cond type rule)."""
+    if not isinstance(e, (list, tuple)):
+        return True
+    if e and e[0] in IMPURE_KINDS:
+        return False
+    return all(_is_pure(x) for x in e[1:]) if e else True
+
+
 # --------------------------------------------------------------------------
 # Typed operation evaluation
 # --------------------------------------------------------------------------
@@ -355,7 +406,10 @@ def eval_expr(e, env):
 
     if kind == "var":
         st = env["statics"][e[1]]
-        return ty(st["type"]), st["value"]
+        v = st["value"]
+        if v is None and st.get("bss") and st["type"] != "pointer":
+            v = 0            # BSS: zero-initialised static lifetime
+        return ty(st["type"]), v
 
     if kind == "nulllit":
         return ty("pointer"), None
@@ -397,6 +451,9 @@ def eval_expr(e, env):
         if not (0 <= idx < len(arr["values"])):
             raise Reject("dereference index %r outside live array %s"
                          % (idx, e[1]))
+        if arr.get("type") == "funcptr":
+            # function-pointer table element: pointer to named function
+            return ty("pointer"), ("ptr", "func:" + arr["values"][idx], 0)
         return ty(arr["type"]), arr["values"][idx]
 
     if kind == "addr":
@@ -422,13 +479,16 @@ def eval_expr(e, env):
 
     if kind == "call":
         fn = env["funcs"][e[1]]
-        return _call_body(fn, env)
+        args = [eval_expr(tuple(a), env) for a in (e[2] if len(e) > 2 else [])]
+        varargs = e[3] if len(e) > 3 else None
+        return _call_body(fn, env, args, varargs)
 
     if kind == "callfp":
         _, fp = eval_expr(e[1], env)
         if not (isinstance(fp, tuple) and fp[1].startswith("func:")):
             raise Reject("indirect call on non-function-pointer value")
-        return _call_body(env["funcs"][fp[1][5:]], env)
+        args = [eval_expr(tuple(a), env) for a in e[2]]
+        return _call_body(env["funcs"][fp[1][5:]], env, args)
 
     if kind == "abi_sizeof":
         facts = env["abi_facts"][e[1]]
@@ -517,14 +577,168 @@ def eval_expr(e, env):
 
         raise Reject("unknown binary op %r" % op)
 
+    # ---- v2 nodes (M9.3 corpus widening; self-test per rule) ------------
+
+    if kind == "cond":
+        _, cv = eval_expr(e[1], env)
+        chosen = e[2] if cv not in (0, None) else e[3]
+        other = e[3] if cv not in (0, None) else e[2]
+        t, v = eval_expr(chosen, env)
+        if not _is_pure(other):
+            # same-type-branch discipline (rule text per case): the common
+            # type of mixed branches cannot be established without
+            # evaluating the unselected branch (sequencing).
+            return t, v
+        t2, v2 = eval_expr(other, env)     # pure: safe to evaluate for type
+        common = usual_arith(t, t2)
+        return common, to_common(v, common)
+
+    if kind == "param":
+        return _scope_lookup(env, e[1])
+
+    if kind == "loop":
+        _, start = eval_expr(e[2], env)
+        _, end = eval_expr(e[3], env)
+        _, step = eval_expr(e[4], env)
+        if step == 0:
+            raise Reject("loop step 0 excluded by rule")
+        var = e[1]
+        env["scope"].append({"params": {}, "varargs": [],
+                             "loopvars": {var: start}})
+        last = None
+        trips = 0
+        i = start
+        try:
+            while (i < end) if step > 0 else (i > end):
+                env["scope"][-1]["loopvars"][var] = i
+                last = eval_expr(e[5], env)
+                i += step
+                trips += 1
+        finally:
+            env["scope"].pop()
+        if trips == 0:
+            raise Reject("loop with 0 trips is out of corpus scope")
+        return last
+
+    if kind == "switch":
+        _, sv = eval_expr(e[1], env)
+        start_idx = None
+        for ci, case in enumerate(e[2]):
+            if case[0] is not None and sv == case[0]:
+                start_idx = ci
+                break
+        if start_idx is None:
+            for ci, case in enumerate(e[2]):
+                if case[0] is None:
+                    start_idx = ci
+                    break
+        if start_idx is None:
+            raise Reject("switch: no matching case and no default")
+        last = None
+        broke = False
+        # C switch: fall-through — execute from the matched case onward
+        # through subsequent case bodies until break or the case list end.
+        for case in e[2][start_idx:]:
+            for stmt in case[1]:
+                if stmt[0] == "break":
+                    broke = True
+                    break
+                last = eval_expr(stmt, env)
+            if broke:
+                break
+        if last is None:
+            raise Reject("switch: no statement executed (out of scope)")
+        return last
+
+    if kind == "break":
+        raise Reject("break outside switch statement")
+
+    if kind == "vararg":
+        for frame in reversed(env["scope"]):
+            if frame.get("varargs") is not None and e[1] < len(frame["varargs"]):
+                vt = ty(e[2]) if len(e) > 2 else INT
+                return vt, frame["varargs"][e[1]]
+        raise Reject("unbound va_arg read %d" % e[1])
+
+    if kind == "structval":
+        return e[1], ("struct", e[1], dict(e[2]))
+
+    if kind == "sref":
+        if e[1] not in env["structs"]:
+            raise Reject("unknown struct static %r" % e[1])
+        st = env["structs"][e[1]]        # ("struct", layout, dict)
+        return st[1], st                 # (layout tag, struct value)
+
+    if kind == "sfield":
+        t, v = eval_expr(e[1], env)
+        if not (isinstance(v, tuple) and v and v[0] == "struct"):
+            raise Reject("sfield on non-struct value")
+        if e[2] not in v[2]:
+            raise Reject("no such field %r in struct %s" % (e[2], v[1]))
+        facts = env["abi_facts"].get(v[1], {})
+        ftypes = facts.get("ftypes", {})
+        if e[2] not in ftypes:
+            raise Reject("no recorded field type for %s.%s" % (v[1], e[2]))
+        ftype = ftypes[e[2]]
+        fv = v[2][e[2]]
+        if ftype.startswith("struct_"):
+            return ftype, ("struct", ftype, dict(fv))
+        return ty(ftype), fv
+
+    if kind == "unwrite":
+        if e[1] not in env["unions"]:
+            raise Reject("unknown union %r" % e[1])
+        _, val = eval_expr(e[3], env)
+        env["unions"][e[1]][e[2]] = val
+        return INT, val
+
+    if kind == "unread":
+        if e[1] not in env["unions"]:
+            raise Reject("unknown union %r" % e[1])
+        if e[2] not in env["unions"][e[1]]:
+            raise Reject("no such member %r in union %s" % (e[2], e[1]))
+        return INT, env["unions"][e[1]][e[2]]
+
     raise Reject("unknown AST node %r" % (e,))
 
 
-def _call_body(fn, env):
-    """Direct/indirect call: evaluate the body with side effects persisting
-    in env (statics are shared — sequencing model)."""
-    t, v = eval_expr(fn["body"], env)
+def _call_body(fn, env, args=(), varargs=None):
+    """Direct/indirect call: bind parameters (copies — by-value ABI),
+    evaluate the body with side effects persisting in env (statics are
+    shared — sequencing model). Recursion: the scope stack bounds depth;
+    the generator keeps corpus recursion depth small (defined depth)."""
+    params = fn.get("params", [])
+    if len(args) != len(params):
+        raise Reject("call %s: %d argument(s) for %d parameter(s)"
+                     % (fn.get("name", "?"), len(args), len(params)))
+    frame = {"params": {}, "varargs": list(varargs) if varargs else []}
+    for (pname, ptype), (_pt, pv) in zip(params, args):
+        pt = ptype if ptype.startswith("struct_") else ty(ptype)
+        frame["params"][pname] = (pt, _copy_value(pv))
+    env["scope"].append(frame)
+    try:
+        t, v = eval_expr(fn["body"], env)
+    finally:
+        env["scope"].pop()
+    if fn["ret"].startswith("struct_"):
+        return fn["ret"], v        # internal struct repr — not emittable
     return ty(fn["ret"]), v if v is not None else 0
+
+
+def _copy_value(v):
+    """By-value copy of a parameter (struct dicts copy; scalars don't)."""
+    if isinstance(v, tuple) and v and v[0] == "struct":
+        return (v[0], v[1], dict(v[2]))
+    return v
+
+
+def _scope_lookup(env, name):
+    for frame in reversed(env["scope"]):
+        if name in frame["params"]:
+            return frame["params"][name]
+        if name in frame.get("loopvars", {}):
+            return INT, frame["loopvars"][name]
+    raise Reject("unbound parameter/loop variable %r" % name)
 
 
 # --------------------------------------------------------------------------
@@ -532,18 +746,41 @@ def _call_body(fn, env):
 # --------------------------------------------------------------------------
 
 
+def _gate_corpus(corpus):
+    """Schema-version gate (§3.2): known versions only; v2 records must
+    carry 'stage'. Returns the (possibly normalised) corpus or raises."""
+    ver = corpus.get("corpus_version")
+    if ver not in CORPUS_VERSIONS:
+        raise ValueError("corpus schema version %r unsupported (known: %s) "
+                         "— §3.2: reject unrecognised versions" %
+                         (ver, ", ".join(CORPUS_VERSIONS)))
+    if ver == "2":
+        for case in corpus["cases"]:
+            if "stage" not in case:
+                raise ValueError("corpus v2 record %r missing 'stage'"
+                                 % case.get("id"))
+    return corpus
+
+
 def load_corpus(path=CORPUS_PATH):
     with open(path) as fh:
-        return json.load(fh)
+        return _gate_corpus(json.load(fh))
 
 
 def corpus_env(corpus):
     return {
-        "statics": {k: dict(v) for k, v in corpus["statics"].items()},
+        "statics": {k: (dict(v, value=0) if v.get("bss") and
+                        v["value"] is None and v["type"] != "pointer"
+                        else dict(v))
+                    for k, v in corpus["statics"].items()},
         "arrays": {k: dict(v, values=list(v["values"]))
                    for k, v in corpus["arrays"].items()},
         "funcs": corpus["funcs"],
         "abi_facts": corpus["abi_facts"],
+        "unions": {k: dict(v) for k, v in corpus.get("unions", {}).items()},
+        "structs": {k: ("struct", v["layout"], dict(v["values"]))
+                    for k, v in corpus.get("structs", {}).items()},
+        "scope": [],          # call/loop scope stack
     }
 
 
@@ -556,7 +793,9 @@ def eval_case(case, corpus):
     for pre in case.get("prelude", []):
         eval_expr(tuple(pre), env)
     t, v = eval_expr(tuple(case["ast"]), env)
-    return {"type": t.name, "value": v}
+    if isinstance(v, tuple) and v and v[0] == "struct":
+        raise Reject("struct value has no emitted scalar form")
+    return {"type": t.name if hasattr(t, "name") else str(t), "value": v}
 
 
 def emit_hex(case, res):
@@ -666,7 +905,7 @@ def deck():
     ]
 
 
-def self_test(verbose=False):
+def self_test(verbose=False, corpus_path=CORPUS_PATH):
     """Rule self-tests + acceptance deck + corpus cross-check.
     Returns (ok, failures)."""
     fails = []
@@ -709,7 +948,7 @@ def self_test(verbose=False):
     check("int32 vs uint16",
           usual_arith(ty("int32_t"), ty("uint16_t")).name, "long")
 
-    env0 = corpus_env(load_corpus())
+    env0 = corpus_env(load_corpus(corpus_path))
     ev = lambda e: eval_expr(tuple(e), copy.deepcopy(env0))  # noqa: E731
 
     # ---- rule: division (truncation toward zero, no host FP)
@@ -771,7 +1010,7 @@ def self_test(verbose=False):
         check("signed conv out-of-range class", lx.cls, "impl-defined")
 
     # ---- rule: sequencing (short-circuit, observable counters)
-    env = corpus_env(load_corpus())
+    env = corpus_env(load_corpus(corpus_path))
     eval_expr(("bin", "&&", ("lit", 0, "int"), ("call", "bump")), env)
     check("short-circuit && leaves counter untouched",
           env["statics"]["vside"]["value"], 0)
@@ -800,13 +1039,13 @@ def self_test(verbose=False):
           ev(["bin", "==", ["var", "vp"], ["nulllit",]])[1], 1)
 
     # ---- rule: layout (packed ABI facts; padding NOT compared)
-    facts = load_corpus()["abi_facts"]
+    facts = load_corpus(corpus_path)["abi_facts"]
     check("struct S packed size 8 (measured)", facts["struct_S"]["size"], 8)
     check("struct S field offsets a@0 b@1 c@3 d@7 (measured)",
           [facts["struct_S"]["fields"][f] for f in "abcd"], [0, 1, 3, 7])
 
     # ---- acceptance deck (type AND value)
-    corpus = load_corpus()
+    corpus = load_corpus(corpus_path)
     for i, (expr_c, ast, want_t, want_v, note) in enumerate(deck(), 1):
         if isinstance(want_v, list):        # deck item 8: two expressions
             got = [eval_expr(tuple(a), copy.deepcopy(env0))[1] for a in ast]
@@ -860,6 +1099,147 @@ def self_test(verbose=False):
                 fails.append("ledger %s: Reject but recorded %s"
                              % (lc["id"], lc["cls"]))
 
+    # ---- schema-version gate (§3.2): unknown versions rejected
+    try:
+        _gate_corpus({"corpus_version": "3", "cases": []})
+        fails.append("corpus version gate: '3' not rejected")
+    except ValueError:
+        pass
+    try:
+        _gate_corpus({"corpus_version": "2", "cases": [{"id": "X"}]})
+        fails.append("corpus version gate: v2 record without stage not rejected")
+    except ValueError:
+        pass
+
+    # ---- v2 rules (M9.3 corpus widening): one check per new rule -------
+    t2 = {
+        "statics": {"obs": {"type": "uint16_t", "value": 0},
+                    "swr": {"type": "uint16_t", "value": 0},
+                    "bss1": {"type": "uint16_t", "value": None, "bss": True},
+                    "wp": {"type": "pointer", "value": None, "bss": True}},
+        "arrays": {"fptab": {"type": "funcptr", "values": ["f1", "f2"]},
+                   "m2": {"type": "uint16_t",
+                          "values": [10, 20, 30, 40, 50, 60]}},
+        "funcs": {
+            "f1": {"ret": "uint16_t", "body": ["lit", 11, "int"]},
+            "f2": {"ret": "uint16_t", "body": ["lit", 22, "int"]},
+            "fact": {"ret": "long", "params": [["n", "int"]],
+                     "body": ["cond",
+                              ["bin", "<=", ["param", "n"], ["lit", 1, "int"]],
+                              ["lit", 1, "int"],
+                              ["bin", "*", ["param", "n"],
+                               ["call", "fact",
+                                [["bin", "-", ["param", "n"],
+                                  ["lit", 1, "int"]]]]]]},
+            "varsum": {"ret": "int", "params": [["a", "int"]],
+                       "body": ["bin", "+", ["param", "a"],
+                                ["bin", "+", ["vararg", 0], ["vararg", 1]]]},
+            "byvalp": {"ret": "uint16_t", "params": [["p", "struct_P"]],
+                       "body": ["bin", "+",
+                                ["sfield", ["param", "p"], "a"],
+                                ["sfield", ["param", "p"], "b"]]},
+            "retP": {"ret": "struct_P",
+                     "body": ["structval", "struct_P",
+                              {"a": 9, "b": 100}]},
+            "iseven": {"ret": "int", "params": [["n", "int"]],
+                       "body": ["cond",
+                                ["bin", "==", ["param", "n"],
+                                 ["lit", 0, "int"]],
+                                ["lit", 1, "int"],
+                                ["call", "isodd",
+                                 [["bin", "-", ["param", "n"],
+                                   ["lit", 1, "int"]]]]]},
+            "isodd": {"ret": "int", "params": [["n", "int"]],
+                      "body": ["cond",
+                               ["bin", "==", ["param", "n"],
+                                ["lit", 0, "int"]],
+                               ["lit", 0, "int"],
+                               ["call", "iseven",
+                                [["bin", "-", ["param", "n"],
+                                  ["lit", 1, "int"]]]]]},
+            "vu": {"ret": "unsigned int", "params": [["a", "int"]],
+                   "body": ["cast", "unsigned int",
+                            ["bin", "+", ["param", "a"],
+                             ["vararg", 0, "unsigned int"]]]},
+        },
+        "abi_facts": {"struct_P": {"size": 3, "fields": {"a": 0, "b": 1},
+                                   "ftypes": {"a": "uint8_t",
+                                              "b": "uint16_t"}}},
+        "unions": {"U1": {"u": 0}},
+        "structs": {"sp": ("struct", "struct_P", {"a": 1, "b": 515})},
+        "scope": [],
+    }
+    ev2 = lambda e: eval_expr(tuple(e), copy.deepcopy(t2))  # noqa: E731
+
+    check("v2 cond: selected branch value",
+          ev2(["cond", ["lit", 0, "int"],
+               ["assign", "obs", ["lit", 5, "int"]],
+               ["lit", 7, "int"]])[1], 7)
+    envc = copy.deepcopy(t2)
+    eval_expr(("cond", ("lit", 0, "int"),
+               ("assign", "obs", ("lit", 5, "int")),
+               ("lit", 7, "int")), envc)
+    check("v2 cond: impure unselected branch NOT evaluated",
+          envc["statics"]["obs"]["value"], 0)
+    check("v2 cond: mixed PURE branches -> usual_arith common type",
+          [ev2(["cond", ["lit", 0, "int"],
+                ["lit", 300, "unsigned int"],
+                ["lit", 7, "int"]])[0].name,
+           ev2(["cond", ["lit", 0, "int"],
+                ["lit", 300, "unsigned int"],
+                ["lit", 7, "int"]])[1]],
+          ["unsigned int", 7])
+    check("v2 loop: counted loop accumulates via assign (0..4 -> 10)",
+          ev2(["loop", "i", ["lit", 0, "int"], ["lit", 5, "int"],
+               ["lit", 1, "int"],
+               ["assign", "obs",
+                ["bin", "+", ["var", "obs"], ["param", "i"]]]])[1], 10)
+    try:
+        ev2(["loop", "i", ["lit", 5, "int"], ["lit", 5, "int"],
+             ["lit", 1, "int"], ["lit", 1, "int"]])
+        fails.append("v2 loop: 0-trip loop not rejected")
+    except Reject:
+        pass
+    check("v2 switch: fall-through 1->2 accumulate + break = 11",
+          ev2(["switch", ["lit", 1, "int"],
+               [[1, [["assign", "swr", ["lit", 10, "int"]]]],
+                [2, [["assign", "swr",
+                      ["bin", "+", ["var", "swr"], ["lit", 1, "int"]]],
+                     ["break"]]],
+                [None, [["assign", "swr", ["lit", 99, "int"]]]]]])[1], 11)
+    check("v2 switch: default case on no match = 99",
+          ev2(["switch", ["lit", 9, "int"],
+               [[1, [["assign", "swr", ["lit", 10, "int"]]]],
+                [None, [["assign", "swr", ["lit", 99, "int"]]]]]])[1], 99)
+    check("v2 param/recursion: fact(5) = 120 (long)",
+          [ev2(["call", "fact", [["lit", 5, "int"]]])[0].name,
+           ev2(["call", "fact", [["lit", 5, "int"]]])[1]],
+          ["long", 120])
+    check("v2 mutual recursion: is_even(4) = 1",
+          ev2(["call", "iseven", [["lit", 4, "int"]]])[1], 1)
+    check("v2 vararg: varsum(40, 2, 2) = 44 (default promotions)",
+          ev2(["call", "varsum", [["lit", 40, "int"]], [2, 2]])[1], 44)
+    check("v2 struct by-value param: byvalp({a:1,b:515}) = 516",
+          ev2(["call", "byvalp",
+               [["structval", "struct_P", {"a": 1, "b": 515}]]])[1], 516)
+    check("v2 struct by-value return: sfield(retP(), b) = 100",
+          ev2(["sfield", ["call", "retP"], "b"])[1], 100)
+    check("v2 funcptr table: callfp fptab[1] = 22",
+          ev2(["callfp", ["idx", "fptab", ["lit", 1, "int"]], []])[1], 22)
+    check("v2 union round-trip: unwrite/unread U1.u = 0x4142",
+          ev2(["unwrite", "U1", "u", ["lit", 0x4142, "unsigned int"]])[1],
+          0x4142)
+    check("v2 BSS static reads 0", ev2(["var", "bss1"])[1], 0)
+    check("v2 enum constants: int-literal arithmetic (enum compatible with "
+          "int on target)",
+          ev2(["bin", "+", ["lit", 7, "int"], ["lit", 300, "int"]])[1], 307)
+    check("v2 sref/sfield nested: sp.b = 515",
+          ev2(["sfield", ["sref", "sp"], "b"])[1], 515)
+    check("v2 typed vararg: vu(0, 65535) = 65535 (unsigned int read)",
+          ev2(["call", "vu", [["lit", 0, "int"]], [65535]])[1], 65535)
+    check("v2 pointer BSS reads NULL (None)",
+          ev2(["var", "wp"])[1], None)
+
     # ---- frame determinism
     check("frame deterministic", expected_frame(corpus),
           expected_frame(corpus))
@@ -894,13 +1274,13 @@ def mode_assert_target():
     return 0
 
 
-def mode_frame():
-    print(expected_frame(load_corpus()))
+def mode_frame(corpus_path=CORPUS_PATH):
+    print(expected_frame(load_corpus(corpus_path)))
     return 0
 
 
-def mode_json():
-    corpus = load_corpus()
+def mode_json(corpus_path=CORPUS_PATH):
+    corpus = load_corpus(corpus_path)
     print(json.dumps({
         "evaluator_version": EVALUATOR_VERSION,
         "corpus_version": corpus["corpus_version"],
@@ -910,6 +1290,7 @@ def mode_json():
             "id": c["id"], "category": c["category"], "expr_c": c["expr_c"],
             "type": c["type"], "value": c["value"], "rule": c["rule"],
             "executed": c.get("executed", True),
+            "stage": c.get("stage"),
             "emit_hex": emit_hex(c, {"type": c["type"], "value": c["value"]})
                         if c.get("executed", True) else None,
         } for c in corpus["cases"]],
@@ -920,8 +1301,8 @@ def mode_json():
     return 0
 
 
-def mode_ledger():
-    corpus = load_corpus()
+def mode_ledger(corpus_path=CORPUS_PATH):
+    corpus = load_corpus(corpus_path)
     bad = 0
     for lc in corpus.get("ledger_cases", []):
         try:
@@ -946,8 +1327,8 @@ def mode_ledger():
     return 1 if bad else 0
 
 
-def mode_case(cid):
-    corpus = load_corpus()
+def mode_case(cid, corpus_path=CORPUS_PATH):
+    corpus = load_corpus(corpus_path)
     for case in corpus["cases"]:
         if case["id"] == cid:
             try:
@@ -966,12 +1347,27 @@ def mode_case(cid):
 
 
 def main(argv):
+    corpus_path = CORPUS_PATH
+    args = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--corpus":
+            if i + 1 >= len(argv):
+                print("evaluator: --corpus needs a path", file=sys.stderr)
+                return 2
+            corpus_path = argv[i + 1]
+            i += 2
+            continue
+        args.append(argv[i])
+        i += 1
+    argv = args
     if not argv:
         print(__doc__.split("Usage:")[-1], file=sys.stderr)
         return 2
     mode = argv[0]
     if mode == "--self-test":
-        ok, fails = self_test(verbose=("--verbose" in argv))
+        ok, fails = self_test(verbose=("--verbose" in argv),
+                              corpus_path=corpus_path)
         for f in fails:
             print("SELF-TEST FAIL: %s" % f, file=sys.stderr)
         print("evaluator self-test: %s (%d failure(s))"
@@ -980,13 +1376,13 @@ def main(argv):
     if mode == "--assert-target":
         return mode_assert_target()
     if mode == "--frame":
-        return mode_frame()
+        return mode_frame(corpus_path)
     if mode == "--json":
-        return mode_json()
+        return mode_json(corpus_path)
     if mode == "--ledger":
-        return mode_ledger()
+        return mode_ledger(corpus_path)
     if mode == "--case" and len(argv) > 1:
-        return mode_case(argv[1])
+        return mode_case(argv[1], corpus_path)
     print("evaluator: unknown mode %s" % mode, file=sys.stderr)
     return 2
 

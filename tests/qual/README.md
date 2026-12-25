@@ -71,6 +71,47 @@ sh tests/qual/run-host-divergence.sh            # host-vs-target demo (level H)
 Suite leg: `qual-eval` in tests/m3/legs.conf (env QUAL_EVAL_EV/
 QUAL_EVAL_BUILD; leg count 37 → 38).
 
+## M9.3a — corpus widening to 150 (work/m9/03-corpus-abi)
+
+Stage-150 scope ONLY (director narrowing; the 600-record corpus, the
+exhaustive sweeps and the optimisation-level matrix are DEFERRED to
+M9.3a-ii as standalone runners — see tests/m3/README.md):
+
+| File | Role |
+|---|---|
+| gen_corpus.py | DETERMINISTIC corpus generator (v1): frozen 30 verbatim (stable IDs) + 120 widened records; ONE source per case (typed AST → expr_c printer + fixture emitter, so AST↔C-text divergence is structurally excluded); expected type/value computed by evaluator.py at generation; unexpected Reject/Ledger = hard error. No timestamps/randomness — byte-stable output. |
+| corpus150.json | Corpus schema v2 (`corpus_version: "2"`, per-record `stage`; the evaluator's version gate rejects unknown versions — §3.2): frozen 30 (29 executed + S5 evaluator-only) + 120 new = 150 records (149 executed). abi_facts extended with MEASURED packed layouts (struct_P 3/a@0/b@1, struct_N 5/p@0/c@3, union_U 2, BF2 1, BF3 2, BF4 1 — probe 2026-12-25) + ftypes; ledger LD1–LD6 unchanged. |
+| fixtures/corpus150.c | GENERATED program under test (150 cases; volatile operands; uint32_t loop counters with explicit termination — never a wrapping uint8_t loop). Payload measured 8.7–11.5 KB vs ~23 KB budget — single image, no batch split. |
+| evaluator.py (v2) | New rules, each with a self-test check: conditional operator (pure-branch type rule + short-circuit), counted loops, switch fall-through/break/default, params + recursion (defined depth), varargs (C99 6.5.2.2 default promotions; repeated va_start re-reads), structs by value (param/return/compound literal), unions (same-member round-trips), funcptr tables, BSS/pointer-BSS statics, enum constants as int. corpus30 frame byte-identical after the extension; `--corpus PATH` on all modes. |
+| run-corpus.sh | Leg runner: corpus150 × 3 bounded configs (O0-flto/O2-noflto/Os-noflto) = 447 comparisons + 7 NCs + replay; `QUAL-CORPUS VERDICT:`; env QUAL_CORPUS_EV/QUAL_CORPUS_BUILD. |
+
+Category coverage vs the plan table (stage-150 new counts; the 600
+column is M9.3a-ii): integer arithmetic 13, conversions 13, promotions
+7, bitwise 9, shifts 9, pointers 10, arrays 7, structs/unions 9,
+bitfields 7, function pointers 5, variadic calls 5, recursion/stack 5,
+control flow 9, volatile access 4, initialisation 8 (= 120; + frozen
+30 = 150). Mandatory boundaries exercised per category (0/±1/min/max,
+carry/borrow across bytes, 7F/80/FF/100/7FFF/8000/FFFF/10000, widening/
+narrowing, shift counts 0/1/7/8/width−1 + exclusions, one-past, switch
+density/fall-through, nested loops, BSS/designated init, …).
+
+Deferred (M9.3a-ii): corpus600 (600-column counts in gen_corpus.py
+CATEGORY_PLAN are documentation), exhaustive unary 256 sweeps +
+65,536-pair sweeps + independent aggregator cross-check, -O1/-O3/-Oz
+qualification (measure-then-qualify), mixed-TU ABI coverage.
+
+Reproduction (M9.3a):
+
+```sh
+python3 tests/qual/gen_corpus.py --check        # stage-150 counts + validation
+python3 tests/qual/gen_corpus.py                # write corpus150.json + fixture
+python3 tests/qual/evaluator.py --corpus tests/qual/corpus150.json --self-test
+sh tests/qual/run-corpus.sh                     # leg matrix: 0/1/3
+sh tests/qual/run-corpus.sh --replay-of artifacts/qual-corpus/<run>
+```
+
+Suite leg: `qual-corpus` in tests/m3/legs.conf (leg count 38 → 39).
+
 ## py65 route (optional, explicitly prepared — never silently required)
 
 - Pin: **py65 1.2.0** (tested release). Licence: **BSD 3-Clause**

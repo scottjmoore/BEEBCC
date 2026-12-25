@@ -65,6 +65,10 @@ def main(argv):
     ap.add_argument("--dirty", required=True)
     ap.add_argument("--limit", type=int, required=True)
     ap.add_argument("--root", required=True)
+    ap.add_argument("--work", default="M9.2",
+                    help="work-package tag for the record (M9.2/M9.3)")
+    ap.add_argument("--corpus", default=None,
+                    help="corpus JSON path (default: evaluator's corpus30)")
     args = ap.parse_args(argv)
 
     cfg = args.cfg_dir
@@ -81,7 +85,8 @@ def main(argv):
     tool = prov.get("toolchain", {})
     manifest = prov.get("target_manifest", {})
 
-    corpus = evaluator.load_corpus()
+    corpus = evaluator.load_corpus(args.corpus) if args.corpus \
+        else evaluator.load_corpus()
     frame = evaluator.expected_frame(corpus)
     captured = adapter.get("captured_hex", "")
     try:
@@ -109,7 +114,7 @@ def main(argv):
         verdict = "PASS" if (adapter_ok and obs_slice == exp_slice) else "FAIL"
         rec = {
             "schema": SCHEMA,
-            "work": "M9.2",
+            "work": args.work,
             "run": args.run_id,
             "case": case["id"],
             "category": case["category"],
