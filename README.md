@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A/B/C landed; Phase 2a reconciliation — all five findings fixed) —
-v1.0.30). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A/B/C + Phase 2a/2b stage-1 landed) —
+v1.0.31). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -290,7 +290,10 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   demo: `sh tests/qual/run-reducer.sh` (inject/detect/reduce/
   classify; QA reproduction in the run's qa-reproduction.txt) +
   `tests/qual/external-fixtures-review.md` (licence review); leg
-  `qual-reducer` (41 legs).
+  `qual-reducer` (41 legs). M9 coverage S1 stage 1 widened the
+  deterministic corpus 669 → 1,200 executed (`sh
+  tests/qual/run-corpus600.sh` = 6 configs × 8 batches, 7,200
+  comparisons, PASS); stages 1,800→2,400 queued.
 - M9 corrective (audit rework): Phase 1 (v1.0.26) added permanent
   regression tests for findings F01–F05 (`tests/qual/regression-m9f0*.sh`
   — on-demand, fail by design until the fixes land). Fix-A (v1.0.27)

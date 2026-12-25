@@ -2,16 +2,16 @@
 # BeebCC M9.3a-ii — corpus600 FULL runner (STANDALONE; not a suite leg).
 #
 # Plan §5 M9.3 / M9.3a deferred remainder: the full widened corpus
-# (tests/qual/corpus600.json — frozen 30 + 640 new executed + 18
-# exclusion-validation; 669 executed cases) x 6 configurations
-# (Model B MODE 7; -O0/-O2/-Os x explicit -flto/-fno-lto;
-# whole-program) = 4014 comparisons against the INDEPENDENT evaluator
-# stream (evaluator.py v2 --corpus corpus600.json --frame).
+# (tests/qual/corpus600.json — frozen 30 + 150-stage + 600-stage +
+# 1200-stage (S1 coverage stage 1); 1200 executed cases) x 6
+# configurations (Model B MODE 7; -O0/-O2/-Os x explicit -flto/
+# -fno-lto; whole-program) = 7200 comparisons against the INDEPENDENT
+# evaluator stream (evaluator.py v2 --corpus corpus600.json --frame).
 #
-# BATCH SPLIT (measured 2026-12-25): the single-image corpus600.c
-# overflows the region by 18,571 B (~43.9 KB vs the 23,552 B budget —
-# the driver refuses loudly); gen_corpus.py splits the 669 executed
-# cases into 4 batches (<= 200 cases; measured max 19,394 B). This
+# BATCH SPLIT (measured 2026-12-26): the single-image corpus600.c
+# overflows the region; gen_corpus.py splits the 1200 executed cases
+# into 8 batches (<= 150 cases — 200 overflowed O2-flto by 890 B;
+# measured max 20,994 B vs the 23,552 B budget). This
 # runner builds each batch, strips each batch frame's E/!, concatenates
 # the case hex into the full frame, and compares it against the
 # canonical evaluator frame (compare-eval.py, expected-side length

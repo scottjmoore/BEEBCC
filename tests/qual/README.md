@@ -176,6 +176,71 @@ Evidence: `artifacts/qual-corpus600/<run>/`, `artifacts/qual-sweeps/<run>/`,
 summary; stable copies `<name>-summary.txt`). Batch-split measurement
 artifact: single-image overflow recorded in the run log (18,571 B).
 
+## M9 corrective Phase 2b — S1 coverage stage 1: 669 → 1,200 (work/m9/07-coverage-stage1)
+
+Owner-approved S1 path (progress v1.0.30 decision 1: 669→1,200→1,800→2,400,
+three bounded stages). This package = STAGE 1 (+531 executed cases). NO
+compiler changes; the M9.3a-ii runners/evidence are preserved (extend,
+don't replace).
+
+| File | Role |
+|---|---|
+| gen_corpus.py (v1 ext) | APPEND-ONLY widening to stage "1200": every frozen-30 / stage-150 / stage-600 record preserved VERBATIM (stable IDs, stages, ASTs, types, values — verified: 688 historical records, 0 field diffs); +531 stage-'1200' records. CATEGORY_PLAN gains the n1200 column; `build_records1200()` via the shared `_build_stage_records()`. Two categories carry historical SLACK (builder-executed cases beyond the stage-600 slice, never executed in any stage: arith 9 wider-width pairs, recursion 5 trailing paths — `STAGE1200_BASELINE`): the stage-1200 slice re-executes that slack first (positional, append-only), then the S1 additions — composition: 517 S1-generated + 14 historical-slack = 531. New distinct-AST guard on S1 additions (per category, vs the whole baseline). BATCH_CASES 200 → 150 (MEASURED: O2-flto 200-case batch-1 overflowed by 890 B; 8 × 150 fits all 6 configs — max 20,994 B vs the 23,552 B budget, margin 2,558 B). |
+| corpus600.json | Schema v2: **1,219 records = 669 historical (verbatim) + 531 stage-'1200'; 1,200 executed** + 19 exclusion-validation. Per-category n1200: arith 124, conv 124, prom 72, bitwise 96, shifts 73, ptrs 94, arrays 74, structs 95, bitfields 74, fptrs 48, varargs 48, recursion 48, control 76, volatile 48, init 77 (+ frozen 29 executed = 1,200). Batches: 8 × 150. |
+| fixtures/corpus600-b1..b8.c | BATCH SPLIT at 150 cases/batch (positional chunks of the executed order — batches 1–8 all shifted vs the 600-stage layout because stage-1200 cases interleave per category; the frozen contract is the JSON records + the canonical evaluator frame, NOT batch positions). Measured payloads (8 batches × 6 configs, 2026-12-25): max 20,994 B (b1 O2-flto/noflto; margin 2,558 B); min 4,372 B (b6 O2-flto); every batch under the 23,552 B budget — driver/lld enforce the real fit loudly. |
+| fixtures/corpus600.c | Single-image program under test (1,200 cases) — measurement artifact; overflows the region (as at 669); the batch split is what runs. |
+| corpus150.json / fixtures/corpus150.c / fixtures/corpus30.c | BYTE-IDENTICAL after the widening (git-verified; append-only builders + frozen corpus30 input untouched). |
+
+Category coverage vs the plan table after stage 1 (executed unique, plan
+categories): integer arithmetic 127/250, conversions 128/250, promotions
+76/150, bitwise 96/200, shifts 76/150, pointers 99/200, arrays 74/150,
+structs/unions 98/200, bitfields 74/150, function pointers 48/100,
+variadic 48/100, recursion 48/100, control flow 78/150, volatile 48/100,
+initialisation 77/150 (= 1,195 plan-category + 5 representation = 1,200
+executed). Mandatory boundaries per category respected (0/±1/min/max,
+carry/borrow across bytes, 7F/80·FF/100·7FFF/8000·FFFF/10000 families,
+shift counts 0/1/7/8/width−1 + exclusions, one-past/const/callback,
+neighbour preservation, signedness, zero-width separators, defined depth,
+short-circuit observability, BSS/lifetime ordering). Ledger discipline:
+no new exclusion classes; every signed out-of-range/UB shape stays
+excluded (LD1–LD6 boundary, never guessed); reject-reason histogram
+unchanged (the S1 additions were authored to be oracle-valid — the
+generator hard-errors on any unexpected Reject/Ledger).
+
+Measured results (2026-12-25, py65 CPU adapter, level C):
+
+- **run-corpus600.sh**: QUAL-CORPUS600 VERDICT: PASS — **7200/7200**
+  comparisons (6 configs × 8 batches × 1,200 executed), NC 7/7,
+  replay IDENTICAL (7200 × 30 stable fields), ~91 s/run.
+- **Determinism**: two regenerations byte-identical (whole tree) +
+  in-tree match; no provenance in identity (generator v1 kept; the
+  stage field carries the widening, F03 discipline).
+- **Append-only proof**: 688 historical records 0 field diffs;
+  corpus150/corpus30 fixtures byte-identical; stage counts
+  frozen30 30 / 150 120 / 600 538 / 1200 531.
+- **Regressions green**: run-qual-eval.sh 174/174 + NC 7/7;
+  run-corpus.sh 447/447 + NC 7/7; evaluator self-test PASS (corpus
+  cross-check over all 1,219 records incl. 18 excl-class assertions).
+- **First-attempt FAIL preserved** (run 20261225T171415Z-71513):
+  S1 draft wrote bss1/bss2 in the volatile category (broke the later
+  IN001/002/017/018 zero-init expectations: observed 0x12/0x09/0x13/0x3F)
+  AND the O2 200-case batch overflowed by 890 B. Both fixed
+  (read-only BSS in VO; 150-case batches) — failing evidence retained.
+
+Reproduction (S1 stage-1):
+
+```sh
+python3 tests/qual/gen_corpus.py --check        # 150 + 600 + 1200 counts + batch plan
+python3 tests/qual/gen_corpus.py                # regenerate corpus600 + fixtures
+python3 tests/qual/evaluator.py --corpus tests/qual/corpus600.json --self-test
+sh tests/qual/run-corpus600.sh                  # 6 configs x 8 batches: 0/1/3
+sh tests/qual/run-corpus600.sh --replay-of artifacts/qual-corpus600/<run>
+```
+
+Evidence: `artifacts/qual-corpus600/<run>/` (PASS run
+20261225T171707Z-84316; FAIL run 20261225T171415Z-71513 preserved);
+batch payload measurements: `build/qual-corpus600-measure/<ts>/payloads.txt`.
+
 ## M9.4a — generated cases: generator strand (work/m9/04-generator)
 
 Plan §5 M9.4 items 1-4 (GENERATOR STRAND ONLY — director scope split

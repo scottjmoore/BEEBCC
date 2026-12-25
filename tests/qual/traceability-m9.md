@@ -60,8 +60,8 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 
 | ID | Requirement | PR / revision | Evidence | Verdict |
 |---|---|---|---|---|
-| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24 (partial) | 669 executed distinct corpus cases (688 records incl. 18 exclusion-validation + S5). Per-category gap + staged-delivery PROPOSAL below (Appendix 1) — NOT complete | GAP (G-1) |
-| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600) | corpus150.json (150), corpus600.json (688 = 30+640+18; 669 executed); stage field; single-count discipline (configs are observations, never case count). 2,400 stage NOT reached | GAP (G-1, staged) |
+| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1) | **1,200 executed** distinct corpus cases (1,219 records incl. 18 exclusion-validation + S5): 669 historical (verbatim, stable IDs) + 531 stage-'1200' (517 S1-generated + 14 historical-slack re-executed). Per-category refresh in Appendix 1 — 2,400 NOT complete (stages 2–3 queued: +600, +600) | GAP (G-1, staged — S1 stage 1 delivered) |
+| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200) | corpus150.json (150, byte-identical), corpus600.json (1,219 = 669 historical + 531 stage-'1200' + 19 non-executed; 1,200 executed); stage field; single-count discipline (configs are observations, never case count); append-only verified (688 historical records, 0 field diffs). 2,400 stage NOT reached | GAP (G-1, staged) |
 | M93-3 | Exhaustive unary byte sweeps + selected 65,536-pair sweeps, batched (§5 M9.3) | #24 / a3bed7a + Fix-A / a7903d1 | run-sweeps.sh: unary 4 ops × 256 (FNV), pairs 3 ops × 65,536 EXACT tuples (+,*, widened u16×u16) × O0/O2; SWEEPS VERDICT: PASS, checks=8, NC 3/3 | MET |
 | M93-4 | Checksum batches for speed, rerun mismatches with full tuples; retain data revealing swapped rows / compensating errors (§5 M9.3) | #24 → Fix-A deviation | F01 removed the lossy checksum path entirely: verification is EXACT tuple-by-tuple for every result (stronger than the plan's checksum-then-rerun; deviation recorded + owner-approved in Fix-A). NC legs cover row swaps + compensating errors | MET (recorded deviation) |
 | M93-5 | Cross-check the aggregator with an independent implementation (§5 M9.3) | #24 / a3bed7a | sweep-oracle.py: STANDALONE (no evaluator import), independent re-derivation from C/target semantics; FNV KATs + 5 detector controls | MET |
@@ -144,7 +144,7 @@ deliberately defective programs received PASS).
 | Verdict | Count | IDs |
 |---|---|---|
 | MET | 50 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-3..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F05 |
-| GAP | 3 | G-1 (M93-1/M93-2: 2,400 target, 669 delivered), G-2 (M93-8: line-316 ABI remainder) |
+| GAP | 3 | G-1 (M93-1/M93-2: 2,400 target, 1,200 delivered — S1 stage 1; stages 2–3 queued), G-2 (M93-8: line-316 ABI remainder) |
 | OMISSION | 1 | O-1 (M92-3 hardware-trace oracle not built) |
 | PENDING | 6 | G1, C16-2..C16-6 (promotion-phase, correctly suspended) |
 | OPEN | 1 | C16-7 (owner re-acceptance after rework) |
@@ -157,8 +157,13 @@ Audit rows: 5/5 accounted. Overall MET/accounted: 50 of 61.
 
 ## Appendix 1 — coverage gap by category + staged-delivery PROPOSAL
 
-**PROPOSAL ONLY — owner decides first; nothing below is a completion
-claim and the corpus was NOT expanded.**
+**UPDATE 2026-12-25 (M9 corrective Phase 2b S1 stage-1):** the owner
+chose S1 (progress v1.0.30 decision 1) and STAGE 1 (669 → 1,200, +531)
+is DELIVERED by work/m9/07-coverage-stage1 — the table below is
+refreshed with the measured post-stage-1 numbers; the original
+PROPOSAL text is preserved below it. Stages 2–3 (+600, +600) remain
+queued. The "PROPOSAL ONLY — corpus was NOT expanded" status statement
+applied to the analysis package at 481a21d; it no longer does.
 
 Counting rule (plan §5 M9.3 + §3.3): each distinct logical case counted
 ONCE regardless of flags/platforms/stages. Executed = target-executed
@@ -169,28 +174,33 @@ type-width rule, outside the 15-category table, counted separately).
 
 | Plan category | Goal | Executed (unique) | Gap |
 |---|---:|---:|---:|
-| Integer arithmetic | 250 | 73 (3 division + 70 arith) | 177 |
-| Signed/unsigned conversions | 250 | 74 (4 + 70) | 176 |
-| Promotions | 150 | 44 (4 + 7 + 33) | 106 |
-| Bitwise | 200 | 50 (9 + 41) | 150 |
-| Shifts | 150 | 43 (3 + 9 + 31) | 107 |
-| Pointers | 200 | 55 (5 addresses + 50) | 145 |
-| Arrays | 150 | 40 (7 + 33) | 110 |
-| Structures/unions | 200 | 53 (3 layout + 50) | 147 |
-| Bitfields | 150 | 40 (7 + 33) | 110 |
-| Function pointers | 100 | 25 (5 + 20) | 75 |
-| Variadic calls | 100 | 25 (5 + 20) | 75 |
-| Recursion and stack | 100 | 25 (5 + 20) | 75 |
-| Control flow | 150 | 47 (2 sequencing + 45) | 103 |
-| Volatile access | 100 | 25 (4 + 21) | 75 |
-| Initialisation | 150 | 45 (8 + 37) | 105 |
+| Integer arithmetic | 250 | 127 (3 div + 13 + 57 + 54) | 123 |
+| Signed/unsigned conversions | 250 | 128 (4 + 13 + 57 + 54) | 122 |
+| Promotions | 150 | 76 (4 + 7 + 33 + 32) | 74 |
+| Bitwise | 200 | 96 (9 + 41 + 46) | 104 |
+| Shifts | 150 | 76 (3 + 9 + 31 + 33) | 74 |
+| Pointers | 200 | 99 (5 addr + 10 + 40 + 44) | 101 |
+| Arrays | 150 | 74 (7 + 33 + 34) | 76 |
+| Structures/unions | 200 | 98 (3 layout + 9 + 41 + 45) | 102 |
+| Bitfields | 150 | 74 (7 + 33 + 34) | 76 |
+| Function pointers | 100 | 48 (5 + 20 + 23) | 52 |
+| Variadic calls | 100 | 48 (5 + 20 + 23) | 52 |
+| Recursion and stack | 100 | 48 (5 + 20 + 23) | 52 |
+| Control flow | 150 | 78 (2 seq + 9 + 36 + 31) | 72 |
+| Volatile access | 100 | 48 (4 + 21 + 23) | 52 |
+| Initialisation | 150 | 77 (8 + 37 + 32) | 73 |
 | (representation — M9.2 rule) | — | 5 | n/a |
-| **Total (plan categories)** | **2,400** | **664** | **1,736** |
+| **Total (plan categories)** | **2,400** | **1,195** | **1,205** |
 
-Corpus total: 669 executed of 688 records (the 5 representation cases are
-additional evaluator-rule coverage outside the plan table). 19 non-executed
-records = 18 exclusion-validation cases (AE/VE/SHE/PTE classes, asserted
-at generation) + S5 evaluator-only.
+Breakdowns are frozen-30-mapped + stage-150 + stage-600 + stage-1200
+executed contributions. Stage-1200 includes 14 historical-slack
+re-executions (arith wider-width 9 + recursion trailing 5; the other
+517 are S1-generated).
+
+Corpus total: 1,200 executed of 1,219 records (the 5 representation
+cases are additional evaluator-rule coverage outside the plan table).
+19 non-executed records = 18 exclusion-validation cases (AE/VE/SHE/PTE
+classes, asserted at generation) + S5 evaluator-only.
 
 Complementary coverage that does NOT count toward the 2,400 (distinct
 evidence classes per §3.3): exhaustive sweeps (1,024 unary values FNV +
