@@ -33,8 +33,8 @@ otherwise --batches N splits the executed cases contiguously in corpus
 order. The plan is validated fail-closed: unique batch ids, non-empty,
 disjoint, union == executed case set.
 
-Exit: 0 = manifest written; 2 = plan/input inconsistency (never a
-partial manifest).
+Exit: 0 = manifest written; 2 = plan/input inconsistency OR usage error
+(never a partial manifest; messages on stderr — the D2 contract).
 """
 
 import argparse
@@ -215,4 +215,13 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    # D2: plan/input inconsistency exits 2 (the declared contract; runners
+    # treat any nonzero as fatal). SystemExit(str) raised by the die paths
+    # carries its message; argparse errors (already rc=2) pass through.
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except SystemExit as ex:
+        if isinstance(ex.code, str):
+            print(ex.code, file=sys.stderr)
+            sys.exit(2)
+        raise

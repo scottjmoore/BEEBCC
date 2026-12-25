@@ -24,12 +24,15 @@
 # A faithful replay of a FAILED run reproduces the FAILURE — it is never
 # presented as successful qualification.
 #
-# Battery: N1-N27 negatives (each must REJECT for its intended reason),
-# P1-P6 positives (valid full/sparse/reordered/legacy), U1-U2 unit legs
-# (scope-layer independence; generator oracle). Fails against 29e0f77 by
-# design (v2 manifests were unknown there: N1/N2/N5/N7/N8/N9/N10/N11/
-# N13/N14/N15/N16/N20/N21/N22/N23/N24/N25/N27 reach rc=0 or a wrong
-# diagnostic). Runtime < 5 s.
+# Battery: N1-N27 negatives + M12 corpus_sha256 binding (QA D1) — each
+# must REJECT for its intended reason; P1-P6 positives (valid
+# full/sparse/reordered/legacy); U1-U2 unit legs (scope-layer
+# independence; generator oracle; U2b/U2c pin the generator's rc=2
+# contract — QA D2). Fails against 29e0f77 by design (v2 manifests were
+# unknown there: N1/N2/N5/N7/N8/N9/N10/N11/N13/N14/N15/N16/N20/N21/
+# N22/N23/N24/N25/N27/M12 reach rc=0 or a wrong diagnostic); M12/U2b/
+# U2c additionally fail against 3fa7399 (pre-QA-fix: M12 false-PASSES,
+# generator exits 1). Runtime < 5 s.
 # Usage: regression-m9f07-replay-manifest.sh
 # Exit: 0 = expectations met, 1 = regression violated, 2 = usage,
 #       3 = environment unavailable.
@@ -226,6 +229,11 @@ write("s2-N26-truncated", good_text, good_text[:-14] + '{"case": "B",',
 write("s2-N27-wrong-fixture-hash",
       [dict(r, fixture_sha256="d" * 64) if r is V[0] else r for r in V],
       [dict(r, fixture_sha256="d" * 64) if r is V[0] else r for r in V], M)
+# M12 (QA D1): corpus_sha256 zeroed on both sides — a declared immutable
+# input (the corpus) MUST be bound like the fixtures (MANIFEST-FIXTURE);
+# a corpus content change must not replay "SCOPE: VERIFIED"
+write("s2-M12-corpus-sha", [dict(r, corpus_sha256="0" * 64) for r in V],
+      [dict(r, corpus_sha256="0" * 64) for r in V], M)
 # positives
 write("s2-P1-valid", V, V, M)
 write("s2-P2-reorder", [V[2], V[4], V[0], V[3], V[1]], V, M)
@@ -335,6 +343,7 @@ chk s2 N24-unknown-field 2 MANIFEST-MALFORMED
 chk s2 N25-cross-seed 2 MANIFEST-SEED
 chk s2 N26-truncated 2 MALFORMED-JSON
 chk s2 N27-wrong-fixture-hash 2 MANIFEST-FIXTURE
+chk s2 M12-corpus-sha 2 MANIFEST-CORPUS-SHA
 chk s2 P1-valid 0 "SCOPE: VERIFIED"
 chk s2 P2-reorder 0 IDENTICAL
 chk s2 P3-failed-run 0 "not a successful qualification"
@@ -418,24 +427,28 @@ if [ $u2rc -eq 0 ] && [ -n "$u2" ]; then
 else
     FAILN=$((FAILN + 1)); echo "FAIL: U2-generator-oracle (rc=$u2 $u2out $u2)"
 fi
-# U2b: a missing declared input must be refused (fail-closed)
+# U2b: a missing declared input must be refused (fail-closed, rc=2 — D2:
+# the generator's plan/input inconsistency exit code is PINNED to 2)
 python3 "$QUAL/gen-run-manifest.py" --corpus "$W/oracle-corpus.json" \
     --work M9.7 --plan oracle --config "O0-flto:-O0:-flto" \
     --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
     --evidence-level C --linker /nonexistent-link.ld \
-    --out "$W/oracle-actual2.json" >/dev/null 2>&1 \
-    && { FAILN=$((FAILN + 1)); echo "FAIL: U2b-missing-input-refused (accepted)"; } \
-    || { PASSN=$((PASSN + 1)); echo "PASS: U2b-missing-input-refused"; }
-# U2c: inconsistent batch plan (union misses B) must be refused
+    --out "$W/oracle-actual2.json" >/dev/null 2>&1; u2b_rc=$?
+if [ "$u2b_rc" = 2 ]; then
+    PASSN=$((PASSN + 1)); echo "PASS: U2b-missing-input-refused (rc=2)"
+else
+    FAILN=$((FAILN + 1)); echo "FAIL: U2b-missing-input-refused (rc=$u2b_rc expected 2)"
+fi
+# U2c: inconsistent batch plan (union misses B) must be refused (rc=2 — D2 pin)
 u2c_out=$(python3 "$QUAL/gen-run-manifest.py" \
     --corpus "$W/bad-corpus.json" --work M9.7 --plan oracle \
     --config "O0-flto:-O0:-flto" --target model-b --mode 7 \
     --engine py65 --engine-version 1.2.0 --evidence-level C \
     --linker /nonexistent-link.ld --out "$W/bad-manifest.json" 2>&1); u2c_rc=$?
-if [ $u2c_rc -ne 0 ]; then
-    PASSN=$((PASSN + 1)); echo "PASS: U2c-generator-refuses-inconsistent-plan"
+if [ "$u2c_rc" = 2 ]; then
+    PASSN=$((PASSN + 1)); echo "PASS: U2c-generator-refuses-inconsistent-plan (rc=2)"
 else
-    FAILN=$((FAILN + 1)); echo "FAIL: U2c-generator-refuses-inconsistent-plan (rc=$u2c_rc $u2c_out)"
+    FAILN=$((FAILN + 1)); echo "FAIL: U2c-generator-refuses-inconsistent-plan (rc=$u2c_rc expected 2 $u2c_out)"
 fi
 
 echo "REG-M9F07-REPLAYMANIFEST: cases $((PASSN + FAILN)) — PASS $PASSN / FAIL $FAILN (workspace $W)"

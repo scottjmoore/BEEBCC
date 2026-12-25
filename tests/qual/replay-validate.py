@@ -493,6 +493,16 @@ def manifest_scope_errors(man, sides):
                 errs.append("MANIFEST-CORPUS:%s:record %r declared %r"
                             % (tag, r["corpus_version"],
                                man["corpus"]["version"]))
+            # QA D1 (M12): the corpus IS a declared immutable input — bind
+            # its content hash like the fixtures (same F07 attack class:
+            # a declared input not validated). Schema-1 records predate
+            # corpus identity (no corpus_sha256 field) and are skipped;
+            # schema-2 records always carry it (a null fails the binding).
+            if "corpus_sha256" in r and r["corpus_sha256"] != \
+                    man["corpus"]["sha256"]:
+                errs.append("MANIFEST-CORPUS-SHA:%s:record %r declared %r"
+                            % (tag, r["corpus_sha256"],
+                               man["corpus"]["sha256"]))
             if fixture_hashes and r.get("fixture_sha256") not in \
                     fixture_hashes:
                 errs.append("MANIFEST-FIXTURE:%s:record fixture %r not "

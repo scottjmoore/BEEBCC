@@ -895,7 +895,10 @@ report each concept on its own line:
    declared requested AND effective settings (MANIFEST-CONFIG-
    SETTINGS); target/mode/engine/evidence-level identity
    (MANIFEST-IDENTITY); seed (MANIFEST-SEED); corpus version
-   (MANIFEST-CORPUS); fixture identities (MANIFEST-FIXTURE); batch
+   (MANIFEST-CORPUS) AND corpus CONTENT hash (MANIFEST-CORPUS-SHA —
+   QA D1/M12: the corpus is a declared immutable input, bound like the
+   fixtures; schema-1 records predate corpus identity and are skipped);
+   fixture identities (MANIFEST-FIXTURE); batch
    plan agreement (MANIFEST-BATCH/BATCHES).
 3. **REPLAY-CONCEPT-3-IDENTITY** — replay identity: stable fields
    compared KEY-ALIGNED on (case,config) — record identities compared
@@ -927,7 +930,7 @@ no corpus plan file) is DEFERRED — its replay remains explicitly
 UNVERIFIED (checker-labelled) and claims no complete-replay
 verification; corpus-less manifest support is a recorded follow-up.
 
-### Negative-control battery — regression-m9f07 (45 cases)
+### Negative-control battery — regression-m9f07 (46 cases)
 
 N1 exact O0-flto→O3-flto substitution · N2 entire missing config ·
 N3 missing single case/config pair · N4 duplicate pair replacing a
@@ -942,8 +945,11 @@ malformed streams · N18 empty observations · N19 empty manifest ·
 N20 contradictory manifest counts · N21 unsupported schema version ·
 N22 missing required manifest field · N23 invalid field type ·
 N24 unknown field · N25 cross-seed replay · N26 truncated final
-observation · N27 wrong fixture identity — each REJECTS rc=2 for its
-intended diagnostic (schema-1 legs for N1-N3). Positives: P1 valid
+observation · N27 wrong fixture identity · M12 corpus_sha256 zeroed
+(QA D1 — a declared immutable input not validated was the same F07
+attack class on the corpus dimension; FALSE-PASSed at 3fa7399) — each
+REJECTS rc=2 for its intended diagnostic (schema-1 legs for N1-N3).
+Positives: P1 valid
 complete matrix (sparse membership), P2 config reordering (documented
 order-insensitive policy → IDENTICAL), P3 faithful FAILED-run replay
 (rc=0 + not-a-qualification note), P4 manifest config reordering,
@@ -951,13 +957,16 @@ P5 legacy v1 accepted + LEGACY-V1 label, P6 legacy missing-cases still
 MANIFEST-CASES (f05 compat). U1 scope-layer independence · U2
 generator oracle (hand-derived expectation + independent re-hash of
 declared inputs) · U2b missing declared input refused · U2c
-inconsistent batch plan refused. At base 29e0f77: 9/45 (36 red — the
-defect); post-fix: 45/45.
+inconsistent batch plan refused (U2b/U2c pin the generator's rc=2
+contract — QA D2: plan/input inconsistency and usage errors exit 2).
+At base 29e0f77: 9/45 (36 red — the defect; M12 red too — v2 unknown
+there); at 3fa7399 (pre-QA-fix): M12 false-PASS + U2b/U2c rc=1 red
+(`battery-d1-red-3fa7399.txt`); post-QA-fix: 46/46.
 
 Reproduction (PR-B):
 
 ```sh
-sh tests/qual/regression-m9f07-replay-manifest.sh   # 45 cases
+sh tests/qual/regression-m9f07-replay-manifest.sh   # 46 cases
 sh tests/qual/regression-m9f05-replay-evidence.sh   # 32 preserved
 python3 tests/qual/gen-run-manifest.py --corpus tests/qual/corpus600.json \
     --work M9.3 --plan run-corpus600 --config O0-flto:-O0:-flto ... \
