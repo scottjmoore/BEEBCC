@@ -7855,3 +7855,59 @@ integrates into recon §7 + design on landing.
   queued (not M9.4 scope): emit batch_file_sizes in observation
   records; driver loud rejection of contradictory -flto/-fno-lto.
 - Version 1.0.22 → 1.0.23 (intermediate — both mirrors; no tag).
+
+## v1.0.24 — M9.4a generated cases: generator strand (2026-12-25,
+## milestone/m9; base d4bfc15 = v1.0.23; branch work/m9/04-generator;
+## commits 75158e4 feature + d45879d version bump)
+
+- Scope split per plan line 161: generator strand only; reducer +
+  external-fixture review + machine classification DEFERRED to
+  M9.4b (brief staged). M9 gate criterion 4 (QA reproduces an
+  intentional failure independently) is satisfied by M9.4b's
+  reducer demo — dependency recorded.
+- gen_random.py v1: versioned deterministic seeded generator
+  (random.Random(seed), MT; host-side only — target clock never sees
+  randomness); unsigned-first typed expression trees (uint8/16/32,
+  C-correct literal types, bounded depth/node budget enforced
+  structurally); independent evaluator oracle (type → exact value →
+  destination conversion; intermediates validated); AST single
+  source (fixture + JSON from same AST); schema-2 corpus, stage
+  "random". Determinism gate PASS (same seed → byte-identical;
+  --check hash gate).
+- Pilot-100 (committed random100-seed20261225.json + fixture):
+  200/200 comparisons (2 configs × 100) + NC 7/7 + replay
+  IDENTICAL (200×30); 13 rejects (8 shift-count, 5 zero-divisor),
+  0 ledger. Scale-1,000: 2000/2000 + NC 7/7 + replay IDENTICAL
+  (2000×30); 95 rejects (57 shift-count, 37 zero-divisor, 1
+  signed-overflow), 0 ledger; payloads 17,297-22,903 B under the
+  23,552 B budget (thin Os margin ~649 B — loud overflow, never
+  silent).
+- Nightly capability: run-random.sh --count/--seed/--wall-time-secs/
+  --disk-quota-mb; batches ≤200/image; published
+  completed/rejected/unrun; quota stop → PARTIAL never a pass
+  (demonstrated). Measured cap: 100k checks ≈ 19 min (~65 MB);
+  100k/night run = owner ops decision (outstanding, not claimed).
+- Leg qual-random added (bounded pilot; 39→40; scale/nightly
+  standalone per M9.3a-i/ii precedent).
+- Shared-tool extensions backward-compatible (all six regression
+  runners re-run green): obs-eval --seed; replay-check STABLE+seed;
+  summarize --extra + unrun>0→PARTIAL.
+- QA (independent): READY — all seven scope areas PASS, zero FAILs
+  (determinism 5/5; pilot 200/200 + NC 7/7 + replay; 3 QA-devised
+  negatives loud-fail-closed; scale 2000/2000 + 649 B Os margin
+  verified from evidence; 6/6 regressions; leg PASS + integrity
+  CLEAN; version governance 23/23 fixtures; evidence discipline —
+  18 preserved runs intact, failed runs preserved, no /home/ in
+  tracked files). Observations (LOW/INFO, none contract violations,
+  recorded): gate ordering (regen hash before cross-check — both
+  fail-closed); quota-example wording vs probe instance; failed-run
+  count wording imprecise (2 quota + 1 NC1 + 1 gate-crash + 2
+  interrupted preserved); nightly 100k arithmetic internally
+  consistent (not re-measured — owner ops decision).
+- Residual: Os batch margin ~649 B (dense corpora may need smaller
+  batches; overflow loud); CPython MT stream stability assumed
+  across versions (recorded per corpus; --check catches divergence);
+  evaluator self-test bound to frozen-corpus fixtures by design
+  (random corpora use the dedicated cross-check gate); reject
+  rates ~8-9% consume attempts (0 shortfall in both runs).
+- Version 1.0.23 → 1.0.24 (intermediate — both mirrors; no tag).

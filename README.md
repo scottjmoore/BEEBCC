@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2 evaluator + M9.3a-i corpus-150 + M9.3a-ii corpus-600/sweeps/optlevels landed —
-v1.0.23). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2 evaluator + M9.3a corpus + M9.4a generator landed —
+v1.0.24). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -235,7 +235,7 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 | `make bootstrap` | Pinned toolchain acquisition (idempotent, checksum-verified). |
 | `make smoke TARGET=model-b MODE=7 OPT=-Os` | Quick build+run smoke. |
 | `make test TARGET=model-b` | Suite subset: legs with scope <= m4-3 ONLY (21 legs — the m5-5 legs incl. the audit regression suites are excluded; see `tests/m3/legs.conf`). |
-| `make test-all TARGET=model-b` | Complete suite — every wired leg (39; `run-m3-suite.sh --all`); the full release command. |
+| `make test-all TARGET=model-b` | Complete suite — every wired leg (40; `run-m3-suite.sh --all`); the full release command. |
 | `make install PREFIX=/usr/local` | SDK install (driver + tools + lib + targets + examples). |
 | `make bench [WORKLOADS=...]` | Benchmark suite (`bench/run-bench.sh`, protocol in `bench/README.md`). |
 | `make release-check` | Fast offline gate: version → doctor → bootstrap → smoke → manifest. Three-state verdict: PASS exit 0 / PARTIAL exit 3 (explicit UNAVAILABLE leg) / FAIL exit 1. True rc needs direct invocation (`sh tools/release-gate.sh …`); make masks a failing recipe as rc 2 (prints `Error N`). A PASS here never claims runtime qualification — that is the dedicated suite run. |
@@ -243,8 +243,8 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
 
 ### Tests
 
-- Regression suite (39 legs incl. the audit regression suites
-  alias-preflight / release-gate-test / reloc-audit / fs-safety / pubif / qual-pilot / qual-eval / qual-corpus; `tests/m3/legs.conf`):
+- Regression suite (40 legs incl. the audit regression suites
+  alias-preflight / release-gate-test / reloc-audit / fs-safety / pubif / qual-pilot / qual-eval / qual-corpus / qual-random; `tests/m3/legs.conf`):
   `sh tests/m3/run-m3-suite.sh --milestone m3-1..m5-5 | --legs CSV | --all
   [--jobs N] [--evidence-dir DIR]` — per-leg verdicts + integrity checks;
   evidence-not-claims discipline (PLAN §9).
@@ -280,7 +280,11 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   `sh tests/qual/run-corpus600.sh` (6 configs × 4 batches × 669 =
   4,014 comparisons), `run-sweeps.sh` (unary 1,024 + 65,536-pair
   sweeps, independent oracle), `run-optlevels.sh` (12-config
-  optimisation matrix, effective-flag check); leg count 39.
+  optimisation matrix, effective-flag check). M9.4a adds the seeded
+  deterministic generator strand: `sh tests/qual/run-random.sh`
+  (pilot/scale/nightly-quota modes, published completed/rejected/
+  unrun); leg `qual-random` (40 legs). Reducer + external-fixture
+  review in M9.4b.
   py65 1.2.0 venv route documented in `tests/qual/README.md`.
 
 ### Running discs in the emulators
