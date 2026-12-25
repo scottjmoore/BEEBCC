@@ -35,7 +35,9 @@ export PYTHONDONTWRITEBYTECODE=1
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 FIXTURE="$ROOT/tests/qual/fixtures/corpus150.c"
 CORPUS="$ROOT/tests/qual/corpus150.json"
-EVALUATOR="$ROOT/tests/qual/evaluator.py"
+QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
+EVALUATOR="$QUAL/evaluator.py"
 ADAPTER="$ROOT/tests/qual/adapter-py65.py"
 NM="$ROOT/build/toolchain/llvm-mos/bin/llvm-nm"
 MOS_CLANG="$ROOT/build/toolchain/llvm-mos/bin/mos-bbc-clang"
@@ -168,10 +170,16 @@ for cfgspec in $CONFIGS; do
     "$VENV" "$ADAPTER" --bin "$cfgdir/corpus150.bin" --load 0x1900 \
         --after-main "$after_addr" --limit "$STEPS" \
         > "$cfgdir/adapter.json" 2> "$cfgdir/adapter.err"
-    arc=$?
-    if [ ! -s "$cfgdir/adapter.json" ]; then
-        printf '{"status":"ADAPTER-ENV","captured_hex":"","steps":0,"cycles":0}\n' \
-            > "$cfgdir/adapter.json"
+    arc=$?   # F02: capture the adapter rc IMMEDIATELY (before anything)
+    # F02 shared execution contract (single source: exec-validate.py):
+    # evidence + schema + rc + status COMPLETE (every declared failure
+    # class) + frame length. Invalid => FAIL record, never a silent skip.
+    vout=$(exec_validate_run "$arc" "$cfgdir/adapter.json" \
+        --expected-len "$FRAME_LEN"); vrc=$?
+    if [ $vrc -ne 0 ]; then
+        fail_record "$cfg" "EXEC-VALIDATE:$(echo "$vout" | tr '\n' ';')"
+        echo "CONFIG $cfg: FAIL exec-validate ($vout)"
+        continue
     fi
 
     printf '{"opt_requested":"%s","lto_requested":"%s","whole_program":true,"build_argv":"%s","cwd":"%s","adapter_rc":%d,"after_main":"%s","after_main_count":%d,"bin_sha256":"%s","corpus_sha256":"%s","linker_sha256":"%s","fixture_sha256":"%s"}\n' \

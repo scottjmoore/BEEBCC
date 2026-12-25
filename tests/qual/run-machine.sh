@@ -16,11 +16,19 @@
 # level C): separate evidence root (artifacts/qual-machine/<run>/),
 # separate verdict line (MACHINE VERDICT:).
 #
+# M9-F02 (Fix-B, v1.0.28): the raw emulator capture goes through the
+# SHARED execution contract (exec-validate.py capture mode via
+# exec-validate-lib.sh — single source): capture exists + non-empty +
+# the expected frame occurs exactly once. A BRK/illegal/truncated
+# execution that loses the frame FAILS (MACHINE VERDICT: FAIL).
+#
 # Usage: run-machine.sh [--ev DIR]
 set -u
 export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
+QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 EV_BASE="${1:-$ROOT/artifacts/qual-machine}"
 if [ "${1-}" = "--ev" ]; then EV_BASE=$2; fi
 [ -n "${QUAL_MACHINE_EV:-}" ] && EV_BASE=$QUAL_MACHINE_EV
@@ -101,6 +109,12 @@ while :; do
 done
 echo "# run rc=$rc (attempt $attempt)" >> "$SUM"
 [ $rc -eq 0 ] || fail "beebjit exit $rc (see $run/meta.txt)"
+
+# ---- F02 shared execution contract: capture evidence validation -------
+if ! vout=$(exec_validate_capture "$run/stdout.txt" "$FRAME"); then
+    fail "exec-validate capture ($vout)"
+fi
+echo "# exec-validate: $vout" >> "$SUM"
 
 # ---- verification: exact frame once + normal return (prompt after frame) ----
 python3 "$M1CHECK" "$run/stdout.txt" "$FRAME:1" >> "$SUM" 2>&1 \

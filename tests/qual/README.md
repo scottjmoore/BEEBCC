@@ -350,6 +350,74 @@ run-c6a0dcf.txt):
   run replay IDENTICAL; K3 drift; K4 count-mismatch — behavior
   already correct, kept passing).
 
+## M9 corrective Fix-B — F02 fail-closed execution contract (work/m9/05-qualification-hardening, v1.0.28)
+
+RELEASE BLOCKING corrective package; M9 promotion SUSPENDED. NO
+compiler/codegen changes — qualification infrastructure only. Closes
+the REMAINING F02 surface (Fix-A/v1.0.27 had made run-sweeps.sh
+fail-closed early): run-optlevels.sh consumed neither the adapter rc
+nor its status — `__asm__ volatile("brk");` after the final output
+char produced `OPTLEVELS VERDICT: PASS` in all 12 configs.
+
+**Owner execution contract (ALL must hold for a pass).** Compiler
+succeeded; artifact exists+valid; completion symbol resolved (exactly
+one, unambiguous); adapter rc CAPTURED IMMEDIATELY (`rc=$?` before any
+other command — NEVER reconstructed from JSON status); evidence
+exists+parses; schema+mandatory fields valid; status COMPLETE;
+termination point reached; no timeout/crash/illegal-instruction/
+unexpected-BRK; complete expected output matches; all required
+observations present; no config/batch silently omitted.
+
+| File | Role |
+|---|---|
+| exec-validate.py | SHARED execution-contract validator (single source). Modes: A `--rc N --adapter-json PATH [--expected-len N] [--wrapped]` (single execution); B `--batches D1,D2 --rcs R1,R2 [--expected-len N] [--wrapped]` (batch-split runners: per-batch evidence contract + concatenated total length — a failed/missing/invalid batch FAILS the run); C `--capture-file PATH --expected-frame-str STR [--count N]` (raw emulator capture: exists+non-empty+frame exactly N times). Pre-declared diagnostics: `EXEC-DIAG: EVIDENCE-MISSING / EVIDENCE-MALFORMED / EVIDENCE-SCHEMA / ADAPTER-RC / STATUS-NOT-COMPLETE / STATUS-UNDECLARED / FRAME-LENGTH / FRAME-UNWRAPPED / BATCH-TOTAL-LENGTH / CAPTURE-MISSING / CAPTURE-FRAME-COUNT`. EVERY declared adapter failure class is consumed (BRK / ILLEGAL opcode / ILLEGAL / UNRECOGNISED call / VECTOR-FETCH / STEP-LIMIT) — rc and status are checked INDEPENDENTLY (nonzero rc with valid JSON fails; rc=0 with failure status fails). Exit 0 valid / 1 invalid / 2 usage. |
+| exec-validate-lib.sh | Sourced entry points (`exec_validate_run` / `exec_validate_batches` / `exec_validate_capture`) — shell adaptation only; ALL logic lives in exec-validate.py (runners must not re-implement checks inline). Source after setting `QUAL`. |
+
+**Runners refactored onto the shared contract (all nine + reducer.py):**
+run-qual.sh, run-qual-eval.sh, run-corpus.sh (single mode, `--expected-len`
+frame length; invalid evidence => FAIL record, never a silent skip);
+run-corpus600.sh, run-random.sh (batch mode — the rc DERIVED from JSON
+status is REPLACED by the immediately-captured `$?`; per-batch
+FRAME-MALFORMED gate moved into the validator; quota-stop configs stay
+PARTIAL/unrun-published by design); run-sweeps.sh, run-optlevels.sh
+(single mode — the F02 primary fix); run-reducer.sh (direct-clang route
++ reducer.py `Rig.run_cpu` consume the actual adapter rc through
+exec-validate.py); run-machine.sh (capture mode — level E evidence
+validity: frame present exactly once). The ADAPTER-ENV stub in
+run-qual/run-qual-eval/run-corpus is REMOVED: empty/unparsable
+adapter evidence is EVIDENCE-MISSING => FAIL (fail-closed, §3.4).
+
+**Regression EXTENDED** (`regression-m9f02-failclosed.sh`, L1–L5
+preserved + owner NC matrix L6–L16): L6 BRK-before-output, L7
+BRK-midway (run-optlevels FAIL + adapter records BRK); L8 illegal
+opcode `.byte $02` AFTER correct output (QA-devised, RUNNER level —
+closes the Phase-1 coverage gap: a fix consuming BRK but NOT ILLEGAL
+fails this leg); L9 infinite loop AFTER correct output => STEP-LIMIT
+(QA-devised, RUNNER level); L10 adapter nonzero rc with apparently
+valid JSON => ADAPTER-RC; L11 rc=0 with failure status (correct output
++ incomplete execution) => STATUS-NOT-COMPLETE; L12 missing/truncated/
+malformed JSON; L13 missing mandatory fields; L14 completion symbol
+ZERO occurrences (llvm-nm wrapper injection, disposable tree) =>
+SYMBOL-AMBIGUITY x0; L15 MULTIPLE occurrences (source injection:
+`static void __after_main` — llvm-nm shows T + t) => x2; L16 failed
+INTERMEDIATE batch (corpus600-b2 BRK; batches 1/3/4 valid) =>
+run-corpus600 FAIL. Source-level injection uses disposable tree
+copies; evidence-level injection (L10–L13) disposable evidence files.
+Fails against c6a0dcf by design (L1/L2 verdict PASS there).
+
+**DYNAMIC family audit** (`audit-family-f02.sh` — Phase-1's was
+inspection-level, residual risk #1): EVERY runner is executed with a
+BRK-injected DISPOSABLE fixture (run-reducer/run-random via the
+disposable gen_random.py emitter patch; run-random in scale mode —
+fresh generation, no committed-fixture hash comparison) and MUST FAIL
+rc=1 for the intended reason (adapter records BRK / frame absent).
+UNAVAILABLE routes (missing beebjit/ROMs) are recorded honestly,
+never a pass. Evidence: build/qual-regression/<stamp>-<pid>-fam-audit/.
+
+**Deferred cosmetic closed** (QA Fix-A discrepancy 2): sweep-oracle.py
+usage string now says `emit unary | emit tuples OP` (the parsing form —
+`emit tuples:OP` was never accepted).
+
 ## py65 route (optional, explicitly prepared — never silently required)
 
 - Pin: **py65 1.2.0** (tested release). Licence: **BSD 3-Clause**

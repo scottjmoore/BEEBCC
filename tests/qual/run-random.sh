@@ -40,6 +40,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 EVALUATOR="$QUAL/evaluator.py"
 GENRANDOM="$QUAL/gen_random.py"
 ADAPTER="$QUAL/adapter-py65.py"
@@ -256,6 +257,7 @@ for cfgspec in $CONFIGS; do
 
     concat=""
     cfg_fail=""
+    rclist=""
     k=1
     while [ $k -le "$NB" ] && [ -z "$cfg_fail" ]; do
         # quota gate (nightly capability: fixed wall-time/disk stop)
@@ -299,7 +301,8 @@ for cfgspec in $CONFIGS; do
         "$VENV" "$ADAPTER" --bin "$bdir/$bin_name" --load 0x1900 \
             --after-main "$after_addr" --limit "$STEPS" \
             > "$bdir/adapter.json" 2> "$bdir/adapter.err"
-        arc=$(python3 -c "import json;d=json.load(open('$bdir/adapter.json'));print(0 if d.get('status')=='COMPLETE' else 2)")
+        arc=$?   # F02: capture the adapter rc IMMEDIATELY — NEVER derived
+                 # from JSON status (owner execution contract).
         payload=$(python3 -c "import json;print(json.load(open('$bdir/memory-report.json'))['sizes']['file_size_bytes']['raw_image'])" 2>/dev/null || echo 0)
         printf '{"opt_requested":"%s","lto_requested":"%s","whole_program":true,"build_argv":"%s","cwd":"%s","adapter_rc":%d,"after_main":"%s","after_main_count":%d,"bin_sha256":"%s","corpus_sha256":"%s","linker_sha256":"%s","fixture_sha256":"%s","batch":%d,"payload_bytes":%d}\n' \
             "$opt" "$lto" "$BUILD_ARGV" "$ROOT" "$arc" \
@@ -311,13 +314,12 @@ for cfgspec in $CONFIGS; do
 import json
 h = json.load(open('$bdir/adapter.json'))['captured_hex']
 print(h[2:-2] if len(h) >= 4 and h[:2] == '45' and h[-2:] == '21' else '')")
-        if [ -z "$bhex" ]; then
-            cfg_fail="FRAME-MALFORMED-b$k"
-            echo "CONFIG $cfg: batch-$k FAIL frame malformed ($bdir/adapter.json)"
-            break
-        fi
+        # frame validity (wrapped E/! + rc + status COMPLETE + total
+        # length) is the F02 shared contract's job (below) — a
+        # failed/missing/invalid batch FAILS the run, never a silent skip.
         concat="$concat$bhex"
-        echo "CONFIG $cfg: batch-$k OK (rc=$arc, __after_main@$after_addr, payload ${payload}B)"
+        rclist="$rclist $arc"
+        echo "CONFIG $cfg: batch-$k ran (rc=$arc, __after_main@$after_addr, payload ${payload}B)"
         k=$((k+1))
     done
 
@@ -329,10 +331,27 @@ print(h[2:-2] if len(h) >= 4 and h[:2] == '45' and h[-2:] == '21' else '')")
         # batches already run in this config are complete; the rest are
         # unrun. Publish a partial frame ONLY if some batch ran (a
         # zero-batch frame would be a bogus 2-byte stub for the NCs).
+        # (F02 batch validation is skipped for a quota stop: unrun
+        # batches are PUBLISHED, and an incomplete-by-design run is
+        # PARTIAL — never judged as a complete-batch contract.)
         if [ -n "$concat" ]; then
             observed_hex="45${concat}21"
             echo "$observed_hex" > "$cfgdir/observed-frame-hex.txt"
         fi
+        continue
+    fi
+
+    # F02 shared batch contract (single source: exec-validate.py): every
+    # batch must produce valid evidence (exists+parses+schema+rc+status
+    # COMPLETE+wrapped frame) and the concatenated total must equal the
+    # canonical frame length — a failed/missing/invalid batch FAILS the
+    # run (§3.1/§3.4).
+    rcs_csv=$(echo $rclist | tr ' ' ',')
+    vout=$(exec_validate_batches "$blist" "$rcs_csv" \
+        --expected-len "$FRAME_LEN" --wrapped); vrc=$?
+    if [ $vrc -ne 0 ]; then
+        fail_record "$cfg" "EXEC-VALIDATE:$(echo "$vout" | tr '\n' ';')"
+        echo "CONFIG $cfg: FAIL exec-validate ($vout)"
         continue
     fi
 

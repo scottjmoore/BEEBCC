@@ -38,6 +38,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 EVALUATOR="$QUAL/evaluator.py"
 GENRANDOM="$QUAL/gen_random.py"
 REDUCER="$QUAL/reducer.py"
@@ -176,6 +177,11 @@ cp "$REC" "$EV_RUN/reducer-record.json"
 HEX_A=$(python3 -c "import json;print(json.load(open('$REC'))['final']['observed_hex'])")
 HEX_X=$(python3 -c "import json;print(json.load(open('$REC'))['fault']['expected_hex'])")
 FW=$(python3 -c "import json;print(json.load(open('$REC'))['fault']['W'])")
+# F02: frame length of the REDUCED fixture (direct-clang route) — the
+# reducer's stage A ISOLATES the faulty case, so the final frame is
+# 'E' + fault-case hex (HEX_X = 2W chars) + '!'. (NOT the detect frame
+# — that is the full un-isolated corpus frame.)
+RED_EXP_LEN=$(( ${#HEX_X} + 2 ))
 FINAL_BIN=$(python3 -c "import json;print(json.load(open('$REC'))['final']['bin'])")
 FINAL_LOG=$(python3 -c "import json;print(json.load(open('$REC'))['final']['build_log'])")
 
@@ -207,8 +213,13 @@ PYEOF
 AFTER_B=$("$NM" "$DIRECT/direct.img.elf" 2>/dev/null | awk '$3=="__after_main"{print $1}')
 [ -n "$AFTER_B" ] || fail "direct clang ELF __after_main missing"
 "$VENV" "$ADAPTER" --bin "$DIRECT/direct.img" --load 0x1900 \
-    --after-main "$AFTER_B" --limit 2000000 > "$DIRECT/adapter.json" 2>&1 \
-    || fail "direct clang CPU run (see $DIRECT/adapter.json)"
+    --after-main "$AFTER_B" --limit 2000000 > "$DIRECT/adapter.json" 2>&1
+arc=$?   # F02: capture the adapter rc IMMEDIATELY (before anything)
+# F02 shared execution contract (single source: exec-validate.py) —
+# evidence + schema + rc + status COMPLETE + frame length.
+vout=$(exec_validate_run "$arc" "$DIRECT/adapter.json" \
+    --expected-len "$RED_EXP_LEN"); vrc=$?
+[ $vrc -eq 0 ] || fail "direct clang CPU run exec-validate rc=$arc ($vout)"
 HEX_B=$(python3 -c "
 import json
 h = json.load(open('$DIRECT/adapter.json'))['captured_hex']

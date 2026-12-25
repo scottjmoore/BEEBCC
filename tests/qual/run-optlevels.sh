@@ -26,6 +26,15 @@
 # Negative controls (3, EVAL-DIAG, disposable copies): nibble flip,
 # truncation, expected-side length.
 #
+# M9-F02 (Fix-B, v1.0.28): the adapter rc is captured IMMEDIATELY and
+# the SHARED execution contract (exec-validate.py via
+# exec-validate-lib.sh — single source) validates EVERY config:
+# evidence exists+parses+schema, rc==0, status COMPLETE (all declared
+# failure classes consumed), frame length. A BRK/illegal/step-limited/
+# truncated execution FAILS the config even when its frame would
+# compare equal — the Phase-1 audit repro (brk after the final output
+# char -> OPTLEVELS VERDICT: PASS) is closed.
+#
 # Runner contract (§3.4): exit 0 PASS / 1 FAIL / 3 PARTIAL.
 # Usage: run-optlevels.sh [--ev DIR] [--build DIR] [--steps N]
 # Env overrides: QUAL_OPTLEVELS_EV, QUAL_OPTLEVELS_BUILD.
@@ -34,6 +43,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 FIXTURE="$QUAL/fixtures/corpus150.c"
 CORPUS="$QUAL/corpus150.json"
 EVALUATOR="$QUAL/evaluator.py"
@@ -143,6 +153,15 @@ for opt in -O0 -O1 -O2 -O3 -Os -Oz; do
         "$VENV" "$ADAPTER" --bin "$cfgdir/corpus150.bin" --load 0x1900 \
             --after-main "$after_addr" --limit "$STEPS" \
             > "$cfgdir/adapter.json" 2> "$cfgdir/adapter.err"
+        arc=$?   # F02: capture the adapter rc IMMEDIATELY (before anything)
+        # F02 shared execution contract (single source: exec-validate.py)
+        vout=$(exec_validate_run "$arc" "$cfgdir/adapter.json" \
+            --expected-len "$FRAME_LEN"); vrc=$?
+        if [ $vrc -ne 0 ]; then
+            echo "$cfg: FAIL exec-validate rc=$arc $(echo "$vout" | tr '\n' ';')" >> "$OBS"
+            echo "$cfg: FAIL exec-validate ($vout)"
+            FAILS=$((FAILS+1)); continue
+        fi
         hex=$(python3 -c "import json;print(json.load(open('$cfgdir/adapter.json'))['captured_hex'])")
         python3 "$ROOT/tests/qual/compare-eval.py" --expected "$FRAME" \
             --observed-hex "$hex" --expected-len "$FRAME_LEN" \

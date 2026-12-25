@@ -50,6 +50,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 UNARY_C="$QUAL/fixtures/sweep-unary.c"
 PAIRS_C="$QUAL/fixtures/sweep-pairs.c"
 ORACLE="$QUAL/sweep-oracle.py"
@@ -118,6 +119,9 @@ fi
 UNARY_LIMIT=10000000
 TUPLE_LIMIT_O0=90000000
 TUPLE_LIMIT_O2=40000000
+# frame lengths (fixture contract: 'U'+32hex+'!' / 'T'+65536*4hex+'!')
+UNARY_EXP_LEN=34
+TUPLE_EXP_LEN=$((2 + 65536 * 4))
 
 CONFIGS="O0-noflto:-O0:$TUPLE_LIMIT_O0 O2-noflto:-O2:$TUPLE_LIMIT_O2"
 
@@ -157,13 +161,16 @@ for cfgspec in $CONFIGS; do
     "$VENV" "$ADAPTER" --bin "$cfgdir/unary.bin" --load 0x1900 \
         --after-main "$am" --limit "$UNARY_LIMIT" \
         > "$cfgdir/unary.json" 2> "$cfgdir/unary.err"
-    arc=$?
-    astat=$(python3 -c "import json;print(json.load(open('$cfgdir/unary.json'))['status'])" 2>/dev/null)
-    if [ $arc -ne 0 ] || [ "$astat" != "COMPLETE" ]; then
-        # F02 discipline: a crashed/BRK/illegal/step-limited execution is
-        # a FAILURE even if the captured frame would compare equal.
-        fail_rec SWEEP-UNARY "$cfg" "ADAPTER-STATUS:$astat"
-        echo "CONFIG $cfg: SWEEP-UNARY FAIL (adapter rc=$arc status=$astat)"
+    arc=$?   # F02: capture the adapter rc IMMEDIATELY (before anything)
+    # F02 shared execution contract (single source: exec-validate.py):
+    # rc + evidence + status COMPLETE (every declared failure class) +
+    # frame length — a crashed/BRK/illegal/step-limited execution FAILS
+    # even when its captured frame would compare equal.
+    vout=$(exec_validate_run "$arc" "$cfgdir/unary.json" \
+        --expected-len "$UNARY_EXP_LEN"); vrc=$?
+    if [ $vrc -ne 0 ]; then
+        fail_rec SWEEP-UNARY "$cfg" "EXEC-VALIDATE:$(echo "$vout" | tr '\n' ';')"
+        echo "CONFIG $cfg: SWEEP-UNARY FAIL (exec-validate rc=$arc — $vout)"
         FAILS=$((FAILS+1)); continue
     fi
     python3 "$ORACLE" unary --observed-hex "$(python3 -c "import json;print(json.load(open('$cfgdir/unary.json'))['captured_hex'])")" \
@@ -204,11 +211,12 @@ for cfgspec in $CONFIGS; do
         "$VENV" "$ADAPTER" --bin "$cfgdir/tuples-$ton.bin" --load 0x1900 \
             --after-main "$am" --limit "$tlim" \
             > "$cfgdir/$afile" 2> "$cfgdir/tuples-$ton.err"
-        arc=$?
-        astat=$(python3 -c "import json;print(json.load(open('$cfgdir/$afile'))['status'])" 2>/dev/null)
-        if [ $arc -ne 0 ] || [ "$astat" != "COMPLETE" ]; then
-            fail_rec SWEEP-PAIRS "$cfg" "ADAPTER-STATUS:$astat" "$opsym"
-            echo "CONFIG $cfg: SWEEP-PAIRS op=$opsym FAIL (adapter rc=$arc status=$astat)"
+        arc=$?   # F02: capture the adapter rc IMMEDIATELY (before anything)
+        vout=$(exec_validate_run "$arc" "$cfgdir/$afile" \
+            --expected-len "$TUPLE_EXP_LEN"); vrc=$?
+        if [ $vrc -ne 0 ]; then
+            fail_rec SWEEP-PAIRS "$cfg" "EXEC-VALIDATE:$(echo "$vout" | tr '\n' ';')" "$opsym"
+            echo "CONFIG $cfg: SWEEP-PAIRS op=$opsym FAIL (exec-validate rc=$arc — $vout)"
             FAILS=$((FAILS+1)); continue
         fi
         python3 -c "import json;open('$cfgdir/pairs-$ton-hex.txt','w').write(json.load(open('$cfgdir/$afile'))['captured_hex'])"

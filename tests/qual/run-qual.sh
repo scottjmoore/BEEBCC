@@ -31,6 +31,8 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 FIXTURE="$ROOT/tests/qual/fixtures/widths.c"
+QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 ORACLE="$ROOT/tests/qual/oracle.py"
 ADAPTER="$ROOT/tests/qual/adapter-py65.py"
 NM="$ROOT/build/toolchain/llvm-mos/bin/llvm-nm"
@@ -99,6 +101,9 @@ fail_record() { # $1 config, $2 reason — FAIL record without obs.py
         "$RUN_ID" "$1" "$2" "$REV" "$DIRTY" >> "$OBS"
 }
 
+# expected frame length (oracle-derived — F02 shared contract input)
+FRAME_LEN=$(python3 -c "import sys; sys.path.insert(0,'$ROOT/tests/qual'); import oracle; print(len(oracle.expected_frame()))")
+
 # ---- configuration matrix ----------------------------------------------------
 # Explicit LTO flags only — never a silently overridden setting (§5 M9.3):
 # the platform default -flto is overridden ONLY by an explicit -fno-lto.
@@ -136,10 +141,16 @@ for cfgspec in $CONFIGS; do
     "$VENV" "$ADAPTER" --bin "$cfgdir/widths.bin" --load 0x1900 \
         --after-main "$after_addr" --limit "$STEPS" \
         > "$cfgdir/adapter.json" 2> "$cfgdir/adapter.err"
-    arc=$?
-    if [ ! -s "$cfgdir/adapter.json" ]; then
-        printf '{"status":"ADAPTER-ENV","captured_hex":"","steps":0,"cycles":0}\n' \
-            > "$cfgdir/adapter.json"
+    arc=$?   # F02: capture the adapter rc IMMEDIATELY (before anything)
+    # F02 shared execution contract (single source: exec-validate.py):
+    # evidence + schema + rc + status COMPLETE (every declared failure
+    # class) + frame length. Invalid => FAIL record, never a silent skip.
+    vout=$(exec_validate_run "$arc" "$cfgdir/adapter.json" \
+        --expected-len "$FRAME_LEN"); vrc=$?
+    if [ $vrc -ne 0 ]; then
+        fail_record "$cfg" "EXEC-VALIDATE:$(echo "$vout" | tr '\n' ';')"
+        echo "CONFIG $cfg: FAIL exec-validate ($vout)"
+        continue
     fi
 
     printf '{"opt_requested":"%s","lto_requested":"%s","whole_program":true,"build_argv":"%s","cwd":"%s","adapter_rc":%d,"after_main":"%s","after_main_count":%d,"bin_sha256":"%s","linker_sha256":"%s","fixture_sha256":"%s"}\n' \

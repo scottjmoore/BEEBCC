@@ -271,18 +271,23 @@ class Rig(object):
                             "--load", "0x1900", "--after-main", after,
                             "--limit", str(self.steps)],
                            capture_output=True, text=True)
+        # F02 (Fix-B): consume the ACTUAL adapter return code — captured
+        # immediately, never reconstructed from JSON status — through the
+        # SHARED execution contract (tests/qual/exec-validate.py; single
+        # source for every qualification runner).
         with open(workfile + ".adapter.json", "w") as fh:
             fh.write(p.stdout)
-        try:
-            d = json.loads(p.stdout)
-        except ValueError:
-            raise ReducerError("adapter produced no JSON (%s)" % workfile)
-        if d.get("status") != "COMPLETE":
-            raise ReducerError("adapter status %r (bin %s)"
-                               % (d.get("status"), outbin))
+        v = subprocess.run(
+            [sys.executable, os.path.join(HERE, "exec-validate.py"),
+             "--rc", str(p.returncode),
+             "--adapter-json", workfile + ".adapter.json",
+             "--wrapped"],
+            capture_output=True, text=True)
+        if v.returncode != 0:
+            raise ReducerError("exec-validate: %s (bin %s)"
+                               % (v.stdout.strip(), outbin))
+        d = json.loads(p.stdout)   # validated: parses, schema, COMPLETE
         h = d["captured_hex"]
-        if not (h[:2] == "45" and h[-2:] == "21"):
-            raise ReducerError("frame malformed (%s...)" % h[:8])
         return {"hex": h[2:-2], "steps": d["steps"], "after_main": after}
 
     def frame_compare(self, expected, observed_hex, exp_len):
