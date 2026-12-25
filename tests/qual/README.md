@@ -112,6 +112,70 @@ sh tests/qual/run-corpus.sh --replay-of artifacts/qual-corpus/<run>
 
 Suite leg: `qual-corpus` in tests/m3/legs.conf (leg count 38 → 39).
 
+## M9.3a-ii — corpus600 + exhaustive sweeps + optimisation levels (work/m9/03a2-corpus600)
+
+The deferred remainder of M9.3a, delivered as STANDALONE runners
+(NO new suite leg — the M9.3a-i precedent: legs stay bounded; the
+full-600 sweep, the sweeps and the opt-level matrix are standalone,
+tests/m3/legs.conf untouched).
+
+| File | Role |
+|---|---|
+| gen_corpus.py (v1 ext) | Builders filled to the FULL CATEGORY_PLAN counts (+151 executed). `--out DIR` HONOURED (D2 fix); unknown args = hard error. `build_records600()`: frozen 30 + first-n600 executed per category + ALL exclusion-validation cases (stage "600", `excl_class`, IDs AE01-style; class asserted at generation). Batch map in the JSON (`batches`). |
+| corpus600.json | Schema v2: **688 records = frozen 30 + 640 new executed + 18 exclusion-validation; 669 executed**. Per-category n600 column: arith 70, conv 70, prom 40, bitwise 50, shifts 40, ptrs 50, arrays 40, structs 50, bitfields 40, fptrs 25, varargs 25, recursion 25, control 45, volatile 25, init 45. **ERRATUM**: that column sums to 640, not the "570" total the M9.3a-i docstring/brief quote — the per-category counts are authoritative (docstring erratum note in gen_corpus.py). |
+| fixtures/corpus600.c | Single-image program under test (669 cases). MEASURED: overflows the region by **18,571 B** (~43.9 KB vs the 23,552 B budget) — the driver refuses loudly. Kept as the measurement artifact. |
+| fixtures/corpus600-b1..b4.c | BATCH SPLIT (≤200 cases/batch; 200/200/200/69). Measured payloads (O0-flto/Os-noflto): b1 10,813/15,525; b2 11,312/15,264; b3 19,394/15,866; b4 4,405/6,029 B — all under budget (max margin ~4 KB). |
+| evaluator.py (D3) | Gate rejections/escapes surface as clean pre-declared diagnostics (`EVAL-DIAG: GATE-REJECT/CORPUS-IO/REJECT/LEDGER`, exit 1) — never raw tracebacks. Self-test cross-check honours `excl_class`. |
+| run-corpus600.sh | FULL runner: 6 configs (O0/O2/Os × flto/nolto) × 4 batches × 669 executed = **4014 comparisons**; frames concatenated per batch (E/! stripped, global E/! wrapped) vs the canonical evaluator frame; obs-eval.py `--batches`; NC 7/7; replay via --replay-of. `QUAL-CORPUS600 VERDICT:` exit 0/1/3. |
+| fixtures/sweep-unary.c | Exhaustive unary sweep: 4 ops (~, -, +, !) × 256 values; per-op u32 FNV-1a checksums; uint32 counters (never a wrapping uint8_t loop); frame `U`+32hex+`!`. |
+| fixtures/sweep-pairs.c | 65,536-pair sweep: ops +, *, & (**\* widened u16×u16** — 255×255=65025 is int16 UB, the plan's mandated widened alternative); per-row (256) + per-op checksums (shift-1 accumulators + row-boundary FNV — see the O2 note below); tuple mode `-DPAIRS_TUPLE_OP=1\|2\|3` for mismatch reruns; frame `P`+6168hex+`!`. |
+| sweep-oracle.py | STANDALONE aggregator (NO evaluator import); FNV-1a KATs + detector controls (nibble flip, ROW SWAP, compensating tuple swap, truncation) in --self-test; `--observed-file` for the 262 KB tuple frame (exceeds ARG_MAX). |
+| run-sweeps.sh | O0/O2 -fno-lto; unary+pairs per config; oracle compare; mismatch → tuple rerun with the failing op baked in; NC 3/3; `SWEEPS VERDICT:` exit 0/1/3. |
+| run-optlevels.sh | corpus150 × {O0,O1,O2,O3,Os,Oz} × {flto,nolto} = 12 configs; requested vs effective flags parsed from build.log (obs-eval.effective_flags — single source); SILENT-OVERRIDE → FAIL; -c route check (driver auto-adds -fno-lto, beebcc.py ~L1711); actual link route recorded; `OPTLEVELS VERDICT:`. |
+
+Measured results (2026-12-25, py65 CPU adapter, level C):
+
+- **run-corpus600.sh**: QUAL-CORPUS600 VERDICT: PASS — 4014/4014, NC 7/7,
+  replay IDENTICAL (4014 × 29 stable fields), ~41 s/run.
+- **run-sweeps.sh**: SWEEPS VERDICT: PASS — 4/4 comparisons (unary+pairs
+  × O0/O2), NC 3/3, ~73 s. Step costs (limits carry ≥30% headroom):
+  unary O0 2.68M / O2 1.83M; pairs O0 72.26M / O2 20.38M; tuple O0
+  59,997,640.
+- **run-optlevels.sh**: OPTLEVELS VERDICT: PASS — 12/12 configs correct
+  (frame 594 B on every config), no silent override, -c route verified,
+  NC 3/3, ~19 s. Payloads: O0-flto 8,442 / O0-nolto 8,729 / O1 11,554
+  (both) / O2-flto 9,839 / O2-nolto 9,834 / O3-flto 9,849 / O3-nolto
+  9,844 / Os 11,454 (both) / Oz 7,439 (both) B. -O1/-O3/-Oz
+  SEMANTICS qualified on corpus150 (measure-then-qualify per §10).
+- **O2 perf finding (M10 note, NOT a correctness issue)**: per-pair FNV
+  hashing made O2 codegen pathological (>250M steps vs O0 ~95M —
+  inlined zero-page-heavy loop); the shift-1 accumulator design flipped
+  it (O2 20.4M < O0 72.3M). 32-bit shifts are the NMOS cost driver
+  (~400 instrs per FNV round; ×16777619 decomposed to shift-adds,
+  identity verified).
+- Regressions green: run-qual.sh 18/18 + NC 7/7; run-qual-eval.sh
+  174/174 + NC 7/7; run-corpus.sh 447/447 + NC 7/7. corpus150.json +
+  fixtures/corpus150.c byte-identical after the widening (append-only
+  builders; stage-150 prefixes frozen).
+
+Reproduction (M9.3a-ii):
+
+```sh
+python3 tests/qual/gen_corpus.py --check        # 150 + 600 counts + batch plan
+python3 tests/qual/gen_corpus.py                # corpus150 + corpus600 + fixtures
+python3 tests/qual/evaluator.py --corpus tests/qual/corpus600.json --self-test
+python3 tests/qual/sweep-oracle.py --self-test  # independence + detector controls
+sh tests/qual/run-corpus600.sh                  # 6 configs x 4 batches: 0/1/3
+sh tests/qual/run-corpus600.sh --replay-of artifacts/qual-corpus600/<run>
+sh tests/qual/run-sweeps.sh                     # O0/O2 sweeps: 0/1/3
+sh tests/qual/run-optlevels.sh                  # 12-config matrix: 0/1/3
+```
+
+Evidence: `artifacts/qual-corpus600/<run>/`, `artifacts/qual-sweeps/<run>/`,
+`artifacts/qual-optlevels/<run>/` (observations/frames/controls/routes +
+summary; stable copies `<name>-summary.txt`). Batch-split measurement
+artifact: single-image overflow recorded in the run log (18,571 B).
+
 ## py65 route (optional, explicitly prepared — never silently required)
 
 - Pin: **py65 1.2.0** (tested release). Licence: **BSD 3-Clause**

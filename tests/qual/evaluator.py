@@ -1069,11 +1069,21 @@ def self_test(verbose=False, corpus_path=CORPUS_PATH):
     for case in corpus["cases"]:
         cid = case["id"]
         if not case.get("executed", True):
+            # Exclusion-validation (S5 precedent; M9.3a-ii excl_class):
+            # the recorded class is asserted — Reject or Ledger(cls).
+            cls = case.get("excl_class", "Reject")
             try:
                 eval_case(case, corpus)
-                fails.append("corpus %s: expected Reject, got value" % cid)
+                fails.append("corpus %s: expected %s, got value"
+                             % (cid, cls))
             except Reject:
-                pass
+                if cls != "Reject":
+                    fails.append("corpus %s: Reject but recorded %s"
+                                 % (cid, cls))
+            except Ledger as lx:
+                if cls != "impl-defined" or lx.cls != "impl-defined":
+                    fails.append("corpus %s: Ledger(%s) but recorded %s"
+                                 % (cid, lx.cls, cls))
             continue
         try:
             res = eval_case(case, corpus)
@@ -1346,7 +1356,7 @@ def mode_case(cid, corpus_path=CORPUS_PATH):
     return 2
 
 
-def main(argv):
+def _main(argv):
     corpus_path = CORPUS_PATH
     args = []
     i = 0
@@ -1385,6 +1395,27 @@ def main(argv):
         return mode_case(argv[1], corpus_path)
     print("evaluator: unknown mode %s" % mode, file=sys.stderr)
     return 2
+
+
+def main(argv):
+    """D3 (M9.3a-ii QA hygiene): gate rejections and oracle exceptions
+    surface as clean PRE-DECLARED diagnostics (§3.1 style) — never raw
+    Python tracebacks. Exit 1 on rejection (runners treat any non-zero
+    as a failed gate)."""
+    try:
+        return _main(argv)
+    except ValueError as ex:        # corpus version gate / JSON decode
+        print("EVAL-DIAG: GATE-REJECT: %s" % ex, file=sys.stderr)
+        return 1
+    except OSError as ex:           # corpus file missing/unreadable
+        print("EVAL-DIAG: CORPUS-IO: %s" % ex, file=sys.stderr)
+        return 1
+    except Reject as rx:            # oracle exception escaped a mode
+        print("EVAL-DIAG: REJECT: %s" % rx, file=sys.stderr)
+        return 1
+    except Ledger as lx:            # oracle exception escaped a mode
+        print("EVAL-DIAG: LEDGER(%s): %s" % (lx.cls, lx), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
