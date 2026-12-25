@@ -4877,6 +4877,64 @@ STAGE1200_BASELINE = {
     "recursion/stack": 30,        # 25 stage-600 + 5 trailing slack
 }
 
+# --------------------------------------------------------------------------
+# PR-C (v1.0.35) — GLOBAL distinct-AST guard (cross-category + within).
+#
+# The per-category distinct-AST guard above does NOT catch a duplicate
+# whose AST repeats in ANOTHER category (QA stage-2 verification
+# reproduced: a synthetic arrays->control duplicate passed --check).
+# The global guard closes that gap for NEW additions:
+#
+#   * A record is a NEW ADDITION iff its executed position i exceeds the
+#     frozen historical bound HIST_EXECUTED_MAX[cat] (the stage-1800
+#     slice as shipped at v1.0.35). Historical records are append-only
+#     and frozen: duplicates among them are ALLOWED (baseline-exempt,
+#     never flagged) — 86 duplicate surplus records exist historically
+#     (QA-corrected accounting, traceability-m9.md Appendix 1).
+#   * A NEW ADDITION whose canonical signature matches ANY earlier
+#     record's signature (frozen30, any category, any stage, exclusion
+#     records included) is a HARD error — cross-category OR within.
+#
+# Canonical signature (PR-C canonicalisation rules — see
+# tests/qual/README.md "Coverage accounting" for the full rule set):
+#   (AST structure, prelude, stmts, form), each as compact JSON.
+# NOTHING is canonicalised away that is semantically meaningful:
+# operator, operand order (evaluation order for non-commutative ops),
+# type widths, signedness, cast positions, literal values (boundaries),
+# enum names, variable names/indices, statement order and the prelude
+# (state) all participate. Two records with the same AST but a
+# DIFFERENT prelude/stmts/form are DIFFERENT logical checks (state
+# differences are preserved, never canonicalised away — 12 historical
+# groups exercise this, e.g. Q1/Q2 short-circuit vs positive control).
+# Cosmetic variation (variable renaming, redundant casts, repeated
+# constants) is NOT a legitimate route to new distinct checks even when
+# it changes the signature — that is an authoring rule (PR-D review),
+# not something the signature can detect; the guard is the MINIMUM.
+GLOBAL_DISTINCT_GUARD = True
+
+# Frozen historical executed maxima per category (= the stage-1800
+# slice shipped at v1.0.35). APPEND-ONLY: stage-2400+ packages (PR-D)
+# MUST NOT edit these values; i > bound => new addition => the global
+# guard applies. Sum = 1,771 builder records (+ 29 executed frozen30 =
+# 1,800 executed).
+HIST_EXECUTED_MAX = {
+    "integer arithmetic": 185, "conversions": 184, "promotions": 109,
+    "bitwise": 148, "shifts": 110, "pointers": 144, "arrays": 112,
+    "structs/unions": 146, "bitfields": 112, "function pointers": 74,
+    "variadic calls": 74, "recursion/stack": 74, "control flow": 112,
+    "volatile access": 74, "initialisation": 113,
+}
+
+
+def canon_sig(ast, prelude=None, stmts=None, form="expr"):
+    """PR-C canonical signature — see GLOBAL_DISTINCT_GUARD above.
+    Works identically for builder specs and JSON-loaded records
+    (both carry lists; JSON round-trip is signature-stable)."""
+    return (json.dumps(ast, separators=(",", ":")),
+            json.dumps(prelude or [], separators=(",", ":")),
+            json.dumps(stmts or [], separators=(",", ":")),
+            form or "expr")
+
 
 def _build_stage_records(frozen, env, stage_num):
     """Shared stage builder. frozen 30 verbatim + per category the first
@@ -4893,10 +4951,26 @@ def _build_stage_records(frozen, env, stage_num):
     stage-600 slice (plus the historical slack, STAGE1200_BASELINE, at
     stage 1200; the n1200 executed count at stage 1800 - no new slack
     exists): cases at i > baseline must carry an AST distinct from every
-    earlier executed case of their category."""
+    earlier executed case of their category. PR-C GLOBAL guard
+    (GLOBAL_DISTINCT_GUARD): independently, a NEW addition (i >
+    HIST_EXECUTED_MAX[cat]) whose canonical signature (AST + prelude +
+    stmts + form) repeats ANY earlier record's signature - frozen30,
+    any category, any stage, exclusion records included - is a hard
+    error (cross-category duplication is NOT a new distinct check).
+    Historical duplicates within the bound are append-only exempt."""
     records = []
     seen_ids = set()
     coverage = []
+    # PR-C global guard state: canonical signature -> (category, case id)
+    # of the FIRST owner in corpus order (frozen30 first). Seeded from
+    # the frozen 30 before the category loop so a new addition that
+    # repeats a frozen AST is caught too.
+    global_sigs = {}
+    if stage_num >= 1200 and GLOBAL_DISTINCT_GUARD:
+        for fc in frozen["cases"]:
+            global_sigs[canon_sig(fc["ast"], fc.get("prelude"),
+                                  fc.get("stmts"), fc.get("form"))] = \
+                (fc.get("category", "?"), fc.get("id", "?"))
     for cat, builder, n6, n15, n12, n18, prefix in CATEGORY_PLAN:
         c = builder()
         executed = [sp for sp in c if sp["executed"]]
@@ -4926,6 +5000,24 @@ def _build_stage_records(frozen, env, stage_num):
                                       "%s check (distinct logical checks "
                                       "required)" % (cat, stage_num, i, cat))
                 sigs.add(sig)
+            if stage_num >= 1200 and GLOBAL_DISTINCT_GUARD:
+                gsig = canon_sig(spec["ast"], spec.get("prelude"),
+                                 spec.get("stmts"), spec.get("form"))
+                hist_max = HIST_EXECUTED_MAX.get(cat, n18)
+                if gsig in global_sigs and i > hist_max:
+                    oc, oid = global_sigs[gsig]
+                    raise SystemExit(
+                        "gen_corpus: GLOBAL distinct-AST guard: %s: "
+                        "stage-%d case %d (i=%d > frozen historical "
+                        "bound %d) repeats the canonical signature of "
+                        "earlier case %s (%s) — cross-category or "
+                        "within-category duplication of an existing "
+                        "record is not a new distinct logical check "
+                        "(historical records within the bound are "
+                        "append-only exempt)" % (cat, stage_num, i, i,
+                                                 hist_max, oid, oc))
+                if gsig not in global_sigs:
+                    global_sigs[gsig] = (cat, "%s%03d" % (prefix, i))
             if i <= n15:
                 stage = "150"
             elif i <= n6:
@@ -4975,6 +5067,14 @@ def _build_stage_records(frozen, env, stage_num):
             if cid in seen_ids:
                 raise SystemExit("gen_corpus: duplicate id %s" % cid)
             seen_ids.add(cid)
+            if stage_num >= 1200 and GLOBAL_DISTINCT_GUARD:
+                # exclusion records join the global signature set (they
+                # exercise an AST too — a new addition repeating one is
+                # still a duplicate), but are never themselves rejected.
+                gsig = canon_sig(spec["ast"], spec.get("prelude"),
+                                 spec.get("stmts"), spec.get("form"))
+                if gsig not in global_sigs:
+                    global_sigs[gsig] = (cat, cid)
             rec = {"id": cid, "category": cat, "stage": "600",
                    "executed": False, "rule": spec["rule"],
                    "ast": spec["ast"],
