@@ -1066,8 +1066,8 @@ def b_arith():
            "S3 signed modulo: 20000 % 10000 = 0."),
         mk(bin("*", var("vneg"), var("w0100")),
            "S3 signed product: -1 * 256 = -256 (int)."),
-        mk(bin("+", var("vneg"), var("v16b")),
-           "S3 signed sum: -1 + 10000 = 9999 (int)."),
+        mk(bin("-", var("v16b"), var("vneg")),
+           "S3 signed difference: 10000 - (-1) = 10001 (int)."),
         # fresh literals (boundaries)
         mk(bin("+", lit(32768, "long"), lit(1, "int")),
            "S3 literal boundary: 32768 (long literal) + 1 = 32769."),
@@ -6413,20 +6413,34 @@ def canon_sig(ast, prelude=None, stmts=None, form="expr"):
 
 # --------------------------------------------------------------------------
 # Authoring-review detector (PR-D rework — QA stage-3 padding findings
-# B1/B2, owner decision "strict + automate"): the distinct-AST guard is
-# STRUCTURAL — a commuted-operand variant (+ * & | ^ with the top-level
-# operands swapped) and a rename-disguised record (a static renamed to a
-# declared twin: same type + same value, e.g. wffff <-> v65535) are
-# AST-distinct yet are NOT new logical checks (owner directive: cosmetic
-# variation is never a route to distinctness). This detector REJECTS a
-# stage-2400 addition that reproduces an EARLIER record under:
-#   (a) commutativity-normalised signature — same plan category, same
-#       type + value, operands order-canonicalised, raw AST different;
+# B1/B2 + re-QA condition D1, owner decision "strict + automate"): the
+# distinct-AST guard is STRUCTURAL — a commuted-operand variant (+ * &
+# | ^ with the top-level operands swapped) and a rename-disguised
+# record (a static renamed to a declared twin: same type + same value,
+# e.g. wffff <-> v65535) are AST-distinct yet are NOT new logical
+# checks (owner directive: cosmetic variation is never a route to
+# distinctness). This detector REJECTS a stage-2400 addition that
+# reproduces ANY other executed record under:
+#   (a) commutativity-normalised signature — same type + value,
+#       operands order-canonicalised, raw AST different;
 #   (b) name-normalised signature — var nodes folded to declared
 #       type + value, same type + value, raw AST different.
+# CROSS-category (re-QA D1: A246 `vneg + v16b` commuted historical
+# IN079 `v16b + vneg` across integer arithmetic / initialisation —
+# evading the per-category guard AND the category-scoped first draft):
+# the historical owner may be ANYWHERE in corpus order (IN079 sits
+# LATER than the arithmetic additions), so the check is two-pass:
+# pass 1 collects ALL non-stage-2400 executed records (frozen30 +
+# historical, any position); pass 2 checks each stage-2400 addition
+# against the historical owners (position-independent) AND against
+# earlier stage-2400 additions (new x new). Logical ops (&&/||) and
+# comparisons are NOT in the commutative-operator set — short-circuit
+# state makes them non-interchangeable (ST161 && vs ST162 || both = 1
+# is a false positive the set must not produce).
 # Historical records within the bound are append-only exempt (never
-# flagged). Mutability: AUTHORING_DETECTOR flag — regression legs D1/D2
-# prove detection, M3 proves the detector is the mechanism.
+# flagged as offenders; they ARE owners). Mutability:
+# AUTHORING_DETECTOR flag — regression legs D1/D2/D4 prove detection
+# (D4 = cross-category), M3 proves the detector is the mechanism.
 AUTHORING_DETECTOR = True
 COMUTATIVE_OPS = ("+", "*", "&", "|", "^")
 # frozen30 category labels -> plan categories (detector comparisons)
@@ -6476,48 +6490,73 @@ def _name_norm(node, statics):
 
 def audit_authoring(records, env):
     """Hard-error on padded stage-2400 additions (QA B1 commuted / B2
-    rename). Corpus order; the seen-dicts hold EARLIER records only."""
+    rename / re-QA D1 cross-category). Two-pass: pass 1 collects ALL
+    non-stage-2400 executed records (frozen30 + historical, ANY corpus
+    position — a historical owner may sit LATER, e.g. IN079); pass 2
+    checks each stage-2400 addition against the historical owners
+    (position- and category-independent) AND against earlier stage-2400
+    additions (new x new)."""
     if not AUTHORING_DETECTOR:
         return
     statics = env["statics"]
-    comm_seen = {}
-    name_seen = {}
+
+    def sigs(rec):
+        ast = rec.get("ast")
+        return (_comm_norm(ast), _js(_name_norm(ast, statics)),
+                _js(ast))
+
+    hist_comm = {}
+    hist_name = {}
     for rec in records:
-        if not rec.get("executed"):
+        if not rec.get("executed") or rec.get("stage") == "2400":
             continue
         cat = FROZEN_CAT_MAP.get(rec["category"], rec["category"])
-        ast = rec.get("ast")
-        cn = _comm_norm(ast)
-        nn = _js(_name_norm(ast, statics))
-        raw = _js(ast)
-        if rec.get("stage") == "2400":
-            if cn is not None:
-                hit = comm_seen.get((cat, cn))
+        cn, nn, raw = sigs(rec)
+        if cn is not None:
+            hist_comm.setdefault(cn,
+                                 (rec["id"], raw, rec.get("type"),
+                                  rec.get("value"), cat))
+        hist_name.setdefault((nn, rec.get("type"), rec.get("value")),
+                             (rec["id"], raw, cat))
+    new_comm = {}
+    new_name = {}
+    for rec in records:
+        if not rec.get("executed") or rec.get("stage") != "2400":
+            continue
+        cat = FROZEN_CAT_MAP.get(rec["category"], rec["category"])
+        cn, nn, raw = sigs(rec)
+        if cn is not None:
+            for hit, src in ((hist_comm.get(cn), "historical"),
+                             (new_comm.get(cn), "stage-2400")):
                 if (hit is not None and hit[1] != raw
                         and hit[2] == rec.get("type")
                         and hit[3] == rec.get("value")):
                     raise SystemExit(
                         "gen_corpus: AUTHORING detector: %s (%s) is a "
-                        "COMMUTED-OPERAND variant of earlier %s (%s): "
-                        "same category/type/value, commutative op with "
-                        "top-level operands swapped — not a new logical "
-                        "check (owner directive; QA B1)"
-                        % (rec["id"], cat, hit[0], hit[4]))
-            hit = name_seen.get((nn, rec.get("type"), rec.get("value")))
+                        "COMMUTED-OPERAND variant of %s %s (%s): same "
+                        "type/value, commutative op with top-level "
+                        "operands swapped — cross-category included "
+                        "(owner directive; QA B1/re-QA D1)"
+                        % (rec["id"], cat, src, hit[0], hit[4]))
+        for hit, src in (
+                (hist_name.get((nn, rec.get("type"), rec.get("value"))),
+                 "historical"),
+                (new_name.get((nn, rec.get("type"), rec.get("value"))),
+                 "stage-2400")):
             if hit is not None and hit[1] != raw:
                 raise SystemExit(
                     "gen_corpus: AUTHORING detector: %s (%s) is a "
-                    "RENAME-DISGUISED variant of earlier %s (%s): "
+                    "RENAME-DISGUISED variant of %s %s (%s): "
                     "name-normalised signature, type and value equal, "
                     "raw AST different — not a new logical check "
                     "(owner directive; QA B2)"
-                    % (rec["id"], cat, hit[0], hit[2]))
+                    % (rec["id"], cat, src, hit[0], hit[2]))
         if cn is not None:
-            comm_seen.setdefault((cat, cn),
-                                 (rec["id"], raw, rec.get("type"),
-                                  rec.get("value"), cat))
-        name_seen.setdefault((nn, rec.get("type"), rec.get("value")),
-                             (rec["id"], raw, cat))
+            new_comm.setdefault(cn,
+                                (rec["id"], raw, rec.get("type"),
+                                 rec.get("value"), cat))
+        new_name.setdefault((nn, rec.get("type"), rec.get("value")),
+                            (rec["id"], raw, cat))
 
 
 def _build_stage_records(frozen, env, stage_num):

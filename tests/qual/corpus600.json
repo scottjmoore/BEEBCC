@@ -7510,22 +7510,22 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 signed sum: -1 + 10000 = 9999 (int).",
+   "rule": "S3 signed difference: 10000 - (-1) = 10001 (int).",
    "ast": [
     "bin",
-    "+",
-    [
-     "var",
-     "vneg"
-    ],
+    "-",
     [
      "var",
      "v16b"
+    ],
+    [
+     "var",
+     "vneg"
     ]
    ],
    "type": "int",
-   "value": 9999,
-   "expr_c": "(vneg + v16b)"
+   "value": 10001,
+   "expr_c": "(v16b - vneg)"
   },
   {
    "id": "A247",

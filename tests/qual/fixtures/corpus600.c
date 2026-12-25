@@ -672,7 +672,7 @@ int main(void) {
     /* A245 */
     emit_n((uint64_t)(uint16_t)((vneg * w0100)), 2);
     /* A246 */
-    emit_n((uint64_t)(uint16_t)((vneg + v16b)), 2);
+    emit_n((uint64_t)(uint16_t)((v16b - vneg)), 2);
     /* A247 */
     emit_n((uint64_t)(uint32_t)((32768L + 1)), 4);
     /* A248 */
