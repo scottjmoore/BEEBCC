@@ -320,7 +320,7 @@ int main(void) {
     /* A192 */
     emit_n((uint64_t)(uint32_t)((va + v32b)), 4);
     /* A193 */
-    emit_n((uint64_t)(uint16_t)((v65535 * w0100)), 2);
+    emit_n((uint64_t)(uint32_t)((lu32max % v32b)), 4);
     /* A194 */
     emit_n((uint64_t)(uint32_t)((vb - v32a)), 4);
     /* A195 */

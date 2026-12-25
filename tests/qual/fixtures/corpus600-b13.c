@@ -377,7 +377,7 @@ int main(void) {
     /* ST152 */
     sp.a = 1;
     sp.b = 515;
-    emit_n((uint64_t)(uint16_t)(((sp).b + (sp).a)), 2);
+    emit_n((uint64_t)(uint16_t)(((sp).a < (sp).b)), 2);
     /* ST153 */
     sp.a = 1;
     sp.b = 515;
@@ -409,14 +409,14 @@ int main(void) {
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)((((sn).p).a + (sp).a)), 2);
+    emit_n((uint64_t)(uint16_t)(((sp).a == (sn).c)), 2);
     /* ST158 */
     sp.a = 1;
     sp.b = 515;
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)((((sn).p).a + (sp).b)), 2);
+    emit_n((uint64_t)(uint16_t)(((sp).b != ((sn).p).b)), 2);
     /* ST159 */
     sn.p.a = 2;
     sn.p.b = 300;
@@ -433,19 +433,21 @@ int main(void) {
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)((((sn).p).b + (sp).a)), 2);
+    emit_n((uint64_t)(uint16_t)(((sp).a && (sn).c)), 2);
     /* ST162 */
     sp.a = 1;
     sp.b = 515;
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)((((sn).p).b + (sp).b)), 2);
+    emit_n((uint64_t)(uint16_t)(((sn).c || (sp).a)), 2);
     /* ST163 */
+    sp.a = 1;
+    sp.b = 515;
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)((((sn).p).b + ((sn).p).a)), 2);
+    emit_n((uint64_t)(uint16_t)(((sp).b ? ((sn).p).a : (sn).c)), 2);
     /* ST164 */
     sn.p.a = 2;
     sn.p.b = 300;
@@ -455,26 +457,23 @@ int main(void) {
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)((((sn).p).b + (sn).c)), 2);
+    emit_n((uint64_t)(uint16_t)((((sn).p).b + 400)), 2);
     /* ST166 */
     sp.a = 1;
     sp.b = 515;
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)(((sn).c + (sp).a)), 2);
+    emit_n((uint64_t)(uint16_t)((((sn).p).a < (sp).b)), 2);
     /* ST167 */
     sp.a = 1;
     sp.b = 515;
-    sn.p.a = 2;
-    sn.p.b = 300;
-    sn.c = 7;
-    emit_n((uint64_t)(uint16_t)(((sn).c + (sp).b)), 2);
+    emit_n((uint64_t)(uint16_t)((~(sp).a)), 2);
     /* ST168 */
     sn.p.a = 2;
     sn.p.b = 300;
     sn.c = 7;
-    emit_n((uint64_t)(uint16_t)(((sn).c + ((sn).p).a)), 2);
+    emit_n((uint64_t)(uint16_t)((!((sn).p).b)), 2);
     /* ST169 */
     sn.p.a = 2;
     sn.p.b = 300;

@@ -156,7 +156,7 @@ int main(void) {
     /* AR112 */
     emit_n((uint64_t)(uint16_t)((varr2[3] == varr2[3])), 2);
     /* AR113 */
-    emit_n((uint64_t)(uint16_t)((varr[0] + varr[0])), 2);
+    emit_n((uint64_t)(uint16_t)(varr[(vone + w01)]), 2);
     /* AR114 */
     emit_n((uint64_t)(uint16_t)((varr[0] + varr[3])), 2);
     /* AR115 */
@@ -184,17 +184,17 @@ int main(void) {
     /* AR126 */
     emit_n((uint64_t)(uint16_t)((varr[0] + carr[2])), 2);
     /* AR127 */
-    emit_n((uint64_t)(uint16_t)((varr[0] + varr2[0])), 2);
+    emit_n((uint64_t)(uint16_t)((&varr[5] - &varr[0])), 2);
     /* AR128 */
     emit_n((uint64_t)(uint16_t)((varr[0] + varr2[1])), 2);
     /* AR129 */
-    emit_n((uint64_t)(uint16_t)((varr[0] + varr2[2])), 2);
+    emit_n((uint64_t)(uint16_t)((varr[0] * varr[3])), 2);
     /* AR130 */
-    emit_n((uint64_t)(uint16_t)((varr[0] + varr2[3])), 2);
+    emit_n((uint64_t)(uint16_t)((m2[0] + varr[5])), 2);
     /* AR131 */
-    emit_n((uint64_t)(uint16_t)((varr[1] + varr[0])), 2);
+    emit_n((uint64_t)(uint16_t)((varr[4] + varr[5])), 2);
     /* AR132 */
-    emit_n((uint64_t)(uint16_t)((varr[1] + varr[1])), 2);
+    emit_n((uint64_t)(uint16_t)((carr[0] * carr[1])), 2);
     /* AR133 */
     emit_n((uint64_t)(uint16_t)((varr[1] + varr[3])), 2);
     /* AR134 */
@@ -224,19 +224,19 @@ int main(void) {
     /* AR146 */
     emit_n((uint64_t)(uint16_t)((varr[1] + carr[2])), 2);
     /* AR147 */
-    emit_n((uint64_t)(uint16_t)((varr[1] + varr2[0])), 2);
+    emit_n((uint64_t)(uint16_t)((carr[0] * varr[2])), 2);
     /* AR148 */
     emit_n((uint64_t)(uint16_t)((varr[1] + varr2[1])), 2);
     /* AR149 */
-    emit_n((uint64_t)(uint16_t)((varr[1] + varr2[2])), 2);
+    emit_n((uint64_t)(uint16_t)((varr[2] + varr2[1])), 2);
     /* AR150 */
-    emit_n((uint64_t)(uint16_t)((varr[1] + varr2[3])), 2);
+    emit_n((uint64_t)(uint16_t)((varr[3] * varr2[1])), 2);
     /* AR151 */
-    emit_n((uint64_t)(uint16_t)((varr[2] + varr[0])), 2);
+    emit_n((uint64_t)(uint16_t)((strlit[0] - carr[0])), 2);
     /* AR152 */
-    emit_n((uint64_t)(uint16_t)((varr[2] + varr[1])), 2);
+    emit_n((uint64_t)(uint16_t)((m2[3] + varr[3])), 2);
     /* AR153 */
-    emit_n((uint64_t)(uint16_t)((varr[2] + varr[2])), 2);
+    emit_n((uint64_t)(uint16_t)((&varr[vone] - &varr[0])), 2);
     /* AR154 */
     emit_n((uint64_t)(uint16_t)((varr[2] + varr[4])), 2);
     /* AR155 */

@@ -344,7 +344,7 @@ int main(void) {
     /* B155 */
     emit_n((uint64_t)(uint16_t)((w0100 & w01)), 2);
     /* B156 */
-    emit_n((uint64_t)(uint16_t)((wff & w7fff)), 2);
+    emit_n((uint64_t)(uint16_t)((((wabcd & 240) >> 4) | ((wabcd & 15) << 4))), 2);
     /* B157 */
     emit_n((uint64_t)(uint16_t)((wff & w8000)), 2);
     /* B158 */

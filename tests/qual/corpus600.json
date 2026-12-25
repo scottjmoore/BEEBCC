@@ -6105,7 +6105,7 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 mixed-width: 256 * 1000000000 = 256000000000 (unsigned long).",
+   "rule": "S3 mixed-width: 256 * 1000000000 = 256000000000 mod 2^32 = 2596929536 (unsigned long).",
    "ast": [
     "bin",
     "*",
@@ -6237,22 +6237,22 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 mixed-width: 65535 * 256 = 16776960 (< 2^32).",
+   "rule": "S3 modulo: 4294967295 % 1000000000 = 294967295 (unsigned long).",
    "ast": [
     "bin",
-    "*",
+    "%",
     [
      "var",
-     "v65535"
+     "lu32max"
     ],
     [
      "var",
-     "w0100"
+     "v32b"
     ]
    ],
-   "type": "unsigned int",
-   "value": 65280,
-   "expr_c": "(v65535 * w0100)"
+   "type": "unsigned long",
+   "value": 294967295,
+   "expr_c": "(lu32max % v32b)"
   },
   {
    "id": "A194",
@@ -6435,7 +6435,7 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 valid division: 2147483647 / 65535 = 32767 (long).",
+   "rule": "S3 valid division: 2147483647 / 65535 = 32768 (long).",
    "ast": [
     "bin",
     "/",
@@ -6523,7 +6523,7 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 valid division: 4294967295 / 32767 = 131071 (unsigned long).",
+   "rule": "S3 valid division: 4294967295 / 32767 = 131076 (unsigned long).",
    "ast": [
     "bin",
     "/",
@@ -6861,7 +6861,7 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 chain: (65535 - 256) / 255 = 65280 / 255 = 256.",
+   "rule": "S3 chain: (65535 - 256) / 255 = 65279 / 255 = 255.",
    "ast": [
     "bin",
     "/",
@@ -7019,7 +7019,7 @@
    "category": "integer arithmetic",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 chain: (2^32 % (2^32-1)) + 256 = 1 + 256 = 257.",
+   "rule": "S3 chain: (2^32 % (2^32-1)) + 1 = 1 + 1 = 2 (unsigned long long).",
    "ast": [
     "bin",
     "+",
@@ -20226,22 +20226,58 @@
    "category": "bitwise",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 AND: 0x00FF & 0x7FFF = 0x00FF (unsigned int).",
+   "rule": "S3 nibble swap: ((0xABCD & 0xF0) >> 4) | ((0xABCD & 0x0F) << 4) = 12 | 208 = 220 (unsigned int).",
    "ast": [
     "bin",
-    "&",
+    "|",
     [
-     "var",
-     "wff"
+     "bin",
+     ">>",
+     [
+      "bin",
+      "&",
+      [
+       "var",
+       "wabcd"
+      ],
+      [
+       "lit",
+       240,
+       "int"
+      ]
+     ],
+     [
+      "lit",
+      4,
+      "int"
+     ]
     ],
     [
-     "var",
-     "w7fff"
+     "bin",
+     "<<",
+     [
+      "bin",
+      "&",
+      [
+       "var",
+       "wabcd"
+      ],
+      [
+       "lit",
+       15,
+       "int"
+      ]
+     ],
+     [
+      "lit",
+      4,
+      "int"
+     ]
     ]
    ],
    "type": "unsigned int",
-   "value": 255,
-   "expr_c": "(wff & w7fff)"
+   "value": 220,
+   "expr_c": "(((wabcd & 240) >> 4) | ((wabcd & 15) << 4))"
   },
   {
    "id": "B157",
@@ -20622,22 +20658,26 @@
    "category": "bitwise",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 XOR byte glue: 0x0100 ^ 0x00FF = 0x01FF (unsigned int).",
+   "rule": "S3 complement of AND: ~(s7f & s80) = ~(0) = -1 (int).",
    "ast": [
-    "bin",
-    "^",
+    "un",
+    "~",
     [
-     "var",
-     "w0100"
-    ],
-    [
-     "var",
-     "wff"
+     "bin",
+     "&",
+     [
+      "var",
+      "s7f"
+     ],
+     [
+      "var",
+      "s80"
+     ]
     ]
    ],
-   "type": "unsigned int",
-   "value": 511,
-   "expr_c": "(w0100 ^ wff)"
+   "type": "int",
+   "value": -1,
+   "expr_c": "(~(s7f & s80))"
   },
   {
    "id": "B175",
@@ -20908,22 +20948,36 @@
    "category": "bitwise",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 XOR: 65535 ^ 255 = 65280 (unsigned int).",
+   "rule": "S3 mask-extract then shift: (uint8_t)(0xFFFF & 0xF0) >> 4 = 240 >> 4 = 15 (int).",
    "ast": [
     "bin",
-    "^",
+    ">>",
     [
-     "var",
-     "v65535"
+     "cast",
+     "uint8_t",
+     [
+      "bin",
+      "&",
+      [
+       "var",
+       "wffff"
+      ],
+      [
+       "lit",
+       240,
+       "int"
+      ]
+     ]
     ],
     [
-     "var",
-     "wff"
+     "lit",
+     4,
+     "int"
     ]
    ],
-   "type": "unsigned int",
-   "value": 65280,
-   "expr_c": "(v65535 ^ wff)"
+   "type": "int",
+   "value": 15,
+   "expr_c": "(((uint8_t)((wffff & 240))) >> 4)"
   },
   {
    "id": "B188",
@@ -21175,7 +21229,7 @@
    "category": "bitwise",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 explicit width after AND: (uint8_t)(20000 & 31) = (uint8_t)16 = 16.",
+   "rule": "S3 explicit width after AND: (uint8_t)(20000 & 31) = (uint8_t)0 = 0 (unsigned char).",
    "ast": [
     "cast",
     "uint8_t",
@@ -35099,32 +35153,26 @@
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[0] + varr[0] = 20.",
+   "rule": "S3 computed array index: varr[vone + w01] (1 + 1 = 2) -> 30 (unsigned short).",
    "ast": [
-    "bin",
-    "+",
+    "idx",
+    "varr",
     [
-     "idx",
-     "varr",
+     "bin",
+     "+",
      [
-      "lit",
-      0,
-      "int"
-     ]
-    ],
-    [
-     "idx",
-     "varr",
+      "var",
+      "vone"
+     ],
      [
-      "lit",
-      0,
-      "int"
+      "var",
+      "w01"
      ]
     ]
    ],
-   "type": "unsigned int",
-   "value": 20,
-   "expr_c": "(varr[0] + varr[0])"
+   "type": "unsigned short",
+   "value": 30,
+   "expr_c": "varr[(vone + w01)]"
   },
   {
    "id": "AR114",
@@ -35547,22 +35595,21 @@
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[0] + varr2[0] = 10.",
+   "rule": "S3 pointer difference: &varr[5] - &varr[0] = 5 (ptrdiff_t).",
    "ast": [
-    "bin",
-    "+",
+    "ptrsub",
     [
-     "idx",
+     "addr",
      "varr",
      [
       "lit",
-      0,
+      5,
       "int"
      ]
     ],
     [
-     "idx",
-     "varr2",
+     "addr",
+     "varr",
      [
       "lit",
       0,
@@ -35570,9 +35617,9 @@
      ]
     ]
    ],
-   "type": "unsigned int",
-   "value": 10,
-   "expr_c": "(varr[0] + varr2[0])"
+   "type": "ptrdiff_t",
+   "value": 5,
+   "expr_c": "(&varr[5] - &varr[0])"
   },
   {
    "id": "AR128",
@@ -35611,10 +35658,10 @@
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[0] + varr2[2] = 10.",
+   "rule": "S3 array element *: varr[0] * varr[3] = 400 (unsigned int).",
    "ast": [
     "bin",
-    "+",
+    "*",
     [
      "idx",
      "varr",
@@ -35626,39 +35673,7 @@
     ],
     [
      "idx",
-     "varr2",
-     [
-      "lit",
-      2,
-      "int"
-     ]
-    ]
-   ],
-   "type": "unsigned int",
-   "value": 10,
-   "expr_c": "(varr[0] + varr2[2])"
-  },
-  {
-   "id": "AR130",
-   "category": "arrays",
-   "stage": "2400",
-   "executed": true,
-   "rule": "S3 array element +: varr[0] + varr2[3] = 10.",
-   "ast": [
-    "bin",
-    "+",
-    [
-     "idx",
      "varr",
-     [
-      "lit",
-      0,
-      "int"
-     ]
-    ],
-    [
-     "idx",
-     "varr2",
      [
       "lit",
       3,
@@ -35667,15 +35682,47 @@
     ]
    ],
    "type": "unsigned int",
-   "value": 10,
-   "expr_c": "(varr[0] + varr2[3])"
+   "value": 400,
+   "expr_c": "(varr[0] * varr[3])"
+  },
+  {
+   "id": "AR130",
+   "category": "arrays",
+   "stage": "2400",
+   "executed": true,
+   "rule": "S3 array element +: m2[0] + varr[5] = 70 (unsigned int).",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "idx",
+     "m2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "idx",
+     "varr",
+     [
+      "lit",
+      5,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 70,
+   "expr_c": "(m2[0] + varr[5])"
   },
   {
    "id": "AR131",
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[1] + varr[0] = 30.",
+   "rule": "S3 array element +: varr[4] + varr[5] = 110 (unsigned int).",
    "ast": [
     "bin",
     "+",
@@ -35684,7 +35731,7 @@
      "varr",
      [
       "lit",
-      1,
+      4,
       "int"
      ]
     ],
@@ -35693,36 +35740,36 @@
      "varr",
      [
       "lit",
-      0,
+      5,
       "int"
      ]
     ]
    ],
    "type": "unsigned int",
-   "value": 30,
-   "expr_c": "(varr[1] + varr[0])"
+   "value": 110,
+   "expr_c": "(varr[4] + varr[5])"
   },
   {
    "id": "AR132",
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[1] + varr[1] = 40.",
+   "rule": "S3 array element *: carr[0] * carr[1] = 56 (unsigned int).",
    "ast": [
     "bin",
-    "+",
+    "*",
     [
      "idx",
-     "varr",
+     "carr",
      [
       "lit",
-      1,
+      0,
       "int"
      ]
     ],
     [
      "idx",
-     "varr",
+     "carr",
      [
       "lit",
       1,
@@ -35731,8 +35778,8 @@
     ]
    ],
    "type": "unsigned int",
-   "value": 40,
-   "expr_c": "(varr[1] + varr[1])"
+   "value": 56,
+   "expr_c": "(carr[0] * carr[1])"
   },
   {
    "id": "AR133",
@@ -36187,32 +36234,32 @@
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[1] + varr2[0] = 20.",
+   "rule": "S3 array element *: carr[0] * varr[2] = 210 (unsigned int).",
    "ast": [
     "bin",
-    "+",
+    "*",
     [
      "idx",
-     "varr",
-     [
-      "lit",
-      1,
-      "int"
-     ]
-    ],
-    [
-     "idx",
-     "varr2",
+     "carr",
      [
       "lit",
       0,
       "int"
      ]
+    ],
+    [
+     "idx",
+     "varr",
+     [
+      "lit",
+      2,
+      "int"
+     ]
     ]
    ],
    "type": "unsigned int",
-   "value": 20,
-   "expr_c": "(varr[1] + varr2[0])"
+   "value": 210,
+   "expr_c": "(carr[0] * varr[2])"
   },
   {
    "id": "AR148",
@@ -36251,7 +36298,7 @@
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[1] + varr2[2] = 20.",
+   "rule": "S3 array element +: varr[2] + varr2[1] = 39 (unsigned int).",
    "ast": [
     "bin",
     "+",
@@ -36260,7 +36307,7 @@
      "varr",
      [
       "lit",
-      1,
+      2,
       "int"
      ]
     ],
@@ -36269,30 +36316,30 @@
      "varr2",
      [
       "lit",
-      2,
+      1,
       "int"
      ]
     ]
    ],
    "type": "unsigned int",
-   "value": 20,
-   "expr_c": "(varr[1] + varr2[2])"
+   "value": 39,
+   "expr_c": "(varr[2] + varr2[1])"
   },
   {
    "id": "AR150",
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[1] + varr2[3] = 20.",
+   "rule": "S3 array element *: varr[3] * varr2[1] = 360 (unsigned int).",
    "ast": [
     "bin",
-    "+",
+    "*",
     [
      "idx",
      "varr",
      [
       "lit",
-      1,
+      3,
       "int"
      ]
     ],
@@ -36301,36 +36348,36 @@
      "varr2",
      [
       "lit",
-      3,
+      1,
       "int"
      ]
     ]
    ],
    "type": "unsigned int",
-   "value": 20,
-   "expr_c": "(varr[1] + varr2[3])"
+   "value": 360,
+   "expr_c": "(varr[3] * varr2[1])"
   },
   {
    "id": "AR151",
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[2] + varr[0] = 40.",
+   "rule": "S3 array element -: strlit[0] - carr[0] = 65 - 7 = 58 (unsigned int).",
    "ast": [
     "bin",
-    "+",
+    "-",
     [
      "idx",
-     "varr",
+     "strlit",
      [
       "lit",
-      2,
+      0,
       "int"
      ]
     ],
     [
      "idx",
-     "varr",
+     "carr",
      [
       "lit",
       0,
@@ -36339,24 +36386,24 @@
     ]
    ],
    "type": "unsigned int",
-   "value": 40,
-   "expr_c": "(varr[2] + varr[0])"
+   "value": 58,
+   "expr_c": "(strlit[0] - carr[0])"
   },
   {
    "id": "AR152",
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[2] + varr[1] = 50.",
+   "rule": "S3 array element +: m2[3] + varr[3] = 80 (unsigned int).",
    "ast": [
     "bin",
     "+",
     [
      "idx",
-     "varr",
+     "m2",
      [
       "lit",
-      2,
+      3,
       "int"
      ]
     ],
@@ -36365,46 +36412,44 @@
      "varr",
      [
       "lit",
-      1,
+      3,
       "int"
      ]
     ]
    ],
    "type": "unsigned int",
-   "value": 50,
-   "expr_c": "(varr[2] + varr[1])"
+   "value": 80,
+   "expr_c": "(m2[3] + varr[3])"
   },
   {
    "id": "AR153",
    "category": "arrays",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 array element +: varr[2] + varr[2] = 60.",
+   "rule": "S3 pointer difference: &varr[vone] - &varr[0] = 1 (ptrdiff_t).",
    "ast": [
-    "bin",
-    "+",
+    "ptrsub",
     [
-     "idx",
+     "addr",
      "varr",
      [
-      "lit",
-      2,
-      "int"
+      "var",
+      "vone"
      ]
     ],
     [
-     "idx",
+     "addr",
      "varr",
      [
       "lit",
-      2,
+      0,
       "int"
      ]
     ]
    ],
-   "type": "unsigned int",
-   "value": 60,
-   "expr_c": "(varr[2] + varr[2])"
+   "type": "ptrdiff_t",
+   "value": 1,
+   "expr_c": "(&varr[vone] - &varr[0])"
   },
   {
    "id": "AR154",
@@ -40721,18 +40766,10 @@
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sp.b + sp.a = 516 (unsigned int).",
+   "rule": "S3 struct field comparison: sp.a < sp.b (1 < 515) -> 1 (int).",
    "ast": [
     "bin",
-    "+",
-    [
-     "sfield",
-     [
-      "sref",
-      "sp"
-     ],
-     "b"
-    ],
+    "<",
     [
      "sfield",
      [
@@ -40740,15 +40777,23 @@
       "sp"
      ],
      "a"
+    ],
+    [
+     "sfield",
+     [
+      "sref",
+      "sp"
+     ],
+     "b"
     ]
    ],
    "stmts": [
     "sp.a = 1;",
     "sp.b = 515;"
    ],
-   "type": "unsigned int",
-   "value": 516,
-   "expr_c": "((sp).b + (sp).a)"
+   "type": "int",
+   "value": 1,
+   "expr_c": "((sp).a < (sp).b)"
   },
   {
    "id": "ST153",
@@ -40908,22 +40953,10 @@
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.p.a + sp.a = 3 (int).",
+   "rule": "S3 struct field equality: sp.a == sn.c (1 == 7) -> 0 (int).",
    "ast": [
     "bin",
-    "+",
-    [
-     "sfield",
-     [
-      "sfield",
-      [
-       "sref",
-       "sn"
-      ],
-      "p"
-     ],
-     "a"
-    ],
+    "==",
     [
      "sfield",
      [
@@ -40931,6 +40964,14 @@
       "sp"
      ],
      "a"
+    ],
+    [
+     "sfield",
+     [
+      "sref",
+      "sn"
+     ],
+     "c"
     ]
    ],
    "stmts": [
@@ -40941,18 +40982,26 @@
     "sn.c = 7;"
    ],
    "type": "int",
-   "value": 3,
-   "expr_c": "(((sn).p).a + (sp).a)"
+   "value": 0,
+   "expr_c": "((sp).a == (sn).c)"
   },
   {
    "id": "ST158",
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.p.a + sp.b = 517 (unsigned int).",
+   "rule": "S3 struct field inequality: sp.b != sn.p.b (515 != 300) -> 1 (int).",
    "ast": [
     "bin",
-    "+",
+    "!=",
+    [
+     "sfield",
+     [
+      "sref",
+      "sp"
+     ],
+     "b"
+    ],
     [
      "sfield",
      [
@@ -40962,14 +41011,6 @@
        "sn"
       ],
       "p"
-     ],
-     "a"
-    ],
-    [
-     "sfield",
-     [
-      "sref",
-      "sp"
      ],
      "b"
     ]
@@ -40981,9 +41022,9 @@
     "sn.p.b = 300;",
     "sn.c = 7;"
    ],
-   "type": "unsigned int",
-   "value": 517,
-   "expr_c": "(((sn).p).a + (sp).b)"
+   "type": "int",
+   "value": 1,
+   "expr_c": "((sp).b != ((sn).p).b)"
   },
   {
    "id": "ST159",
@@ -41076,22 +41117,10 @@
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.p.b + sp.a = 301 (unsigned int).",
+   "rule": "S3 struct field logical AND: sp.a && sn.c (1 && 7) -> 1 (int; short-circuit).",
    "ast": [
     "bin",
-    "+",
-    [
-     "sfield",
-     [
-      "sfield",
-      [
-       "sref",
-       "sn"
-      ],
-      "p"
-     ],
-     "b"
-    ],
+    "&&",
     [
      "sfield",
      [
@@ -41099,6 +41128,14 @@
       "sp"
      ],
      "a"
+    ],
+    [
+     "sfield",
+     [
+      "sref",
+      "sn"
+     ],
+     "c"
     ]
    ],
    "stmts": [
@@ -41108,30 +41145,26 @@
     "sn.p.b = 300;",
     "sn.c = 7;"
    ],
-   "type": "unsigned int",
-   "value": 301,
-   "expr_c": "(((sn).p).b + (sp).a)"
+   "type": "int",
+   "value": 1,
+   "expr_c": "((sp).a && (sn).c)"
   },
   {
    "id": "ST162",
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.p.b + sp.b = 815 (unsigned int).",
+   "rule": "S3 struct field logical OR: sn.c || sp.a (7 || 1) -> 1 (int; right operand not evaluated).",
    "ast": [
     "bin",
-    "+",
+    "||",
     [
      "sfield",
      [
-      "sfield",
-      [
-       "sref",
-       "sn"
-      ],
-      "p"
+      "sref",
+      "sn"
      ],
-     "b"
+     "c"
     ],
     [
      "sfield",
@@ -41139,7 +41172,7 @@
       "sref",
       "sp"
      ],
-     "b"
+     "a"
     ]
    ],
    "stmts": [
@@ -41149,28 +41182,23 @@
     "sn.p.b = 300;",
     "sn.c = 7;"
    ],
-   "type": "unsigned int",
-   "value": 815,
-   "expr_c": "(((sn).p).b + (sp).b)"
+   "type": "int",
+   "value": 1,
+   "expr_c": "((sn).c || (sp).a)"
   },
   {
    "id": "ST163",
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.p.b + sn.p.a = 302 (unsigned int).",
+   "rule": "S3 struct field ternary: sp.b ? sn.p.a : sn.c (515 ? 2 : 7) -> 2 (unsigned int).",
    "ast": [
-    "bin",
-    "+",
+    "cond",
     [
      "sfield",
      [
-      "sfield",
-      [
-       "sref",
-       "sn"
-      ],
-      "p"
+      "sref",
+      "sp"
      ],
      "b"
     ],
@@ -41185,16 +41213,26 @@
       "p"
      ],
      "a"
+    ],
+    [
+     "sfield",
+     [
+      "sref",
+      "sn"
+     ],
+     "c"
     ]
    ],
    "stmts": [
+    "sp.a = 1;",
+    "sp.b = 515;",
     "sn.p.a = 2;",
     "sn.p.b = 300;",
     "sn.c = 7;"
    ],
    "type": "unsigned int",
-   "value": 302,
-   "expr_c": "(((sn).p).b + ((sn).p).a)"
+   "value": 2,
+   "expr_c": "((sp).b ? ((sn).p).a : (sn).c)"
   },
   {
    "id": "ST164",
@@ -41244,7 +41282,7 @@
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.p.b + sn.c = 307 (unsigned int).",
+   "rule": "S3 struct field + literal: sn.p.b + 400 = 700 (unsigned int).",
    "ast": [
     "bin",
     "+",
@@ -41261,12 +41299,9 @@
      "b"
     ],
     [
-     "sfield",
-     [
-      "sref",
-      "sn"
-     ],
-     "c"
+     "lit",
+     400,
+     "int"
     ]
    ],
    "stmts": [
@@ -41275,62 +41310,29 @@
     "sn.c = 7;"
    ],
    "type": "unsigned int",
-   "value": 307,
-   "expr_c": "(((sn).p).b + (sn).c)"
+   "value": 700,
+   "expr_c": "(((sn).p).b + 400)"
   },
   {
    "id": "ST166",
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.c + sp.a = 8 (unsigned int).",
+   "rule": "S3 struct field comparison: sn.p.a < sp.b (2 < 515) -> 1 (int).",
    "ast": [
     "bin",
-    "+",
+    "<",
     [
      "sfield",
      [
-      "sref",
-      "sn"
-     ],
-     "c"
-    ],
-    [
-     "sfield",
-     [
-      "sref",
-      "sp"
+      "sfield",
+      [
+       "sref",
+       "sn"
+      ],
+      "p"
      ],
      "a"
-    ]
-   ],
-   "stmts": [
-    "sp.a = 1;",
-    "sp.b = 515;",
-    "sn.p.a = 2;",
-    "sn.p.b = 300;",
-    "sn.c = 7;"
-   ],
-   "type": "unsigned int",
-   "value": 8,
-   "expr_c": "((sn).c + (sp).a)"
-  },
-  {
-   "id": "ST167",
-   "category": "structs/unions",
-   "stage": "2400",
-   "executed": true,
-   "rule": "S3 struct field +: sn.c + sp.b = 522 (unsigned int).",
-   "ast": [
-    "bin",
-    "+",
-    [
-     "sfield",
-     [
-      "sref",
-      "sn"
-     ],
-     "c"
     ],
     [
      "sfield",
@@ -41348,27 +41350,45 @@
     "sn.p.b = 300;",
     "sn.c = 7;"
    ],
-   "type": "unsigned int",
-   "value": 522,
-   "expr_c": "((sn).c + (sp).b)"
+   "type": "int",
+   "value": 1,
+   "expr_c": "(((sn).p).a < (sp).b)"
+  },
+  {
+   "id": "ST167",
+   "category": "structs/unions",
+   "stage": "2400",
+   "executed": true,
+   "rule": "S3 struct field complement: ~sp.a = -2 (int).",
+   "ast": [
+    "un",
+    "~",
+    [
+     "sfield",
+     [
+      "sref",
+      "sp"
+     ],
+     "a"
+    ]
+   ],
+   "stmts": [
+    "sp.a = 1;",
+    "sp.b = 515;"
+   ],
+   "type": "int",
+   "value": -2,
+   "expr_c": "(~(sp).a)"
   },
   {
    "id": "ST168",
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field +: sn.c + sn.p.a = 9 (unsigned int).",
+   "rule": "S3 struct field logical NOT: !sn.p.b (300) -> 0 (int).",
    "ast": [
-    "bin",
-    "+",
-    [
-     "sfield",
-     [
-      "sref",
-      "sn"
-     ],
-     "c"
-    ],
+    "un",
+    "!",
     [
      "sfield",
      [
@@ -41379,7 +41399,7 @@
       ],
       "p"
      ],
-     "a"
+     "b"
     ]
    ],
    "stmts": [
@@ -41387,9 +41407,9 @@
     "sn.p.b = 300;",
     "sn.c = 7;"
    ],
-   "type": "unsigned int",
-   "value": 9,
-   "expr_c": "((sn).c + ((sn).p).a)"
+   "type": "int",
+   "value": 0,
+   "expr_c": "(!((sn).p).b)"
   },
   {
    "id": "ST169",
@@ -42550,7 +42570,7 @@
    "category": "structs/unions",
    "stage": "2400",
    "executed": true,
-   "rule": "S3 struct field *: sp.b * sp.a = 515 (unsigned int).",
+   "rule": "S3 struct field * literal: sp.b * 3 = 1545 (unsigned int).",
    "ast": [
     "bin",
     "*",
@@ -42563,12 +42583,9 @@
      "b"
     ],
     [
-     "sfield",
-     [
-      "sref",
-      "sp"
-     ],
-     "a"
+     "lit",
+     3,
+     "int"
     ]
    ],
    "stmts": [
@@ -42576,8 +42593,8 @@
     "sp.b = 515;"
    ],
    "type": "unsigned int",
-   "value": 515,
-   "expr_c": "((sp).b * (sp).a)"
+   "value": 1545,
+   "expr_c": "((sp).b * 3)"
   },
   {
    "id": "ST200",

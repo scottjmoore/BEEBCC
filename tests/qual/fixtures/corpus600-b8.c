@@ -140,7 +140,7 @@ int main(void) {
     /* B173 */
     emit_n((uint64_t)(uint16_t)((w8000 ^ wff)), 2);
     /* B174 */
-    emit_n((uint64_t)(uint16_t)((w0100 ^ wff)), 2);
+    emit_n((uint64_t)(uint16_t)((~(s7f & s80))), 2);
     /* B175 */
     emit_n((uint64_t)(uint16_t)((v16b ^ wff)), 2);
     /* B176 */
@@ -166,7 +166,7 @@ int main(void) {
     /* B186 */
     emit_n((uint64_t)(uint16_t)((va ^ vb)), 2);
     /* B187 */
-    emit_n((uint64_t)(uint16_t)((v65535 ^ wff)), 2);
+    emit_n((uint64_t)(uint16_t)((((uint8_t)((wffff & 240))) >> 4)), 2);
     /* B188 */
     emit_n((uint64_t)(uint32_t)((lmax ^ wffff)), 4);
     /* B189 */

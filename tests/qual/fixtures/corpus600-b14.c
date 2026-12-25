@@ -245,7 +245,7 @@ int main(void) {
     /* ST199 */
     sp.a = 1;
     sp.b = 515;
-    emit_n((uint64_t)(uint16_t)(((sp).b * (sp).a)), 2);
+    emit_n((uint64_t)(uint16_t)(((sp).b * 3)), 2);
     /* ST200 */
     sp.a = 1;
     sp.b = 515;
