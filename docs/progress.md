@@ -8485,3 +8485,74 @@ integrates into recon §7 + design on landing.
   46-case base number inferred). Phase-4 QA to independently re-verify a29ca7f.
 - Version 1.0.34 -> 1.0.35 (intermediate — both mirrors; no tag; no main merge;
   directive's PR-B->1.0.34 mapping shifted +1 by the M9-F08 insertion).
+
+## v1.0.36 — M9 corrective PR-C: coverage-accounting enforcement + Stage 3 readiness (2026-12-26, milestone/m9; base 36fd5ec = v1.0.35; branch work/m9/12-coverage-accounting; commits c220336 mechanism + b0cf882 docs + 6c373c2 bump)
+
+- Owner decision (directive Part 4): the S1 target is 2,400 DISTINCT logical
+  checks (NOT executed records). Stage 2 = 1,800 executed / 1,714 unique ASTs /
+  86 surplus; >=686 more DISTINCT needed. PR-C is MECHANISM + READINESS — it
+  does NOT expand the corpus (PR-D) and does NOT modify historical records
+  (append-only). Corpus30/150/600 + all fixtures verified byte-identical to
+  base (git diff empty; director-confirmed).
+- Defect corrected (test-first): the distinct-AST guard was PER-CATEGORY only —
+  a synthetic cross-category duplicate PASSED the builder at base 36fd5ec
+  (evidence base-repro-36fd5ec.txt). Fix: GLOBAL_DISTINCT_GUARD in gen_corpus.py
+  — any NEW addition (i > HIST_EXECUTED_MAX[cat]) whose canonical signature
+  repeats ANY earlier record (frozen/any category/any stage/exclusion) is a hard
+  error naming the owner; historical duplicates append-only-exempt; per-category
+  guard unchanged. Same injection after fix: REJECTED. --check green (no false
+  positives on the shipped corpus).
+- Dual counts (never conflated): executed 1,800 (plan 1,795 + representation 5);
+  unique ASTs 1,714 (owner baseline, conservative MINIMUM); canonical unique
+  (AST+state) 1,726; surplus 86 = 57 cross + 29 within (PR-C mapped-category
+  corpus-order attribution, pinned in regression G2); remaining >=686 toward
+  2,400 DISTINCT (primary-allocation gaps sum 691).
+- Counting policy: a check counts ONCE toward the global distinct requirement;
+  single PRIMARY category (first carrier in corpus order); secondary memberships
+  disclosed, never allocated.
+- Five representation cases R1-R5: preserved, reported separately (5 records /
+  5 unique ASTs), included in the global 1,714, not allocated in the plan table.
+  R4 shares a signature with PR018 (corpus-order primary = representation;
+  disclosed).
+- Semantic-duplicate inspection: 2 thin same-(category,type,value,rule) groups
+  (B024/B040 XOR-self; CF008/CF009 switch) disclosed; 38 commuted-operand pairs
+  retained (operand order evaluation-relevant) but flagged thin — PR-D must not
+  add commuted variants; 137 multi-result-type groups type-differentiated.
+  AST uniqueness is the MINIMUM, not proof of semantic diversity.
+- Canonicalisation: signature = (AST, prelude, stmts, form) compact JSON
+  (canon_sig()); preserves operator, operand/evaluation order, type widths,
+  signedness, cast positions, literal boundaries, enum/variable names, statement
+  order, prelude STATE. Same AST + different state = different check (12
+  historical groups; guard accepts). LIMIT: cosmetic renaming / redundant casts /
+  repeated constants change the signature but are prohibited authoring routes —
+  enforced by PR-D authoring review, not the guard.
+- Coverage-accounting regression `regression-coverage-accounting.sh` — 11/11
+  GREEN at fix (G1/G2/C1/N1-N5/M1/M2/C2); RED at base 36fd5ec on N1/M1/M2 by
+  design (base worktree: 8 pass / 3 fail). M1 (guard disabled -> detection
+  disappears) proves the detector IS the guard; M2 (AST-only sig -> state variant
+  rejected) proves state-sensitivity; C2 proves the accounting tool detects an
+  introduced dup; G2 pins all dual counts + the gap table.
+- Coverage-gap table (PR-D input, traceability Appendix 1): arith 69, conv 64,
+  promo 38, bitwise 53, shifts 42, ptrs 52, arrays 44, structs 55, bitfields 48,
+  fptrs 29, varargs 33, recursion 29, control 40, volatile 29, init 66; gaps
+  sum 691 (primary basis), global floor 686.
+- QA (independent): READY to land — all 12 scope items PASS against
+  independently derived oracles (own signature/count functions, base-worktree
+  defect reproduction, extracted red-at-base legs, 7 QA-devised negatives); no
+  FAIL, no UNAVAILABLE product route. PR-D input READY (gap table 691/686,
+  global guard, G2 pins independently reproduced). Two LOW doc-wording notes
+  (README "61/25" raw-label reconciliation phrasing alongside the 57/29 pinned
+  + 62/24 stage-2 conventions; brief's frozen-30 attribution framing) — neither
+  affects mechanism, pinned numbers, or convention-independent totals
+  (86/1,714/686); cleanup assigned to PR-D.
+- Verdicts: coverage-accounting regression 11/11; gen_corpus --check OK;
+  coverage-account.py dual counts; run-corpus 447/447 + NC 7/7; CI 46/46;
+  evaluator self-test PASS.
+- Residual: the guard is signature-based — semantically-thin but signature-
+  distinct additions (commuted variants, renamed variables) pass mechanically;
+  PR-D authoring review is the enforcement layer. PR-D must not edit
+  HIST_EXECUTED_MAX or frozen stages. PR-D to clean the two LOW attribution
+  phrasings (README "61/25" reconciliation + brief framing). GATE: PR-D must
+  not commence until PR-A/F06 + PR-B/F07 pass independent QA (they have) and
+  PR-C QA (done).
+- Version 1.0.35 -> 1.0.36 (intermediate — both mirrors; no tag; no main merge).
