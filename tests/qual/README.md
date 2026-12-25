@@ -772,6 +772,75 @@ python3 tests/qual/evaluator.py --ledger
 sh tests/qual/run-qual-eval.sh                    # 174/174 + NC 7/7
 ```
 
+## M9 corrective follow-up — M9-F08 shift-RHS double-evaluation (work/m9/10a-shift-rhs-f08, v1.0.34)
+
+Independent QA during the PR-A adjacent review reproduced **M9-F08
+(LOW/MEDIUM)** at 46b288c (v1.0.33): the evaluator bin branch evaluated a
+shift's RIGHT operand TWICE — once for type/value (`rt, rv = eval_expr`)
+and again for the shift count (`_, b = eval_expr`). C99 6.5.7 evaluates
+the RHS EXACTLY ONCE, so an impure RHS fired its side effects twice and
+the second read could see a mutated env (wrong count). PRE-EXISTING —
+verified identical at 4c057a1 (pre-F06): NOT an F06 regression. No corpus
+frame impact (no corpus case exercises an impure shift RHS).
+
+Independent expected results, hand-derived from C99 + the target model
+(evidence: `build/qual-regression/f08-evidence/`):
+
+| Repro | Correct (C99) | At 46b288c / 4c057a1 |
+|---|---|---|
+| P1 `1 << (comma(assign ia+=1, 2))` (QA probe) | ia==1 (effect ONCE), value 4 | ia=2 (effect TWICE), value 4 |
+| P2 `1 << (comma(assign ia+=1, ia))` | ia==1, count read AFTER mutation = 1, value 2 | ia=2, count 2, value 4 (mutated-env read) |
+| P3 `2 << bump()` | cnt==1, value 4 | cnt=2, value 8 |
+
+**Fix (evaluator v2.2 → v2.3):** the first evaluation already yields
+`rt` (type) / `rv` (value) — `rv` feeds the shift, `rt` still drives
+`promote(rt)`; the redundant RHS re-evaluation is REMOVED. Pure-RHS
+type/value provably unchanged (`rv == b` for pure RHS).
+
+**Regression** (`regression-m9f08-shift-rhs.sh` + driver, 23 cases —
+accounted SEPARATELY): leg F (fixed tree) 23/23 PASS — every case checks
+result TYPE and VALUE independently + final state/side-effect counters.
+Leg O (base 46b288c extracted via git): the **6 `repro` cases MUST
+mismatch there** (discriminating power), the **17 `boundary` cases MUST
+still PASS** (pure RHS across the boundary set: constant/variable counts,
+uint8_t/int8_t promotion, 16- AND 32-bit, shift-by-0, wider RHS, nested
+pure RHS, and the recorded exclusions — Reject/Ledger as recorded). Leg T
+(ADR 0020 rule 4 mutation probe, DISPOSABLE copy): the double-evaluation
+RE-INJECTED is DETECTED (all 6 repro cases FAIL) and does not change
+pure-RHS behaviour (17 boundary cases stay green under the tampered tree).
+
+**QA PR-A planned mutations N3–N6 folded in** (N2 = shipped leg T): leg M
+of `regression-m9f06-condop.sh` injects each into a DISPOSABLE evaluator
+copy — N3 cond_common_type skips promotion → DETECTED (F06-01/02/17/36
+FAIL); N4 selected type returned without to_common → DETECTED (F06-03/12
+FAIL); N5 unselected pure branch evaluated → DETECTED (14 state/UB cases
+FAIL); N6 Reject swallowed on unsupported kind → DETECTED (F06-37 FAIL).
+F06 regression now 12/12 legs. (F06 fix itself UNCHANGED — the leg M
+additions strengthen the suite only.)
+
+**Frame-identical proof:** corpus30/150/600 `--frame` outputs BYTE-IDENTICAL
+base vs fix (147/595/8075 B); evaluator self-test corpus cross-check
+re-evaluates all 1,800 executed records (type AND value) — PASS; the 9
+new F08 self-test rule checks (impure `<<`/`>>` effect-once + mutated-env
+count + pure boundary) included. Corpus records untouched.
+
+**Fast-check outcomes (this package):** evaluator `--self-test` PASS
+(corpus30 179 checks; corpus150 + corpus600 PASS); `--ledger` 6/6;
+run-qual-eval.sh PASS 174/174 + NC 7/7; regression-m9f08 7/7;
+regression-m9f06 12/12 (legs F/O/T/M); regressions f05 32/32, f03 14/14,
+f04 17/17. The corpus600 CPU matrix (10,800 checks) was NOT re-run — the
+frame is provably byte-identical (above); full-matrix rerun remains the
+Phase-5/O-3 promotion prerequisite, recorded as such.
+
+Reproduction (F08):
+
+```sh
+sh tests/qual/regression-m9f08-shift-rhs.sh          # legs F/O/T: 0/1/3
+sh tests/qual/regression-m9f06-condop.sh             # legs F/O/T/M: 0/1/3
+python3 tests/qual/evaluator.py --self-test          # 179 checks
+python3 build/qual-regression/f08-evidence/repro-f08.py tests/qual/evaluator.py
+```
+
 ## py65 route (optional, explicitly prepared — never silently required)
 
 - Pin: **py65 1.2.0** (tested release). Licence: **BSD 3-Clause**
