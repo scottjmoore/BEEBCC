@@ -50,13 +50,18 @@
 #                                      -> F06-37 FAIL
 #   Mutation-survival note (ADR 0020 rule 4): the promote-ONLY N3
 #   variant (skip promote() but KEEP the represents_all_of fallback)
-#   SURVIVES the 38-case set (verified 2026-12-25: rc=0, 0 FAILs) —
+#   SURVIVES the 38-case set (verified 2026-12-25: rc=0, 0 FAILs).
 #   type_of pre-promotes in most operand positions (assign/un/bin-
-#   shift), and for the remaining raw pairings the target promotion
+#   shift), and for the corpus-exercised pairings the target promotion
 #   coincides with the fallback (unsigned_version(int) ==
-#   promote(uint16_t) == unsigned int). The shipped N3 injection
-#   therefore skips the promote step (raw-type ladder incl. no
-#   fallback) — DETECTED 4/4.
+#   promote(uint16_t) == unsigned int) — that coincidence is
+#   CORPUS-LOCAL, not general: QA counterexample
+#   cond(1,(int8_t)-1,(uchar)200) diverges (real evaluator int -1 per
+#   C99; mutant unsigned char 255), so this is a REAL deviation, not a
+#   benign mutant. The shipped N3 injection skips the promote step
+#   (raw-type ladder incl. no fallback) — DETECTED 4/4. Follow-up
+#   (QUEUED, F06 scope): add the case cond(1,(int8_t)-1,(uchar)200)
+#   expecting int/-1 so the promote-ONLY variant is detected in future.
 #
 # Fails against 4c057a1 by design (leg O repro cases mismatch there;
 # evidence preserved: build/qual-regression/f06-evidence/).
