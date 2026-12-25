@@ -7964,3 +7964,51 @@ integrates into recon §7 + design on landing.
   qualification runs ON-DEMAND (capability delivered).
 - Promotion PR NOT created. Milestone branch kept. Awaiting owner
   rework direction before further M9 action.
+
+## v1.0.26 — M9 corrective Phase 1: baseline reproduction + regression tests (2026-12-26, milestone/m9; base c6a0dcf audited revision; branch work/m9/05-qualification-hardening)
+
+- M9 promotion to 1.1.0 SUSPENDED (owner rejection recorded a550d44).
+  Independent external audit reproduced five defects that escaped
+  implementation + QA; green qualification results insufficient —
+  deliberately defective programs received PASS.
+- Phase 1 = reproduce + root-cause + regression tests BEFORE any
+  production/qualification code change. c6a0dcf preserved as the
+  immutable negative-control reference (work tree IS c6a0dcf +
+  additive regressions; all corrupted fixtures disposable).
+- F01 CRITICAL (sweep dead-window): 32-bit shift-1 accumulator
+  acc=(acc<<1)+r leaves y_i·2^(255−i)≡0 (mod 2^32) for i≤223 —
+  224-position dead window/row; oracle MIRRORS the lossy spec.
+  Audit y<224 corruption (57,344/65,536) → MATCH. Regression
+  REG-M9F01 (2 cases) exits 1 on c6a0dcf.
+- F02 HIGH (crashed programs pass): run-optlevels.sh + run-sweeps.sh
+  read only captured_hex, never adapter rc/status; BRK after output →
+  PASS. Fail-closed pattern exists in obs-eval/obs (family audited).
+  Regression REG-M9F02 (7 cases) exits 1 on c6a0dcf.
+- F03 HIGH (generator reproducibility): gen_random.py embeds
+  sys.version; --check whole-file sha256 couples provenance to
+  identity; 3.12.16 regen fails (only python_version differs).
+  3.13.5 UNAVAILABLE (honest). Regression REG-M9F03 (5 cases) exits 1.
+- F04 HIGH (governance): pair_policy lacks feature-PR rejection,
+  work↔milestone matching, expected-milestone; 3 audit combos accepted.
+  Regression REG-M9F04 (8 cases) exits 1.
+- F05 MEDIUM (empty replay): load() skips blanks; two empty files →
+  IDENTICAL 0 records. Regression REG-M9F05 (20 cases) exits 1.
+- 42 regression cases: 19 defect-class FAIL + 23 preserved PASS on
+  c6a0dcf (QA-verified arithmetic exact). ADDITIVE only — not wired
+  into the M3 suite (Phase 3 wiring documented in headers); CI
+  fixtures 23/23; committed fixtures byte-identical to c6a0dcf.
+- QA (independent): SOUND — all five reproduced with root causes
+  verified at first-principles/code level; regressions exit 1 by
+  design; strictly additive, zero weakening; evidence rcs reproduce.
+  Fix-phase coverage gaps recorded: F02 class-completeness (must
+  consume BRK/ILLEGAL/STEP-LIMIT/UNRECOGNISED/VECTOR-FETCH; extend
+  regression to ILLEGAL/STEP-LIMIT at runner level), F01 visible-window
+  probes, F03 value-flip tamper, F04 source-name validation
+  (cross-milestone/malformed/empty-source accepted), F05 nonzero
+  strictness. Discrepancies D1-D3 (progress entry/README — applied
+  here; stale committed f02 log — preserved as history).
+- Residual: regressions not wired (documentation-only protection
+  until Phase 3); F02 family audit inspection-level (Fix-B makes it
+  dynamic); F03 3.13.5 unavailable; F04 expected-milestone interface
+  proposed (workflow must pass it); F05 required-field set to codify.
+- Version 1.0.25 → 1.0.26 (intermediate — both mirrors; no tag).
