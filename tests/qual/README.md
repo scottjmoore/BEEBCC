@@ -21,6 +21,8 @@ authoritative (cross-checked below: exact match).
 | run-machine.sh | MACHINE route (level E) — SEPARATE evidence root + verdict, never conflated with CPU results |
 | check-goldens.sh | §14.3 golden rebuild ×4 in isolated fresh dirs + AUTOMATIC 64-hex digest-length check (erratum guard) |
 | coverage-index.md | M9.0 baseline + reuse inventory (result classes, existing runners/test IDs, stale entries, reproductions) |
+| coverage-account.py | PR-C coverage accounting — dual counts (executed records vs distinct AST signatures), per-category primary allocation + gap table vs plan §5 M9.3, semantic-duplicate inspection (`--json` for regression pinning) |
+| regression-coverage-accounting.sh | PR-C coverage-accounting regression — 11 legs (G1/G2/C1 controls; N1-N5 guard behaviour incl. state preservation; M1/M2 mutation legs; C2 accounting-tamper leg). RED at base 36fd5ec on N1/M1/M2 by design |
 
 ## M9.2 — target-width evaluator + frozen corpus (work/m9/02-evaluator)
 
@@ -358,6 +360,141 @@ sh tests/qual/run-corpus600.sh --replay-of artifacts/qual-corpus600/<run>
 Evidence: `artifacts/qual-corpus600/<run>/` (PASS run
 20261225T175557Z-206782; FAIL run 20261225T175004Z-191026 preserved);
 batch payload measurements: `build/qual-corpus600-measure/20261225T175356Z/payloads.txt`.
+
+## M9 corrective PR-C — coverage-accounting enforcement + Stage 3 readiness (work/m9/12-coverage-accounting, v1.0.35 -> 1.0.36)
+
+OWNER DIRECTIVE (2026-12-26, Part 4, definitive): the S1 target is
+**2,400 DISTINCT LOGICAL QUALIFICATION CHECKS** — NOT 2,400 executed
+records. Stage 2 delivered 1,800 executed / **1,714 unique ASTs** / 86
+duplicate surplus. Remaining: **AT LEAST 686 additional distinct
+checks** before category-specific gaps. Preserving historical records
+may mean >2,400 executed records at Stage 3 — acceptable and expected
+(append-only). This package is MECHANISM + READINESS; it does NOT
+expand the corpus (that is PR-D). No compiler changes.
+
+### The defect PR-C corrects (test-first)
+
+The distinct-AST guard in gen_corpus.py was PER-CATEGORY ONLY: a
+synthetic cross-category duplicate injected as a NEW addition (control
+flow, i=113 > frozen bound 112, AST = integer-arithmetic A001's
+`wff + w01`) PASSED the stage-1800 builder at base 36fd5ec (--check
+green) — QA stage-2 verification had confirmed the same gap. Evidence:
+`build/qual-regression/prc-evidence/base-repro-36fd5ec.txt` (repro) +
+`base-36fd5ec-regression/` (battery RED on N1/M1/M2, 8/11 controls
+green). After the fix the same injection is REJECTED
+(`after-fix-repro.txt`).
+
+### Global duplicate detection (the mechanism)
+
+* `GLOBAL_DISTINCT_GUARD` (gen_corpus.py): for every NEW addition —
+  executed position i > `HIST_EXECUTED_MAX[cat]` (the frozen stage-1800
+  bound, v1.0.35; PR-D must NOT edit it) — the canonical signature must
+  differ from EVERY earlier record: frozen30, any category, any stage,
+  exclusion records included. Cross-category OR within-category: hard
+  error, owner disclosed in the diagnostic.
+* HISTORICAL records are append-only and frozen: duplicates among them
+  are baseline-exempt (never flagged) — the 86 surplus records stand.
+* The per-category guard is UNCHANGED (it still fires first for
+  within-category duplicates; regression leg N2).
+
+### Canonicalisation rules (what the signature compares)
+
+Canonical signature = `(AST structure, prelude, stmts, form)`, each as
+compact JSON (`canon_sig()`). NOTHING semantically meaningful is
+canonicalised away: operator, operand order (evaluation order of
+non-commutative ops), type widths, signedness, cast positions, literal
+values (boundaries), enum names, variable names/indices, statement
+order, and the prelude (state) ALL participate. Consequences:
+
+* Same AST + DIFFERENT prelude/stmts/form = a DIFFERENT logical check
+  (state is meaningful — 12 historical groups exercise this, e.g. Q1/Q2
+  short-circuit vs positive control, PR029/BF053 expr vs stmts side
+  effect, VO013/VO025). The guard ACCEPTS such variants beyond the
+  bound (leg N5); an AST-only guard would wrongly reject them.
+* The signature is stable across builder-built ASTs and JSON-loaded
+  records (same canonical form both ways).
+* `cvar` is NOT part of the signature (it names the printed C variable
+  only — it cannot change evaluation).
+* LIMIT (honest): the guard is a MINIMUM, not proof of semantic
+  diversity. Cosmetic variable renaming, redundant casts without
+  meaningful coverage, and repeated constants with no new boundary
+  behaviour CHANGE the signature but are NOT legitimate new checks —
+  they are prohibited by owner directive and enforced by PR-D
+  authoring review, not by the signature. The global guard catches
+  exact canonical duplicates only.
+
+### Counting policy (multi-category cases)
+
+* A check counts ONCE toward the global distinct requirement — the
+  unique-signature count is surplus-free by construction; an
+  expression is NEVER counted twice toward the 2,400.
+* PER-CATEGORY ALLOCATION uses a single PRIMARY category: the category
+  of the FIRST record carrying the signature in corpus order (frozen30
+  first, then plan order). Secondary memberships are DISCLOSED
+  (coverage-account.py "2ndry" column), never allocated.
+* The five historical representation cases (R1-R5, M9.2 type-width
+  rule) sit OUTSIDE the 15-category plan table: reported SEPARATELY
+  (5 records / 5 unique ASTs); included in the global 1,714 total per
+  the owner framing 2,400 - 1,714 = 686.
+
+### Dual counts (stage-1800, measured — never conflated)
+
+| Figure | Value | Meaning |
+|---|---:|---|
+| executed records | 1,800 | plan categories 1,795 + representation 5 |
+| unique AST signatures | 1,714 | owner-directive baseline: distinct logical checks (conservative MINIMUM) |
+| canonical unique (AST+state) | 1,726 | state-sensitive refinement (+12 state-variant groups) |
+| duplicate surplus | 86 | = 57 cross-category + 29 within-category (mapped-category, corpus-order owner rule) |
+| remaining to target | >= 686 | 2,400 - 1,714; primary-allocation gaps sum to 691 (representation not allocated) |
+
+QA reconciliation: QA-cited split 62 cross / 24 within (traceability
+Appendix 1) uses a slightly different frozen-30 attribution; under the
+raw-label rule this package computes 61/25. TOTALS are identical (86 /
+1,714 / 686) — the split is convention-dependent, the distinct count
+is not. The accounting rule is pinned in regression leg G2.
+
+### Semantic-duplicate inspection (findings)
+
+AST uniqueness is the MINIMUM, not proof of meaningful diversity
+(inspection: coverage-account.py + PR-C analysis):
+
+* 2 groups share (category, type, value, rule) across DISTINCT ASTs:
+  B024/B040 (XOR self: 0 — `wffff^wffff` vs `w0100^w0100`; the second
+  adds operand-value coverage of a tautology — semantically THIN) and
+  CF008/CF009 (switch default = 99 — scrutinee 9 vs 0: different
+  switch-density paths, more defensible). Disclosed, not hidden.
+* 38 commuted-operand pairs (same cat/type/value/commutative op, e.g.
+  A086/A036): operand order is evaluation-relevant and retained, but
+  flagged semantically thin — PR-D must NOT add further commuted
+  variants.
+* 137 (category, value) groups span multiple result types:
+  type-differentiated checks — meaningful, NOT duplicates (signedness/
+  width differences are preserved by the canonicalisation rules).
+
+### Determinism + stable identities (verified)
+
+2x `--out` byte-identical (corpus150.json, corpus600.json, all 17
+generated fixtures); shipped corpus600.json/corpus150.json + generated
+fixtures UNCHANGED after regeneration (append-only; regression leg C1).
+
+### Regression (regression-coverage-accounting.sh — 11 legs)
+
+G1 --check no-false-positive; G2 accounting pins; C1 determinism;
+N1 cross-category dup rejected [RED at base]; N2 within-category held;
+N3 historical exempt; N4 new AST accepted; N5 state variant accepted;
+M1 guard-off mutation (detector IS the guard) [RED at base]; M2
+AST-only mutation (guard is state-sensitive) [RED at base]; C2
+accounting detects an introduced duplicate. RED-at-base evidence:
+`build/qual-regression/prc-evidence/`.
+
+Reproduction (PR-C):
+
+```sh
+python3 tests/qual/gen_corpus.py --check
+python3 tests/qual/coverage-account.py            # dual counts + gap table
+python3 tests/qual/coverage-account.py --json     # machine-readable pins
+sh tests/qual/regression-coverage-accounting.sh   # 11 legs
+```
 
 ## M9.4a — generated cases: generator strand (work/m9/04-generator)
 
