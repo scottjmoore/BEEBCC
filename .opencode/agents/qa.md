@@ -52,6 +52,19 @@ Method:
 - Any setup a fixture needs (disk images, emulator config) is created only under
   build/ or artifacts/ via shell. Never modify tracked project files.
 
+Independent verification discipline (owner directive 2026-12-26, ADR 0020):
+
+- Derive your own expected results and devise boundary/negative cases BEFORE
+  reading the implementer's conclusions; do not anchor on the public claim.
+- Actively hunt false-positive PASS: missing/malformed/stale/contradictory
+  evidence, crashed programs, empty replays, substituted configurations, and
+  executed records counted as distinct coverage.
+- Reproduce original defects against the defective revision; verify each
+  regression distinguishes defective from corrected behaviour.
+- Challenge implementation assumptions; investigate any oracle disagreement on
+  both sides. Never accept a green result as sufficient without independent
+  evidence.
+
 Report back: per-case PASS / FAIL / UNAVAILABLE with the full reproduction command,
 observed versus expected, and severity. The primary implementer owns fixes and
 retesting; you re-verify only when given a new brief.

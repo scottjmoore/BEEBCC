@@ -97,6 +97,58 @@ Strata = RTX 2070 (8 GB, 256K context, 127.0.0.1:8280).
    (§9) — never waived; leg outcomes from the frozen snapshot remain
    valid as data, the verdict stays FAIL until a clean rerun.
 
+## Engineering discipline (owner directive 2026-12-26 — M9 audit corrective, ADR 0020)
+
+Root cause of the escaped qualification defects (F01–F07, ADR 0020): green
+results were treated as sufficient, oracles echoed implementation assumptions,
+and missing evidence read as pass. Permanent requirements:
+
+1. **Requirements before implementation.** Every non-trivial package states the
+   precise requirement, its authoritative source/specification, pre/post-
+   conditions, explicit invariants, valid and invalid inputs, expected failure
+   behaviour, boundary conditions, independent acceptance criteria, and the
+   evidence that establishes completion. Keep traceability requirement →
+   implementation → test → evidence.
+2. **Test-first defect correction.** Reproduce against the original revision,
+   establish an independent expected result, write a regression that FAILS
+   against that revision, implement the fix, show the regression passes,
+   exercise neighbouring valid/invalid cases, preserve the original failure
+   evidence. A regression that cannot distinguish the defective from the
+   corrected implementation is inadequate.
+3. **Independent oracles.** A reference evaluator must not silently reproduce
+   the assumptions of the implementation it verifies. Use authoritative C
+   semantics, the established target ABI, hand-derived examples, independently
+   implemented reference logic, and direct pinned-compiler experiments. Host C
+   semantics are NOT assumed to match the 16-bit BeebCC target. Disagreement
+   with an oracle is investigated on both sides — never resolved by changing an
+   expected result to obtain green.
+4. **Negative and mutation testing.** Every material qualification mechanism
+   must demonstrate that it detects incorrect behaviour: inject disposable
+   mutations (C/asm fixtures, evaluator operations, target execution, result
+   aggregation, evidence records, configuration manifests, completion
+   conditions, summary generation) before AND after the observation boundary;
+   record mutation, expected detector, actual detector, diagnostic produced,
+   detected?, and every surviving mutation with its explanation. Never mutate
+   the real compiler installation or permanent golden evidence.
+5. **Independent QA.** Implementer and QA remain separate roles. QA establishes
+   its own expectations and devises boundary cases BEFORE reviewing the
+   implementer's conclusions, and actively hunts false-positive PASS. The
+   director independently verifies material claims and inspects code paths. At
+   most ONE delegated worker at a time.
+6. **Evidence integrity.** A PASS requires positive evidence that every required
+   operation completed correctly. Missing, malformed, incomplete, stale or
+   contradictory required evidence never produces PASS. Count distinct logical
+   checks, executed corpus records, configurations, compiler invocations, target
+   executions, individual observations, negative controls, replays and
+   unavailable routes SEPARATELY; repeated configurations are not new coverage.
+7. **Honest claims.** No unsupported absolutes ("fully verified", "no possible
+   failures", "complete compatibility", "exhaustively tested",
+   "production-ready") unless the evidence establishes that exact scope. State
+   limitations and residual risks explicitly.
+
+Prioritise correctness, simplicity, maintainability, reproducibility and honest
+evidence over development speed and test counts.
+
 ## Release and branch governance (owner directive 2026-12-24 — supersedes 2026-12-21; plan §2.1/§2.2)
 
 Milestone integration model (BEEBCC-Development-Plan.md is the companion
