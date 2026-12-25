@@ -240,6 +240,44 @@ Suite leg: `qual-random` in tests/m3/legs.conf (leg count 39 → 40;
 BOUNDED pilot: committed corpus × 2 configs; the scale/nightly runs are
 STANDALONE — the M9.3a-i/ii precedent: legs stay bounded).
 
+## M9.4b — reducer + classification + external fixtures (work/m9/04b-reducer)
+
+Plan §5 M9.4 items 5-7 (the deferred strand of M9.4) + M9 gate
+criterion 4 (QA reproduces an intentional failure independently).
+NO compiler changes; the M9.1-M9.4a evidence + infra are preserved.
+
+| File | Role |
+|---|---|
+| reducer.py | Fault injection → detection → REDUCTION. Inject: deterministic AST-level operator swap on the FIRST executed case with a swappable top-level bin whose swapped post-conversion value differs (evaluator-verified; oracle corpus JSON NEVER modified — only a disposable fixture copy is edited; frame width + case count preserved → detection lands on EXPECTED-MISMATCH, never a length diagnostic). Reduce: stage A isolates the faulty case (unused statements removed; unreferenced statics pruned); stage B bounded simplification (keep-left/right, literal→boundary, cast-type) with THREE gates per candidate — precondition (evaluator Reject/Ledger ⇒ skip, never guessed), failure-preservation (post-conversion hex == expected ⇒ rejected BEFORE any build), build+run+compare verification — plus a (node_count, \|value\|) minimisation objective + tried-set (no oscillation). Records §5 item 6: seed, generator revision (gen_random.py v1), flags, original+reduced source+sha256, reference derivation (oracle case record), every step's gate outcome. --self-check = NC3/NC4 candidate-gate integrity. |
+| run-reducer.sh | Demo runner + leg. Gates (fail-closed): target-assert, evaluator self-test, generation determinism (seed 20261225 count 8), corpus cross-check, reducer self-check. CLASSIFICATION routes: repo driver vs DIRECT pinned-clang (the driver's own echoed build command, -o/-Map rewritten — byte-identical raw images verified) + CPU (py65) vs EMULATOR (beebjit via the run-machine.sh discipline: hard-rule-7 path validation FIRST, mkssd read-back, recorded m0run, ASLR bail-retry). Classes: frontend/optimisation/backend/ABI/library/loader/harness/unresolved — decision chain recorded in classify.json. Demo expectation: HARNESS (both compiler routes agree; CPU==emulator; divergence fully explained by the recorded injection recipe). NC 4/4; replay via --replay-of (8 stable fields); qa-reproduction.txt = gate-criterion-4 material (exact command + expected diagnostics). `REDUCER VERDICT:` exit 0/1/3; machine prereqs missing ⇒ honest PARTIAL, never a pass. |
+| external-fixtures-review.md | Plan item 5 review (LICENCE VERIFIED, not assumed): GCC testsuite GPLv3+ (runtime exception does NOT cover tests — COPYING.RUNTIME v3.1 is a §7 permission for designated runtime files only); Csmith BSD 2-clause Utah **2007-2018** (verified COPYING; brief's 2007-2017 stale — discrepancy recorded); LLVM Apache-2.0-with-exception (llvm-mos pin NOASSERTION — researcher note). 16-bit-int target: Csmith host checksum INSUFFICIENT; independent target oracle required. Vendoring = OUTSTANDING OWNER ITEM — nothing vendored/installed. |
+
+Measured results (2026-12-25, py65 CPU adapter level C + beebjit level E):
+
+- Reducer pipeline: 2.4 s (inject → detect → stage A → stage B 2 moves
+  in 3 builds → final verify). Fault R0001 (`>>`→`<<`, W=4); detect
+  `EVAL-DIAG: EXPECTED-MISMATCH@7: expected 30 observed 36`; reduced to
+  `((uint32_t)(0u))` — failure preserved at every kept step.
+- Full runner: 15 s incl. emulator boot; classification HARNESS
+  (driver raw image == direct-clang raw image, sha256 identical;
+  CPU == emulator frame `00000000` ≠ oracle `00000001` — fault alive);
+  NC 4/4 DETECTED; replay IDENTICAL (8 stable fields).
+- --no-machine degradation: PARTIAL exit 3 (explicit UNAVAILABLE).
+
+Reproduction (M9.4b):
+
+```sh
+python3 tests/qual/reducer.py --self-check \
+    --corpus <generated-demo-corpus.json>       # NC3/NC4 gate integrity
+sh tests/qual/run-reducer.sh                    # full demo: 0/1/3
+sh tests/qual/run-reducer.sh --replay-of artifacts/qual-reducer/<run>
+sh tests/qual/run-reducer.sh --no-machine       # honest PARTIAL route
+```
+
+Suite leg: `qual-reducer` in tests/m3/legs.conf (leg count 40 → 41;
+BOUNDED demo leg; domains language,negative; emulator beebjit —
+degrades to PARTIAL/UNAVAILABLE when prereqs are missing).
+
 ## py65 route (optional, explicitly prepared — never silently required)
 
 - Pin: **py65 1.2.0** (tested release). Licence: **BSD 3-Clause**
