@@ -7690,3 +7690,53 @@ integrates into recon §7 + design on landing.
   stale entries recorded in coverage-index only (docs owners); failed
   runs preserved (0019 discipline).
 - Version 1.0.19 → 1.0.20 (intermediate — both mirrors; no tag).
+
+## v1.0.21 — M9.2 target-width evaluator + frozen corpus (2026-12-24,
+## milestone/m9; base 015e2a1 = v1.0.20)
+
+- Evaluator tests/qual/evaluator.py: pure-Python typed-operation
+  evaluation per plan §5 M9.2 rules table — establish C type
+  (promotions + usual arithmetic conversions from ACTUAL typedefs),
+  exact-integer evaluation, destination conversion; zero host FP.
+  Self-test PASS (rule checks + acceptance deck + corpus cross-check +
+  frame determinism); --assert-target / --ledger gates fail-closed.
+- Acceptance deck 10/10 verified with types recorded. Recorded
+  derivation (not a divergence): item 6 (uint16_t)0xff00u>>8 — the
+  recorded type is unsigned int because uint16_t promotes to unsigned
+  int on a 16-bit-int target (C99 6.3.1.1p2); value 255 unchanged.
+  Item 10 excluded as UB (40000 > int16 max); widened alternative
+  (int32_t)((int32_t)200*(int32_t)200)=40000 tested as corpus C5.
+- Frozen corpus tests/qual/corpus30.json v1 (2026-12-24): 30 records
+  (29 target-executed + S5 evaluator-only shift-rejection), type +
+  exact value + producing rule each; abi_facts = measured packed-ABI
+  layout facts (separate oracle class; padding not compared).
+- Host-divergence counterexamples: fixtures/host-divergence.c +
+  run-host-divergence.sh vs host gcc — 7/7 classifications as
+  pre-declared (3 DIVERGENT, 2 UB-TARGET, 2 AGREE); caught a real
+  premise error (cast-free u16 add needed for divergence; fixture
+  corrected). Compatible-subset boundary documented.
+- Target execution: fixtures/corpus30.c via py65 adapter — 6 configs
+  × 29 cases = 174/174 comparisons PASS; NC 7/7 detected (M9.1
+  D-MED discipline extended: expected-side length vs canonical
+  frame); replay IDENTICAL (174 records × 29 stable fields); ~35k
+  steps (limit 200k); schema 2 records (schema-1 rejected).
+- Implementation-defined ledger impl-defined-ledger.md: LD1–LD3
+  impl-defined (out-of-range signed conversions ×2, negative signed
+  >>), LD4–LD6 undefined (int16 overflow ×2, unrepresentable
+  quotient); dated, OPEN pending contract fix — cases excluded,
+  never guessed; evaluator --ledger re-classifies every run.
+- Leg: qual-eval added (legs.conf 37→38; scope m5-5; env
+  QUAL_EVAL_EV/QUAL_EVAL_BUILD). M9.1 infra preserved untouched.
+- QA (independent): READY — no discrepancies; deck derivations
+  independent of evaluator (10/10 incl. item-6 promotion nuance);
+  174/174 + NC 7/7 intended-reason; replay identical; host-div 7/7 +
+  h1 premise re-verified; M9.1 18/18 regression; ledger classes
+  correct per C99, no ledger case executed as pass; evidence
+  discipline clean. Process note: the first targeted leg run ended
+  CONTAMINATED by a QA log write during the run (rule 8, QA-induced,
+  reported honestly; first failing run preserved) — clean rerun PASS
+  + integrity CLEAN (verdict valid after the clean rerun per rule 8).
+- Residual: CPU-only evidence (MOS unproven by this leg; machine
+  route separate); ledger semantics open; clean checkout ⇒ PARTIAL
+  until venv; deck item-6 type nuance recorded as derivation.
+- Version 1.0.20 → 1.0.21 (intermediate — both mirrors; no tag).
