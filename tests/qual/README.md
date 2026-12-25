@@ -15,7 +15,7 @@ authoritative (cross-checked below: exact match).
 | adapter-py65.py | CPU adapter: py65 1.2.0 NMOS MPU, bounded 64 KiB memory, image at &1900, PC=&1900, A captured on entry to &FFEE (OSWRCH) + simulated RTS (pop saved word +1), stop at `__after_main` (runner reads it from the ELF with the pinned llvm-nm, exactly-one asserted); BRK / illegal opcode / unrecognised MOS call / vector fetch / step exhaustion = explicit FAILURE |
 | compare.py | frame comparator — pre-declared diagnostics (below) |
 | obs.py | observation-record writer (§3.3 fields; one record per case × configuration) |
-| replay-check.py | clean-replay stable-field differ — VALIDATES evidence before comparing (M9-F05 fix: empty/whitespace streams, missing mandatory fields (21-field codified set), invalid types, unsupported schemas, duplicate (case,config), identity inconsistencies, optional --manifest completeness; rc=2 pre-declared diagnostics) |
+| replay-check.py | clean-replay stable-field differ — VALIDATES evidence before comparing (M9-F05 fix: empty/whitespace streams, missing mandatory fields (21-field codified set), invalid types, unsupported schemas, duplicate (case,config), identity inconsistencies; M9-F07 fix: VERSIONED --manifest — v2 full execution scope (case×config membership/settings/batches/identities, both sides), v1 legacy labelled LEGACY-V1, three concepts reported separately, key-aligned (case,config) identity comparison; rc=2 pre-declared diagnostics) |
 | summarize.py | summary + aggregate verdict (§3.4) |
 | run-qual.sh | ONE-COMMAND CPU regression (6 configurations, 18 comparisons, 7 negative controls) |
 | run-machine.sh | MACHINE route (level E) — SEPARATE evidence root + verdict, never conflated with CPU results |
@@ -35,7 +35,7 @@ extend, don't replace):
 | fixtures/corpus30.c | THE PROGRAM UNDER TEST — 29 cases, volatile operands, `E` + per-case hex (width = result-type width) + `!`; expected values live OUTSIDE (evaluator over corpus30.json) |
 | compare-eval.py | corpus frame comparator — pre-declared `EVAL-DIAG` diagnostics; expected-side length checked against the CANONICAL frame length (M9.1 QA D-MED discipline) |
 | obs-eval.py | schema-2 observation writer (§3.3 fields; per-case type/value/rule; schema != 2 rejected) |
-| replay-check-eval.py | schema-2 clean-replay stable-field differ (schema 1 rejected — the M9.1 checker's field list does not apply; M9-F05 fix: same pre-comparison evidence validation as replay-check.py, 30-field codified set = 29 stable + seed) |
+| replay-check-eval.py | schema-2 clean-replay stable-field differ (schema 1 rejected — the M9.1 checker's field list does not apply; M9-F05 fix: same pre-comparison evidence validation as replay-check.py, 30-field codified set = 29 stable + seed; M9-F07 fix: versioned manifest v2 scope validation + three-concept reporting + key-aligned identity comparison — same discipline as replay-check.py) |
 | summarize-eval.py | summary + `QUAL-EVAL VERDICT:` line (§3.4; schema 2 only) |
 | run-qual-eval.sh | ONE-COMMAND corpus CPU regression — startup gates (target-assert / self-test / ledger sanity, fail-closed) + 6 configurations × 29 cases = 174 comparisons + 7 negative controls + replay |
 | run-host-divergence.sh | HOST C divergence demonstration (level H, SEPARATE verdict): 3 DIVERGENT + 2 UB-TARGET + 2 AGREE — documents the compatible-subset boundary |
@@ -839,6 +839,132 @@ sh tests/qual/regression-m9f08-shift-rhs.sh          # legs F/O/T: 0/1/3
 sh tests/qual/regression-m9f06-condop.sh             # legs F/O/T/M: 0/1/3
 python3 tests/qual/evaluator.py --self-test          # 179 checks
 python3 build/qual-regression/f08-evidence/repro-f08.py tests/qual/evaluator.py
+```
+
+## M9 corrective PR-B — M9-F07 replay-manifest completeness (work/m9/11-replay-manifest, v1.0.35)
+
+External audit reproduced **M9-F07 (HIGH)** at 29e0f77 (v1.0.34): the
+run-manifest schema was ONLY `{"record_count": N, "cases": [...]}` — no
+configuration dimension, no case×config membership, no batch membership,
+no config↔flags check, no target/engine identity. **Attack:** replace
+every O0-flto record's config id with O3-flto in two identically-broken
+streams (10,800 records; the required O0-flto config ENTIRELY MISSING);
+supply a manifest declaring the original scope; `replay-check-eval.py
+--manifest` → "IDENTICAL — 10800 records × 30 / completeness verified
+against manifest" rc=0. Record count + case set were unchanged, so the
+old `manifest_errors` passed. Evidence:
+`build/qual-regression/f07-evidence/base-repro-29e0f77.txt` (base false
+PASS) and `battery-at-base-29e0f77.txt` (regression red at base: 36/45).
+
+### Correction — versioned, plan-derived manifest (manifest_schema 2)
+
+`gen-run-manifest.py` derives the expected execution scope **BEFORE
+execution, from the declared plan + immutable inputs ONLY** (corpus JSON
+case/batch plan, the runner's config matrix, target/mode/engine/
+evidence-level/seed declarations, hashed --linker/--fixture inputs; a
+missing declared input is fail-closed rc=2). It NEVER reads
+observations.jsonl — its CLI deliberately offers no observation input,
+so the expected matrix cannot be constructed from the output it
+validates (ADR 0020 rule 1). Membership defaults to the full Cartesian
+product; sparse (non-Cartesian) plans are declared with `--only
+CONFIG:CSV` — the schema does not assume a full product.
+
+Schema v2 fields (strict — unknown top-level fields REJECTED, §3.2):
+`manifest_schema`, `work`, `plan`, `corpus{id,version,sha256}`,
+`target`, `mode`, `engine`, `engine_version`, `evidence_level`, `seed`,
+`generator{name,version}`, `configs[{id,opt_requested,lto_requested,
+opt_effective,lto_effective}]`, `cases`, `membership{config→cases}`,
+`batches[{id,cases}]`, `batch_count`, `record_count`,
+`inputs{linker_sha256,fixtures{...}}`. Internal consistency is checked
+at load (config ids unique; membership union == cases; batch plan
+unique/disjoint/complete; `record_count` == membership total — else
+MANIFEST-COUNT-CONTRADICTION).
+
+### Validation — the three concepts, reported separately
+
+Identical evidence can still be incomplete/incorrect, so the checkers
+report each concept on its own line:
+
+1. **REPLAY-CONCEPT-1-STRUCTURE** — evidence structural validity
+   (validate_stream: fields/types/identity/duplicates).
+2. **REPLAY-CONCEPT-2-SCOPE** — execution-scope completeness against
+   the manifest, on EVERY side (original AND replay each satisfy it):
+   every required (case,config) pair exactly once; no undeclared pair;
+   no missing/substituted config (MANIFEST-CONFIG-UNKNOWN/MISSING);
+   membership per config (MANIFEST-MEMBERSHIP); config ids agree with
+   declared requested AND effective settings (MANIFEST-CONFIG-
+   SETTINGS); target/mode/engine/evidence-level identity
+   (MANIFEST-IDENTITY); seed (MANIFEST-SEED); corpus version
+   (MANIFEST-CORPUS); fixture identities (MANIFEST-FIXTURE); batch
+   plan agreement (MANIFEST-BATCH/BATCHES).
+3. **REPLAY-CONCEPT-3-IDENTITY** — replay identity: stable fields
+   compared KEY-ALIGNED on (case,config) — record identities compared
+   consistently; membership is ORDER-INSENSITIVE by documented policy
+   (a pure reordering of records is not drift; a reordering WITH a
+   field change still drifts).
+
+A faithful replay of a FAILED run stays IDENTICAL rc=0 (replay identity
+≠ test success, preserved) and prints REPLAY-NOTE: it establishes
+reproducibility of the FAILURE — "it is not a successful qualification
+(verdicts are data)". Without --manifest: "SCOPE: UNVERIFIED —
+standalone diagnostic comparison; cannot satisfy a complete-replay
+release gate" (never silent). Legacy v1 manifests are accepted under
+the compat policy but labelled LEGACY-V1 — record-count + case-set
+ONLY, execution scope NOT verified; historical evidence is never
+rewritten. Post-fix attack check: the base reproduction fixture now
+REJECTS rc=2 (MANIFEST-CONFIG-UNKNOWN O3-flto + MANIFEST-CONFIG-
+MISSING O0-flto) against a v2 plan manifest
+(`attack-closed-v2-manifest.txt`), and against the legacy v1 manifest
+the false "completeness verified" claim is gone (LEGACY-V1 label).
+
+### Runner integration (no silent fallback)
+
+run-corpus600.sh, run-qual-eval.sh, run-corpus.sh and run-random.sh
+auto-derive + write `$EV_RUN/manifest.json` BEFORE execution and pass
+`--manifest` to the replay checker; replay mode is fail-closed without
+it (exit 1, "replay REFUSED"). run-qual.sh (schema-1 pilot, 18 records,
+no corpus plan file) is DEFERRED — its replay remains explicitly
+UNVERIFIED (checker-labelled) and claims no complete-replay
+verification; corpus-less manifest support is a recorded follow-up.
+
+### Negative-control battery — regression-m9f07 (45 cases)
+
+N1 exact O0-flto→O3-flto substitution · N2 entire missing config ·
+N3 missing single case/config pair · N4 duplicate pair replacing a
+missing pair (structural DUPLICATE-RECORD + U1 proves the scope layer
+flags the membership independently) · N5 correct total count +
+incorrect membership · N6 incorrect optimisation id · N7 correct id +
+incorrect effective flags · N8 incorrect LTO mode · N9 wrong target ·
+N10 wrong engine · N11 missing batch · N12 duplicated batch (plan) ·
+N13 incorrect corpus version · N14 missing case id · N15 extra
+undeclared case · N16 identical incomplete streams · N17 identical
+malformed streams · N18 empty observations · N19 empty manifest ·
+N20 contradictory manifest counts · N21 unsupported schema version ·
+N22 missing required manifest field · N23 invalid field type ·
+N24 unknown field · N25 cross-seed replay · N26 truncated final
+observation · N27 wrong fixture identity — each REJECTS rc=2 for its
+intended diagnostic (schema-1 legs for N1-N3). Positives: P1 valid
+complete matrix (sparse membership), P2 config reordering (documented
+order-insensitive policy → IDENTICAL), P3 faithful FAILED-run replay
+(rc=0 + not-a-qualification note), P4 manifest config reordering,
+P5 legacy v1 accepted + LEGACY-V1 label, P6 legacy missing-cases still
+MANIFEST-CASES (f05 compat). U1 scope-layer independence · U2
+generator oracle (hand-derived expectation + independent re-hash of
+declared inputs) · U2b missing declared input refused · U2c
+inconsistent batch plan refused. At base 29e0f77: 9/45 (36 red — the
+defect); post-fix: 45/45.
+
+Reproduction (PR-B):
+
+```sh
+sh tests/qual/regression-m9f07-replay-manifest.sh   # 45 cases
+sh tests/qual/regression-m9f05-replay-evidence.sh   # 32 preserved
+python3 tests/qual/gen-run-manifest.py --corpus tests/qual/corpus600.json \
+    --work M9.3 --plan run-corpus600 --config O0-flto:-O0:-flto ... \
+    --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
+    --evidence-level C --linker targets/platform/bbc/link.ld \
+    --fixture tests/qual/fixtures/corpus600-b1.c ...   # plan-derived v2
+sh tests/qual/run-corpus600.sh --replay-of artifacts/qual-corpus600/<run>
 ```
 
 ## py65 route (optional, explicitly prepared — never silently required)
