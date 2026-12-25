@@ -33,6 +33,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
 QUAL="$ROOT/tests/qual"
+. "$QUAL/exec-validate-lib.sh"   # F02 shared execution contract (single source)
 FIXDIR="$QUAL/fixtures"
 CORPUS="$QUAL/corpus600.json"
 EVALUATOR="$QUAL/evaluator.py"
@@ -151,6 +152,7 @@ for cfgspec in $CONFIGS; do
 
     concat=""
     cfg_fail=""
+    rclist=""
     k=1
     while [ $k -le "$NB" ] && [ -z "$cfg_fail" ]; do
         bdir="$cfgdir/batch-$k"
@@ -176,8 +178,9 @@ for cfgspec in $CONFIGS; do
         "$VENV" "$ADAPTER" --bin "$bdir/corpus600-b$k.bin" --load 0x1900 \
             --after-main "$after_addr" --limit "$STEPS" \
             > "$bdir/adapter.json" 2> "$bdir/adapter.err"
-        # adapter rc: derive from status (COMPLETE -> 0)
-        arc=$(python3 -c "import json;d=json.load(open('$bdir/adapter.json'));print(0 if d.get('status')=='COMPLETE' else 2)")
+        arc=$?   # F02: capture the adapter rc IMMEDIATELY — NEVER derived
+                 # from JSON status (the Phase-1 audit found the derived
+                 # rc here; owner contract: the ACTUAL return code).
         printf '{"opt_requested":"%s","lto_requested":"%s","whole_program":true,"build_argv":"%s","cwd":"%s","adapter_rc":%d,"after_main":"%s","after_main_count":%d,"bin_sha256":"%s","corpus_sha256":"%s","linker_sha256":"%s","fixture_sha256":"%s","batch":%d}\n' \
             "$opt" "$lto" "$BUILD_ARGV" "$ROOT" "$arc" \
             "$after_addr" "$after_count" \
@@ -188,18 +191,31 @@ for cfgspec in $CONFIGS; do
 import json
 h = json.load(open('$bdir/adapter.json'))['captured_hex']
 print(h[2:-2] if len(h) >= 4 and h[:2] == '45' and h[-2:] == '21' else '')")
-        if [ -z "$bhex" ]; then
-            cfg_fail="FRAME-MALFORMED-b$k"
-            echo "CONFIG $cfg: batch-$k FAIL frame malformed ($bdir/adapter.json)"
-            break
-        fi
+        # frame validity (wrapped E/! + rc + status COMPLETE + total
+        # length) is the F02 shared contract's job (below) — not judged
+        # per batch here; a failed/missing batch FAILS the run.
         concat="$concat$bhex"
-        echo "CONFIG $cfg: batch-$k OK (rc=$arc, __after_main@$after_addr)"
+        rclist="$rclist $arc"
+        echo "CONFIG $cfg: batch-$k ran (rc=$arc, __after_main@$after_addr)"
         k=$((k+1))
     done
 
     if [ -n "$cfg_fail" ]; then
         fail_record "$cfg" "$cfg_fail"
+        continue
+    fi
+
+    # F02 shared batch contract (single source: exec-validate.py): every
+    # batch must produce valid evidence (exists+parses+schema+rc+status
+    # COMPLETE+wrapped frame) and the concatenated total must equal the
+    # canonical frame length — a failed/missing/invalid batch FAILS the
+    # run (never silently omitted; §3.1/§3.4).
+    rcs_csv=$(echo $rclist | tr ' ' ',')
+    vout=$(exec_validate_batches "$blist" "$rcs_csv" \
+        --expected-len "$FRAME_LEN" --wrapped); vrc=$?
+    if [ $vrc -ne 0 ]; then
+        fail_record "$cfg" "EXEC-VALIDATE:$(echo "$vout" | tr '\n' ';')"
+        echo "CONFIG $cfg: FAIL exec-validate ($vout)"
         continue
     fi
 

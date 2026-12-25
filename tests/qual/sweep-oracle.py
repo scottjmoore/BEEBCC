@@ -260,7 +260,7 @@ def main(argv):
     def usage():
         print("sweep-oracle: usage: unary --observed-hex HEX | "
               "tuples --op OP --observed-hex HEX [--observed-file PATH] | "
-              "--self-test | emit unary|tuples:OP", file=sys.stderr)
+              "--self-test | emit unary | emit tuples OP", file=sys.stderr)
         return 2
 
     if not argv:
@@ -274,7 +274,7 @@ def main(argv):
         elif kind == "tuples" and len(argv) > 2:
             print(tuples_stream(argv[2]))
         else:
-            print("sweep-oracle: emit needs unary|tuples:OP",
+            print("sweep-oracle: emit needs unary | tuples OP",
                   file=sys.stderr)
             return 2
         return 0

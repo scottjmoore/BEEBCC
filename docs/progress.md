@@ -8073,3 +8073,56 @@ integrates into recon §7 + design on landing.
   re-derivation from declared semantics (shared misreading mitigated by
   §5 M9.2 rules table + acceptance deck).
 - Version 1.0.26 → 1.0.27 (intermediate — both mirrors; no tag).
+
+## v1.0.28 — M9 corrective Fix-B: F02 fail-closed execution contract
+## (2026-12-26, milestone/m9; base 405c2c6 = v1.0.27; branch
+## work/m9/05-qualification-hardening; commits f3eea6b code + 58468a7
+## version bump)
+
+- F02 HIGH closed: shared fail-closed validator tests/qual/exec-validate.py
+  (+ exec-validate-lib.sh shell adapter) is now the single source for
+  ALL nine runners + reducer.py Rig.run_cpu. Adapter rc captured
+  IMMEDIATELY (arc=$? before any other command); rc-derivation-from-JSON
+  REMOVED from run-corpus600/run-random. The validator consumes the
+  ACTUAL captured rc AND status COMPLETE AND ALL declared failure
+  classes (BRK / ILLEGAL / UNRECOGNISED / VECTOR-FETCH / STEP-LIMIT);
+  rc and status checked independently. run-optlevels.sh (the F02
+  primary defect) now fail-closed; run-sweeps fail-closed since Fix-A.
+- Owner execution contract enforced (compiler rc, artifact validity,
+  completion symbol unambiguous, adapter rc, evidence parse, schema/
+  mandatory fields, COMPLETE status, termination point, no
+  timeout/crash/illegal/BRK, output match, all observations, no
+  silent batch/config omission). Pre-declared EXEC-DIAG vocabulary;
+  undeclared status fails closed (STATUS-UNDECLARED).
+- Regression L1-L16 28/28 PASS on fixed code; c6a0dcf still-FAIL
+  preserved (L1 from a c6a0dcf worktree → rc=1). QA-devised runner-level
+  ILLEGAL (L8 `.byte $02`) + STEP-LIMIT (L9 `while(lv)`) legs close the
+  Phase-1 BRK-only coverage gap. Symbol ambiguity both directions
+  (L14 zero / L15 multiple __after_main); batch atomicity (L16 failed
+  intermediate batch, remainder valid → run FAIL). Implementer's honest
+  first-run note (24/28 → regression-leg path bugs fixed, not product
+  defects; first-run workspace preserved).
+- Dynamic family audit 9/9 (audit-family-f02.sh): every runner with a
+  BRK-injected disposable fixture → FAIL for the intended reason, incl.
+  run-machine.sh (emulator, beebjit + ROMs — not UNAVAILABLE).
+- sweep-oracle.py usage string fixed (QA Fix-A discrepancy 2).
+- QA (independent): READY — F02 closed across all three injection
+  classes (BRK/ILLEGAL/STEP-LIMIT) + all five declared failure classes
+  at validator level; 33/33 validator probes fail-closed (rc/status
+  independence, undeclared statuses, batch atomicity); dynamic family
+  audit 9/9 incl. run-machine emulator route; regression L1-L16 28/28
+  PASS (QA-confirmed from workspace + per-leg logs + exit 0; director
+  independent re-run in flight); c6a0dcf still-FAIL preserved; first-
+  run honesty verified (24/28 = 4 regression-leg path bugs, not product
+  defects); no weakening (all positive paths at exact counts; rc
+  captured immediately; Fix-A/M3/CI untouched 23/23); version
+  governance PASS. Director-side items: README Fix-B status (applied
+  here); regression-summary persistence (non-blocking suggestion).
+- Residual: level-E BRK-after-output blind spot (run-machine detects
+  frame loss, not MOS BRK residue — future emulator crash-signature
+  check); validator status vocabulary coupled to adapter-py65 declared
+  classes (drift fails SAFE); L14 injection depends on llvm-nm 3-column
+  format (toolchain change → leg fails loudly); run-random quota-stop
+  configs skip batch validation by design (PARTIAL/unrun published);
+  regressions remain unwired from M3 (Phase-3).
+- Version 1.0.27 → 1.0.28 (intermediate — both mirrors; no tag).
