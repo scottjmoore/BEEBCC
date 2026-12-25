@@ -1,0 +1,5066 @@
+{
+ "corpus_version": "2",
+ "corpus_id": "corpus150",
+ "frozen": "2026-12-25",
+ "generated_by": "gen_corpus.py v1",
+ "target": "model-b",
+ "note": "M9.3a widened corpus (plan \u00a75 M9.3): frozen 30 (corpus30.json v1, stable IDs) + generated records with stage flags. Expected stream derived by evaluator.py \u2014 never inside the program under test. Exclusion-validation cases (executed=false) validate Reject/Ledger rules; ledger_cases are tracked separately (LD1-LD6, unchanged).",
+ "abi_facts": {
+  "struct_S": {
+   "size": 8,
+   "fields": {
+    "a": 0,
+    "b": 1,
+    "c": 3,
+    "d": 7
+   },
+   "source": "measured packed ABI (DataLayout a:8 + m2 probe: struct {u8,u16,u32,u8} size 8 \u2014 a@0 b@1 c@3 d@7; artifacts/m2/abi-promotion-draft.txt \u00a7B; SPEC.md \u00a72 [M])"
+  },
+  "struct_BF": {
+   "size": 3,
+   "fields": {},
+   "source": "measured packed bitfields: struct {u8:3,u8:5,u16:4,u16:12} size 3 \u2014 byte 0 shared by the u8 pair (same source). L3 compares NAMED bitfield properties (neighbour preservation), not indeterminate padding."
+  },
+  "struct_P": {
+   "size": 3,
+   "fields": {
+    "a": 0,
+    "b": 1
+   },
+   "ftypes": {
+    "a": "uint8_t",
+    "b": "uint16_t"
+   },
+   "source": "measured packed (abi.c probe: size 3, a@0 b@1)"
+  },
+  "struct_N": {
+   "size": 5,
+   "fields": {
+    "p": 0,
+    "c": 3
+   },
+   "ftypes": {
+    "p": "struct_P",
+    "c": "uint16_t"
+   },
+   "source": "measured packed (abi.c probe: size 5, p@0 c@3)"
+  },
+  "union_U": {
+   "size": 2,
+   "fields": {},
+   "source": "measured (abi.c probe: union {u16;u8[2]} size 2)"
+  },
+  "struct_BF2": {
+   "size": 1,
+   "fields": {},
+   "source": "measured (abi.c probe: {i8:4,u8:4} size 1)"
+  },
+  "struct_BF3": {
+   "size": 2,
+   "fields": {},
+   "source": "measured (abi.c probe: {u16:8,u16:8} size 2)"
+  },
+  "struct_BF4": {
+   "size": 1,
+   "fields": {},
+   "source": "measured (abi.c probe: {u8:0,u8:4} size 1)"
+  }
+ },
+ "statics": {
+  "va": {
+   "type": "uint16_t",
+   "value": 60000
+  },
+  "vb": {
+   "type": "uint16_t",
+   "value": 10000
+  },
+  "vbyte": {
+   "type": "uint8_t",
+   "value": 255
+  },
+  "vch1": {
+   "type": "char",
+   "value": 200
+  },
+  "vch2": {
+   "type": "char",
+   "value": 56
+  },
+  "v32a": {
+   "type": "uint32_t",
+   "value": 4000000000
+  },
+  "v32b": {
+   "type": "uint32_t",
+   "value": 1000000000
+  },
+  "v16a": {
+   "type": "int16_t",
+   "value": 20000
+  },
+  "v16b": {
+   "type": "int16_t",
+   "value": 10000
+  },
+  "vneg": {
+   "type": "int16_t",
+   "value": -1
+  },
+  "vone": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "v65535": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "vone32": {
+   "type": "uint32_t",
+   "value": 1
+  },
+  "vsh1": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "vside": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "vforty": {
+   "type": "uint16_t",
+   "value": 42
+  },
+  "vp": {
+   "type": "pointer",
+   "value": null
+  },
+  "bfa": {
+   "type": "uint8_t",
+   "value": 1
+  },
+  "bfb": {
+   "type": "uint8_t",
+   "value": 31
+  },
+  "vobs": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "vobs2": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "swr2": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "bss1": {
+   "type": "uint16_t",
+   "value": null,
+   "bss": true
+  },
+  "bss2": {
+   "type": "uint16_t",
+   "value": null,
+   "bss": true
+  },
+  "wptr": {
+   "type": "pointer",
+   "value": null,
+   "bss": true
+  },
+  "b00": {
+   "type": "uint8_t",
+   "value": 0
+  },
+  "bff": {
+   "type": "uint8_t",
+   "value": 255
+  },
+  "s7f": {
+   "type": "int8_t",
+   "value": 127
+  },
+  "s80": {
+   "type": "int8_t",
+   "value": -128
+  },
+  "sff": {
+   "type": "int8_t",
+   "value": -1
+  },
+  "w00": {
+   "type": "uint16_t",
+   "value": 0
+  },
+  "w01": {
+   "type": "uint16_t",
+   "value": 1
+  },
+  "wff": {
+   "type": "uint16_t",
+   "value": 255
+  },
+  "w0100": {
+   "type": "uint16_t",
+   "value": 256
+  },
+  "wffff": {
+   "type": "uint16_t",
+   "value": 65535
+  },
+  "w7fff": {
+   "type": "int16_t",
+   "value": 32767
+  },
+  "w8000": {
+   "type": "int16_t",
+   "value": -32768
+  },
+  "wabcd": {
+   "type": "uint16_t",
+   "value": 43981
+  },
+  "lmax": {
+   "type": "int32_t",
+   "value": 2147483647
+  },
+  "lmin": {
+   "type": "int32_t",
+   "value": -2147483648
+  },
+  "lu32max": {
+   "type": "uint32_t",
+   "value": 4294967295
+  },
+  "q32": {
+   "type": "uint64_t",
+   "value": 4294967296
+  },
+  "bf2x": {
+   "type": "int8_t",
+   "value": -1
+  },
+  "bf2y": {
+   "type": "uint8_t",
+   "value": 15
+  },
+  "bf3hi": {
+   "type": "uint16_t",
+   "value": 171
+  },
+  "bf3lo": {
+   "type": "uint16_t",
+   "value": 205
+  },
+  "bf4b": {
+   "type": "uint8_t",
+   "value": 12
+  },
+  "bf1a": {
+   "type": "uint8_t",
+   "value": 3
+  },
+  "bf1b": {
+   "type": "uint8_t",
+   "value": 17
+  }
+ },
+ "arrays": {
+  "varr": {
+   "type": "uint16_t",
+   "values": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ]
+  },
+  "m2": {
+   "type": "uint16_t",
+   "values": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60
+   ]
+  },
+  "strlit": {
+   "type": "char",
+   "values": [
+    65,
+    66,
+    67
+   ]
+  },
+  "carr": {
+   "type": "uint16_t",
+   "values": [
+    7,
+    8,
+    9
+   ]
+  },
+  "varr2": {
+   "type": "uint16_t",
+   "values": [
+    0,
+    9,
+    0,
+    0
+   ]
+  },
+  "fptab": {
+   "type": "funcptr",
+   "values": [
+    "pick",
+    "f22",
+    "f33"
+   ]
+  }
+ },
+ "funcs": {
+  "pick": {
+   "ret": "uint16_t",
+   "body": [
+    "var",
+    "vforty"
+   ]
+  },
+  "bump": {
+   "ret": "int",
+   "body": [
+    "assign",
+    "vside",
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ]
+  },
+  "f22": {
+   "ret": "uint16_t",
+   "body": [
+    "lit",
+    22,
+    "int"
+   ]
+  },
+  "f33": {
+   "ret": "uint16_t",
+   "body": [
+    "lit",
+    33,
+    "int"
+   ]
+  },
+  "fact": {
+   "ret": "int",
+   "params": [
+    [
+     "n",
+     "int"
+    ]
+   ],
+   "body": [
+    "cond",
+    [
+     "bin",
+     "<=",
+     [
+      "param",
+      "n"
+     ],
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ],
+    [
+     "bin",
+     "*",
+     [
+      "param",
+      "n"
+     ],
+     [
+      "call",
+      "fact",
+      [
+       [
+        "bin",
+        "-",
+        [
+         "param",
+         "n"
+        ],
+        [
+         "lit",
+         1,
+         "int"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  "iseven": {
+   "ret": "int",
+   "params": [
+    [
+     "n",
+     "int"
+    ]
+   ],
+   "body": [
+    "cond",
+    [
+     "bin",
+     "==",
+     [
+      "param",
+      "n"
+     ],
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ],
+    [
+     "call",
+     "isodd",
+     [
+      [
+       "bin",
+       "-",
+       [
+        "param",
+        "n"
+       ],
+       [
+        "lit",
+        1,
+        "int"
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  "isodd": {
+   "ret": "int",
+   "params": [
+    [
+     "n",
+     "int"
+    ]
+   ],
+   "body": [
+    "cond",
+    [
+     "bin",
+     "==",
+     [
+      "param",
+      "n"
+     ],
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     0,
+     "int"
+    ],
+    [
+     "call",
+     "iseven",
+     [
+      [
+       "bin",
+       "-",
+       [
+        "param",
+        "n"
+       ],
+       [
+        "lit",
+        1,
+        "int"
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  "deep16": {
+   "ret": "int",
+   "params": [
+    [
+     "n",
+     "int"
+    ]
+   ],
+   "body": [
+    "cond",
+    [
+     "bin",
+     "<=",
+     [
+      "param",
+      "n"
+     ],
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     0,
+     "int"
+    ],
+    [
+     "bin",
+     "+",
+     [
+      "lit",
+      1,
+      "int"
+     ],
+     [
+      "call",
+      "deep16",
+      [
+       [
+        "bin",
+        "-",
+        [
+         "param",
+         "n"
+        ],
+        [
+         "lit",
+         1,
+         "int"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  },
+  "vsum_u8": {
+   "ret": "int",
+   "params": [
+    [
+     "a",
+     "int"
+    ]
+   ],
+   "body": [
+    "bin",
+    "+",
+    [
+     "param",
+     "a"
+    ],
+    [
+     "vararg",
+     0
+    ]
+   ]
+  },
+  "vsum_u16": {
+   "ret": "unsigned int",
+   "params": [
+    [
+     "a",
+     "int"
+    ]
+   ],
+   "body": [
+    "cast",
+    "unsigned int",
+    [
+     "bin",
+     "+",
+     [
+      "param",
+      "a"
+     ],
+     [
+      "vararg",
+      0,
+      "unsigned int"
+     ]
+    ]
+   ]
+  },
+  "vsum_u32": {
+   "ret": "unsigned long",
+   "params": [
+    [
+     "a",
+     "int"
+    ]
+   ],
+   "body": [
+    "cast",
+    "uint32_t",
+    [
+     "bin",
+     "+",
+     [
+      "cast",
+      "uint32_t",
+      [
+       "param",
+       "a"
+      ]
+     ],
+     [
+      "vararg",
+      0,
+      "uint32_t"
+     ]
+    ]
+   ]
+  },
+  "vtwice": {
+   "ret": "int",
+   "params": [
+    [
+     "n",
+     "int"
+    ]
+   ],
+   "body": [
+    "bin",
+    "+",
+    [
+     "vararg",
+     0
+    ],
+    [
+     "vararg",
+     0
+    ]
+   ]
+  },
+  "byvalp": {
+   "ret": "uint16_t",
+   "params": [
+    [
+     "p",
+     "struct_P"
+    ]
+   ],
+   "body": [
+    "bin",
+    "+",
+    [
+     "sfield",
+     [
+      "param",
+      "p"
+     ],
+     "a"
+    ],
+    [
+     "sfield",
+     [
+      "param",
+      "p"
+     ],
+     "b"
+    ]
+   ]
+  },
+  "retP": {
+   "ret": "struct_P",
+   "body": [
+    "structval",
+    "struct_P",
+    {
+     "a": 9,
+     "b": 100
+    }
+   ]
+  },
+  "byvalN": {
+   "ret": "uint16_t",
+   "params": [
+    [
+     "n",
+     "struct_N"
+    ]
+   ],
+   "body": [
+    "sfield",
+    [
+     "sfield",
+     [
+      "param",
+      "n"
+     ],
+     "p"
+    ],
+    "b"
+   ]
+  }
+ },
+ "structs": {
+  "sp": {
+   "layout": "struct_P",
+   "values": {
+    "a": 1,
+    "b": 515
+   }
+  },
+  "sn": {
+   "layout": "struct_N",
+   "values": {
+    "p": {
+     "a": 2,
+     "b": 300
+    },
+    "c": 7
+   }
+  }
+ },
+ "unions": {
+  "su": {
+   "u": 0
+  }
+ },
+ "cases": [
+  {
+   "id": "R1",
+   "category": "representation",
+   "executed": true,
+   "expr_c": "(uint16_t)(va + vb)",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "bin",
+     "+",
+     [
+      "var",
+      "va"
+     ],
+     [
+      "var",
+      "vb"
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 4464,
+   "rule": "Integer promotions: both operands promote to 16-bit unsigned (target int CANNOT represent every uint16_t value); 60000+10000=70000 mod 65536 = 4464 = 0x1170. Acceptance deck item 1.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "R2",
+   "category": "representation",
+   "executed": true,
+   "expr_c": "vbyte + 1",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "vbyte"
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": 256,
+   "rule": "Integer promotions: uint8_t promotes to int (target int represents EVERY uint8_t value); 255+1=256 representable as int. Acceptance deck item 3 (emission cast uint16_t is representational).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "R3",
+   "category": "representation",
+   "executed": true,
+   "expr_c": "(uint8_t)((uint8_t)vbyte + 1)",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "bin",
+     "+",
+     [
+      "cast",
+      "uint8_t",
+      [
+       "var",
+       "vbyte"
+      ]
+     ],
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 0,
+   "rule": "Conversion: int 256 -> unsigned char destination: 256 mod 2^8 = 0. Acceptance deck item 4.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "R4",
+   "category": "representation",
+   "executed": true,
+   "expr_c": "vch1 + vch2",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "vch1"
+    ],
+    [
+     "var",
+     "vch2"
+    ]
+   ],
+   "type": "int",
+   "value": 256,
+   "rule": "Representation: plain char is UNSIGNED on target (measured -fno-signed-char); 200+56=256 as int. Host divergence case (host plain char signed: -56+56=0).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "R5",
+   "category": "representation",
+   "executed": true,
+   "expr_c": "(uint64_t)v32a + v32b",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "cast",
+     "uint64_t",
+     [
+      "var",
+      "v32a"
+     ]
+    ],
+    [
+     "var",
+     "v32b"
+    ]
+   ],
+   "type": "unsigned long long",
+   "value": 5000000000,
+   "rule": "Representation: 64-bit unsigned long long arithmetic; 4000000000+1000000000=5000000000 < 2^64.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "P1",
+   "category": "promotions",
+   "executed": true,
+   "expr_c": "v16a + v16b",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "v16a"
+    ],
+    [
+     "var",
+     "v16b"
+    ]
+   ],
+   "type": "int",
+   "value": 30000,
+   "rule": "Integer promotions: int16_t promotes to int (int represents every int16_t value); 20000+10000=30000 representable.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "P2",
+   "category": "promotions",
+   "executed": true,
+   "expr_c": "vneg < vone",
+   "ast": [
+    "bin",
+    "<",
+    [
+     "var",
+     "vneg"
+    ],
+    [
+     "var",
+     "vone"
+    ]
+   ],
+   "type": "int",
+   "value": 0,
+   "rule": "Mixed operands, EQUAL rank: int16_t vs uint16_t \u2014 one unsigned -> signed converted to unsigned (mod 2^16): -1 -> 65535; 65535 < 1 false -> 0. Acceptance deck item 2 (16-bit target promotions).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "P3",
+   "category": "promotions",
+   "executed": true,
+   "expr_c": "(uint32_t)v65535 + vone32",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "var",
+      "v65535"
+     ]
+    ],
+    [
+     "var",
+     "vone32"
+    ]
+   ],
+   "type": "unsigned long",
+   "value": 65536,
+   "rule": "Mixed operands, UNEQUAL rank: 16-bit unsigned vs 32-bit unsigned -> 32-bit wins; 65535+1=65536.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "P4",
+   "category": "promotions",
+   "executed": true,
+   "expr_c": "v65535 + 1L",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "v65535"
+    ],
+    [
+     "lit",
+     1,
+     "long"
+    ]
+   ],
+   "type": "long",
+   "value": 65536,
+   "rule": "Mixed operands: 32-bit long with 16-bit unsigned int \u2014 long represents every uint16_t value -> long; 65535+1=65536. Acceptance deck item 9.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "C1",
+   "category": "conversion",
+   "executed": true,
+   "expr_c": "(uint16_t)(-1)",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "lit",
+     -1,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 65535,
+   "rule": "Conversion: unsigned destination -> modulo 2^16: -1 mod 65536 = 65535. Acceptance deck item 5.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "C2",
+   "category": "conversion",
+   "executed": true,
+   "expr_c": "(int16_t)30000",
+   "ast": [
+    "cast",
+    "int16_t",
+    [
+     "lit",
+     30000,
+     "int"
+    ]
+   ],
+   "type": "short",
+   "value": 30000,
+   "rule": "Conversion: signed destination, value in range -> defined (no ledger entry).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "C3",
+   "category": "conversion",
+   "executed": true,
+   "expr_c": "(uint8_t)(uint16_t)300u",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      300,
+      "unsigned int"
+     ]
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 44,
+   "rule": "Conversion: narrowing 300 -> unsigned char: 300 mod 256 = 44.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "C5",
+   "category": "conversion",
+   "executed": true,
+   "expr_c": "(int32_t)((int32_t)200 * (int32_t)200)",
+   "ast": [
+    "cast",
+    "int32_t",
+    [
+     "bin",
+     "*",
+     [
+      "cast",
+      "int32_t",
+      [
+       "lit",
+       200,
+       "int"
+      ]
+     ],
+     [
+      "cast",
+      "int32_t",
+      [
+       "lit",
+       200,
+       "int"
+      ]
+     ]
+    ]
+   ],
+   "type": "long",
+   "value": 40000,
+   "rule": "Conversion + widened alternative to deck item 10: (uint8_t)200*(uint8_t)200 promotes to signed int (16-bit) and 40000 is unrepresentable -> EXCLUDED; explicitly widened long*long = 40000 representable.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "D1",
+   "category": "division",
+   "executed": true,
+   "expr_c": "-7 / 3",
+   "ast": [
+    "bin",
+    "/",
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      7,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     3,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": -2,
+   "rule": "Division: signed quotient truncated TOWARD ZERO without host floating point: -7/3 = -2. Acceptance deck item 8a.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "D2",
+   "category": "division",
+   "executed": true,
+   "expr_c": "-7 % 3",
+   "ast": [
+    "bin",
+    "%",
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      7,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     3,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": -1,
+   "rule": "Division: remainder = a - q*b = -7 - (-2*3) = -1. Acceptance deck item 8b.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "D3",
+   "category": "division",
+   "executed": true,
+   "expr_c": "100000L / 7L",
+   "ast": [
+    "bin",
+    "/",
+    [
+     "lit",
+     100000,
+     "long"
+    ],
+    [
+     "lit",
+     7,
+     "long"
+    ]
+   ],
+   "type": "long",
+   "value": 14285,
+   "rule": "Division: 32-bit long operands; 100000/7 = 14285 (truncation toward zero; quotient representable).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "S1",
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(uint16_t)0xff00u >> 8",
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      65280,
+      "unsigned int"
+     ]
+    ],
+    [
+     "lit",
+     8,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 255,
+   "rule": "Shifts: promoted LHS uint16_t -> unsigned int (16-bit); count 8 in [0,16); 0xff00 >> 8 = 0xff = 255. Result type = promoted type of left operand (C99 6.5.7). Acceptance deck item 6.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "S3",
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "(uint32_t)1 << 31",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint32_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     31,
+     "int"
+    ]
+   ],
+   "type": "unsigned long",
+   "value": 2147483648,
+   "rule": "Shifts: count 31 < promoted width 32; unsigned result 2^31 representable.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "S4",
+   "category": "shifts",
+   "executed": true,
+   "expr_c": "vsh1 << 12",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "var",
+     "vsh1"
+    ],
+    [
+     "lit",
+     12,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": 4096,
+   "rule": "Shifts: operands promoted SEPARATELY \u2014 uint8_t promotes to int (16-bit); count 12 < 16; 1<<12 = 4096 as int.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "S5",
+   "category": "shifts",
+   "executed": false,
+   "expr_c": "(uint16_t)1 << 16",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     16,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": null,
+   "rule": "Shift exclusion validation: count 16 >= promoted LHS width 16 -> evaluator REJECTS (UB in C \u2014 never executed on target).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "Q1",
+   "category": "sequencing",
+   "executed": true,
+   "expr_c": "vside observed after (0 && bump())",
+   "prelude": [
+    [
+     "bin",
+     "&&",
+     [
+      "lit",
+      0,
+      "int"
+     ],
+     [
+      "call",
+      "bump"
+     ]
+    ]
+   ],
+   "ast": [
+    "var",
+    "vside"
+   ],
+   "type": "unsigned short",
+   "value": 0,
+   "rule": "Sequencing: short-circuit && \u2014 left false, bump() NOT evaluated, observable counter vside stays 0.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "Q2",
+   "category": "sequencing",
+   "executed": true,
+   "expr_c": "vside observed after (1 && bump())",
+   "prelude": [
+    [
+     "bin",
+     "&&",
+     [
+      "lit",
+      1,
+      "int"
+     ],
+     [
+      "call",
+      "bump"
+     ]
+    ]
+   ],
+   "ast": [
+    "var",
+    "vside"
+   ],
+   "type": "unsigned short",
+   "value": 1,
+   "rule": "Sequencing: positive control \u2014 left true, bump() evaluated, counter vside = 1 (proves the observable works).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "A1",
+   "category": "addresses",
+   "executed": true,
+   "expr_c": "varr[3]",
+   "ast": [
+    "idx",
+    "varr",
+    [
+     "lit",
+     3,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 40,
+   "rule": "Addresses: element access within one live array (index 3 of 6).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "A2",
+   "category": "addresses",
+   "executed": true,
+   "expr_c": "(uint16_t)(&varr[2] - varr)",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "ptrsub",
+     [
+      "addr",
+      "varr",
+      [
+       "lit",
+       2,
+       "int"
+      ]
+     ],
+     [
+      "addr",
+      "varr",
+      [
+       "lit",
+       0,
+       "int"
+      ]
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 2,
+   "rule": "Addresses: offset within one live array (ptrdiff_t 2 elements, cast to uint16_t for emission); no host address involved.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "A3",
+   "category": "addresses",
+   "executed": true,
+   "expr_c": "(varr + 6 == &varr[6])",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "addr",
+     "varr",
+     [
+      "lit",
+      6,
+      "int"
+     ]
+    ],
+    [
+     "addr",
+     "varr",
+     [
+      "lit",
+      6,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "rule": "Addresses: valid one-past value (varr+6 == &varr[6], both one-past of the 6-element array).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "A4",
+   "category": "addresses",
+   "executed": true,
+   "expr_c": "fp()",
+   "ast": [
+    "callfp",
+    [
+     "fpaddr",
+     "pick"
+    ],
+    []
+   ],
+   "type": "unsigned short",
+   "value": 42,
+   "rule": "Addresses: valid function-pointer call (fp = pick; returns vforty = 42).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "A5",
+   "category": "addresses",
+   "executed": true,
+   "expr_c": "(vp == NULL)",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "var",
+     "vp"
+    ],
+    [
+     "nulllit"
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "rule": "Addresses: null test (vp initialised to NULL); boolean answer \u2014 never a host address.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "L1",
+   "category": "layout",
+   "executed": true,
+   "expr_c": "sizeof(struct S)",
+   "ast": [
+    "abi_sizeof",
+    "struct_S"
+   ],
+   "type": "size_t",
+   "value": 8,
+   "rule": "Layout: packed BeebCC ABI (measured): struct {u8,u16,u32,u8} size 8 \u2014 language rules and ABI facts kept separate; indeterminate padding NOT compared (emission cast uint16_t is representational).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "L2",
+   "category": "layout",
+   "executed": true,
+   "expr_c": "(char*)&s.c - (char*)&s",
+   "ast": [
+    "abi_offset",
+    "struct_S",
+    "c"
+   ],
+   "type": "ptrdiff_t",
+   "value": 3,
+   "rule": "Layout: measured packed field offset c@3 (byte offset from struct start); named-field property, not padding (emission cast uint16_t is representational).",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "L3",
+   "category": "layout",
+   "executed": true,
+   "expr_c": "bf.a = 1u; bf.b = 31u; bf.a * 32 + bf.b",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "bin",
+     "*",
+     [
+      "var",
+      "bfa"
+     ],
+     [
+      "lit",
+      32,
+      "int"
+     ]
+    ],
+    [
+     "var",
+     "bfb"
+    ]
+   ],
+   "type": "int",
+   "value": 63,
+   "rule": "Layout: named bitfield property \u2014 neighbour preservation (u8:3 + u8:5 share byte 0, measured packed); both fields retain their written values: 1*32+31 = 63.",
+   "stage": "frozen30",
+   "frozen": true
+  },
+  {
+   "id": "A001",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Carry across bytes: 0x00FF + 0x0001 = 0x0100 (u16 add).",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "wff"
+    ],
+    [
+     "var",
+     "w01"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 256,
+   "expr_c": "(wff + w01)"
+  },
+  {
+   "id": "A002",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Borrow across bytes: 0x0100 - 0x00FF = 1 (u16 sub).",
+   "ast": [
+    "bin",
+    "-",
+    [
+     "var",
+     "w0100"
+    ],
+    [
+     "var",
+     "wff"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 1,
+   "expr_c": "(w0100 - wff)"
+  },
+  {
+   "id": "A003",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Borrow wrap: 0x0000 - 0x0001 = 0xFFFF (unsigned mod 2^16).",
+   "ast": [
+    "bin",
+    "-",
+    [
+     "var",
+     "w00"
+    ],
+    [
+     "var",
+     "w01"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 65535,
+   "expr_c": "(w00 - w01)"
+  },
+  {
+   "id": "A004",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Wrap at max: 0xFFFF + 1 = 0 (unsigned int arithmetic).",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "var",
+     "w01"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 0,
+   "expr_c": "(wffff + w01)"
+  },
+  {
+   "id": "A005",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "0x7FFF + 1 as UNSIGNED (int 16-bit cannot hold 32768; unsigned arithmetic defined).",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "var",
+      "w7fff"
+     ]
+    ],
+    [
+     "var",
+     "w01"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 32768,
+   "expr_c": "(((uint16_t)(w7fff)) + w01)"
+  },
+  {
+   "id": "A006",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Zero + 1 (0, \u00b11 boundary).",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "w00"
+    ],
+    [
+     "var",
+     "w01"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 1,
+   "expr_c": "(w00 + w01)"
+  },
+  {
+   "id": "A007",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "0 * max = 0.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "w00"
+    ],
+    [
+     "var",
+     "wffff"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 0,
+   "expr_c": "(w00 * wffff)"
+  },
+  {
+   "id": "A008",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "max * 1 = max.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "var",
+     "w01"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 65535,
+   "expr_c": "(wffff * w01)"
+  },
+  {
+   "id": "A009",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "int8 min + int8(-1) promoted to int: -128 + -1 = -129 representable in int.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "s80"
+    ],
+    [
+     "var",
+     "sff"
+    ]
+   ],
+   "type": "int",
+   "value": -129,
+   "expr_c": "(s80 + sff)"
+  },
+  {
+   "id": "A010",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "uint8 max + uint8 max promote to int: 255 + 255 = 510.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "bff"
+    ],
+    [
+     "var",
+     "bff"
+    ]
+   ],
+   "type": "int",
+   "value": 510,
+   "expr_c": "(bff + bff)"
+  },
+  {
+   "id": "A011",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Multiplication: 255 * 255 = 65025 < 2^16 (unsigned int).",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "wff"
+    ],
+    [
+     "var",
+     "wff"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 65025,
+   "expr_c": "(wff * wff)"
+  },
+  {
+   "id": "A012",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Multiplication wrap: 256 * 256 = 65536 mod 2^16 = 0.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "w0100"
+    ],
+    [
+     "var",
+     "w0100"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 0,
+   "expr_c": "(w0100 * w0100)"
+  },
+  {
+   "id": "A013",
+   "category": "integer arithmetic",
+   "stage": "150",
+   "executed": true,
+   "rule": "Multiplication: 255 * 256 = 65280.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "wff"
+    ],
+    [
+     "var",
+     "w0100"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 65280,
+   "expr_c": "(wff * w0100)"
+  },
+  {
+   "id": "V001",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "7F -> uint8_t: 127.",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "lit",
+     127,
+     "int"
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 127,
+   "expr_c": "((uint8_t)(127))"
+  },
+  {
+   "id": "V002",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "80 -> uint8_t: 128.",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "lit",
+     128,
+     "int"
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 128,
+   "expr_c": "((uint8_t)(128))"
+  },
+  {
+   "id": "V003",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "FF source -> uint8_t: -1 mod 256 = 255.",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 255,
+   "expr_c": "((uint8_t)((-1)))"
+  },
+  {
+   "id": "V004",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "FF -> uint8_t: 255.",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "lit",
+     255,
+     "int"
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 255,
+   "expr_c": "((uint8_t)(255))"
+  },
+  {
+   "id": "V005",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "100 -> uint8_t: 256 mod 256 = 0.",
+   "ast": [
+    "cast",
+    "uint8_t",
+    [
+     "lit",
+     256,
+     "int"
+    ]
+   ],
+   "type": "unsigned char",
+   "value": 0,
+   "expr_c": "((uint8_t)(256))"
+  },
+  {
+   "id": "V006",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "7F -> int8_t: 127 (in range).",
+   "ast": [
+    "cast",
+    "int8_t",
+    [
+     "lit",
+     127,
+     "int"
+    ]
+   ],
+   "type": "signed char",
+   "value": 127,
+   "expr_c": "((int8_t)(127))"
+  },
+  {
+   "id": "V007",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "80 -> int8_t: -128 (in range).",
+   "ast": [
+    "cast",
+    "int8_t",
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      128,
+      "int"
+     ]
+    ]
+   ],
+   "type": "signed char",
+   "value": -128,
+   "expr_c": "((int8_t)((-128)))"
+  },
+  {
+   "id": "V008",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "-1 -> int8_t: -1.",
+   "ast": [
+    "cast",
+    "int8_t",
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "type": "signed char",
+   "value": -1,
+   "expr_c": "((int8_t)((-1)))"
+  },
+  {
+   "id": "V009",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "200 -> plain char: target char is UNSIGNED -> 200 (host divergence class, R4 rule).",
+   "ast": [
+    "cast",
+    "char",
+    [
+     "lit",
+     200,
+     "int"
+    ]
+   ],
+   "type": "char",
+   "value": 200,
+   "expr_c": "((char)(200))"
+  },
+  {
+   "id": "V010",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "-128 -> plain char (unsigned): 128.",
+   "ast": [
+    "cast",
+    "char",
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      128,
+      "int"
+     ]
+    ]
+   ],
+   "type": "char",
+   "value": 128,
+   "expr_c": "((char)((-128)))"
+  },
+  {
+   "id": "V011",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "127 -> plain char: 127.",
+   "ast": [
+    "cast",
+    "char",
+    [
+     "lit",
+     127,
+     "int"
+    ]
+   ],
+   "type": "char",
+   "value": 127,
+   "expr_c": "((char)(127))"
+  },
+  {
+   "id": "V012",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "7FFF -> uint16_t: 32767.",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "lit",
+     32767,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 32767,
+   "expr_c": "((uint16_t)(32767))"
+  },
+  {
+   "id": "V013",
+   "category": "conversions",
+   "stage": "150",
+   "executed": true,
+   "rule": "8000 -> uint16_t: 32768.",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "lit",
+     32768,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 32768,
+   "expr_c": "((uint16_t)(32768))"
+  },
+  {
+   "id": "PR001",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Character arithmetic: 'A' (65, plain char unsigned) + 1 = 66 promoted to int.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "idx",
+     "strlit",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": 66,
+   "expr_c": "(strlit[0] + 1)"
+  },
+  {
+   "id": "PR002",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Character arithmetic: 'C' - 'A' = 1 (int).",
+   "ast": [
+    "bin",
+    "-",
+    [
+     "idx",
+     "strlit",
+     [
+      "lit",
+      2,
+      "int"
+     ]
+    ],
+    [
+     "idx",
+     "strlit",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 2,
+   "expr_c": "(strlit[2] - strlit[0])"
+  },
+  {
+   "id": "PR003",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "signed char promotion: -128 + 1 = -127 as int.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "var",
+     "s80"
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": -127,
+   "expr_c": "(s80 + 1)"
+  },
+  {
+   "id": "PR004",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "signed char comparison: -1 < 127 -> 1 (int).",
+   "ast": [
+    "bin",
+    "<",
+    [
+     "var",
+     "sff"
+    ],
+    [
+     "var",
+     "s7f"
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(sff < s7f)"
+  },
+  {
+   "id": "PR005",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Conditional operator: true branch selected (int common type).",
+   "ast": [
+    "cond",
+    [
+     "lit",
+     1,
+     "int"
+    ],
+    [
+     "lit",
+     111,
+     "int"
+    ],
+    [
+     "lit",
+     222,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": 111,
+   "expr_c": "(1 ? 111 : 222)"
+  },
+  {
+   "id": "PR006",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Conditional operator: false branch selected.",
+   "ast": [
+    "cond",
+    [
+     "lit",
+     0,
+     "int"
+    ],
+    [
+     "lit",
+     111,
+     "int"
+    ],
+    [
+     "lit",
+     222,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": 222,
+   "expr_c": "(0 ? 111 : 222)"
+  },
+  {
+   "id": "PR007",
+   "category": "promotions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Conditional operator: condition from comparison (0 -> second).",
+   "ast": [
+    "cond",
+    [
+     "bin",
+     "<",
+     [
+      "var",
+      "wffff"
+     ],
+     [
+      "var",
+      "w0100"
+     ]
+    ],
+    [
+     "lit",
+     5,
+     "int"
+    ],
+    [
+     "lit",
+     6,
+     "int"
+    ]
+   ],
+   "type": "int",
+   "value": 6,
+   "expr_c": "((wffff < w0100) ? 5 : 6)"
+  },
+  {
+   "id": "B001",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Complement: ~0 = -1 (int promotion).",
+   "ast": [
+    "un",
+    "~",
+    [
+     "var",
+     "b00"
+    ]
+   ],
+   "type": "int",
+   "value": -1,
+   "expr_c": "(~b00)"
+  },
+  {
+   "id": "B002",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Complement: ~255 = -256 (int).",
+   "ast": [
+    "un",
+    "~",
+    [
+     "var",
+     "bff"
+    ]
+   ],
+   "type": "int",
+   "value": -256,
+   "expr_c": "(~bff)"
+  },
+  {
+   "id": "B003",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Complement: ~0xFFFF as unsigned int = 0.",
+   "ast": [
+    "un",
+    "~",
+    [
+     "var",
+     "wffff"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 0,
+   "expr_c": "(~wffff)"
+  },
+  {
+   "id": "B004",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Complement explicit unsigned width: (uint16_t)~(uint16_t)0xFFFF = 0.",
+   "ast": [
+    "un",
+    "~",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "var",
+      "wffff"
+     ]
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 0,
+   "expr_c": "(~((uint16_t)(wffff)))"
+  },
+  {
+   "id": "B005",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Complement: ~(-128) = 127 (int).",
+   "ast": [
+    "un",
+    "~",
+    [
+     "var",
+     "s80"
+    ]
+   ],
+   "type": "int",
+   "value": 127,
+   "expr_c": "(~s80)"
+  },
+  {
+   "id": "B006",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Dense low mask: 0xABCD & 0x00FF = 0x00CD.",
+   "ast": [
+    "bin",
+    "&",
+    [
+     "var",
+     "wabcd"
+    ],
+    [
+     "lit",
+     255,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 205,
+   "expr_c": "(wabcd & 255)"
+  },
+  {
+   "id": "B007",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Dense high mask: 0xABCD & 0xFF00 = 0xAB00.",
+   "ast": [
+    "bin",
+    "&",
+    [
+     "var",
+     "wabcd"
+    ],
+    [
+     "lit",
+     65280,
+     "unsigned int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 43776,
+   "expr_c": "(wabcd & 65280u)"
+  },
+  {
+   "id": "B008",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "Byte OR: 0x0100 | 0x00FF = 0x01FF.",
+   "ast": [
+    "bin",
+    "|",
+    [
+     "var",
+     "w0100"
+    ],
+    [
+     "var",
+     "wff"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 511,
+   "expr_c": "(w0100 | wff)"
+  },
+  {
+   "id": "B009",
+   "category": "bitwise",
+   "stage": "150",
+   "executed": true,
+   "rule": "XOR dense: 0xFFFF ^ 0xFFFF = 0.",
+   "ast": [
+    "bin",
+    "^",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "lit",
+     65535,
+     "unsigned int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 0,
+   "expr_c": "(wffff ^ 65535u)"
+  },
+  {
+   "id": "SH001",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Shift count 0 on u16 1 (promoted unsigned int).",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     0,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 1,
+   "expr_c": "(((uint16_t)(1)) << 0)"
+  },
+  {
+   "id": "SH002",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Shift count 1 on u16 1 (promoted unsigned int).",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 2,
+   "expr_c": "(((uint16_t)(1)) << 1)"
+  },
+  {
+   "id": "SH003",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Shift count 7 on u16 1 (promoted unsigned int).",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     7,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 128,
+   "expr_c": "(((uint16_t)(1)) << 7)"
+  },
+  {
+   "id": "SH004",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Shift count 8 on u16 1 (promoted unsigned int).",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     8,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 256,
+   "expr_c": "(((uint16_t)(1)) << 8)"
+  },
+  {
+   "id": "SH005",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Shift count 15 on u16 1 (promoted unsigned int).",
+   "ast": [
+    "bin",
+    "<<",
+    [
+     "cast",
+     "uint16_t",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     15,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 32768,
+   "expr_c": "(((uint16_t)(1)) << 15)"
+  },
+  {
+   "id": "SH006",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Right shift count 0 on 0xFFFF.",
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "lit",
+     0,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 65535,
+   "expr_c": "(wffff >> 0)"
+  },
+  {
+   "id": "SH007",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Right shift count 1 on 0xFFFF.",
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 32767,
+   "expr_c": "(wffff >> 1)"
+  },
+  {
+   "id": "SH008",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Right shift count 7 on 0xFFFF.",
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "lit",
+     7,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 511,
+   "expr_c": "(wffff >> 7)"
+  },
+  {
+   "id": "SH009",
+   "category": "shifts",
+   "stage": "150",
+   "executed": true,
+   "rule": "Right shift count 8 on 0xFFFF.",
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "var",
+     "wffff"
+    ],
+    [
+     "lit",
+     8,
+     "int"
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 255,
+   "expr_c": "(wffff >> 8)"
+  },
+  {
+   "id": "PT001",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Offset within one live array: &varr[5] - varr = 5.",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "ptrsub",
+     [
+      "addr",
+      "varr",
+      [
+       "lit",
+       5,
+       "int"
+      ]
+     ],
+     [
+      "addr",
+      "varr",
+      [
+       "lit",
+       0,
+       "int"
+      ]
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 5,
+   "expr_c": "((uint16_t)((&varr[5] - &varr[0])))"
+  },
+  {
+   "id": "PT002",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "One-past offset: &m2[6] - m2 = 6 (one-past VALID for pointers).",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "ptrsub",
+     [
+      "addr",
+      "m2",
+      [
+       "lit",
+       6,
+       "int"
+      ]
+     ],
+     [
+      "addr",
+      "m2",
+      [
+       "lit",
+       0,
+       "int"
+      ]
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 6,
+   "expr_c": "((uint16_t)((&m2[6] - &m2[0])))"
+  },
+  {
+   "id": "PT003",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "One-past offset on designated array: 4.",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "ptrsub",
+     [
+      "addr",
+      "varr2",
+      [
+       "lit",
+       4,
+       "int"
+      ]
+     ],
+     [
+      "addr",
+      "varr2",
+      [
+       "lit",
+       0,
+       "int"
+      ]
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 4,
+   "expr_c": "((uint16_t)((&varr2[4] - &varr2[0])))"
+  },
+  {
+   "id": "PT004",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "One-past equality: m2+6 == &m2[6] -> 1 (A3 pattern, distinct array).",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "addr",
+     "m2",
+     [
+      "lit",
+      6,
+      "int"
+     ]
+    ],
+    [
+     "addr",
+     "m2",
+     [
+      "lit",
+      6,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(&m2[6] == &m2[6])"
+  },
+  {
+   "id": "PT005",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Pointer inequality: varr != varr+1 -> 1.",
+   "ast": [
+    "bin",
+    "!=",
+    [
+     "addr",
+     "varr",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "addr",
+     "varr",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(&varr[0] != &varr[1])"
+  },
+  {
+   "id": "PT006",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "BSS pointer null test: wptr (uninitialised -> NULL) == NULL -> 1.",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "var",
+     "wptr"
+    ],
+    [
+     "nulllit"
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(wptr == NULL)"
+  },
+  {
+   "id": "PT007",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "BSS pointer != NULL -> 0.",
+   "ast": [
+    "bin",
+    "!=",
+    [
+     "var",
+     "wptr"
+    ],
+    [
+     "nulllit"
+    ]
+   ],
+   "type": "int",
+   "value": 0,
+   "expr_c": "(wptr != NULL)"
+  },
+  {
+   "id": "PT008",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Const-qualified array address equality -> 1 (const does not change value semantics).",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "addr",
+     "carr",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "addr",
+     "carr",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(&carr[0] == &carr[0])"
+  },
+  {
+   "id": "PT009",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Const array element arithmetic: 7 + 8 = 15.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "idx",
+     "carr",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "idx",
+     "carr",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 15,
+   "expr_c": "(carr[0] + carr[1])"
+  },
+  {
+   "id": "PT010",
+   "category": "pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Char array one-past offset: 3.",
+   "ast": [
+    "cast",
+    "uint16_t",
+    [
+     "ptrsub",
+     [
+      "addr",
+      "strlit",
+      [
+       "lit",
+       3,
+       "int"
+      ]
+     ],
+     [
+      "addr",
+      "strlit",
+      [
+       "lit",
+       0,
+       "int"
+      ]
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 3,
+   "expr_c": "((uint16_t)((&strlit[3] - &strlit[0])))"
+  },
+  {
+   "id": "AR001",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "2-D row 0 col 0 (flat index 0): 10.",
+   "ast": [
+    "idx",
+    "m2",
+    [
+     "lit",
+     0,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 10,
+   "expr_c": "m2[0]"
+  },
+  {
+   "id": "AR002",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "2-D row 1 col 2 (flat index 5): 60.",
+   "ast": [
+    "idx",
+    "m2",
+    [
+     "lit",
+     5,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 60,
+   "expr_c": "m2[5]"
+  },
+  {
+   "id": "AR003",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "2-D row 1 col 0 (flat index 3): 40.",
+   "ast": [
+    "idx",
+    "m2",
+    [
+     "lit",
+     3,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 40,
+   "expr_c": "m2[3]"
+  },
+  {
+   "id": "AR004",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "2-D elements: m2[0][0] + m2[1][2] = 10 + 60 = 70.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "idx",
+     "m2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "idx",
+     "m2",
+     [
+      "lit",
+      5,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 70,
+   "expr_c": "(m2[0] + m2[5])"
+  },
+  {
+   "id": "AR005",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "2-D square: 30 * 30 = 900.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "idx",
+     "m2",
+     [
+      "lit",
+      2,
+      "int"
+     ]
+    ],
+    [
+     "idx",
+     "m2",
+     [
+      "lit",
+      2,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 900,
+   "expr_c": "(m2[2] * m2[2])"
+  },
+  {
+   "id": "AR006",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "String element 'A' = 65 (plain char UNSIGNED on target).",
+   "ast": [
+    "idx",
+    "strlit",
+    [
+     "lit",
+     0,
+     "int"
+    ]
+   ],
+   "type": "char",
+   "value": 65,
+   "expr_c": "strlit[0]"
+  },
+  {
+   "id": "AR007",
+   "category": "arrays",
+   "stage": "150",
+   "executed": true,
+   "rule": "String element 'C' = 67.",
+   "ast": [
+    "idx",
+    "strlit",
+    [
+     "lit",
+     2,
+     "int"
+    ]
+   ],
+   "type": "char",
+   "value": 67,
+   "expr_c": "strlit[2]"
+  },
+  {
+   "id": "ST001",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Layout: measured packed size struct_P = 3 (abi.c probe).",
+   "ast": [
+    "abi_sizeof",
+    "struct_P"
+   ],
+   "type": "size_t",
+   "value": 3,
+   "expr_c": "sizeof(struct { uint8_t a; uint16_t b; })"
+  },
+  {
+   "id": "ST002",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Layout: measured packed size struct_N = 5 (nested, abi.c probe).",
+   "ast": [
+    "abi_sizeof",
+    "struct_N"
+   ],
+   "type": "size_t",
+   "value": 5,
+   "expr_c": "sizeof(struct { struct P p; uint16_t c; })"
+  },
+  {
+   "id": "ST003",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Layout: measured union size = 2 (abi.c probe).",
+   "ast": [
+    "abi_sizeof",
+    "union_U"
+   ],
+   "type": "size_t",
+   "value": 2,
+   "expr_c": "sizeof(union { uint16_t u; uint8_t bytes[2]; })"
+  },
+  {
+   "id": "ST004",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Layout: measured packed offset P.b@1 (abi.c probe).",
+   "ast": [
+    "abi_offset",
+    "struct_P",
+    "b"
+   ],
+   "type": "ptrdiff_t",
+   "value": 1,
+   "expr_c": "(char *)&sp.b - (char *)&sp"
+  },
+  {
+   "id": "ST005",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Layout: measured packed offset N.c@3 (nested p@0 size 3).",
+   "ast": [
+    "abi_offset",
+    "struct_N",
+    "c"
+   ],
+   "type": "ptrdiff_t",
+   "value": 3,
+   "expr_c": "(char *)&sn.c - (char *)&sn"
+  },
+  {
+   "id": "ST006",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Layout: measured P.a@0.",
+   "ast": [
+    "abi_offset",
+    "struct_P",
+    "a"
+   ],
+   "type": "ptrdiff_t",
+   "value": 0,
+   "expr_c": "(char *)&sp.a - (char *)&sp"
+  },
+  {
+   "id": "ST007",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Struct field read: sp.b = 515 (stmts write sp; evaluator structs mirror).",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "sfield",
+     [
+      "sref",
+      "sp"
+     ],
+     "b"
+    ]
+   ],
+   "stmts": [
+    "sp.a = 1;",
+    "sp.b = 515;"
+   ],
+   "type": "unsigned short",
+   "value": 515,
+   "expr_c": "((vobs = 0), (sp).b)"
+  },
+  {
+   "id": "ST008",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Nested struct field: sn.c = 7.",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "sfield",
+     [
+      "sref",
+      "sn"
+     ],
+     "c"
+    ]
+   ],
+   "stmts": [
+    "sn.p.a = 2;",
+    "sn.p.b = 300;",
+    "sn.c = 7;"
+   ],
+   "type": "unsigned short",
+   "value": 7,
+   "expr_c": "((vobs = 0), (sn).c)"
+  },
+  {
+   "id": "ST009",
+   "category": "structs/unions",
+   "stage": "150",
+   "executed": true,
+   "rule": "Nested struct field path: sn.p.b = 300.",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     "sfield",
+     [
+      "sfield",
+      [
+       "sref",
+       "sn"
+      ],
+      "p"
+     ],
+     "b"
+    ]
+   ],
+   "stmts": [
+    "sn.p.a = 2;",
+    "sn.p.b = 300;",
+    "sn.c = 7;"
+   ],
+   "type": "unsigned short",
+   "value": 300,
+   "expr_c": "((vobs = 0), ((sn).p).b)"
+  },
+  {
+   "id": "BF001",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Neighbor write: bf.a * 32.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "bf1a"
+    ],
+    [
+     "lit",
+     32,
+     "int"
+    ]
+   ],
+   "stmts": [
+    "bf.a = 3;",
+    "bf.b = 17;"
+   ],
+   "cvar": {
+    "bf1a": "bf.a",
+    "bf1b": "bf.b"
+   },
+   "type": "int",
+   "value": 96,
+   "expr_c": "(bf.a * 32)"
+  },
+  {
+   "id": "BF002",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Neighbor preservation: a=3, b=17 share byte 0: 3*32+17 = 113.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "bin",
+     "*",
+     [
+      "var",
+      "bf1a"
+     ],
+     [
+      "lit",
+      32,
+      "int"
+     ]
+    ],
+    [
+     "var",
+     "bf1b"
+    ]
+   ],
+   "stmts": [
+    "bf.a = 3;",
+    "bf.b = 17;"
+   ],
+   "cvar": {
+    "bf1a": "bf.a",
+    "bf1b": "bf.b"
+   },
+   "type": "int",
+   "value": 113,
+   "expr_c": "((bf.a * 32) + bf.b)"
+  },
+  {
+   "id": "BF003",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Neighbour b unchanged by a write: 17.",
+   "ast": [
+    "var",
+    "bf1b"
+   ],
+   "stmts": [
+    "bf.a = 3;",
+    "bf.b = 17;"
+   ],
+   "cvar": {
+    "bf1a": "bf.a",
+    "bf1b": "bf.b"
+   },
+   "type": "unsigned char",
+   "value": 17,
+   "expr_c": "bf.b"
+  },
+  {
+   "id": "BF004",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Signedness: int8_t x:4 = -1 (sign-extended): -1 * 16.",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "var",
+     "bf2x"
+    ],
+    [
+     "lit",
+     16,
+     "int"
+    ]
+   ],
+   "stmts": [
+    "bf2.x = -1;",
+    "bf2.y = 15;"
+   ],
+   "cvar": {
+    "bf2x": "bf2.x",
+    "bf2y": "bf2.y"
+   },
+   "type": "int",
+   "value": -16,
+   "expr_c": "(bf2.x * 16)"
+  },
+  {
+   "id": "BF005",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Signed+unsigned neighbours: -1*16 + 15 = -1 (measured probe R=FFFF).",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "bin",
+     "*",
+     [
+      "var",
+      "bf2x"
+     ],
+     [
+      "lit",
+      16,
+      "int"
+     ]
+    ],
+    [
+     "var",
+     "bf2y"
+    ]
+   ],
+   "stmts": [
+    "bf2.x = -1;",
+    "bf2.y = 15;"
+   ],
+   "cvar": {
+    "bf2x": "bf2.x",
+    "bf2y": "bf2.y"
+   },
+   "type": "int",
+   "value": -1,
+   "expr_c": "((bf2.x * 16) + bf2.y)"
+  },
+  {
+   "id": "BF006",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Unsigned y:4 neighbour preserved: 15.",
+   "ast": [
+    "var",
+    "bf2y"
+   ],
+   "stmts": [
+    "bf2.x = -1;",
+    "bf2.y = 15;"
+   ],
+   "cvar": {
+    "bf2x": "bf2.x",
+    "bf2y": "bf2.y"
+   },
+   "type": "unsigned char",
+   "value": 15,
+   "expr_c": "bf2.y"
+  },
+  {
+   "id": "BF007",
+   "category": "bitfields",
+   "stage": "150",
+   "executed": true,
+   "rule": "Signed bitfield comparison: -1 < 0 -> 1.",
+   "ast": [
+    "bin",
+    "<",
+    [
+     "var",
+     "bf2x"
+    ],
+    [
+     "lit",
+     0,
+     "int"
+    ]
+   ],
+   "stmts": [
+    "bf2.x = -1;",
+    "bf2.y = 15;"
+   ],
+   "cvar": {
+    "bf2x": "bf2.x",
+    "bf2y": "bf2.y"
+   },
+   "type": "int",
+   "value": 1,
+   "expr_c": "(bf2.x < 0)"
+  },
+  {
+   "id": "FP001",
+   "category": "function pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Function-pointer call: pick() = 42 (A4 pattern).",
+   "ast": [
+    "callfp",
+    [
+     "fpaddr",
+     "pick"
+    ],
+    []
+   ],
+   "type": "unsigned short",
+   "value": 42,
+   "expr_c": "(*pick)()"
+  },
+  {
+   "id": "FP002",
+   "category": "function pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Table indirect call: fptab[0] = pick = 42.",
+   "ast": [
+    "callfp",
+    [
+     "idx",
+     "fptab",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    []
+   ],
+   "type": "unsigned short",
+   "value": 42,
+   "expr_c": "(*fptab[0])()"
+  },
+  {
+   "id": "FP003",
+   "category": "function pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Table indirect call: fptab[1] = f22 = 22.",
+   "ast": [
+    "callfp",
+    [
+     "idx",
+     "fptab",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    []
+   ],
+   "type": "unsigned short",
+   "value": 22,
+   "expr_c": "(*fptab[1])()"
+  },
+  {
+   "id": "FP004",
+   "category": "function pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Table indirect call: fptab[2] = f33 = 33.",
+   "ast": [
+    "callfp",
+    [
+     "idx",
+     "fptab",
+     [
+      "lit",
+      2,
+      "int"
+     ]
+    ],
+    []
+   ],
+   "type": "unsigned short",
+   "value": 33,
+   "expr_c": "(*fptab[2])()"
+  },
+  {
+   "id": "FP005",
+   "category": "function pointers",
+   "stage": "150",
+   "executed": true,
+   "rule": "Direct calls: 22 + 33 = 55.",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "call",
+     "f22",
+     []
+    ],
+    [
+     "call",
+     "f33",
+     []
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 55,
+   "expr_c": "(f22() + f33())"
+  },
+  {
+   "id": "VC001",
+   "category": "variadic calls",
+   "stage": "150",
+   "executed": true,
+   "rule": "uint8_t arg default-promotes to int: 1 + 255 = 256.",
+   "ast": [
+    "call",
+    "vsum_u8",
+    [
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     255
+    ],
+    {
+     "c_text": "vsum_u8(1, (uint8_t)255)"
+    }
+   ],
+   "type": "int",
+   "value": 256,
+   "expr_c": "vsum_u8(1, (uint8_t)255)"
+  },
+  {
+   "id": "VC002",
+   "category": "variadic calls",
+   "stage": "150",
+   "executed": true,
+   "rule": "int8 boundary arg: 0 + 127 = 127.",
+   "ast": [
+    "call",
+    "vsum_u8",
+    [
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ],
+    [
+     127
+    ],
+    {
+     "c_text": "vsum_u8(0, (uint8_t)127)"
+    }
+   ],
+   "type": "int",
+   "value": 127,
+   "expr_c": "vsum_u8(0, (uint8_t)127)"
+  },
+  {
+   "id": "VC003",
+   "category": "variadic calls",
+   "stage": "150",
+   "executed": true,
+   "rule": "Negative fixed + promoted arg: -1 + 1 = 0.",
+   "ast": [
+    "call",
+    "vsum_u8",
+    [
+     [
+      "lit",
+      -1,
+      "int"
+     ]
+    ],
+    [
+     1
+    ],
+    {
+     "c_text": "vsum_u8(-1, (uint8_t)1)"
+    }
+   ],
+   "type": "int",
+   "value": 0,
+   "expr_c": "vsum_u8(-1, (uint8_t)1)"
+  },
+  {
+   "id": "VC004",
+   "category": "variadic calls",
+   "stage": "150",
+   "executed": true,
+   "rule": "Promotion boundary: 255 + 1 = 256.",
+   "ast": [
+    "call",
+    "vsum_u8",
+    [
+     [
+      "lit",
+      255,
+      "int"
+     ]
+    ],
+    [
+     1
+    ],
+    {
+     "c_text": "vsum_u8(255, (uint8_t)1)"
+    }
+   ],
+   "type": "int",
+   "value": 256,
+   "expr_c": "vsum_u8(255, (uint8_t)1)"
+  },
+  {
+   "id": "VC005",
+   "category": "variadic calls",
+   "stage": "150",
+   "executed": true,
+   "rule": "Fixed 100 + 200 = 300.",
+   "ast": [
+    "call",
+    "vsum_u8",
+    [
+     [
+      "lit",
+      100,
+      "int"
+     ]
+    ],
+    [
+     200
+    ],
+    {
+     "c_text": "vsum_u8(100, (uint8_t)200)"
+    }
+   ],
+   "type": "int",
+   "value": 300,
+   "expr_c": "vsum_u8(100, (uint8_t)200)"
+  },
+  {
+   "id": "RC001",
+   "category": "recursion/stack",
+   "stage": "150",
+   "executed": true,
+   "rule": "Recursion base: fact(0) = 1 (n <= 1).",
+   "ast": [
+    "call",
+    "fact",
+    [
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "fact(0)"
+  },
+  {
+   "id": "RC002",
+   "category": "recursion/stack",
+   "stage": "150",
+   "executed": true,
+   "rule": "Recursion base: fact(1) = 1.",
+   "ast": [
+    "call",
+    "fact",
+    [
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "fact(1)"
+  },
+  {
+   "id": "RC003",
+   "category": "recursion/stack",
+   "stage": "150",
+   "executed": true,
+   "rule": "fact(2) = 2.",
+   "ast": [
+    "call",
+    "fact",
+    [
+     [
+      "lit",
+      2,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 2,
+   "expr_c": "fact(2)"
+  },
+  {
+   "id": "RC004",
+   "category": "recursion/stack",
+   "stage": "150",
+   "executed": true,
+   "rule": "fact(3) = 6.",
+   "ast": [
+    "call",
+    "fact",
+    [
+     [
+      "lit",
+      3,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 6,
+   "expr_c": "fact(3)"
+  },
+  {
+   "id": "RC005",
+   "category": "recursion/stack",
+   "stage": "150",
+   "executed": true,
+   "rule": "fact(4) = 24.",
+   "ast": [
+    "call",
+    "fact",
+    [
+     [
+      "lit",
+      4,
+      "int"
+     ]
+    ]
+   ],
+   "type": "int",
+   "value": 24,
+   "expr_c": "fact(4)"
+  },
+  {
+   "id": "CF001",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Short-circuit &&: left false -> bump NOT run -> vside 0 (reset in prelude).",
+   "ast": [
+    "comma",
+    [
+     "bin",
+     "&&",
+     [
+      "lit",
+      0,
+      "int"
+     ],
+     [
+      "call",
+      "bump",
+      []
+     ]
+    ],
+    [
+     "var",
+     "vside"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "vside",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 0,
+   "expr_c": "((0 && bump()), vside)"
+  },
+  {
+   "id": "CF002",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Short-circuit &&: left true -> bump runs -> vside 1.",
+   "ast": [
+    "comma",
+    [
+     "bin",
+     "&&",
+     [
+      "lit",
+      1,
+      "int"
+     ],
+     [
+      "call",
+      "bump",
+      []
+     ]
+    ],
+    [
+     "var",
+     "vside"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "vside",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 1,
+   "expr_c": "((1 && bump()), vside)"
+  },
+  {
+   "id": "CF003",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Short-circuit ||: left true -> bump NOT run -> vside 0.",
+   "ast": [
+    "comma",
+    [
+     "bin",
+     "||",
+     [
+      "lit",
+      1,
+      "int"
+     ],
+     [
+      "call",
+      "bump",
+      []
+     ]
+    ],
+    [
+     "var",
+     "vside"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "vside",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 0,
+   "expr_c": "((1 || bump()), vside)"
+  },
+  {
+   "id": "CF004",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Short-circuit ||: left false -> bump runs -> vside 1.",
+   "ast": [
+    "comma",
+    [
+     "bin",
+     "||",
+     [
+      "lit",
+      0,
+      "int"
+     ],
+     [
+      "call",
+      "bump",
+      []
+     ]
+    ],
+    [
+     "var",
+     "vside"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "vside",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 1,
+   "expr_c": "((0 || bump()), vside)"
+  },
+  {
+   "id": "CF005",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Switch fallthrough 1->2 accumulate = 11.",
+   "ast": [
+    "comma",
+    [
+     "switch",
+     [
+      "lit",
+      1,
+      "int"
+     ],
+     [
+      [
+       1,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          10,
+          "int"
+         ]
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "bin",
+          "+",
+          [
+           "var",
+           "swr2"
+          ],
+          [
+           "lit",
+           1,
+           "int"
+          ]
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       3,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          30,
+          "int"
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       null,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          99,
+          "int"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "var",
+     "swr2"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "swr2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "form": "switch",
+   "type": "unsigned short",
+   "value": 11,
+   "expr_c": "switch statement; observe swr2"
+  },
+  {
+   "id": "CF006",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Switch case 2 entry alone: reset 0, 0+1 = 1.",
+   "ast": [
+    "comma",
+    [
+     "switch",
+     [
+      "lit",
+      2,
+      "int"
+     ],
+     [
+      [
+       1,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          10,
+          "int"
+         ]
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "bin",
+          "+",
+          [
+           "var",
+           "swr2"
+          ],
+          [
+           "lit",
+           1,
+           "int"
+          ]
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       3,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          30,
+          "int"
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       null,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          99,
+          "int"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "var",
+     "swr2"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "swr2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "form": "switch",
+   "type": "unsigned short",
+   "value": 1,
+   "expr_c": "switch statement; observe swr2"
+  },
+  {
+   "id": "CF007",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Switch case 3 break = 30.",
+   "ast": [
+    "comma",
+    [
+     "switch",
+     [
+      "lit",
+      3,
+      "int"
+     ],
+     [
+      [
+       1,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          10,
+          "int"
+         ]
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "bin",
+          "+",
+          [
+           "var",
+           "swr2"
+          ],
+          [
+           "lit",
+           1,
+           "int"
+          ]
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       3,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          30,
+          "int"
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       null,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          99,
+          "int"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "var",
+     "swr2"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "swr2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "form": "switch",
+   "type": "unsigned short",
+   "value": 30,
+   "expr_c": "switch statement; observe swr2"
+  },
+  {
+   "id": "CF008",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Switch default = 99.",
+   "ast": [
+    "comma",
+    [
+     "switch",
+     [
+      "lit",
+      9,
+      "int"
+     ],
+     [
+      [
+       1,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          10,
+          "int"
+         ]
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "bin",
+          "+",
+          [
+           "var",
+           "swr2"
+          ],
+          [
+           "lit",
+           1,
+           "int"
+          ]
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       3,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          30,
+          "int"
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       null,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          99,
+          "int"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "var",
+     "swr2"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "swr2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "form": "switch",
+   "type": "unsigned short",
+   "value": 99,
+   "expr_c": "switch statement; observe swr2"
+  },
+  {
+   "id": "CF009",
+   "category": "control flow",
+   "stage": "150",
+   "executed": true,
+   "rule": "Switch default = 99.",
+   "ast": [
+    "comma",
+    [
+     "switch",
+     [
+      "lit",
+      0,
+      "int"
+     ],
+     [
+      [
+       1,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          10,
+          "int"
+         ]
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "bin",
+          "+",
+          [
+           "var",
+           "swr2"
+          ],
+          [
+           "lit",
+           1,
+           "int"
+          ]
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       3,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          30,
+          "int"
+         ]
+        ],
+        [
+         "break"
+        ]
+       ]
+      ],
+      [
+       null,
+       [
+        [
+         "assign",
+         "swr2",
+         [
+          "lit",
+          99,
+          "int"
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "var",
+     "swr2"
+    ]
+   ],
+   "prelude": [
+    [
+     "assign",
+     "swr2",
+     [
+      "lit",
+      0,
+      "int"
+     ]
+    ]
+   ],
+   "form": "switch",
+   "type": "unsigned short",
+   "value": 99,
+   "expr_c": "switch statement; observe swr2"
+  },
+  {
+   "id": "VO001",
+   "category": "volatile access",
+   "stage": "150",
+   "executed": true,
+   "rule": "Repeated volatile read: two reads of vobs compare equal -> 1 (no intervening write).",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "var",
+     "vobs"
+    ],
+    [
+     "var",
+     "vobs"
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(vobs == vobs)"
+  },
+  {
+   "id": "VO002",
+   "category": "volatile access",
+   "stage": "150",
+   "executed": true,
+   "rule": "Write-then-read order: vobs = 77 then read -> 77.",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs",
+     [
+      "lit",
+      77,
+      "int"
+     ]
+    ],
+    [
+     "var",
+     "vobs"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 77,
+   "expr_c": "((vobs = 77), vobs)"
+  },
+  {
+   "id": "VO003",
+   "category": "volatile access",
+   "stage": "150",
+   "executed": true,
+   "rule": "Interleaved writes then reads: 1 + 2 = 3 (sequence preserved).",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ],
+    [
+     "comma",
+     [
+      "assign",
+      "vobs2",
+      [
+       "lit",
+       2,
+       "int"
+      ]
+     ],
+     [
+      "bin",
+      "+",
+      [
+       "var",
+       "vobs"
+      ],
+      [
+       "var",
+       "vobs2"
+      ]
+     ]
+    ]
+   ],
+   "type": "unsigned int",
+   "value": 3,
+   "expr_c": "((vobs = 1), ((vobs2 = 2), (vobs + vobs2)))"
+  },
+  {
+   "id": "VO004",
+   "category": "volatile access",
+   "stage": "150",
+   "executed": true,
+   "rule": "Cross-static order: vobs2 = 9; vobs = 9+1; read vobs -> 10.",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs2",
+     [
+      "lit",
+      9,
+      "int"
+     ]
+    ],
+    [
+     "comma",
+     [
+      "assign",
+      "vobs",
+      [
+       "bin",
+       "+",
+       [
+        "var",
+        "vobs2"
+       ],
+       [
+        "lit",
+        1,
+        "int"
+       ]
+      ]
+     ],
+     [
+      "var",
+      "vobs"
+     ]
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 10,
+   "expr_c": "((vobs2 = 9), ((vobs = (vobs2 + 1)), vobs))"
+  },
+  {
+   "id": "IN001",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "BSS static reads 0 (uninitialised).",
+   "ast": [
+    "var",
+    "bss1"
+   ],
+   "type": "unsigned short",
+   "value": 0,
+   "expr_c": "bss1"
+  },
+  {
+   "id": "IN002",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "BSS static 2 reads 0.",
+   "ast": [
+    "var",
+    "bss2"
+   ],
+   "type": "unsigned short",
+   "value": 0,
+   "expr_c": "bss2"
+  },
+  {
+   "id": "IN003",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "BSS pointer reads NULL -> 1.",
+   "ast": [
+    "bin",
+    "==",
+    [
+     "var",
+     "wptr"
+    ],
+    [
+     "nulllit"
+    ]
+   ],
+   "type": "int",
+   "value": 1,
+   "expr_c": "(wptr == NULL)"
+  },
+  {
+   "id": "IN004",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "Static lifetime: write then read in the same case -> 123.",
+   "ast": [
+    "comma",
+    [
+     "assign",
+     "vobs",
+     [
+      "lit",
+      123,
+      "int"
+     ]
+    ],
+    [
+     "var",
+     "vobs"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 123,
+   "expr_c": "((vobs = 123), vobs)"
+  },
+  {
+   "id": "IN005",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "Startup ordering: initialiser visible at first read (va = 60000).",
+   "ast": [
+    "var",
+    "va"
+   ],
+   "type": "unsigned short",
+   "value": 60000,
+   "expr_c": "va"
+  },
+  {
+   "id": "IN006",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "Startup ordering: vbyte = 255.",
+   "ast": [
+    "var",
+    "vbyte"
+   ],
+   "type": "unsigned char",
+   "value": 255,
+   "expr_c": "vbyte"
+  },
+  {
+   "id": "IN007",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "Designated field init: varr2[1] = 9 (positional rest 0).",
+   "ast": [
+    "idx",
+    "varr2",
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 9,
+   "expr_c": "varr2[1]"
+  },
+  {
+   "id": "IN008",
+   "category": "initialisation",
+   "stage": "150",
+   "executed": true,
+   "rule": "Designated partial: [2] = 0.",
+   "ast": [
+    "idx",
+    "varr2",
+    [
+     "lit",
+     2,
+     "int"
+    ]
+   ],
+   "type": "unsigned short",
+   "value": 0,
+   "expr_c": "varr2[2]"
+  }
+ ],
+ "ledger_cases": [
+  {
+   "id": "LD1",
+   "expr_c": "(int16_t)65535u",
+   "ast": [
+    "cast",
+    "int16_t",
+    [
+     "lit",
+     65535,
+     "unsigned int"
+    ]
+   ],
+   "cls": "impl-defined",
+   "reason": "Out-of-range signed conversion (65535 -> int16_t): implementation-defined until the contract is fixed (plan \u00a75 M9.2 Conversion rule)."
+  },
+  {
+   "id": "LD2",
+   "expr_c": "(int16_t)-1 >> 1",
+   "ast": [
+    "bin",
+    ">>",
+    [
+     "cast",
+     "int16_t",
+     [
+      "lit",
+      -1,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "cls": "impl-defined",
+   "reason": "Negative signed right shift: implementation-defined in this profile (plan \u00a75 M9.2 Shifts rule)."
+  },
+  {
+   "id": "LD3",
+   "expr_c": "(int8_t)200",
+   "ast": [
+    "cast",
+    "int8_t",
+    [
+     "lit",
+     200,
+     "int"
+    ]
+   ],
+   "cls": "impl-defined",
+   "reason": "Out-of-range signed conversion (200 -> int8_t): implementation-defined until the contract is fixed."
+  },
+  {
+   "id": "LD4",
+   "expr_c": "(int16_t)32767 + 1",
+   "ast": [
+    "bin",
+    "+",
+    [
+     "cast",
+     "int16_t",
+     [
+      "lit",
+      32767,
+      "int"
+     ]
+    ],
+    [
+     "lit",
+     1,
+     "int"
+    ]
+   ],
+   "cls": "undefined",
+   "reason": "Signed overflow (32768 not representable in int16_t): undefined behaviour \u2014 excluded from the numerical oracle (host divergence counterexample h4 class)."
+  },
+  {
+   "id": "LD5",
+   "expr_c": "(uint8_t)200 * (uint8_t)200",
+   "ast": [
+    "bin",
+    "*",
+    [
+     "cast",
+     "uint8_t",
+     [
+      "lit",
+      200,
+      "int"
+     ]
+    ],
+    [
+     "cast",
+     "uint8_t",
+     [
+      "lit",
+      200,
+      "int"
+     ]
+    ]
+   ],
+   "cls": "undefined",
+   "reason": "Acceptance deck item 10 ORIGINAL: both operands promote to signed int (16-bit); 40000 unrepresentable -> excluded; widened alternative C5 tested instead."
+  },
+  {
+   "id": "LD6",
+   "expr_c": "(int16_t)-32768 / -1",
+   "ast": [
+    "bin",
+    "/",
+    [
+     "cast",
+     "int16_t",
+     [
+      "lit",
+      -32768,
+      "int"
+     ]
+    ],
+    [
+     "un",
+     "-",
+     [
+      "lit",
+      1,
+      "int"
+     ]
+    ]
+   ],
+   "cls": "undefined",
+   "reason": "Unrepresentable signed quotient (INT16_MIN / -1 = 32768): excluded by rule (Division: exclude unrepresentable signed quotients)."
+  }
+ ]
+}
