@@ -8228,3 +8228,47 @@ integrates into recon §7 + design on landing.
   batch payload margins thin at the high end (corpus600-b3 19,394 B vs
   23,552 B).
 - Version 1.0.29 → 1.0.30 (intermediate — both mirrors; no tag).
+
+## v1.0.31 — M9 corrective Phase 2b S1 stage-1: coverage 669 → 1,200 (2026-12-26, milestone/m9; base 17f873b = v1.0.30; branch work/m9/07-coverage-stage1; commits 26792ec corpus + f854c0b bump)
+
+- Owner-approved S1 stage 1 delivered: +531 stage-'1200' records
+  (517 generated + 14 historical-slack re-executed); 1,200 executed of
+  1,219 (18 stage-600 exclusion-validation + S5). APPEND-ONLY verified
+  (688 historical records 0 field diffs; corpus150/30 + fixtures
+  byte-identical; QA record-level diff independent). Determinism: two
+  --out regenerations byte-identical + in-tree match; no provenance in
+  identity (generator v1). BATCH_CASES 200→150 (measured O2-flto
+  overflow 890 B at 200 — first-attempt FAIL preserved); 8 batches ×
+  6 configs measured max 20,994 B vs 23,552 B budget (margin 2,558 B).
+- Verdicts: run-corpus600 PASS 7200/7200 (6 configs × 8 batches ×
+  1,200) + NC 7/7 + replay IDENTICAL (7200 × 30 stable fields);
+  regressions green (run-qual-eval 174/174, run-corpus 447/447, CI
+  fixtures 46/46, evaluator self-test). Per-category executed vs goals
+  (traceability Appendix 1 refreshed): arith 127/250, conv 128/250,
+  promo 76/150, bitwise 96/200, shifts 76/150, ptrs 99/200, arrays
+  74/150, structs 98/200, bitfields 74/150, fptr 48/100, varargs
+  48/100, recursion 48/100, control 78/150, volatile 48/100, init
+  77/150 = 1,195 + 5 representation = 1,200. Gap now 1,205 (stages
+  2-3 queued per S1).
+- QA (independent): READY — every claimed quantity reproduced
+  independently (append-only 0-diff, determinism, 7200/7200, NC 7/7,
+  replay identical, 20,994 B max, versions, preserved FAIL); director
+  re-verified regressions + version check + /home scan.
+- DISCOVERED DEFECT (final-report item 8): evaluator.py:432 unary `!`
+  is C99-INVERTED (`!x` = 1 iff x == 0; evaluator returns the inverse).
+  QA CONFIRMED LATENT — pre-existing at base (not in this diff), ZERO
+  corpus exercise (no `!` token in any corpus; generator never emits
+  it; sweep-oracle.py:84 has its own CORRECT oracle). Fix belongs in a
+  follow-up (coverage stage 2): invert + self-test rule + corpus `!`
+  coverage (load-bearing verification). NOT fixed here (oracle semantics
+  change needs its own evidence).
+- Stale run-corpus600.sh header (QA discrepancy 1, LOW) fixed in the
+  landing commit (669/4-batch/4014 → 1200/8×150/7200).
+- Residual: b1 O2 margin 2,558 B (thinner than the 600-stage ~4 KB);
+  batch fixture positions not frozen (contract = JSON records +
+  canonical frame); 14 slack re-executions are historical not S1-
+  authored; evaluator `!` inversion (latent, stage-2 fix); O-3 full-
+  matrix rerun on the post-Fix-B/C tree still a promotion prerequisite
+  (this package re-ran corpus runners only); level-R never run (owner
+  route).
+- Version 1.0.30 → 1.0.31 (intermediate — both mirrors; no tag).
