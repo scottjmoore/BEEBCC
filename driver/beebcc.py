@@ -282,7 +282,7 @@ REPORT_RC_OVERFLOW = 1
 # read from toolchain/pins.md (single source) at runtime; the mirror below
 # is a drift-guarded fallback for installed trees without pins.md (the
 # --version output flags the degraded path explicitly — §3:78 doctrine).
-BEEBCC_VERSION = "1.0.29"
+BEEBCC_VERSION = "1.0.30"
 _PINS_MIRROR = {
     "sdk_tag": "v23.4.0",
     "sdk_commit": "327de902ffc49f8455ca5447b7682bc77be5de05",
