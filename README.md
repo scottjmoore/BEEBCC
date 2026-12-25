@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2 evaluator + M9.3a corpus + M9.4 generator/reducer landed —
-v1.0.25). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1: regression tests for F01–F05) —
+v1.0.26). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -288,6 +288,11 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   classify; QA reproduction in the run's qa-reproduction.txt) +
   `tests/qual/external-fixtures-review.md` (licence review); leg
   `qual-reducer` (41 legs).
+- M9 corrective Phase 1 (v1.0.26): permanent regression tests for
+  audit findings F01–F05 live in `tests/qual/regression-m9f0*.sh` —
+  on-demand, not a routine suite leg; they fail by design until the
+  fix packages land. M9 promotion to 1.1.0 is suspended pending those
+  fixes.
   py65 1.2.0 venv route documented in `tests/qual/README.md`.
 
 ### Running discs in the emulators
