@@ -8432,3 +8432,56 @@ integrates into recon §7 + design on landing.
   compiler/driver changes; no physical-verification claims (level-R never run,
   owner route).
 - Version 1.0.33 -> 1.0.34 (intermediate — both mirrors; no tag; no main merge).
+
+## v1.0.35 — M9 corrective PR-B: M9-F07 replay-manifest completeness (2026-12-26, milestone/m9; base 29e0f77 = v1.0.34; branch work/m9/11-replay-manifest; commits 10ed7b2 fix + 3fa7399 bump + a29ca7f QA follow-up)
+
+- M9-F07 (HIGH): the replay validators accepted a manifest declaring only
+  {record_count, cases} — NO configuration dimension. Audit attack: replace
+  all O0-flto config ids with O3-flto in two identical streams + supply an
+  original-scope manifest -> false "completeness verified" rc=0 with O0-flto
+  ENTIRELY MISSING. Reproduced at base 29e0f77; battery red at base 9/45.
+- Fix: versioned manifest (schema 2) via new gen-run-manifest.py, derived
+  BEFORE execution from the test plan + declared inputs ONLY (corpus JSON
+  case/batch plan, config matrix, target/mode/engine/evidence/seed, hashed
+  linker/fixtures; missing input fail-closed). CLI has NO observation input —
+  the expected matrix can never be built from the output it validates.
+- Validation separates THREE concepts: (1) STRUCTURE; (2) SCOPE: VERIFIED on
+  BOTH sides (pair-exactly-once, no undeclared/missing/substituted config,
+  requested AND effective settings, target/mode/engine/evidence identity,
+  seed, corpus version, corpus_sha256, fixture identity, batch plan);
+  (3) IDENTITY (key-aligned (case,config), order-insensitive membership —
+  documented policy). FAILED-run replay stays rc=0 + "not a successful
+  qualification" note. No manifest -> UNVERIFIED (cannot satisfy the gate).
+  Legacy v1 -> LEGACY-V1 (scope NOT verified); history never rewritten.
+- Runner integration (no silent fallback): run-corpus600 / run-qual-eval /
+  run-corpus / run-random auto-generate $EV_RUN/manifest.json pre-execution +
+  fail-closed --manifest replay. run-qual.sh DEFERRED (schema-1 pilot, no
+  corpus plan; replay explicitly UNVERIFIED — recorded follow-up).
+- QA (independent): core contract PROVISIONALLY READY — base false-PASS
+  reproduced, fix rejects for the intended reason, battery RED-at-base/GREEN-
+  at-fix, plan-derived proven (no observation input, fail-closed), three
+  concepts separated, 26/27 independent negatives detected on REAL evidence,
+  runner paths fail-closed, compat honest. QA found D1 (MEDIUM) + D2 (LOW).
+- D1 (MEDIUM) — director decision: FIX (bind), not document. The scope
+  validator compared only corpus_version, not corpus_sha256 (QA M12: zeroing
+  record.corpus_sha256 false-PASSed SCOPE VERIFIED — the same F07 attack class
+  on the corpus dimension). FIX (a29ca7f): bind record.corpus_sha256 ==
+  manifest.corpus.sha256 -> MANIFEST-CORPUS-SHA reject (schema-1 records predate
+  corpus identity, skipped+documented; null field fails the binding). M12
+  battery negative: RED at 3fa7399 (false PASS rc=0) / PASS at bound fix.
+  corpus600 fresh+replay no-regression: 10800/10800 + SCOPE VERIFIED +
+  IDENTICAL 10800x30 (real-run sha equality verified).
+- D2 (LOW): gen-run-manifest.py plan/input inconsistency + usage errors now
+  exit 2 (matches the declared contract; U2b/U2c pin rc=2).
+- Battery 46/46 (M12-inclusive). f05 32/32; CI 46/46; run-corpus600 fresh
+  10800/10800 + replay SCOPE VERIFIED + IDENTICAL; run-qual-eval 174/174
+  VERIFIED; run-corpus 447/447 VERIFIED; run-random 200/200 VERIFIED.
+- Director verified QA's outstanding items: manual version-bump equivalent PASS
+  (1.0.34->1.0.35, mirrors consistent); zero /home/ in the committed diff;
+  run-qual.sh deferral recorded in traceability; corpus600 E2E evidenced.
+- Residual: schema-1 streams have no corpus_sha256 to bind (documented;
+  fixture hashes bound); run-qual.sh corpus-less manifest support is a
+  follow-up; M12 red-at-base number inferred (45-case base run executed, the
+  46-case base number inferred). Phase-4 QA to independently re-verify a29ca7f.
+- Version 1.0.34 -> 1.0.35 (intermediate — both mirrors; no tag; no main merge;
+  directive's PR-B->1.0.34 mapping shifted +1 by the M9-F08 insertion).

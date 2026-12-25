@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A/B/C + Phase 2a/2b stages 1-2 + PR-A evaluator F06 + ADR 0020 discipline + M9-F08 shift-RHS landed) —
-v1.0.34). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A/B/C + Phase 2a/2b stages 1-2 + PR-A evaluator F06 + ADR 0020 discipline + M9-F08 shift-RHS + PR-B replay-manifest F07 landed) —
+v1.0.35). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -307,7 +307,7 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   + lib) across all nine runners + reducer.py (adapter rc captured
   immediately; BRK/ILLEGAL/STEP-LIMIT/UNRECOGNISED/VECTOR-FETCH all
   consumed; dynamic family audit `audit-family-f02.sh` 9/9). Fix-C
-  (F03 generator + F04 governance) landed (v1.0.29). PR-A (v1.0.33) landed the M9-F06 evaluator conditional-operator fix (type/value separation, evaluator v2.2) + engineering discipline (ADR 0020); M9-F08 (shift-RHS double-evaluation, found in the PR-A adjacent review) is fixed (evaluator v2.3); M9-F07 replay-manifest completeness is PR-B (queued), distinct-coverage Stage 3 is PR-C/PR-D (queued). M9 promotion to 1.1.0 is
+  (F03 generator + F04 governance) landed (v1.0.29). PR-A (v1.0.33) landed the M9-F06 evaluator conditional-operator fix (type/value separation, evaluator v2.2) + engineering discipline (ADR 0020); M9-F08 (shift-RHS double-evaluation, found in the PR-A adjacent review) is fixed (evaluator v2.3); M9-F07 replay-manifest completeness landed (PR-B, v1.0.35: versioned plan-derived manifests + case×config scope validation + corpus_sha256 binding + 27-negative battery), distinct-coverage Stage 3 is PR-C/PR-D (queued). M9 promotion to 1.1.0 is
   suspended until the corrective package + owner re-acceptance.
   py65 1.2.0 venv route documented in `tests/qual/README.md`.
 
