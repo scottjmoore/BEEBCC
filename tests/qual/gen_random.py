@@ -22,9 +22,30 @@ Design:
     Twister). Same seed + same parameters -> same bytes, VERIFIED by the
     --determinism-gate (two generations, sha256 of every output must
     match; a different seed must differ). The target clock never sees
-    randomness. Python version is recorded (§3.3): the MT stream is
-    stable across CPython versions for the calls used here, but the
-    record pins what produced the bytes.
+    randomness.
+
+CANONICAL IDENTITY vs ENVIRONMENTAL PROVENANCE (M9-F03):
+  * The corpus JSON mixes two kinds of information. CANONICAL IDENTITY
+    is the deterministic CONTENT: seed, generator_version, generation
+    params, statics, cases (expressions/values/types), batches and the
+    reject histogram (CANONICAL_IDENTITY_FIELDS below). The
+    regeneration gate (--check) compares ONLY that content — via
+    sha256 of the stable serialisation (json sort_keys + fixed indent)
+    of the canonical fields, plus whole-file sha256 of the fixtures
+    (which embed no provenance).
+  * ENVIRONMENTAL PROVENANCE (python_version; any future host/build
+    metadata) is RECORDED in the corpus JSON (§3.3 run evidence) but is
+    NEVER part of canonical identity: a metadata-only difference (e.g.
+    regenerating under a different supported interpreter) must not fail
+    the gate, while any content difference must fail it loudly.
+  * Supported-Python policy: CPython 3.12.x / 3.14.x (verified on the
+    audit host: 3.12.16 + 3.14.10; 3.13.x was UNAVAILABLE there —
+    recorded honestly, unverified). Determinism basis: only
+    random.Random(seed) MT19937 calls used here (random/choice/
+    randrange/choices) have a stream stable across those CPython
+    versions; JSON output uses sort_keys + fixed indent; no
+    host/platform/time/locale/hash-seed dependence enters the outputs.
+    The interpreter version is run evidence, never identity.
   * The INDEPENDENT ORACLE is tests/qual/evaluator.py (M9.2/M9.3):
     every candidate AST is evaluated (type -> exact value -> destination
     conversion; every intermediate validated — overflow, shift counts,
@@ -57,9 +78,11 @@ Usage:
   gen_random.py --seed N --count N [--out DIR] [--max-depth D]
                 [--max-nodes N] [--attempt-cap N] [--check]
                 [--determinism-gate]
-  --check             regenerate to a temp dir and compare sha256 of
-                      every output against the committed corpus/fixtures
-                      (runner gate; HARD error on mismatch)
+  --check             regenerate and compare CANONICAL IDENTITY: sha256
+                      of the stable canonical serialisation of the corpus
+                      JSON + whole-file sha256 of every fixture
+                      (runner gate; HARD error on mismatch; environmental
+                      provenance is excluded from identity)
   --determinism-gate  same seed twice -> identical bytes; different seed
                       -> different bytes (scale gate; §5 M9.4 item 3)
   Unknown arguments are a HARD error (D2 discipline: never silent).
@@ -82,6 +105,22 @@ import gen_corpus as GC         # AST -> C printer (c_expr, c_literal)
 GENERATOR_VERSION = "1"
 CORPUS_VERSION = "2"            # schema-2 gate: records carry stage "random"
 STAGE = "random"
+
+# CANONICAL IDENTITY vs ENVIRONMENTAL PROVENANCE (M9-F03). The top-level
+# corpus fields that constitute the deterministic corpus CONTENT — the
+# --check gate compares exactly this set (seed, generator_version, cases
+# incl. expressions/values/types, params, reject histogram, ...). Every
+# other top-level field is provenance: recorded per §3.3, never identity.
+CANONICAL_IDENTITY_FIELDS = (
+    "corpus_version", "corpus_id", "generated_by", "generator_version",
+    "seed", "count_requested", "count_generated", "params", "target",
+    "note", "abi_facts", "statics", "arrays", "funcs", "structs",
+    "unions", "cases", "ledger_cases", "reject_histogram",
+    "ledger_exclusions", "batches",
+)
+# Environmental provenance fields: recorded in the corpus JSON as run
+# evidence, EXCLUDED from canonical identity (M9-F03).
+PROVENANCE_FIELDS = ("python_version",)
 
 BATCH_CASES = 200               # batch-split discipline (gen_corpus precedent)
 BUDGET_BYTES = 23552            # planning budget (gen_corpus constant); the
@@ -426,6 +465,28 @@ def sha256_file(p):
     return h.hexdigest()
 
 
+def canonical_payload(corpus):
+    """The CANONICAL IDENTITY subset of a corpus dict (M9-F03): every
+    field in CANONICAL_IDENTITY_FIELDS, nothing else. Provenance fields
+    (python_version, host metadata) are excluded — they are run evidence,
+    not identity. Raises GenError if the corpus is missing identity
+    fields (malformed — fail loudly, never guess)."""
+    missing = [f for f in CANONICAL_IDENTITY_FIELDS if f not in corpus]
+    if missing:
+        raise GenError("corpus missing canonical identity fields: %s"
+                       % ", ".join(sorted(missing)))
+    return {k: corpus[k] for k in CANONICAL_IDENTITY_FIELDS}
+
+
+def canonical_sha256(corpus):
+    """sha256 of the STABLE serialisation of the canonical identity
+    payload (sorted keys + fixed indent — same serialisation parameters
+    as write_corpus, so the bytes are interpreter-independent for a
+    given corpus content)."""
+    blob = json.dumps(canonical_payload(corpus), indent=1, sort_keys=True)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
 def outputs_for(corpus):
     """Deterministic output naming for a corpus (json + fixtures)."""
     nbatch = len(corpus["batches"])
@@ -493,8 +554,13 @@ def mode_gate(args):
 
 
 def mode_check(corpus_path):
-    """Regenerate and compare sha256 of EVERY output against the
-    committed corpus/fixtures (runner determinism gate)."""
+    """Regeneration gate (M9-F03): compare CANONICAL IDENTITY, not
+    whole-file hashes. The corpus JSON is compared by sha256 of the
+    stable serialisation of its canonical identity fields; the fixture
+    .c files (which embed no provenance) by whole-file sha256.
+    Environmental provenance (python_version) is recorded as run
+    evidence and excluded from identity — a metadata-only difference
+    (foreign interpreter) must NOT fail; any content difference must."""
     with open(corpus_path) as fh:
         committed = json.load(fh)
     seed = committed["seed"]
@@ -507,13 +573,24 @@ def mode_check(corpus_path):
         write_corpus(corpus, d)
         ok = True
         cdir = os.path.dirname(os.path.abspath(corpus_path))
+        # JSON: canonical-identity comparison (provenance excluded).
+        try:
+            ca, cb = canonical_sha256(committed), canonical_sha256(corpus)
+            if ca != cb:
+                ok = False
+                print("GEN-RANDOM CHECK-FAIL: canonical identity differs: "
+                      "committed %s != regenerated %s (seed %d, count %d)"
+                      % (ca, cb, seed, count))
+        except GenError as exc:
+            ok = False
+            print("GEN-RANDOM CHECK-FAIL: committed corpus malformed: %s"
+                  % exc)
+        # Fixtures: whole-file sha256 (pure content — no provenance).
         for name in outputs_for(committed):
-            if name.endswith(".c"):
-                cp = os.path.join(cdir, "fixtures", name)
-            else:
-                cp = corpus_path
-            rp = os.path.join(d, "fixtures", name) if name.endswith(".c") \
-                else os.path.join(d, name)
+            if not name.endswith(".c"):
+                continue
+            cp = os.path.join(cdir, "fixtures", name)
+            rp = os.path.join(d, "fixtures", name)
             if not os.path.isfile(cp):
                 print("GEN-RANDOM CHECK-FAIL: committed output missing: %s"
                       % cp)
@@ -524,8 +601,18 @@ def mode_check(corpus_path):
                 ok = False
                 print("GEN-RANDOM CHECK-FAIL: %s sha256 %s != regenerated %s"
                       % (name, a, b))
-        print("GEN-RANDOM CHECK: %s (seed %d, count %d)"
-              % ("PASS" if ok else "FAIL", seed, count))
+        # Provenance is RUN EVIDENCE: recorded, never identity.
+        cv = committed.get("python_version", "(absent)")
+        rv = sys.version.split()[0]
+        if cv != rv:
+            print("NOTE: provenance differs (committed python_version %s, "
+                  "running %s) — environmental metadata, not canonical "
+                  "identity (M9-F03)" % (cv, rv))
+        print("GEN-RANDOM CHECK: %s (seed %d, count %d; canonical identity "
+              "+ fixture hashes; running python %s, generator v%s — "
+              "provenance recorded, not identity)"
+              % ("PASS" if ok else "FAIL", seed, count, rv,
+                 GENERATOR_VERSION))
         return 0 if ok else 1
     finally:
         shutil.rmtree(d, ignore_errors=True)
