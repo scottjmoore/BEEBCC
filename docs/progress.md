@@ -8012,3 +8012,64 @@ integrates into recon §7 + design on landing.
   dynamic); F03 3.13.5 unavailable; F04 expected-milestone interface
   proposed (workflow must pass it); F05 required-field set to codify.
 - Version 1.0.25 → 1.0.26 (intermediate — both mirrors; no tag).
+
+## v1.0.27 — M9 corrective Fix-A: F01 sweep verification + F05 replay
+## evidence (2026-12-26, milestone/m9; base 63b3eac = v1.0.26; branch
+## work/m9/05-qualification-hardening; commits a7903d1 F01 + 080a782
+## F05 + 3c2bfb7 README + ea2eddb version bump)
+
+- F01 CRITICAL closed: the lossy 32-bit shift-1 accumulator (224-position
+  dead window/row) REMOVED from fixtures/sweep-pairs.c (no lossy spec
+  remains); fixture is now tuple-only (-DPAIRS_TUPLE_OP, frame T +
+  65,536×4hex per op, count-guard 'F'); sweep-oracle.py re-derives
+  expected values INDEPENDENTLY from C/target semantics (u8→int
+  promotion; * widened u16×u16 since 255×255=65025 is int16 UB; & exact;
+  + exact in int) and compares TUPLE-BY-TUPLE with a pair-position
+  locator — every one of the 196,608 emitted tuples is a compared byte
+  position (no aggregation → no dead window as a concept). run-sweeps.sh
+  runs all 3 ops × both configs as primary verification (checks 4→8)
+  and consumes adapter rc/status fail-closed (F02 discipline pulled in
+  with the redesign; run-optlevels.sh remains Fix-B scope). Measured
+  cost: full matrix ~175 s (tuple O0 +/*/& 60.0M/66.3M/59.8M steps; O2
+  3.4M/4.3M/2.0M); correctness over speed per owner.
+- F01 owner-specified NC matrix 30/30 (O0+O2): exact y<224 audit repro;
+  first/last pair; row positions y=0/1/31/32/127/128/223(dead-window
+  edge)/224/254/255(visible window — both classes detected); entire +
+  multiple rows; swapped positions ('&' equal-value swap documented as
+  semantically invisible); compensating errors; wrong +/*/& results;
+  missing/duplicated results; wrong iteration count; truncated/malformed
+  streams; legitimate unmodified controls PASS.
+- F05 MEDIUM closed: new tests/qual/replay-validate.py validates BEFORE
+  comparison in both checkers; required-field sets codified from the
+  emitters + §3.3 (schema-1: 21 stable fields; schema-2: 30); stream +
+  cross-stream identity validation; optional --manifest completeness
+  (loud REPLAY-WARN: UNVERIFIED without it); replay identity ≠ test
+  success preserved; CLI backward-compatible (zero false rejects on real
+  18/174/200/4,014-record streams); no tracebacks (pre-declared
+  diagnostics, rc=2). Reject matrix 12 rejects + 4 preserved.
+- Regressions: F01 30/30 + F05 32/32 PASS on fixed code; still-FAIL-on-
+  c6a0dcf evidence preserved (artifacts/qual-m9-phase1/ + fix-a-evidence/
+  c6a0dcf baselines). Full matrix SWEEPS VERDICT: PASS (checks=8 nc=3/3);
+  oracle self-test PASS (FNV KATs + 7 detector controls).
+- QA (independent): READY — no Fix-A defect; every release-blocking
+  claim verified independently (single-pair injection detected with
+  exact locator pair-1287 (x=5,y=7); oracle independence confirmed by
+  a separately-constructed generator byte-identical + 10/10 hand-
+  computed values; F05 empty/whitespace rejected rc=2 on fixed code +
+  reproduced on c6a0dcf; 17/17 QA-devised negatives intended-reason,
+  zero crashes; cross-config duplicate case IDs correctly NOT rejected
+  (key is (case,config)); no weakening — regressions GREW F05 10→16/
+  checker, F01 2→30 legs, zero diff outside the 11 legitimate Fix-A
+  files; F02 split confirmed run-sweeps fail-closed + run-optlevels
+  open (Fix-B); version governance PASS). Conditions: progress.md
+  record (applied here) + cosmetic sweep-oracle usage-string typo
+  (DEFERRED to Fix-B).
+- Residual: F05 completeness requires --manifest (runner adoption is a
+  Phase-3 item — until then REPLAY-WARN: UNVERIFIED is honest); '&'
+  equal-value swap caveat documented; tuple-primary raises O0 matrix cost
+  (~175 s vs ~73 s, accepted); F02 split — run-sweeps fail-closed landed
+  early, run-optlevels.sh open (Fix-B); regressions not M3-wired
+  (Phase-3); F01 regression heavy (~27 min); oracle independence =
+  re-derivation from declared semantics (shared misreading mitigated by
+  §5 M9.2 rules table + acceptance deck).
+- Version 1.0.26 → 1.0.27 (intermediate — both mirrors; no tag).
