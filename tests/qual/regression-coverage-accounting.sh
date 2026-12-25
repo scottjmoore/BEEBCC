@@ -25,9 +25,10 @@
 # design (no global guard / no flag / no canonical sig); every other
 # leg passes at base AND at the fix (controls). At the fix ALL 11 pass.
 #   G1  shipped corpus --check OK (no guard false positives)
-#   G2  coverage-account.py pins the stage-1800 dual counts
-#       (1,800 executed / 1,714 unique AST / 1,726 canonical / 86
-#       surplus = 57 cross + 29 within / 686 remaining / gap table)
+#   G2  coverage-account.py pins the stage-2400 dual counts
+#       (2,491 executed / 2,405 unique AST / 2,417 canonical / 86
+#       surplus = 57 cross + 29 within / remaining -5 = FLOOR MET /
+#       gap table all-zero)
 #   C1  determinism: 2x --out byte-identical + shipped corpus/
 #       fixtures unchanged (append-only stable identities)
 #   N1  NEW cross-category duplicate (i > bound) -> GLOBAL GUARD REJECTS
@@ -97,7 +98,7 @@ def _rows(G):
 def patch_cf_n1800(G, n=113):
     G.CATEGORY_PLAN = [
         (r[0], r[1], r[2], r[3], r[4], n if r[0] == "control flow" else r[5],
-         r[6]) for r in _rows(G)]
+         r[6], r[7]) for r in _rows(G)]
 
 def _wrap_cf(G, mutate):
     """mutate(executed_list, excluded_list) -> new full list."""
@@ -112,7 +113,7 @@ def _wrap_cf(G, mutate):
         return list(mutate(ex, rest)) + rest
     G.CATEGORY_PLAN = [
         (r[0], wrapped if r[0] == "control flow" else r[1],
-         r[2], r[3], r[4], r[5], r[6]) for r in _rows(G)]
+         r[2], r[3], r[4], r[5], r[6], r[7]) for r in _rows(G)]
 
 def append_spec(G, spec):
     def mut(ex, rest):
@@ -151,28 +152,26 @@ QUAL = sys.argv[1]
 out = subprocess.check_output(
     [sys.executable, QUAL + "/coverage-account.py", "--json"])
 d = json.loads(out)
-assert d["executed_records"] == 1800, d["executed_records"]
-assert d["executed_plan_categories"] == 1795
+assert d["executed_records"] == 2491, d["executed_records"]
+assert d["executed_plan_categories"] == 2486
 assert d["representation_records"] == 5
-assert d["unique_ast"] == 1714, d["unique_ast"]
-assert d["unique_canon"] == 1726, d["unique_canon"]
+assert d["unique_ast"] == 2405, d["unique_ast"]
+assert d["unique_canon"] == 2417, d["unique_canon"]
 assert d["canon_surplus"] == 74
 assert d["duplicate_surplus"] == 86, d["duplicate_surplus"]
 assert d["surplus_cross"] == 57 and d["surplus_within"] == 29
-assert d["remaining_to_target"] == 686
-assert d["remaining_primary_allocation_gap"] == 691
+assert d["remaining_to_target"] == -5          # FLOOR MET (2405 >= 2400)
+assert d["remaining_primary_allocation_gap"] == 0
 assert d["semantic_dup_groups"] == 2
 pc = d["per_category"]
-assert pc["integer arithmetic"] == {"goal": 250, "executed_records": 188,
-    "unique_ast_any": 181, "primary_assigned": 181,
-    "secondary_memberships": 0, "gap": 69}, pc["integer arithmetic"]
-assert pc["initialisation"]["primary_assigned"] == 84
+assert all(v["gap"] == 0 for v in pc.values()), \
+    {k: v["gap"] for k, v in pc.items() if v["gap"]}
+assert pc["bitfields"]["primary_assigned"] == 150
+assert pc["variadic calls"]["primary_assigned"] == 100
+assert pc["initialisation"]["primary_assigned"] == 150
 assert pc["initialisation"]["secondary_memberships"] == 28
-assert pc["initialisation"]["gap"] == 66
-assert pc["bitfields"]["secondary_memberships"] == 10
-assert pc["variadic calls"]["secondary_memberships"] == 7
-assert sum(v["primary_assigned"] for v in pc.values()) == 1709
-assert sum(v["gap"] for v in pc.values()) == 691
+assert sum(v["primary_assigned"] for v in pc.values()) == 2400
+assert sum(v["gap"] for v in pc.values()) == 0
 print("G2 pins OK")
 PYEOF
 leg G2 python3 "$W/g2.py" "$QUAL"
@@ -192,7 +191,8 @@ for f in corpus150.c corpus600.c corpus600-b1.c corpus600-b2.c \
          corpus600-b3.c corpus600-b4.c corpus600-b5.c corpus600-b6.c \
          corpus600-b7.c corpus600-b8.c corpus600-b9.c corpus600-b10.c \
          corpus600-b11.c corpus600-b12.c corpus600-b13.c corpus600-b14.c \
-         corpus600-b15.c; do
+         corpus600-b15.c corpus600-b16.c corpus600-b17.c corpus600-b18.c \
+         corpus600-b19.c corpus600-b20.c corpus600-b21.c; do
     cmp "$QUAL/fixtures/$f" "$D1/fixtures/$f" || { echo "fixture $f drift"; exit 1; }
 done
 echo "C1 determinism + append-only OK"
@@ -208,7 +208,7 @@ G, frozen, env = inj.setup(sys.argv[1])
 inj.prime(G)
 dup = inj.copy.deepcopy(inj.arith_first())   # cross-category: arith -> control flow
 inj.patch_cf_n1800(G, 113)
-inj.append_spec(G, dup)
+inj.insert_spec(G, dup, 113)
 try:
     G._build_stage_records(frozen, env, 1800)
 except SystemExit as e:
@@ -231,7 +231,7 @@ G, frozen, env = inj.setup(sys.argv[1])
 cf = [sp for sp in G.b_control() if sp["executed"]]
 dup = inj.copy.deepcopy(cf[0])               # within control flow
 inj.patch_cf_n1800(G, 113)
-inj.append_spec(G, dup)
+inj.insert_spec(G, dup, 113)
 try:
     G._build_stage_records(frozen, env, 1800)
 except SystemExit as e:
@@ -272,7 +272,7 @@ new = inj.copy.deepcopy(inj.arith_first())
 new["ast"] = ["bin", "+", ["lit", 777, "int"], ["lit", 1, "int"]]
 new["rule"] = "regression synthetic: genuinely-new AST beyond the bound"
 inj.patch_cf_n1800(G, 113)
-inj.append_spec(G, new)
+inj.insert_spec(G, new, 113)
 records, _ = G._build_stage_records(frozen, env, 1800)
 cf = [r for r in records if r["category"] == "control flow" and r["executed"]]
 assert len(cf) == 113 and cf[-1]["value"] == 778, cf[-1]
@@ -291,7 +291,7 @@ v = inj.copy.deepcopy(inj.arith_first())
 v["prelude"] = [["assign", "vside", ["lit", 9, "int"]]]   # state differs
 v["rule"] = "regression synthetic: same AST, different state"
 inj.patch_cf_n1800(G, 113)
-inj.append_spec(G, v)
+inj.insert_spec(G, v, 113)
 records, _ = G._build_stage_records(frozen, env, 1800)
 print("N5 OK: state variant accepted (canonical sig preserves state)")
 PYEOF
@@ -310,7 +310,7 @@ G.GLOBAL_DISTINCT_GUARD = False               # inject the mutation
 inj.prime(G)
 dup = inj.copy.deepcopy(inj.arith_first())
 inj.patch_cf_n1800(G, 113)
-inj.append_spec(G, dup)
+inj.insert_spec(G, dup, 113)
 try:
     G._build_stage_records(frozen, env, 1800)
 except SystemExit as e:
@@ -337,7 +337,7 @@ inj.prime(G)
 v = inj.copy.deepcopy(inj.arith_first())
 v["prelude"] = [["assign", "vside", ["lit", 9, "int"]]]
 inj.patch_cf_n1800(G, 113)
-inj.append_spec(G, v)
+inj.insert_spec(G, v, 113)
 try:
     G._build_stage_records(frozen, env, 1800)
 except SystemExit as e:
@@ -369,11 +369,11 @@ spec = importlib.util.spec_from_file_location(
 ca = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ca)
 d = ca.account(cases)
-assert d["executed_records"] == 1801, d["executed_records"]
-assert d["unique_ast"] == 1714, d["unique_ast"]          # unchanged
+assert d["executed_records"] == 2492, d["executed_records"]
+assert d["unique_ast"] == 2405, d["unique_ast"]          # unchanged
 assert d["duplicate_surplus"] == 87, d["duplicate_surplus"]
 assert d["surplus_cross"] == 58, d["surplus_cross"]
-assert d["unique_canon"] == 1726                         # unchanged
+assert d["unique_canon"] == 2417                         # unchanged
 rc = subprocess.call([sys.executable, QUAL + "/coverage-account.py",
                       "--corpus", tampered],
                      stdout=open(W + "/c2-cli.log", "w"))

@@ -447,11 +447,13 @@ order, and the prelude (state) ALL participate. Consequences:
 | duplicate surplus | 86 | = 57 cross-category + 29 within-category (mapped-category, corpus-order owner rule) |
 | remaining to target | >= 686 | 2,400 - 1,714; primary-allocation gaps sum to 691 (representation not allocated) |
 
-QA reconciliation: QA-cited split 62 cross / 24 within (traceability
-Appendix 1) uses a slightly different frozen-30 attribution; under the
-raw-label rule this package computes 61/25. TOTALS are identical (86 /
-1,714 / 686) — the split is convention-dependent, the distinct count
-is not. The accounting rule is pinned in regression leg G2.
+QA reconciliation: the surplus split is convention-dependent — the
+PINNED attribution (regression G2, mapped-category corpus-order owner
+rule) computes 57 cross / 29 within; the QA stage-2 recount
+(traceability Appendix 1) cites 62/24 under its own frozen-30
+attribution. TOTALS are identical (86 surplus / 1,714 unique at
+stage-1800 / 686 remaining then) — only the split convention differs.
+The accounting rule is pinned in regression leg G2.
 
 ### Semantic-duplicate inspection (findings)
 
@@ -494,6 +496,91 @@ python3 tests/qual/gen_corpus.py --check
 python3 tests/qual/coverage-account.py            # dual counts + gap table
 python3 tests/qual/coverage-account.py --json     # machine-readable pins
 sh tests/qual/regression-coverage-accounting.sh   # 11 legs
+```
+
+## M9 corrective PR-D — Stage 3 corpus expansion: 1,800 → 2,491 executed / 2,405 DISTINCT (work/m9/13-stage3-expansion, v1.0.36 -> 1.0.37)
+
+OWNER TARGET (definitive, Part 4): **≥ 2,400 DISTINCT LOGICAL CHECKS**
+(unique canonical/AST signatures), each PR-C gap-table category
+allocation satisfied, executed records allowed to exceed 2,400
+(append-only). PR-D delivers the S1 engineering package: NO compiler
+changes, NO evaluator changes (oracle v2.3 post-F06/F08 unchanged).
+
+### What was added
+
+* **+691 stage-'2400' records** (1,800 → 2,491 executed; 2,510 total
+  records incl. 19 exclusion-validation), EXACTLY the PR-C
+  coverage-gap-table primary-allocation gaps: arith 69, conv 64,
+  promo 38, bitwise 53, shifts 42, ptrs 52, arrays 44, structs 55,
+  bitfields 48, fptrs 29, varargs 33, recursion 29, control 40,
+  volatile 29, init 66. `gen_corpus.py` enforces the allocation
+  EXACTLY (stage-2400 count mismatch is a hard error — no slack).
+* **Result: 2,405 unique AST signatures** (floor 2,400 MET, +5 head-
+  room); canonical (AST+state) 2,417; duplicate surplus 86 = 57 cross
+  + 29 within — IDENTICAL to the stage-1800 historical surplus: the
+  691 additions contribute ZERO new duplicates. All 15 per-category
+  primary-allocation gaps → **0** (coverage-account.py).
+* **Method — candidate-picked families** (10 saturated categories):
+  a deterministic picker (disposable: build/qual-regression/s3pick/)
+  enumerated parameterised families (fresh offset pairs + cast widths,
+  computed indices, element/static mixing, struct-field + compound-
+  literal + sizeof/offset families, bitfield member/separator ops +
+  neighbour-preservation write-read-back, table/designator consistency,
+  fresh variadic actuals, fresh loop bounds/switch sets, volatile RMW/
+  ordering, BSS startup-ordering, ...) and picked the first N
+  NON-COLLIDING candidates under the exact stage-2400 guard semantics
+  (per-category AST distinctness + GLOBAL canon_sig, corpus order),
+  evaluating every candidate with the independent evaluator at pick
+  time (Reject/Ledger/unemittable skipped — fail-closed). Rule text
+  embeds the evaluator-computed value (the oracle is authoritative).
+* **Genuine-distinctness discipline (owner directive):** no commuted-
+  operand variants (PR-C flagged 38 historical pairs as thin — PR-D
+  adds none); no cosmetic renaming / redundant casts / repeated
+  constants / category relabelling / repeated configs; every case is a
+  new boundary value, type/signedness combination, state interaction
+  (prelude/stmts/comma ordering), or structural form (computed index,
+  3-op chain, cast+arith, by-value compound literal, nested
+  recursion/cond, switch fallthrough/default placement, RMW,
+  neighbour preservation, zero-width separator).
+* **Append-only (verified):** stage-150/600/1200/1800 records preserved
+  verbatim per category (historical executed prefix byte-identical);
+  corpus150.json/corpus30.json + corpus150.c/corpus30.c byte-identical;
+  batch fixtures are a runner property recomputed from the executed
+  order — b1 (first 120 executed, all historical) byte-identical,
+  b2..b21 re-split (the stage-2 sn-window — ST008/ST009/ST016 writers
+  + ST049/ST050 readers — stays ENTIRELY inside batch 12, verified
+  programmatically); HIST_EXECUTED_MAX + GLOBAL_DISTINCT_GUARD
+  baseline UNTOUCHED.
+* **Batches:** 21 × ≤ 120 cases (BATCH_CASES unchanged at 120); every
+  batch × 6 config re-measured against the 23,552 B budget by the
+  runner (loud overflow refusal, never a claim) — see the matrix run
+  record in artifacts/qual-corpus600/.
+* **Cross-case state:** a shared-env simulation (batch-local static
+  persistence, target semantics) over all 21 batches found ZERO
+  state-leak mismatches among the additions (the only two shared-env
+  deltas, ST015/IN011, are historical reset-stmt cases whose stmts the
+  evaluator does not model — on target the stmts write executes before
+  the expression; self-contained by design, disclosed in their rules).
+
+### Dual counts (stage-2400, measured — never conflated)
+
+| Figure | Value | Meaning |
+|---|---:|---|
+| executed records | 2,491 | plan categories 2,486 + representation 5 |
+| unique AST signatures | **2,405** | owner-directive baseline: DISTINCT logical checks — floor 2,400 MET |
+| canonical unique (AST+state) | 2,417 | state-sensitive refinement (+15 state-variant groups vs 12 historical) |
+| duplicate surplus | 86 | = 57 cross + 29 within — UNCHANGED from stage-1800 (zero new duplicates) |
+| remaining to target | -5 (met) | 2,400 - 2,405; primary-allocation gaps sum to 0 |
+
+### Reproduction (PR-D)
+
+```sh
+python3 tests/qual/gen_corpus.py --check          # stage-2400 exact counts + guards
+python3 tests/qual/gen_corpus.py                  # regenerate corpus + 21 batches
+python3 tests/qual/coverage-account.py            # dual counts + gap table (gaps 0)
+sh tests/qual/run-corpus600.sh                    # full matrix + NC 7/7
+sh tests/qual/run-corpus600.sh --replay-of <run>  # manifest-verified replay (F07)
+sh tests/qual/regression-coverage-accounting.sh   # 11 legs (G2 pins = stage-2400)
 ```
 
 ## M9.4a — generated cases: generator strand (work/m9/04-generator)
