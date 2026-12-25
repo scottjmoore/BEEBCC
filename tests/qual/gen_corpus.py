@@ -32,12 +32,24 @@ Category plan (new cases; 600-stage / 150-stage subset):
   bitfields               40/7    function pointers     25/5
   variadic calls          25/5    recursion/stack       25/5
   control flow            45/9    volatile access       25/4
-  initialisation          45/8                      total 570/120
+  initialisation          45/8                      total 640/120
+  (M9.3a-ii erratum: the v1 docstring total said 570 — the per-category
+  column sums to 640; the per-category counts are authoritative.)
 
 Usage:
-  gen_corpus.py            generate corpus150.json corpus600.json
-                          fixtures/corpus150.c fixtures/corpus600.c
+  gen_corpus.py            generate corpus150.json corpus600.json +
+                          fixtures (corpus150.c, corpus600.c single
+                          image, corpus600-bN.c batch splits when the
+                          measured payload would exceed the ~23 KB
+                          budget)
   gen_corpus.py --check    validate only (no writes)
+  gen_corpus.py --single   write the single-image corpus600.c only
+                          (measurement pass; no batch files)
+  gen_corpus.py --out DIR  write ALL generated outputs under DIR
+                          (disposable-output contract; D2 fix — the
+                          flag is honoured, never a silent no-op).
+                          Frozen corpus30.json stays a read-only input.
+  Unknown arguments are a HARD error (D2: never silent).
 """
 
 import json
@@ -202,6 +214,25 @@ STRUCT_CTYPE = {
 # fixture variable used for abi_offset (measured packed offsets)
 OFFSET_VAR = {"struct_S": "s", "struct_P": "sp", "struct_N": "sn"}
 
+# nested compound-literal field layouts (structval printing; M9.3a-ii —
+# stage-150 never exercised a nested structval, so this was latent)
+FIELD_LAYOUT = {"struct_N": {"p": "struct_P"}}
+
+# Named fixture struct types for COMPOUND-LITERAL printing (M9.3a-ii):
+# nominal typing — a literal passed to a `struct P` parameter / assigned
+# to a `struct P` field MUST be of type `struct P`. STRUCT_CTYPE stays
+# anonymous because stage-150 sizeof() printing depends on it
+# (byte-stability); literals never appear in stage-150 records.
+STRUCT_LITERAL_TYPE = {"struct_P": "struct P", "struct_N": "struct N"}
+
+
+def _structval_field(layout, field, v):
+    if isinstance(v, dict):
+        sub = FIELD_LAYOUT[layout][field]
+        inner = ", ".join(".%s = %d" % (f, nv) for f, nv in v.items())
+        return "((%s){ %s })" % (STRUCT_LITERAL_TYPE[sub], inner)
+    return "%d" % v
+
 WIDTH_CAST = {1: "uint8_t", 2: "uint16_t", 4: "uint32_t", 8: "uint64_t"}
 
 
@@ -261,8 +292,9 @@ def c_expr(ast, cvar=None):
     if k == "sfield":
         return "(%s).%s" % (c_expr(ast[1], cvar), ast[2])
     if k == "structval":
-        inner = ", ".join(".%s = %d" % (f, v) for f, v in ast[2].items())
-        return "((%s){ %s })" % (STRUCT_CTYPE[ast[1]], inner)
+        inner = ", ".join(".%s = %s" % (f, _structval_field(ast[1], f, v))
+                          for f, v in ast[2].items())
+        return "((%s){ %s })" % (STRUCT_LITERAL_TYPE[ast[1]], inner)
     if k == "unwrite":
         return "(%s.%s = %s)" % (ast[1], ast[2], c_expr(ast[3], cvar))
     if k == "unread":
@@ -276,15 +308,22 @@ def _args_c(args, cvar):
 
 def c_loop_stmt(ast, cvar):
     """('loop', v, start, end, step, body) -> C for-statement.
-    Wider counter than uint8_t (uint32_t), explicit termination (rule)."""
+    Wider counter than uint8_t (uint32_t), explicit termination (rule).
+    The body may itself be a loop node (nested loops — M9.3a-ii:
+    stage-150 never exercised nesting, so this was latent)."""
     v = ast[1]
     s, e, st = ast[2][1], ast[3][1], ast[4][1]
     if st > 0:
         cond = "%s < %d" % (v, e)
     else:
         cond = "%s > %d" % (v, e)
+    b = ast[5]
+    if b[0] == "loop":
+        body_c = c_loop_stmt(b, cvar)
+    else:
+        body_c = c_expr(b, cvar) + ";"
     return "for (uint32_t %s = %d; %s; %s += %d) { %s; }" % (
-        v, s, cond, v, st, c_expr(ast[5], cvar))
+        v, s, cond, v, st, body_c)
 
 
 def c_switch_stmt(ast, cvar):
@@ -882,6 +921,31 @@ def b_conv():
             t = lit_t(v)
             c.append(mk(cast(dst, lit(v, t)),
                         "Boundary value set: %d -> %s." % (v, dst)))
+    # M9.3a-ii widening (+12 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(cast("uint8_t", lit(383, "int")),
+           "Narrowing 100+127: 383 -> uint8_t: 127."),
+        mk(cast("uint8_t", lit(129, "int")),
+           "Narrowing 80+1: 129 -> uint8_t: 129 (in range)."),
+        mk(cast("int8_t", lit(100, "int")), "64 -> int8_t: 100 (in range)."),
+        mk(cast("int8_t", un("-", lit(100, "int"))),
+           "-100 -> int8_t: -100 (in range)."),
+        mk(cast("uint16_t", lit(256, "int")), "0100 -> uint16_t: 256."),
+        mk(cast("uint16_t", lit(32769, "int")),
+           "8001 -> uint16_t: 32769 (boundary pair 8000/8001)."),
+        mk(cast("int16_t", lit(32766, "int")), "7FFE -> int16_t: 32766."),
+        mk(cast("int16_t", un("-", lit(32767, "int"))),
+           "-32767 -> int16_t: -32767 (8001 pair, negative)."),
+        mk(cast("uint32_t", lit(65537, "int")),
+           "10001 -> uint32_t: 65537 (FFFF/10000 family)."),
+        mk(cast("uint32_t", lit(2147483647, "int")),
+           "7FFFFFFF -> uint32_t: 2147483647 (signed-representable "
+           "widening)."),
+        mk(cast("int32_t", lit(2147483646, "int")),
+           "7FFFFFFE -> int32_t: 2147483646."),
+        mk(cast("uint64_t", lit(4294967296, "long long")),
+           "2^32 -> uint64_t: 4294967296 (long-long source literal)."),
+    ]
     # exclusions: signed out-of-range -> LEDGER (never guessed)
     c += [
         excl(cast("int8_t", lit(128, "int")),
@@ -1184,6 +1248,26 @@ def b_shifts():
         mk(bin("<<", lit(1, "int"), lit(13, "int")),
            "Signed left: 1 << 13 = 8192 (int16)."),
     ]
+    # M9.3a-ii widening (+8 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(bin("<<", var("wff"), lit(12, "int")),
+           "Left shift count 12: 0x00FF << 12 = 0xF000 (mod 2^16)."),
+        mk(bin("<<", var("w0100"), lit(8, "int")),
+           "Left shift full wrap: 0x0100 << 8 = 0x10000 mod 2^16 = 0."),
+        mk(bin("<<", var("wabcd"), lit(8, "int")),
+           "Left shift count 8: 0xABCD << 8 = 0xCD00 (mod 2^16)."),
+        mk(bin(">>", var("wabcd"), lit(0, "int")),
+           "Right shift count 0: 0xABCD >> 0 = 0xABCD."),
+        mk(bin(">>", var("lu32max"), lit(0, "int")),
+           "uint32 >> 0: 4294967295 (count 0 boundary, 32-bit)."),
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(16, "int")),
+           "uint32 << 16 = 65536 (count 16 VALID at promoted width 32 "
+           "— the S5 exclusion pair at width 32)."),
+        mk(bin(">>", var("q32"), lit(32, "int")),
+           "64-bit >> 32: 2^32 >> 32 = 1 (count < promoted width 64)."),
+        mk(bin("<<", cast("int16_t", lit(20000, "int")), lit(0, "int")),
+           "Signed left count 0: 20000 << 0 = 20000 (int16, in range)."),
+    ]
     c += [
         excl(bin("<<", cast("uint16_t", lit(1, "int")), lit(16, "int")),
              "Shift count 16 >= promoted width 16 (S5 class).",
@@ -1324,6 +1408,20 @@ def b_ptrs():
                                    addr("strlit", lit(0, "int")))),
            "Char array offset: &strlit[2] - strlit = 2."),
     ]
+    # M9.3a-ii widening (+4 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(cast("uint16_t", ptrsub(addr("varr", lit(3, "int")),
+                                   addr("varr", lit(0, "int")))),
+           "Interior offset: &varr[3] - &varr[0] = 3 (cast u16)."),
+        mk(cast("uint16_t", ptrsub(addr("m2", lit(4, "int")),
+                                   addr("m2", lit(1, "int")))),
+           "Interior offset: &m2[4] - &m2[1] = 3 (cast u16)."),
+        mk(cast("uint16_t", ptrsub(addr("strlit", lit(2, "int")),
+                                   addr("strlit", lit(2, "int")))),
+           "Self-address difference: &strlit[2] - &strlit[2] = 0."),
+        mk(bin("!=", addr("varr", lit(0, "int")), addr("varr", lit(6, "int"))),
+           "In-array vs one-past pointer: &varr[0] != &varr[6] -> 1."),
+    ]
     c += [
         excl(ptrsub(addr("varr", lit(0, "int")), addr("m2", lit(0, "int"))),
              "Pointer difference across different objects excluded "
@@ -1376,6 +1474,46 @@ def b_arrays():
            "String char difference: 'C' - 'B' = 1."),
         mk(bin("<", idx("strlit", lit(0, "int")), idx("strlit", lit(2, "int"))),
            "String char comparison: 'A' < 'C' -> 1."),
+    ]
+    # M9.3a-ii widening (+20 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(idx("varr", lit(1, "int")), "Frozen array element [1] = 20."),
+        mk(idx("varr", lit(2, "int")), "Frozen array element [2] = 30."),
+        mk(idx("varr", lit(4, "int")), "Frozen array element [4] = 50."),
+        mk(bin("+", idx("varr", lit(0, "int")), idx("varr", lit(1, "int"))),
+           "Frozen array pair sum: 10 + 20 = 30."),
+        mk(bin("*", idx("varr", lit(2, "int")), idx("varr", lit(3, "int"))),
+           "Frozen array pair product: 30 * 40 = 1200."),
+        mk(bin("+", idx("m2", lit(0, "int")), idx("m2", lit(1, "int"))),
+           "2-D pair sum: 10 + 20 = 30."),
+        mk(bin("*", idx("m2", lit(2, "int")), idx("m2", lit(3, "int"))),
+           "2-D pair product: 30 * 40 = 1200."),
+        mk(bin("-", idx("m2", lit(4, "int")), idx("m2", lit(5, "int"))),
+           "2-D pair difference: 50 - 60 = -10 (int)."),
+        mk(bin("==", idx("m2", lit(1, "int")), idx("m2", lit(2, "int"))),
+           "2-D element equality: 20 == 30 -> 0."),
+        mk(bin("<", idx("m2", lit(0, "int")), idx("m2", lit(5, "int"))),
+           "2-D element comparison: 10 < 60 -> 1."),
+        mk(bin("/", idx("m2", lit(5, "int")), idx("m2", lit(0, "int"))),
+           "2-D valid division: 60 / 10 = 6 (unsigned int)."),
+        mk(bin("%", idx("m2", lit(5, "int")), idx("m2", lit(2, "int"))),
+           "2-D valid modulo: 60 % 30 = 0."),
+        mk(bin("+", idx("m2", lit(3, "int")), idx("m2", lit(2, "int"))),
+           "2-D pair sum: 40 + 30 = 70."),
+        mk(bin("*", idx("m2", lit(4, "int")), idx("m2", lit(0, "int"))),
+           "2-D pair product: 50 * 10 = 500."),
+        mk(bin("+", idx("m2", lit(1, "int")), idx("m2", lit(3, "int"))),
+           "2-D pair sum: 20 + 40 = 60."),
+        mk(bin("*", idx("strlit", lit(0, "int")), idx("strlit", lit(2, "int"))),
+           "String char product: 'A' * 'C' = 65 * 67 = 4355 (int)."),
+        mk(bin("+", idx("strlit", lit(1, "int")), idx("strlit", lit(2, "int"))),
+           "String char sum: 'B' + 'C' = 66 + 67 = 133."),
+        mk(bin("==", idx("strlit", lit(0, "int")), idx("strlit", lit(1, "int"))),
+           "String char equality: 'A' == 'B' -> 0."),
+        mk(bin("<", idx("strlit", lit(1, "int")), idx("strlit", lit(2, "int"))),
+           "String char comparison: 'B' < 'C' -> 1."),
+        mk(bin("+", idx("carr", lit(0, "int")), idx("carr", lit(1, "int"))),
+           "Const array pair sum: 7 + 8 = 15."),
     ]
     return c
 
@@ -1453,6 +1591,75 @@ def b_structs():
         mk(offset("struct_S", "d"), "Frozen layout fact: struct_S.d@7."),
         mk(offset("struct_P", "b"), "Packed offset repeat check: P.b@1."),
     ]
+    # M9.3a-ii widening (+25 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(sizeof("struct_S"), "Layout: measured packed size struct_S = 8."),
+        mk(offset("struct_S", "a"), "Layout: measured packed offset S.a@0."),
+        mk(offset("struct_S", "b"), "Layout: measured packed offset S.b@1."),
+        mk(offset("struct_N", "p"), "Layout: nested offset N.p@0."),
+        mk(call("byvalp", [structval("struct_P", {"a": 3, "b": 4})]),
+           "By-value small fields: 3 + 4 = 7."),
+        mk(call("byvalp", [structval("struct_P", {"a": 0, "b": 65535})]),
+           "By-value unsigned pair: 0 + 65535 as unsigned int = 65535."),
+        mk(call("byvalp", [structval("struct_P", {"a": 128, "b": 384})]),
+           "By-value boundary fields: 128 + 384 = 512."),
+        mk(call("byvalp", [structval("struct_P", {"a": 255, "b": 1})]),
+           "By-value carry pair: 255 + 1 = 256."),
+        mk(call("byvalp", [structval("struct_P", {"a": 1, "b": 1})]),
+           "By-value minimal pair: 1 + 1 = 2."),
+        mk(call("byvalN", [structval("struct_N",
+                                     {"p": {"a": 5, "b": 7}, "c": 9})]),
+           "Nested by-value distinct fields: reads .p.b = 7."),
+        mk(call("byvalN", [structval("struct_N",
+                                     {"p": {"a": 0, "b": 0}, "c": 0})]),
+           "Nested by-value zero fields: 0."),
+        mk(bin("+", sfield(call("retP", []), "a"), sfield(call("retP", []),
+                                                         "b")),
+           "Two by-value returns summed: 9 + 100 = 109."),
+        mk(bin("*", sfield(call("retP", []), "a"), lit(2, "int")),
+           "Returned field multiply: 9 * 2 = 18."),
+        mk(bin("-", sfield(call("retP", []), "b"), sfield(call("retP", []),
+                                                          "a")),
+           "Returned field difference: 100 - 9 = 91."),
+        mk(["comma", unwrite("su", "u", lit(0xABCD, "unsigned int")),
+            unread("su", "u")],
+           "Union round-trip 0xABCD (distinct value; same-member only).",
+           stmts=["su.u = 0xABCD;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x8000, "unsigned int")),
+            unread("su", "u")],
+           "Union round-trip 0x8000 (sign-bit pattern, unsigned member).",
+           stmts=["su.u = 0x8000;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(1, "int")), unread("su", "u")],
+           "Union round-trip minimal value 1.",
+           stmts=["su.u = 1;"], form="raw", final_c="su.u"),
+        mk(["comma", unwrite("su", "u", lit(0x4141, "unsigned int")),
+            unread("su", "u")],
+           "Union round-trip 0x4141 (distinct value).",
+           stmts=["su.u = 0x4141;"], form="raw", final_c="su.u"),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            sfield(sref("sp"), "a")],
+           "Struct field read sp.a = 1 (stmts mirror STRUCTS_V2).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(call("byvalp", [structval("struct_P", {"a": 127, "b": 128})]),
+           "By-value 7F/80 pair: 127 + 128 = 255."),
+        mk(call("byvalN", [structval("struct_N",
+                                     {"p": {"a": 255, "b": 255},
+                                      "c": 65535})]),
+           "Nested by-value max byte fields: reads .p.b = 255."),
+        mk(bin("==", sfield(call("retP", []), "a"), lit(9, "int")),
+           "Returned field equality: retP().a == 9 -> 1."),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            bin("+", sfield(sref("sp"), "a"), sfield(sref("sp"), "b"))],
+           "Static struct pair sum: sp.a + sp.b = 1 + 515 = 516 "
+           "(statics path, distinct from by-value literal).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(bin("+", sfield(sfield(sref("sn"), "p"), "a"),
+               sfield(sref("sn"), "c")),
+           "Nested path sum: sn.p.a + sn.c = 2 + 7 = 9."),
+        mk(bin("*", sfield(sref("sn"), "c"),
+               sfield(sfield(sref("sn"), "p"), "b")),
+           "Nested path product: sn.c * sn.p.b = 7 * 300 = 2100."),
+    ]
     return c
 
 
@@ -1518,6 +1725,47 @@ def b_bitfields():
         mk(bin("^", var("bf3hi"), var("bf3lo")),
            "hi ^ lo = 0xAB ^ 0xCD = 0x66 = 102.", stmts=bf3w, cvar=cv3),
     ]
+    # M9.3a-ii widening (+19 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(bin("*", var("bf1b"), lit(3, "int")), "b * 3 = 51.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("*", var("bf1a"), lit(8, "int")), "a * 8 = 24.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("^", var("bf1a"), var("bf1b")), "a ^ b = 3 ^ 17 = 18.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("<<", var("bf1a"), lit(2, "int")), "a << 2 = 12.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("-", var("bf1b"), var("bf1a")), "b - a = 14.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("|", var("bf1a"), var("bf1b")), "a | b = 3 | 17 = 19.",
+           stmts=bf1w, cvar=cv1),
+        mk(bin("+", var("bf2x"), var("bf2y")), "x + y = -1 + 15 = 14.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("*", var("bf2y"), lit(8, "int")), "y * 8 = 120.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("&", var("bf2x"), var("bf2y")), "x & y = -1 & 15 = 15.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("+", var("bf2y"), lit(1, "int")), "y + 1 = 16.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("*", var("bf2x"), lit(2, "int")), "x * 2 = -2.",
+           stmts=bf2w, cvar=cv2),
+        mk(bin("+", var("bf3hi"), var("bf3lo")), "hi + lo = 171 + 205 = 376.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("*", var("bf3hi"), lit(2, "int")), "hi * 2 = 342.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("&", var("bf3lo"), lit(240, "int")), "lo & 0xF0 = 0xC0 = 192.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin(">>", var("bf3lo"), lit(4, "int")), "lo >> 4 = 0xC = 12.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("<", var("bf3hi"), var("bf3lo")), "hi < lo -> 1.",
+           stmts=bf3w, cvar=cv3),
+        mk(bin("*", var("bf4b"), lit(4, "int")), "b * 4 = 48.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("+", var("bf4b"), var("bf4b")), "b + b = 24.",
+           stmts=bf4w, cvar=cv4),
+        mk(bin("^", var("bf4b"), lit(15, "int")), "b ^ 0xF = 12 ^ 15 = 3.",
+           stmts=bf4w, cvar=cv4),
+    ]
     return c
 
 
@@ -1560,6 +1808,34 @@ def b_fptrs():
         mk(call("f22", []), "Direct call f22() = 22 (table mirror)."),
         mk(call("f33", []), "Direct call f33() = 33 (table mirror)."),
     ]
+    # M9.3a-ii widening (+11 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(bin("+", callfp(idx("fptab", lit(0, "int")), []),
+                callfp(idx("fptab", lit(1, "int")), [])),
+           "Two table calls summed: 42 + 22 = 64."),
+        mk(bin("-", callfp(idx("fptab", lit(2, "int")), []),
+                callfp(idx("fptab", lit(1, "int")), [])),
+           "Two table calls differenced: 33 - 22 = 11."),
+        mk(bin("*", callfp(idx("fptab", lit(0, "int")), []), lit(2, "int")),
+           "Table call result doubled: 42 * 2 = 84."),
+        mk(callfp(["fpaddr", "fact"], [lit(5, "int")]),
+           "Indirect recursive call via designator: fact(5) = 120."),
+        mk(callfp(["fpaddr", "fact"], [lit(6, "int")]),
+           "Indirect recursive call via designator: fact(6) = 720."),
+        mk(callfp(["fpaddr", "iseven"], [lit(5, "int")]),
+           "Indirect mutual recursion: is_even(5) = 0."),
+        mk(callfp(["fpaddr", "isodd"], [lit(5, "int")]),
+           "Indirect mutual recursion: is_odd(5) = 1."),
+        mk(callfp(["fpaddr", "deep16"], [lit(3, "int")]),
+           "Indirect deep recursion: deep16(3) = 3."),
+        mk(bin("==", idx("fptab", lit(0, "int")), fpaddr("pick")),
+           "Table entry consistency: fptab[0] == pick -> 1."),
+        mk(bin("!=", idx("fptab", lit(1, "int")), fpaddr("pick")),
+           "Distinct table entry: fptab[1] != pick -> 1."),
+        mk(bin("+", callfp(idx("fptab", lit(1, "int")), []),
+                callfp(idx("fptab", lit(1, "int")), [])),
+           "Repeated table call summed: 22 + 22 = 44."),
+    ]
     return c
 
 
@@ -1587,9 +1863,11 @@ def b_varargs():
         mk(call("vsum_u8", [lit(0, "int")], [0],
                 c_text="vsum_u8(0, (uint8_t)0)"),
            "Zero + zero = 0."),
-        mk(call("vsum_u8", [lit(32767, "int")], [255],
-                c_text="vsum_u8(32767, (uint8_t)255)"),
-           "Fixed int16 max + promoted: 32767 + 255 = 33022."),
+        mk(call("vsum_u8", [lit(32500, "int")], [200],
+                c_text="vsum_u8(32500, (uint8_t)200)"),
+           "Fixed int near max + promoted: 32500 + 200 = 32700 (int, "
+           "representable — M9.3a-ii: the 32767+255=33022 draft was "
+           "int16 overflow, corrected here)."),
         mk(call("vsum_u16", [lit(0, "int")], [65535],
                 c_text="vsum_u16(0, (uint16_t)65535)"),
            "uint16_t arg promotes to UNSIGNED int: 0 + 65535 (read as "
@@ -1635,9 +1913,10 @@ def b_varargs():
            "Repeated va_start (second pair): 2 + 2 = 4."),
         mk(call("vtwice", [lit(0, "int")], [1], c_text="vtwice(0, 1, 2)"),
            "Repeated va_start (third pair): 1 + 1 = 2."),
-        mk(call("vsum_u8", [lit(32767, "int")], [1],
-                c_text="vsum_u8(32767, (uint8_t)1)"),
-           "Fixed int16 max + 1 = 32768."),
+        mk(call("vsum_u8", [lit(32000, "int")], [1],
+                c_text="vsum_u8(32000, (uint8_t)1)"),
+           "Fixed int + 1 near max: 32000 + 1 = 32001 (M9.3a-ii: the "
+           "32767+1=32768 draft was int16 overflow, corrected here)."),
         mk(call("vsum_u16", [lit(-1, "int")], [65535],
                 c_text="vsum_u16(-1, (uint16_t)65535)"),
            "Negative fixed converted to unsigned int: 65535 + 65535 mod "
@@ -1799,6 +2078,92 @@ def b_control():
            "Loop product: (1+1)*(2+1)*(3+1) = 24 (vobs seeded 1).",
            prelude=[assign("vobs", lit(1, "int"))], form="loop"),
     ]
+    # M9.3a-ii widening (+19 executed; appended — stage-150 prefix frozen)
+    dense16 = [[k, [assign("swr2", bin("*", lit(k, "int"), lit(10, "int"))),
+                   BREAK()]] for k in range(16)]
+    dense16.append([None, [assign("swr2", lit(-1, "int"))]])
+    c += [
+        mk(["comma", bin("&&", bin("&&", lit(0, "int"), lit(0, "int")),
+                        call("bump", [])), var("vside")],
+           "Short-circuit && chain: leftmost false -> bump NOT run -> 0.",
+           prelude=reset),
+        mk(["comma", bin("&&", bin("&&", lit(1, "int"), lit(0, "int")),
+                        call("bump", [])), var("vside")],
+           "Short-circuit && chain: second false -> bump NOT run -> 0.",
+           prelude=reset),
+        mk(["comma", bin("&&", bin("&&", lit(1, "int"), lit(1, "int")),
+                        call("bump", [])), var("vside")],
+           "Short-circuit && chain: both true -> bump runs -> 1.",
+           prelude=reset),
+        mk(["comma", bin("||", bin("||", lit(0, "int"), lit(0, "int")),
+                        call("bump", [])), var("vside")],
+           "Short-circuit || chain: both false -> bump runs -> 1.",
+           prelude=reset),
+        mk(["comma", bin("||", lit(1, "int"), call("bump", [])),
+            var("vside")],
+           "Short-circuit || chain: leftmost true -> bump NOT run -> 0.",
+           prelude=reset),
+    ]
+    for scrut in (8, 9, 10, 11):
+        c.append(mk(["comma", sw(lit(scrut, "int"), dense16), var("swr2")],
+                    "Switch density 16: case %d -> %d." % (scrut, scrut * 10),
+                    prelude=[assign("swr2", lit(0, "int"))],
+                    form="switch"))
+    c += [
+        mk(["comma",
+            loop("i", 1, 6, 1,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "Loop sum 1..5: 15.", prelude=[assign("vobs", lit(0, "int"))],
+           form="loop"),
+        mk(["comma",
+            loop("i", 20, 31, 5,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "Loop step 5 from 20: trips 20,25,30 -> sum 75.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 1, 1,
+                 assign("vobs", bin("+", var("vobs"), lit(7, "int")))),
+            var("vobs")],
+           "Single-trip loop (count boundary): vobs = 7.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 6, 1,
+                 assign("vobs", bin("+", var("vobs"), lit(3, "int")))),
+            var("vobs")],
+           "Loop accumulate constant: 6 trips * 3 = 18.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 5, 0, -1,
+                 assign("vobs", bin("+", var("vobs"), ["param", "i"]))),
+            var("vobs")],
+           "Descending loop 5..1: sum 15.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+        mk(["comma",
+            loop("i", 0, 2, 1,
+                 loop("j", 0, 2, 1,
+                      assign("vobs", bin("+", var("vobs"), lit(1, "int"))))),
+            var("vobs")],
+           "Nested loops 2x2: vobs = 4.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+    ]
+    for scrut in (4, 5, 6):
+        c.append(mk(["comma", sw(lit(scrut, "int"), sw_cases), var("swr2")],
+                    "Switch default family: scrut %d -> default 99." % scrut,
+                    prelude=[assign("swr2", lit(0, "int"))],
+                    form="switch"))
+    c += [
+        mk(["comma",
+            loop("i", 0, 5, 1,
+                 assign("vobs", bin("+", var("vobs"),
+                                     cond(bin(">", ["param", "i"],
+                                               lit(2, "int")),
+                                          lit(10, "int"), lit(1, "int"))))),
+            var("vobs")],
+           "Loop with conditional body: 1+1+1+10+10 = 23.",
+           prelude=[assign("vobs", lit(0, "int"))], form="loop"),
+    ]
     return c
 
 
@@ -1848,6 +2213,45 @@ def b_volatile():
            "Union volatile write-read: 0x1234.",
            stmts=["su.u = 0x1234;"], form="raw", final_c="su.u"),
     ]
+    # M9.3a-ii widening (+11 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(comma(assign("vobs", lit(100, "int")), var("vobs")),
+           "Write-then-read order: vobs = 100 then read -> 100."),
+        mk(comma(assign("vobs", var("sff")), var("vobs")),
+           "Signed-source copy through volatile: vobs = (int8)-1 stored "
+           "as unsigned int -> 65535."),
+        mk(comma(assign("vobs", lit(5, "int")),
+                 comma(assign("vobs2", lit(6, "int")),
+                       bin("+", var("vobs"), var("vobs2")))),
+           "Interleaved writes then reads: 5 + 6 = 11 (sequence "
+           "preserved)."),
+        mk(comma(assign("vobs", lit(9, "int")),
+                 bin("+", var("vobs"), var("vobs"))),
+           "Repeated volatile read after write: 9 + 9 = 18."),
+        mk(comma(assign("vobs", lit(1, "int")),
+                 bin("+", var("vobs"), var("bss2"))),
+           "Read written volatile + BSS volatile: 1 + 0 = 1."),
+        mk(comma(assign("vobs", var("vobs2")), var("vobs")),
+           "Volatile-to-volatile copy: vobs = vobs2 -> 4.",
+           prelude=[assign("vobs", lit(3, "int")),
+                    assign("vobs2", lit(4, "int"))]),
+        mk(comma(assign("vobs2", var("wffff")), var("vobs2")),
+           "Copy through volatile: vobs2 = 0xFFFF -> 65535."),
+        mk(comma(assign("vobs2", var("wffff")),
+                 comma(assign("vobs", bin("+", var("vobs2"), lit(1, "int"))),
+                       var("vobs"))),
+           "Compute-then-store chain: (65535 + 1) mod 2^16 = 0."),
+        mk(["comma", unwrite("su", "u", lit(0x5678, "unsigned int")),
+            unread("su", "u")],
+           "Union volatile write-read: 0x5678 (distinct value).",
+           stmts=["su.u = 0x5678;"], form="raw", final_c="su.u"),
+        mk(comma(assign("vobs", var("bff")), var("vobs")),
+           "Copy through volatile: vobs = 255."),
+        mk(bin("<", var("vobs"), var("vobs2")),
+           "Compare volatile pair 10 < 20 -> 1 (prelude orders writes).",
+           prelude=[assign("vobs", lit(10, "int")),
+                    assign("vobs2", lit(20, "int"))]),
+    ]
     return c
 
 
@@ -1894,6 +2298,47 @@ def b_init():
         mk(sfield(sref("sn"), "c"), "Struct init via stmts: sn.c = 7.",
            stmts=["sn.p.a = 2;", "sn.p.b = 300;", "sn.c = 7;"]),
     ]
+    # M9.3a-ii widening (+22 executed; appended — stage-150 prefix frozen)
+    c += [
+        mk(["comma", assign("bss2", lit(5, "int")), var("bss2")],
+           "BSS then assign: static lifetime -> 5."),
+        mk(["comma", assign("bss2", lit(5, "int")),
+            ["comma", assign("bss1", bin("+", var("bss2"), lit(1, "int"))),
+             var("bss1")]],
+           "BSS computed init: bss1 = bss2 + 1 = 6 (static lifetime)."),
+        mk(var("vch1"), "Startup char static vch1 = 200 (plain char "
+           "unsigned)."),
+        mk(var("vch2"), "Startup char static vch2 = 56."),
+        mk(bin("-", var("vch1"), var("vch2")),
+           "Startup char difference: 200 - 56 = 144."),
+        mk(bin("+", var("v16a"), lit(1, "int")),
+           "Startup int16 arithmetic: 20000 + 1 = 20001."),
+        mk(bin(">", var("v32a"), var("v16a")),
+           "Startup mixed-width comparison: 4000000000 > 20000 -> 1 "
+           "(usual arithmetic conversions)."),
+        mk(bin("+", idx("varr", lit(1, "int")), idx("varr", lit(2, "int"))),
+           "Array init pair sum: varr[1] + varr[2] = 20 + 30 = 50."),
+        mk(idx("carr", lit(1, "int")), "Const array initialiser: carr[1] = 8."),
+        mk(bin("+", idx("varr2", lit(0, "int")), idx("varr2", lit(1, "int"))),
+           "Designated init pair: varr2[0] + varr2[1] = 0 + 9 = 9."),
+        mk(lit(7, "int", "EB"), "Enum initialiser read: EB = 7."),
+        mk(lit(300, "int", "EC"), "Enum initialiser read: EC = 300."),
+        mk(["comma", assign("vobs", lit(0, "int")),
+            sfield(sref("sp"), "b")],
+           "Struct init read: sp.b = 515 (stmts mirror STRUCTS_V2).",
+           stmts=["sp.a = 1;", "sp.b = 515;"]),
+        mk(["comma", unwrite("su", "u", lit(7, "int")), unread("su", "u")],
+           "Union init write-read: su.u = 7.",
+           stmts=["su.u = 7;"], form="raw", final_c="su.u"),
+        mk(var("w0100"), "Startup uint16 static: 0x0100 = 256."),
+        mk(var("w7fff"), "Startup int16 static: 0x7FFF = 32767."),
+        mk(var("w8000"), "Startup int16 static: 0x8000 = -32768."),
+        mk(var("wabcd"), "Startup uint16 static: 0xABCD = 43981."),
+        mk(var("lmax"), "Startup int32 static: INT32_MAX = 2147483647."),
+        mk(var("lmin"), "Startup int32 static: INT32_MIN = -2147483648."),
+        mk(var("lu32max"), "Startup uint32 static: 4294967295."),
+        mk(var("q32"), "Startup uint64 static: 2^32 = 4294967296."),
+    ]
     return c
 
 
@@ -1919,6 +2364,16 @@ CATEGORY_PLAN = [
     ("volatile access", b_volatile, 25, 4, "VO"),
     ("initialisation", b_init, 45, 8, "IN"),
 ]
+
+# M9.3a-ii batch-split model (MEASURED, not estimated from nothing):
+# corpus150 worst configuration 11,454 B / 149 cases ~= 77 B/case
+# (Os-noflto, 2026-12-25 evidence); budget ~23 KB (23,552 B) with a
+# ~5 KB margin for per-batch fixed overhead (statics + functions +
+# emit_n). 200 cases/batch keeps every batch ~18 KB — under budget in
+# all measured configurations. The runner re-measures every batch with
+# the driver's memory report (loud overflow refusal, never a claim).
+BATCH_CASES = 200
+BUDGET_BYTES = 23552
 
 
 def merge_env(frozen):
@@ -2022,7 +2477,106 @@ def build_records(frozen, env):
     return records, coverage
 
 
-def write_corpus(path, corpus_id, cases, env):
+def build_records600(frozen, env):
+    """Build + VALIDATE the FULL 600-stage records (M9.3a-ii): frozen 30
+    verbatim + per category the first n600 EXECUTED cases (stage '150' up
+    to the n15 boundary, '600' beyond) + ALL exclusion-validation cases
+    (stage '600', executed=false, excl_class — asserted here AND by the
+    evaluator self-test cross-check). The stage-150 prefix is
+    byte-identical to build_records (append-only widening). Hard-errors
+    on count shortfall, duplicate ID, or a wrong Reject/Ledger class."""
+    records = []
+    seen_ids = set()
+    coverage = []
+    for cat, builder, n6, n15, prefix in CATEGORY_PLAN:
+        c = builder()
+        executed = [sp for sp in c if sp["executed"]]
+        if len(executed) < n6:
+            raise SystemExit("gen_corpus: %s has %d executed (want >= %d "
+                             "for stage 600)" % (cat, len(executed), n6))
+        coverage.append((cat, n15, n6, len(executed)))
+        for i, spec in enumerate(executed[:n6], 1):
+            cid = "%s%03d" % (prefix, i)
+            if cid in seen_ids:
+                raise SystemExit("gen_corpus: duplicate id %s" % cid)
+            seen_ids.add(cid)
+            rec = {
+                "id": cid, "category": cat,
+                "stage": "150" if i <= n15 else "600",
+                "executed": True, "rule": spec["rule"],
+                "ast": spec["ast"],
+            }
+            if spec.get("stmts"):
+                rec["stmts"] = spec["stmts"]
+            if spec.get("prelude"):
+                rec["prelude"] = spec["prelude"]
+            if spec.get("cvar"):
+                rec["cvar"] = spec["cvar"]
+            if spec.get("form", "expr") != "expr":
+                rec["form"] = spec["form"]
+            if spec.get("form") == "raw":
+                rec["final_c"] = spec["final_c"]
+            probe = {"ast": spec["ast"],
+                     "prelude": spec.get("prelude", [])}
+            try:
+                res = EV.eval_case(probe, env)
+            except EV.Reject as rx:
+                raise SystemExit("gen_corpus: %s REJECTED unexpectedly: %s"
+                                 % (cid, rx))
+            except EV.Ledger as lx:
+                raise SystemExit("gen_corpus: %s LEDGER unexpectedly: %s"
+                                 % (cid, lx))
+            if res["value"] is None:
+                raise SystemExit("gen_corpus: %s emitted NULL" % cid)
+            if res["type"] == "pointer" or res["type"].startswith("struct"):
+                raise SystemExit("gen_corpus: %s unemittable type %s"
+                                 % (cid, res["type"]))
+            rec["type"] = res["type"]
+            rec["value"] = res["value"]
+            rec["expr_c"] = expr_doc(spec)
+            records.append(rec)
+        for j, spec in enumerate(
+                [sp for sp in c if not sp["executed"]], 1):
+            cid = "%sE%02d" % (prefix, j)
+            if cid in seen_ids:
+                raise SystemExit("gen_corpus: duplicate id %s" % cid)
+            seen_ids.add(cid)
+            rec = {"id": cid, "category": cat, "stage": "600",
+                   "executed": False, "rule": spec["rule"],
+                   "ast": spec["ast"],
+                   "excl_class": spec["expected"],
+                   "excl_reason": spec["excl_reason"],
+                   "type": None, "value": None,
+                   "expr_c": expr_doc(spec)}
+            probe = {"ast": spec["ast"]}
+            try:
+                res = EV.eval_case(probe, env)
+            except EV.Reject:
+                if spec["expected"] != "Reject":
+                    raise SystemExit("gen_corpus: %s expected %s, got "
+                                     "Reject" % (cid, spec["expected"]))
+            except EV.Ledger as lx:
+                if (spec["expected"] != "impl-defined"
+                        or getattr(lx, "cls", None) != "impl-defined"):
+                    raise SystemExit("gen_corpus: %s expected %s, got "
+                                     "Ledger(%s)"
+                                     % (cid, spec["expected"],
+                                        getattr(lx, "cls", "?")))
+            else:
+                raise SystemExit("gen_corpus: %s expected %s, got value %r"
+                                 % (cid, spec["expected"], res))
+            records.append(rec)
+    frozen_recs = []
+    for fc in frozen["cases"]:
+        rec = dict(fc)
+        rec["stage"] = "frozen30"
+        rec["frozen"] = True
+        frozen_recs.append(rec)
+    records = frozen_recs + records
+    return records, coverage
+
+
+def write_corpus(path, corpus_id, cases, env, batches=None):
     corpus = {
         "corpus_version": CORPUS_VERSION,
         "corpus_id": corpus_id,
@@ -2044,35 +2598,92 @@ def write_corpus(path, corpus_id, cases, env):
         "cases": cases,
         "ledger_cases": json.load(open(FROZEN_JSON))["ledger_cases"],
     }
+    if batches is not None:
+        corpus["batches"] = batches
     with open(path, "w") as fh:
         json.dump(corpus, fh, indent=1)
         fh.write("\n")
 
 
 def main(argv):
-    check_only = "--check" in argv
+    # D2: strict argument handling — --out is HONOURED (disposable-output
+    # contract); unknown arguments are a HARD error, never silent.
+    flags = set()
+    out_dir = HERE
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--out":
+            if i + 1 >= len(argv):
+                raise SystemExit("gen_corpus: --out needs a directory")
+            out_dir = argv[i + 1]
+            i += 2
+            continue
+        if argv[i] in ("--check", "--single"):
+            flags.add(argv[i])
+            i += 1
+            continue
+        raise SystemExit("gen_corpus: unknown argument %r "
+                         "(D2: never silent)" % argv[i])
+    check_only = "--check" in flags
+    single_only = "--single" in flags
+
     with open(FROZEN_JSON) as fh:
         frozen = json.load(fh)
     env = merge_env(frozen)
     records, coverage = build_records(frozen, env)
+    records600, coverage600 = build_records600(frozen, env)
+
     cases150 = [r for r in records if r["stage"] in ("frozen30", "150")]
     n15_ex = sum(1 for r in cases150 if not r["executed"])
     print("corpus150: %d records (%d executed, %d exclusion-validation)"
           % (len(cases150), len(cases150) - n15_ex, n15_ex))
-    print("%-20s %5s %9s" % ("category", "150", "exec-available"))
-    for cat, n15, navail in coverage:
-        print("%-20s %5d %9d" % (cat, n15, navail))
+    executed600 = [r for r in records600 if r["executed"]]
+    n600_ex = len(records600) - len(executed600)
+    print("corpus600: %d records (%d executed, %d exclusion-validation)"
+          % (len(records600), len(executed600), n600_ex))
+    print("%-20s %5s %5s %9s" % ("category", "150", "600", "exec-available"))
+    for (cat, n15, navail), (_c, _n15, n6, _nav6) in zip(coverage,
+                                                         coverage600):
+        print("%-20s %5d %5d %9d" % (cat, n15, n6, navail))
+    nb = (len(executed600) + BATCH_CASES - 1) // BATCH_CASES
+    print("batch plan: %d batch(es) x <= %d cases (budget %d B, "
+          "measured ~77 B/case)" % (nb, BATCH_CASES, BUDGET_BYTES))
     if check_only:
         print("gen_corpus: --check OK (no writes)")
         return 0
-    # Stage-150 ONLY (this package). corpus600 + the 600-column counts are
-    # DEFERRED to M9.3a-ii (director scope narrowing, plan line 161).
-    write_corpus(os.path.join(HERE, "corpus150.json"), "corpus150",
+
+    fx_dir = os.path.join(out_dir, "fixtures")
+    os.makedirs(fx_dir, exist_ok=True)
+    write_corpus(os.path.join(out_dir, "corpus150.json"), "corpus150",
                  cases150, env)
-    emit_fixture(os.path.join(HERE, "fixtures", "corpus150.c"),
+    emit_fixture(os.path.join(fx_dir, "corpus150.c"),
                  {"corpus_id": "corpus150", "statics": env["statics"],
                   "arrays": env["arrays"]}, cases150)
-    print("wrote corpus150.json + fixtures/corpus150.c")
+    print("wrote %s/corpus150.json + fixtures/corpus150.c" % out_dir)
+
+    # corpus600: single image (measurement artifact) + batch splits
+    # (batch map recorded in the JSON; the runner concatenates the batch
+    # frames — E/! stripped per batch — into the full expected frame).
+    batches = None
+    if not single_only:
+        batches = [[r["id"] for r in executed600[k:k + BATCH_CASES]]
+                   for k in range(0, len(executed600), BATCH_CASES)]
+    write_corpus(os.path.join(out_dir, "corpus600.json"), "corpus600",
+                 records600, env, batches=batches)
+    emit_fixture(os.path.join(fx_dir, "corpus600.c"),
+                 {"corpus_id": "corpus600", "statics": env["statics"],
+                  "arrays": env["arrays"]}, records600)
+    print("wrote %s/corpus600.json + fixtures/corpus600.c (single image)"
+          % out_dir)
+    if batches is not None:
+        for k, b in enumerate(batches, 1):
+            bcases = [r for r in executed600 if r["id"] in set(b)]
+            emit_fixture(os.path.join(fx_dir, "corpus600-b%d.c" % k),
+                         {"corpus_id": "corpus600-b%d" % k,
+                          "statics": env["statics"],
+                          "arrays": env["arrays"]}, bcases)
+        print("wrote fixtures/corpus600-b%d.c (batches of <= %d cases)"
+              % (len(batches), BATCH_CASES))
     return 0
 
 

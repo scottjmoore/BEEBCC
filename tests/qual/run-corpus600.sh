@@ -1,0 +1,323 @@
+#!/bin/sh
+# BeebCC M9.3a-ii — corpus600 FULL runner (STANDALONE; not a suite leg).
+#
+# Plan §5 M9.3 / M9.3a deferred remainder: the full widened corpus
+# (tests/qual/corpus600.json — frozen 30 + 640 new executed + 18
+# exclusion-validation; 669 executed cases) x 6 configurations
+# (Model B MODE 7; -O0/-O2/-Os x explicit -flto/-fno-lto;
+# whole-program) = 4014 comparisons against the INDEPENDENT evaluator
+# stream (evaluator.py v2 --corpus corpus600.json --frame).
+#
+# BATCH SPLIT (measured 2026-12-25): the single-image corpus600.c
+# overflows the region by 18,571 B (~43.9 KB vs the 23,552 B budget —
+# the driver refuses loudly); gen_corpus.py splits the 669 executed
+# cases into 4 batches (<= 200 cases; measured max 19,394 B). This
+# runner builds each batch, strips each batch frame's E/!, concatenates
+# the case hex into the full frame, and compares it against the
+# canonical evaluator frame (compare-eval.py, expected-side length
+# checked against the CANONICAL length — M9.1 QA D-MED discipline).
+#
+# Startup gates (fail-closed, §3.1): target width assertion, evaluator
+# self-test (incl. corpus600 cross-check), ledger sanity.
+# Negative controls (7, pre-declared EVAL-DIAG diagnostics §3.1) on
+# DISPOSABLE copies. Clean replay via --replay-of (separate invocation).
+#
+# Runner contract (§3.4): exit 0 PASS / 1 FAIL / 3 PARTIAL.
+# Usage: run-corpus600.sh [--ev DIR] [--build DIR] [--steps N]
+#                         [--replay-of DIR]
+# Env overrides: QUAL_CORPUS600_EV, QUAL_CORPUS600_BUILD.
+# Evidence: build/qual-corpus600/<run>/corpus600/<cfg>/batch-k/ +
+#           artifacts/qual-corpus600/<run>/.
+set -u
+export PYTHONDONTWRITEBYTECODE=1
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd) || exit 2
+QUAL="$ROOT/tests/qual"
+FIXDIR="$QUAL/fixtures"
+CORPUS="$QUAL/corpus600.json"
+EVALUATOR="$QUAL/evaluator.py"
+ADAPTER="$QUAL/adapter-py65.py"
+NM="$ROOT/build/toolchain/llvm-mos/bin/llvm-nm"
+MOS_CLANG="$ROOT/build/toolchain/llvm-mos/bin/mos-bbc-clang"
+VENV="$ROOT/build/qual-venv/bin/python"
+DRIVER="$ROOT/driver/beebcc.py"
+LINKLD="$ROOT/targets/platform/bbc/link.ld"
+
+EV_BASE="$ROOT/artifacts/qual-corpus600"
+BUILD_BASE="$ROOT/build/qual-corpus600"
+REPLAY_OF=""
+STEPS=2000000
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --ev)        EV_BASE=$2; shift 2 ;;
+        --build)     BUILD_BASE=$2; shift 2 ;;
+        --steps)     STEPS=$2; shift 2 ;;
+        --replay-of) REPLAY_OF=$2; shift 2 ;;
+        *) echo "run-corpus600: unknown argument $1" >&2; exit 2 ;;
+    esac
+done
+[ -n "${QUAL_CORPUS600_EV:-}" ] && EV_BASE=$QUAL_CORPUS600_EV
+[ -n "${QUAL_CORPUS600_BUILD:-}" ] && BUILD_BASE=$QUAL_CORPUS600_BUILD
+
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+BUILD_RUN="$BUILD_BASE/$RUN_ID"
+EV_RUN="$EV_BASE/$RUN_ID"
+
+REV=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)
+DIRTY=$(git -C "$ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+
+sha() { python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
+
+# batch plan from the corpus JSON (deterministic, generator-declared)
+NB=$(python3 -c "import json;print(len(json.load(open('$CORPUS'))['batches']))")
+
+# ---- preflight (explicit UNAVAILABLE, never silent) --------------------------
+UNAVAIL=""
+[ -x "$VENV" ] || UNAVAIL="$UNAVAIL py65-venv($VENV)"
+[ -x "$NM" ] || UNAVAIL="$UNAVAIL llvm-nm($NM)"
+[ -x "$MOS_CLANG" ] || UNAVAIL="$UNAVAIL mos-bbc-clang($MOS_CLANG)"
+[ -f "$DRIVER" ] || UNAVAIL="$UNAVAIL driver($DRIVER)"
+[ -f "$CORPUS" ] || UNAVAIL="$UNAVAIL corpus($CORPUS)"
+[ -f "$EVALUATOR" ] || UNAVAIL="$UNAVAIL evaluator($EVALUATOR)"
+[ -f "$LINKLD" ] || UNAVAIL="$UNAVAIL linker-script($LINKLD)"
+k=1
+while [ $k -le "$NB" ]; do
+    [ -f "$FIXDIR/corpus600-b$k.c" ] || UNAVAIL="$UNAVAIL batch-fixture(corpus600-b$k.c)"
+    k=$((k+1))
+done
+if [ -z "$UNAVAIL" ]; then
+    "$VENV" -c 'import py65' 2>/dev/null || UNAVAIL="$UNAVAIL py65-import($VENV)"
+fi
+if [ -n "$UNAVAIL" ]; then
+    echo "run-corpus600: UNAVAILABLE:$UNAVAIL — CPU route cannot run" >&2
+    exit 3
+fi
+
+# unique run dirs; refuse destructive reuse
+if [ -d "$EV_RUN" ] && [ -n "$(ls -A "$EV_RUN" 2>/dev/null)" ]; then
+    echo "run-corpus600: REFUSED destructive reuse of $EV_RUN" >&2; exit 2
+fi
+mkdir -p "$EV_RUN" || exit 2
+
+OBS="$EV_RUN/observations.jsonl"
+: > "$OBS"
+
+fail_record() { # $1 config, $2 reason
+    printf '{"schema":2,"work":"M9.3","run":"%s","case":"BUILD","config":"%s","verdict":"FAIL","diagnostic":"%s","revision":"%s","dirty":"%s"}\n' \
+        "$RUN_ID" "$1" "$2" "$REV" "$DIRTY" >> "$OBS"
+}
+
+# ---- startup gates (fail-closed) ---------------------------------------------
+GATE_LOG="$EV_RUN/startup-gates.txt"
+: > "$GATE_LOG"
+if ! python3 "$EVALUATOR" --corpus "$CORPUS" --assert-target >> "$GATE_LOG" 2>&1; then
+    echo "run-corpus600: TARGET ASSERTION FAILED — see $GATE_LOG" >&2
+    exit 1
+fi
+if ! python3 "$EVALUATOR" --corpus "$CORPUS" --self-test >> "$GATE_LOG" 2>&1; then
+    echo "run-corpus600: EVALUATOR SELF-TEST FAILED — see $GATE_LOG" >&2
+    exit 1
+fi
+if ! python3 "$EVALUATOR" --corpus "$CORPUS" --ledger >> "$GATE_LOG" 2>&1; then
+    echo "run-corpus600: LEDGER SANITY FAILED — see $GATE_LOG" >&2
+    exit 1
+fi
+LEDGER_COUNT=$(grep -c '^ledger ' "$GATE_LOG" || true)
+echo "startup gates: PASS (target-assert, self-test, ledger x$LEDGER_COUNT)" \
+    >> "$GATE_LOG"
+
+# expected frame (evaluator-derived — outside the program under test)
+FRAME=$(python3 -c "import sys; sys.path.insert(0,'$QUAL'); import evaluator; print(evaluator.expected_frame(evaluator.load_corpus('$CORPUS')))")
+FRAME_LEN=${#FRAME}
+echo "expected frame length: $FRAME_LEN" >> "$GATE_LOG"
+
+# ---- configuration matrix (6 configs x NB batches) ---------------------------
+CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
+
+for cfgspec in $CONFIGS; do
+    cfg=$(echo "$cfgspec" | cut -d: -f1)
+    opt=$(echo "$cfgspec" | cut -d: -f2)
+    lto=$(echo "$cfgspec" | cut -d: -f3)
+    cfgdir="$BUILD_RUN/corpus600/$cfg"
+    mkdir -p "$cfgdir" || { fail_record "$cfg" MKDIR-FAIL; echo "CONFIG $cfg: FAIL mkdir"; continue; }
+    blist=""
+    i=1
+    while [ $i -le "$NB" ]; do
+        [ $i -gt 1 ] && blist="$blist,"
+        blist="$blist$cfgdir/batch-$i"
+        i=$((i+1))
+    done
+
+    concat=""
+    cfg_fail=""
+    k=1
+    while [ $k -le "$NB" ] && [ -z "$cfg_fail" ]; do
+        bdir="$cfgdir/batch-$k"
+        bf="$FIXDIR/corpus600-b$k.c"
+        mkdir -p "$bdir"
+        BUILD_ARGV="python3 driver/beebcc.py -mtarget=model-b -mmode=7 $opt $lto tests/qual/fixtures/corpus600-b$k.c -o corpus600-b$k.bin"
+        ( cd "$ROOT" && python3 "$DRIVER" -mtarget=model-b -mmode=7 "$opt" "$lto" \
+            "$bf" -o "$bdir/corpus600-b$k.bin" ) > "$bdir/build.log" 2>&1
+        brc=$?
+        if [ $brc -ne 0 ] || [ ! -s "$bdir/corpus600-b$k.bin" ]; then
+            cfg_fail="BUILD-FAIL-b$k(rc=$brc)"
+            echo "CONFIG $cfg: batch-$k FAIL build (rc=$brc — $bdir/build.log)"
+            break
+        fi
+        after_lines=$("$NM" "$bdir/corpus600-b$k.elf" 2>/dev/null | awk '$3=="__after_main"')
+        after_count=$(echo "$after_lines" | grep -c . || true)
+        after_addr=$(echo "$after_lines" | awk '{print $1}' | head -1)
+        if [ "$after_count" != "1" ]; then
+            cfg_fail="SYMBOL-AMBIGUITY-b$k(count=$after_count)"
+            echo "CONFIG $cfg: batch-$k FAIL __after_main x$after_count"
+            break
+        fi
+        "$VENV" "$ADAPTER" --bin "$bdir/corpus600-b$k.bin" --load 0x1900 \
+            --after-main "$after_addr" --limit "$STEPS" \
+            > "$bdir/adapter.json" 2> "$bdir/adapter.err"
+        # adapter rc: derive from status (COMPLETE -> 0)
+        arc=$(python3 -c "import json;d=json.load(open('$bdir/adapter.json'));print(0 if d.get('status')=='COMPLETE' else 2)")
+        printf '{"opt_requested":"%s","lto_requested":"%s","whole_program":true,"build_argv":"%s","cwd":"%s","adapter_rc":%d,"after_main":"%s","after_main_count":%d,"bin_sha256":"%s","corpus_sha256":"%s","linker_sha256":"%s","fixture_sha256":"%s","batch":%d}\n' \
+            "$opt" "$lto" "$BUILD_ARGV" "$ROOT" "$arc" \
+            "$after_addr" "$after_count" \
+            "$(sha "$bdir/corpus600-b$k.bin")" "$(sha "$CORPUS")" "$(sha "$LINKLD")" \
+            "$(sha "$bf")" "$k" \
+            > "$bdir/meta.json"
+        bhex=$(python3 -c "
+import json
+h = json.load(open('$bdir/adapter.json'))['captured_hex']
+print(h[2:-2] if len(h) >= 4 and h[:2] == '45' and h[-2:] == '21' else '')")
+        if [ -z "$bhex" ]; then
+            cfg_fail="FRAME-MALFORMED-b$k"
+            echo "CONFIG $cfg: batch-$k FAIL frame malformed ($bdir/adapter.json)"
+            break
+        fi
+        concat="$concat$bhex"
+        echo "CONFIG $cfg: batch-$k OK (rc=$arc, __after_main@$after_addr)"
+        k=$((k+1))
+    done
+
+    if [ -n "$cfg_fail" ]; then
+        fail_record "$cfg" "$cfg_fail"
+        continue
+    fi
+
+    observed_hex="45${concat}21"
+    echo "$observed_hex" > "$cfgdir/observed-frame-hex.txt"
+    python3 "$ROOT/tests/qual/compare-eval.py" --expected "$FRAME" \
+        --observed-hex "$observed_hex" --expected-len "$FRAME_LEN" \
+        > "$cfgdir/frame-cmp.txt" 2>&1
+    frc=$?
+    cat "$cfgdir/frame-cmp.txt"
+
+    python3 "$ROOT/tests/qual/obs-eval.py" \
+        --batches "$blist" \
+        --config "$cfg" --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" \
+        --limit "$STEPS" --root "$ROOT" --work M9.3 --corpus "$CORPUS" \
+        >> "$OBS" || { fail_record "$cfg" OBS-FAIL; continue; }
+done
+
+# ---- negative controls (§3.1: pre-declared EVAL-DIAG diagnostics) -------------
+# Each control corrupts a DISPOSABLE copy only — golden data is never modified.
+NEG="$EV_RUN/negative-controls.txt"
+: > "$NEG"
+first="$BUILD_RUN/corpus600/O0-flto"
+if [ -s "$first/observed-frame-hex.txt" ]; then
+    observed_hex=$(cat "$first/observed-frame-hex.txt")
+    first_bin="$first/batch-1/corpus600-b1.bin"
+    after_addr=$("$NM" "$first/batch-1/corpus600-b1.elf" 2>/dev/null | awk '$3=="__after_main"{print $1}')
+    EXP_LEN=$FRAME_LEN
+
+    # NC1 corrupt-expected: flip one nibble of a disposable expected copy
+    corrupted=$(printf '%s' "$FRAME" | sed 's/^E1/E2/')
+    out=$(python3 "$ROOT/tests/qual/compare-eval.py" --expected "$corrupted" --observed-hex "$observed_hex" --expected-len "$EXP_LEN"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q 'EXPECTED-MISMATCH@1'; then
+        echo "NC1 corrupt-expected: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC1 corrupt-expected: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    # NC2 truncate-observed
+    trunc=$(printf '%s' "$observed_hex" | sed 's/..$//')
+    out=$(python3 "$ROOT/tests/qual/compare-eval.py" --expected "$FRAME" --observed-hex "$trunc" --expected-len "$EXP_LEN"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q "OBSERVED-LENGTH:$((EXP_LEN - 1)) expected $EXP_LEN"; then
+        echo "NC2 truncate-observed: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC2 truncate-observed: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    # NC3 duplicate-frame
+    dup="$observed_hex$observed_hex"
+    out=$(python3 "$ROOT/tests/qual/compare-eval.py" --expected "$FRAME" --observed-hex "$dup" --expected-len "$EXP_LEN"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q "OBSERVED-LENGTH:$((EXP_LEN * 2)) expected $EXP_LEN"; then
+        echo "NC3 duplicate-frame: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC3 duplicate-frame: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    # NC4 deliberate timeout (batch-1 bin, limit 50)
+    "$VENV" "$ADAPTER" --bin "$first_bin" --load 0x1900 \
+        --after-main "$after_addr" --limit 50 > "$EV_RUN/nc4-adapter.json" 2>&1
+    rc=$?
+    st=$(python3 -c "import json; print(json.load(open('$EV_RUN/nc4-adapter.json'))['status'])" 2>/dev/null)
+    if [ $rc -eq 2 ] && echo "$st" | grep -q 'STEP-LIMIT exhausted (50)'; then
+        echo "NC4 deliberate-timeout: DETECTED (status=$st)" >> "$NEG"
+    else
+        echo "NC4 deliberate-timeout: NOT-DETECTED (rc=$rc status=$st)" >> "$NEG"
+    fi
+
+    # NC5-NC7 expected-side length strictness (M9.1 QA D-MED discipline)
+    trailing="$FRAME
+"
+    out=$(python3 "$ROOT/tests/qual/compare-eval.py" --expected "$trailing" --observed-hex "$observed_hex" --expected-len "$EXP_LEN"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q "EXPECTED-SIDE-LENGTH:$((EXP_LEN + 1)) expected $EXP_LEN"; then
+        echo "NC5 expected-trailing-newline: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC5 expected-trailing-newline: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    short=$(printf '%s' "$FRAME" | sed 's/!$//')
+    out=$(python3 "$ROOT/tests/qual/compare-eval.py" --expected "$short" --observed-hex "$observed_hex" --expected-len "$EXP_LEN"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q "EXPECTED-SIDE-LENGTH:$((EXP_LEN - 1)) expected $EXP_LEN"; then
+        echo "NC6 expected-short: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC6 expected-short: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+
+    extra="$FRAME""X"
+    out=$(python3 "$ROOT/tests/qual/compare-eval.py" --expected "$extra" --observed-hex "$observed_hex" --expected-len "$EXP_LEN"); rc=$?
+    if [ $rc -eq 1 ] && echo "$out" | grep -q "EXPECTED-SIDE-LENGTH:$((EXP_LEN + 1)) expected $EXP_LEN"; then
+        echo "NC7 expected-extra-byte: DETECTED ($out)" >> "$NEG"
+    else
+        echo "NC7 expected-extra-byte: NOT-DETECTED (rc=$rc out=$out)" >> "$NEG"
+    fi
+else
+    printf 'NC1 corrupt-expected: NOT-RUN (no successful O0-flto run)\nNC2 truncate-observed: NOT-RUN\nNC3 duplicate-frame: NOT-RUN\nNC4 deliberate-timeout: NOT-RUN\nNC5 expected-trailing-newline: NOT-RUN\nNC6 expected-short: NOT-RUN\nNC7 expected-extra-byte: NOT-RUN\n' > "$NEG"
+fi
+
+# ---- replay command record ----------------------------------------------------
+printf 'sh tests/qual/run-corpus600.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+
+# ---- replay-of mode -----------------------------------------------------------
+REPLAY_FILE=""
+if [ -n "$REPLAY_OF" ]; then
+    [ -s "$REPLAY_OF/observations.jsonl" ] || { echo "run-corpus600: replay source missing: $REPLAY_OF/observations.jsonl" >&2; exit 2; }
+    REPLAY_FILE="$EV_RUN/replay-result.txt"
+    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" \
+        > "$REPLAY_FILE" 2>&1
+    rr=$?
+    echo "REPLAY: $(cat "$REPLAY_FILE")"
+    [ $rr -eq 0 ] || exit 1
+fi
+
+# ---- summary + aggregate verdict ---------------------------------------------
+python3 "$ROOT/tests/qual/summarize-eval.py" --obs "$OBS" --negctl "$NEG" \
+    --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" --limit "$STEPS" \
+    --ev-dir "$EV_RUN" --build-dir "$BUILD_RUN" --replay-file "$REPLAY_FILE" \
+    --ledger-count "$LEDGER_COUNT" --work M9.3 --verdict-prefix QUAL-CORPUS600 \
+    > "$EV_RUN/summary.txt" 2>&1
+src=$?
+cat "$EV_RUN/summary.txt"
+cp "$EV_RUN/summary.txt" "$EV_BASE/qual-corpus600-summary.txt" 2>/dev/null || true
+exit $src
