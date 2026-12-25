@@ -78,6 +78,9 @@ def main(argv):
                     help="work-package tag for the record (M9.2/M9.3)")
     ap.add_argument("--corpus", default=None,
                     help="corpus JSON path (default: evaluator's corpus30)")
+    ap.add_argument("--seed", default="N/A",
+                    help="generation seed for the record (M9.4: seeded "
+                         "random corpora; default N/A = not seeded)")
     args = ap.parse_args(argv)
     if bool(args.cfg_dir) == bool(args.batches):
         print("obs-eval: exactly one of --cfg-dir / --batches required",
@@ -217,7 +220,7 @@ def main(argv):
             "completion": "__after_main@" + str(meta.get("after_main")),
             "after_main_occurrences": meta.get("after_main_count"),
             "limit_steps": args.limit,
-            "seed": "N/A",
+            "seed": args.seed,
             "oracle_version": evaluator.EVALUATOR_VERSION,
             "case_type": case["type"],
             "case_value": case["value"],

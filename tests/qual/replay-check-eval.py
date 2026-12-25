@@ -24,6 +24,9 @@ STABLE = [
     "fixture_sha256", "corpus_sha256", "bin_sha256", "manifest_sha256",
     "linker_sha256", "revision", "completion", "limit_steps",
     "oracle_version", "frame_len",
+    # M9.4: seed is a stable field for seeded corpora (N/A elsewhere —
+    # .get() yields the same value on both sides; no drift for old runs)
+    "seed",
 ]
 
 

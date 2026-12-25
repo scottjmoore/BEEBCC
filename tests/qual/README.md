@@ -176,6 +176,70 @@ Evidence: `artifacts/qual-corpus600/<run>/`, `artifacts/qual-sweeps/<run>/`,
 summary; stable copies `<name>-summary.txt`). Batch-split measurement
 artifact: single-image overflow recorded in the run log (18,571 B).
 
+## M9.4a — generated cases: generator strand (work/m9/04-generator)
+
+Plan §5 M9.4 items 1-4 (GENERATOR STRAND ONLY — director scope split
+2026-12-25: reducer + external-fixture review + machine-route
+classification are DEFERRED to M9.4b, a separate package; the M9 gate's
+criterion 4 — QA reproduces an intentional failure independently — is
+satisfied by M9.4b's reducer demo, recorded there).
+
+| File | Role |
+|---|---|
+| gen_random.py | VERSIONED (v1) deterministic SEEDED typed-expression-tree generator. Unsigned-first (uint8_t/uint16_t/uint32_t fixed widths; C-correct literal types), bounded depth (--max-depth, default 3) + node budget (--max-nodes, default 12, enforced structurally), explicit inputs (2-3 boundary-biased volatile statics/case, recorded in JSON), result types + exact values from the INDEPENDENT evaluator (M9.2/M9.3 oracle — every intermediate validated: overflow, shift counts, division, sequencing). Randomness HOST-SIDE ONLY (random.Random(seed)); same seed → same bytes VERIFIED by --determinism-gate. Rejection policy: Reject → excluded + reason histogram; Ledger → excluded, recorded (LD1-LD6 boundary), never guessed. Corpus = schema-2 compatible (corpus_version "2", stage "random"); batches ≤ 200 cases (gen_corpus discipline; ~23 KB planning budget — the driver/lld enforce the real fit loudly). --check regenerates and hash-compares committed outputs. |
+| random100-seed20261225.json + fixtures/random100-seed20261225.c | COMMITTED frozen pilot corpus (100 executed cases; 13 rejects at generation: 8 shift-count-out-of-range, 5 zero-divisor; 0 ledger; frame 516 B). Expected values live OUTSIDE (evaluator over the JSON). |
+| run-random.sh | Pilot + SCALE/nightly runner. Gates (fail-closed): target-assert, evaluator self-test, ledger sanity, generation gate (pilot: regeneration hash check; scale: DETERMINISM GATE FIRST — §5 M9.4 item 3), independent corpus cross-check (every record re-evaluated; frame reconstructed from recorded hex). Batch images built per config; frames concatenated vs the canonical evaluator frame (compare-eval.py; expected-side length vs CANONICAL length — D-MED). Quotas: --wall-time-secs (default 3600) / --disk-quota-mb (default 512) — stop at the fixed quota, publish completed/rejected/unrun (a quota stop is PARTIAL — incomplete by design, never a pass). NC 7/7 + replay via --replay-of. `QUAL-RANDOM VERDICT:` exit 0/1/3. |
+
+Shared-tool extensions (M9.4a, backward-compatible — all six existing
+runners re-run green, see regressions below): obs-eval.py `--seed`
+(default N/A); replay-check-eval.py STABLE + "seed"; summarize-eval.py
+`--extra KEY=VAL` (repeatable) + unrun>0 → PARTIAL.
+
+Measured results (2026-12-25, py65 CPU adapter, level C):
+
+- **Determinism gate**: PASS (seed 20261225, count 100; same seed →
+  identical bytes; different seed → different bytes; generator v1,
+  python 3.14.10 recorded in the corpus JSON).
+- **Pilot 100**: run-random.sh — 200/200 comparisons (2 configs × 100),
+  NC 7/7, replay IDENTICAL (200 × 30 stable fields), payload 11,235 B
+  (O0-flto) / 11,615 B (Os-noflto) — single image, well under budget.
+- **Scale 1,000** (after the gate): run-random.sh --count 1000 —
+  2000/2000 comparisons (2 configs × 1000, 5 batches), NC 7/7, replay
+  IDENTICAL (2000 × 30), 23 s elapsed end-to-end incl. gates+generation;
+  payloads 17,297-22,903 B (max margin ~649 B under the 23,552 B
+  planning budget — thin at Os; the driver refuses overflow loudly);
+  rejects at generation 95/1095 attempts (57 shift-count-out-of-range,
+  37 zero-divisor, 1 signed-overflow; 0 ledger); frame 5,164 B.
+- **Batch benchmark → overnight cap**: measured ~87 checks/s
+  end-to-end (2000 checks / 23 s incl. gates); ~1.5 s per 200-case
+  batch image (build+run); 1.3 MB disk per 2000 checks (~65 MB per
+  100k). 100,000 checks ≈ 19 min compute — the default 3600 s wall-time
+  quota bounds a run at ~300k checks; a 14400 s (4 h) overnight quota
+  bounds ≈ 1.2M. The 100k/night run is an OWNER OPS decision
+  (outstanding item, not claimed).
+- **Quota capability**: --wall-time-secs 1 → both configs stop at the
+  quota; published completed=0 rejected=13 unrun=400; NC SKIPPED
+  marker (nothing failed); verdict PARTIAL (exit 3) — never a pass.
+- **Regressions (shared-tool edits backward-compatible)**: run-qual.sh
+  18/18+NC7 PASS; run-qual-eval.sh 174/174+NC7 PASS; run-corpus.sh
+  447/447+NC7 PASS; run-corpus600.sh 4014/4014+NC7 PASS; run-sweeps.sh
+  4/4+NC3 PASS; run-optlevels.sh 12/12+NC3 PASS.
+
+Reproduction (M9.4a):
+
+```sh
+python3 tests/qual/gen_random.py --seed 20261225 --count 100 --determinism-gate
+python3 tests/qual/gen_random.py --seed 20261225 --count 100 --check
+sh tests/qual/run-random.sh                        # pilot leg: 0/1/3
+sh tests/qual/run-random.sh --replay-of artifacts/qual-random/<run>
+sh tests/qual/run-random.sh --count 1000 --seed 20261225   # scale (gate first)
+sh tests/qual/run-random.sh --count 200 --seed 777 --wall-time-secs 1  # quota
+```
+
+Suite leg: `qual-random` in tests/m3/legs.conf (leg count 39 → 40;
+BOUNDED pilot: committed corpus × 2 configs; the scale/nightly runs are
+STANDALONE — the M9.3a-i/ii precedent: legs stay bounded).
+
 ## py65 route (optional, explicitly prepared — never silently required)
 
 - Pin: **py65 1.2.0** (tested release). Licence: **BSD 3-Clause**
