@@ -7911,3 +7911,45 @@ integrates into recon §7 + design on landing.
   (random corpora use the dedicated cross-check gate); reject
   rates ~8-9% consume attempts (0 shortfall in both runs).
 - Version 1.0.23 → 1.0.24 (intermediate — both mirrors; no tag).
+
+## v1.0.25 — M9.4b reducer + classification + external-fixture
+## review (2026-12-25, milestone/m9; base 7308287 = v1.0.24; branch
+## work/m9/04b-reducer)
+
+- reducer.py + run-reducer.sh: deterministic AST-level fault
+  injection (operator swap, evaluator-verified value divergence) →
+  detection (EXPECTED-MISMATCH diagnostic, harness integrity) →
+  reduction (stage A isolate + stage B simplify, evaluator-validated
+  candidates, fixed-oracle acceptance) → classification (driver vs
+  direct-clang byte-identity mechanism + CPU vs emulator routes).
+  Records: seed, generator revision, flags, original+reduced source
+  + sha256, reference derivation, disassembly. <fill results>.
+- QA reproduction command (gate criterion 4): <fill — the exact
+  command + expected diagnostic from qa-reproduction.txt>.
+- external-fixtures-review.md: GCC testsuite GPLv3+ verified (RUNTIME
+  exception does NOT cover the testsuite); Csmith BSD-2-clause Utah
+  2007-2018 (date discrepancy vs the brief recorded); LLVM
+  Apache-2.0-with-exception verified; llvm-mos NOASSERTION
+  outstanding (researcher); 16-bit-int Csmith checksum insufficiency;
+  vendoring = outstanding owner item (nothing vendored).
+- Leg: <fill — qual-reducer bounded leg, count 40→41 if added>.
+- QA (independent): PASS — READY; gate criterion 4 CLOSED (two
+  independent intentional-failure reproductions: official demo R0001
+  >>→<< seed 20261225 + QA-devised R0003 <<→>> seed 20261226, each
+  detect→reduce→classify-honest end-to-end; cross-seed replay
+  negative proves the replay check discriminates). All positive
+  claims reproduced; NC 4/4 intended reasons; exit codes 0/1/2/3
+  demonstrated; oracle independence verified by tamper test (17
+  hashes stable before/after); dev-FAIL run 953447 story checked;
+  Csmith licence spot-checked live (2007-2018 matches); regressions
+  4/4 green; leg PASS + integrity zero VIOLATED; version governance
+  23/23. Director pre-push items (root README + progress entry)
+  applied here.
+- Residual: injection recipe tied to gen_random v1 + seed/count
+  (loud ReducerError on exhaustion, never silent); stage-B
+  minimisation is a bounded heuristic (plan requires preservation,
+  not optimality; caps 8 moves/24 builds); direct-clang route
+  depends on the driver echo format (fails loudly); emulator
+  comparison level-E bounded; GCC/LLVM licence texts doc-recorded
+  (QA spot-checked Csmith only).
+- Version 1.0.24 → 1.0.25 (intermediate — both mirrors; no tag).
