@@ -39,6 +39,11 @@ Rule-table coverage (rule -> implementation):
   Division         div_mod()            truncation toward zero WITHOUT
                  host FP; remainder = a - q*b; zero divisors and
                  unrepresentable signed quotients excluded (Reject)
+  Unary !          un "!"               C99 6.5.3.3: 1 iff operand == 0
+  (stage-2 fix)                        else 0; None REJECTED (never
+                 silently read as 0). Pre-stage-2 this branch was
+                 C99-INVERTED — LATENT (zero corpus exercise); fixed
+                 here + self-test rule + stage-2 corpus `!` cases
   Shifts           shift_op()           operands promoted SEPARATELY;
                  0 <= count < promoted LHS width; invalid signed left
                  shifts excluded; negative signed right shift -> LEDGER
@@ -135,7 +140,7 @@ import os
 import subprocess
 import sys
 
-EVALUATOR_VERSION = "2"
+EVALUATOR_VERSION = "2.1"   # 2.1 = stage-2 `!` C99 correction (6.5.3.3)
 CORPUS_VERSIONS = ("1", "2")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -430,7 +435,23 @@ def eval_expr(e, env):
             pat = to_common(v, pt)
             return pt, from_pattern((1 << pt.width) - 1 - pat, pt)
         if op == "!":
-            return INT, 0 if v in (0, None) else 1
+            # C99 6.5.3.3: !x is 1 if and only if x == 0, else 0.
+            # (M9 corrective stage-2 DISCOVERED DEFECT: this branch was
+            # C99-INVERTED — LATENT because no corpus case exercised `!`
+            # before stage 2; sweep-oracle.py:84 had its own correct
+            # oracle. The fix is load-bearing-verified by the stage-2
+            # `!` corpus cases: with the old inversion their expected
+            # values would flip and the target matrix would FAIL.)
+            # None is resolved DELIBERATELY: rejected, never silently
+            # read as 0. For scalar operands None is UNREACHABLE — BSS
+            # statics resolve to 0 at var-read, function returns coerce
+            # None to 0, union reads are initialised — so the only None
+            # source is a nulllit pointer operand, which is outside
+            # corpus scope (pointer null tests use ==/!=).
+            if v is None:
+                raise Reject("unary ! on a null/None value — outside "
+                             "corpus scope (pointer null tests use ==/!=)")
+            return INT, 1 if v == 0 else 0
         raise Reject("unknown unary op %r" % op)
 
     if kind == "assign":
@@ -1019,6 +1040,29 @@ def self_test(verbose=False, corpus_path=CORPUS_PATH):
     check("comma sequence point (x=5, x+1) = 6",
           ev(["comma", ["assign", "vside", ["lit", 5, "int"]],
               ["bin", "+", ["var", "vside"], ["lit", 1, "int"]]])[1], 6)
+
+    # ---- rule: unary ! (C99 6.5.3.3; stage-2 DISCOVERED DEFECT) -----
+    # The pre-fix evaluator was C99-INVERTED (`!x` returned 1 iff x was
+    # NONzero). It stayed LATENT because zero corpus cases exercised `!`
+    # before stage 2 — this self-test rule is the gap that let it
+    # survive; the stage-2 corpus `!` cases verify the fix on the target
+    # matrix as well (a `!` case under the old inversion flips the
+    # expected value -> matrix FAIL).
+    check("!0 == 1 (C99 6.5.3.3)",
+          ev(["un", "!", ["lit", 0, "int"]])[1], 1)
+    check("!5 == 0 (nonzero -> 0)",
+          ev(["un", "!", ["lit", 5, "int"]])[1], 0)
+    check("!-1 == 0 (negative nonzero -> 0)",
+          ev(["un", "!", ["un", "-", ["lit", 1, "int"]]])[1], 0)
+    check("!(uint16_t)0xFFFF == 0 (promoted unsigned int nonzero)",
+          ev(["un", "!", ["cast", "uint16_t",
+                          ["lit", 65535, "int"]]])[1], 0)
+    try:
+        ev(["un", "!", ["nulllit"]])
+        fails.append("! on nulllit not rejected (None must never silently "
+                     "read as 0)")
+    except Reject:
+        pass
 
     # ---- rule: addresses (offsets, one-past, fp call, null; no host addrs)
     check("arr[3] = 40", ev(["idx", "varr", ["lit", 3, "int"]])[1], 40)
