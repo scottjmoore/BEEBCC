@@ -7953,3 +7953,14 @@ integrates into recon §7 + design on landing.
   comparison level-E bounded; GCC/LLVM licence texts doc-recorded
   (QA spot-checked Csmith only).
 - Version 1.0.24 → 1.0.25 (intermediate — both mirrors; no tag).
+
+## M9 acceptance — owner decision 2026-12-26: REJECTED / REWORK
+
+- Owner reviewed the M9 gate dossier (candidate c6a0dcf2c22649a7b-
+  ca55664068f58d3dd1d8b4, milestone/m9 @ v1.0.25) and REJECTED the
+  promotion; no direction supplied with the answer.
+- Companion decisions: tags v1.0.9-v1.0.18 KEEP HELD; external
+  generator vendoring KEEP OUT (review on record); nightly
+  qualification runs ON-DEMAND (capability delivered).
+- Promotion PR NOT created. Milestone branch kept. Awaiting owner
+  rework direction before further M9 action.
