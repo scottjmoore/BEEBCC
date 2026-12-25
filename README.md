@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A landed) —
-v1.0.26). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A + Fix-B landed) —
+v1.0.28). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -293,9 +293,13 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   — on-demand, fail by design until the fixes land). Fix-A (v1.0.27)
   closed F01 (exact tuple-by-tuple sweep verification; the lossy
   accumulator + mirrored oracle removed) and F05 (replay evidence
-  validated before comparison). Fix-B (F02 fail-closed contract) and
-  Fix-C (F03 generator + F04 governance) pending. M9 promotion to 1.1.0
-  is suspended until the corrective package + owner re-acceptance.
+  validated before comparison). Fix-B (v1.0.28) closed F02 with a
+  shared fail-closed execution validator (`tests/qual/exec-validate.py`
+  + lib) across all nine runners + reducer.py (adapter rc captured
+  immediately; BRK/ILLEGAL/STEP-LIMIT/UNRECOGNISED/VECTOR-FETCH all
+  consumed; dynamic family audit `audit-family-f02.sh` 9/9). Fix-C
+  (F03 generator + F04 governance) pending. M9 promotion to 1.1.0 is
+  suspended until the corrective package + owner re-acceptance.
   py65 1.2.0 venv route documented in `tests/qual/README.md`.
 
 ### Running discs in the emulators
