@@ -21,14 +21,18 @@
 # MEANINGFUL: same AST + different prelude/stmts/form is a DIFFERENT
 # check and must NOT be rejected.
 #
-# Battery (14 legs). EXPECTED AT BASE 36fd5ec: N1, M1, M2 FAIL by
+# Battery (15 legs). EXPECTED AT BASE 36fd5ec: N1, M1, M2 FAIL by
 # design (no global guard / no flag / no canonical sig); every other
 # leg passes at base AND at the fix (controls). At the fix ALL pass.
 # PR-D rework (QA stage-3 padding finding, owner decision "strict +
 # automate") adds 3 legs: D1/D2 FAIL at base 62adfed by design (no
 # authoring detector existed — the padded stage-2400 corpus was
 # accepted); M3 fails at base (no detector flag to mutate). At the
-# fix (detector in gen_corpus.py) ALL 14 pass.
+# fix (detector in gen_corpus.py) ALL pass. Re-QA condition D1 adds
+# D4 (CROSS-category commuted injection): FAILS at base 151b668 by
+# design (category-scoped detector accepted the A246/IN079 class);
+# passes with the two-pass cross-category extension. 15 legs at the
+# fix.
 #   G1  shipped corpus --check OK (no guard false positives)
 #   G2  coverage-account.py pins the stage-2400 dual counts
 #       (2,491 executed / 2,405 unique AST / 2,417 canonical / 86
@@ -60,6 +64,10 @@
 #   D2  NEW rename-disguised stage-2400 injection (QA B2 class: static
 #       renamed to declared twin) -> AUTHORING detector REJECTS
 #       (RENAME-DISGUISED) [fails at base: no detector]
+#   D4  NEW CROSS-category commuted injection (re-QA D1: a stage-2400
+#       arith addition commuting a historical initialisation record —
+#       the A246/IN079 class) -> extended detector REJECTS
+#       [fails at base 151b668: category-scoped detector accepted]
 #   M3  MUTATION: AUTHORING_DETECTOR=False -> D1's injection passes =>
 #       the detector IS the mechanism [fails at base: no flag]
 #
@@ -464,6 +472,52 @@ print("D2 VIOLATED: detector accepted a rename-disguised injection")
 sys.exit(1)
 PYEOF
 leg D2 python3 "$W/d2.py" "$QUAL" "$W"
+
+# ---- D4: CROSS-category commuted injection -> detector rejects ------------
+cat > "$W/d4.py" <<'PYEOF'
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import inj
+G, frozen, env = inj.setup(sys.argv[1])
+COMM = ("+", "*", "&", "|", "^")
+def js(x):
+    return json.dumps(x, separators=(",", ":"))
+# historical INITIALISATION spec with a top-level commutative op
+# (IN079-class: v16b + vneg — the A246/IN079 re-QA D1 pattern)
+ini = [sp for sp in G.b_init() if sp["executed"]]
+seen = set(js(sp["ast"]) for sp in ini)
+hist = sw = None
+for sp in ini[:113]:
+    a = sp["ast"]
+    if (isinstance(a, list) and len(a) == 4 and a[0] == "bin"
+            and a[1] in COMM and js(a[2]) != js(a[3])):
+        cand = ["bin", a[1], a[3], a[2]]
+        if js(cand) not in seen:
+            hist, sw = sp, cand
+            break
+assert hist is not None, "no suitable historical init spec"
+hid = None
+injv = inj.copy.deepcopy(hist)
+injv["ast"] = sw
+injv["rule"] = ("regression synthetic: CROSS-category commuted "
+                "injection (re-QA D1: init -> arith)")
+# inject as the FIRST stage-2400 ARITH slot (count stays EXACT):
+# an arith addition commuting a historical initialisation record
+inj.wrap_cat(G, "integer arithmetic",
+             lambda ex, rest: [injv if i == 185 else sp
+                               for i, sp in enumerate(ex)] + rest)
+try:
+    G._build_stage_records(frozen, env, 2400)
+except SystemExit as e:
+    msg = str(e)
+    assert "AUTHORING detector" in msg and "COMMUTED-OPERAND" in msg, msg
+    print("D4 OK:", msg.splitlines()[0][:130])
+    sys.exit(0)
+print("D4 VIOLATED: detector accepted a CROSS-category commuted "
+      "injection")
+sys.exit(1)
+PYEOF
+leg D4 python3 "$W/d4.py" "$QUAL" "$W"
 
 # ---- M3: MUTATION detector disabled -> D1 injection passes ---------------
 cat > "$W/m3.py" <<'PYEOF'
