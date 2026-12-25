@@ -8381,3 +8381,54 @@ integrates into recon §7 + design on landing.
   physical-verification claims (level-R never run, owner route).
 - Version 1.0.32 -> 1.0.33 (intermediate — both mirrors; no tag; no main
   merge).
+
+## v1.0.34 — M9 corrective follow-up M9-F08: evaluator shift-RHS double-evaluation fix (2026-12-26, milestone/m9; base 46b288c = v1.0.33; branch work/m9/10a-shift-rhs-f08; commits be90bee fix + 792cc3e bump + 1543aba mutation-survival note + 18d7b93 QA-condition doc fix)
+
+- M9-F08 (LOW/MEDIUM, PRE-EXISTING — found by independent QA during the PR-A
+  adjacent review, NOT an F06 regression): evaluator.py evaluated a shift's
+  RIGHT operand twice (bin-branch ~771 + shift-path ~774); C99 6.5.7 evaluates
+  it exactly once, so an impure RHS fired its side effects twice (and a second
+  env read could see a mutated value). QA probes P1-P3 confirmed base fires
+  twice / reads mutated env; C requires once.
+- Fix (evaluator v2.2->v2.3): evaluate the shift RHS exactly once — the
+  single bin-branch evaluation's value feeds _shift, its type drives
+  promote(rt); the redundant shift-path re-evaluation removed. Pure-RHS
+  results unchanged by construction (rv == the old b) and proven.
+- Regression `regression-m9f08-shift-rhs` (23 cases: 6 repro / 17 boundary;
+  TYPE + VALUE + final state checked independently). Leg O proves discriminating
+  power (6/6 repro mismatch at base; 17/17 boundary preserved); leg T re-injects
+  the double-eval and detects it 6/6 with all 17 pure boundary cases unaffected.
+  FRAME-IDENTICAL verified directly: corpus30/150/600 --frame byte-identical
+  base vs fix (corpus600 8,075 B, cmp + sha256); self-test corpus cross-check
+  re-evaluates all executed records (29/149/1800) — PASS. New F08 self-test
+  rule (9 checks; corpus30 self-test 170->179).
+- F06 regression extended with leg M (N3-N6 mutation detection): all DETECTED
+  (N3 cond_common_type skips promotion 4/4; N4 selected-without-to_common 2/2;
+  N5 unselected-pure evaluated 14/14; N6 Reject swallowed 1/1). F06 regression
+  now 12/12 legs.
+- SURVIVING MUTATION (ADR 0020 rule 4, commit 1543aba; doc-precision 18d7b93):
+  a promote-ONLY N3 variant (skip promote(), keep a represents_all_of fallback)
+  survives the F06 38-case set. QA verified it is a REAL deviation
+  (counterexample cond(1,(int8_t)-1,(uchar)200): real int -1 per C99 vs mutant
+  unsigned char 255), not benign — the note's "coincides with the fallback" is
+  CORPUS-LOCAL, not general. Documented residual; QUEUED follow-up (F06 scope):
+  add the case cond(1,(int8_t)-1,(uchar)200) expecting int/-1 so the variant is
+  detected in future.
+- QA (independent): READY to land. Derived P-probes from C99 6.5.7 + target
+  model BEFORE comparing (29 probes; base 23/29 with the 6 impure FAILING as
+  predicted, fixed 29/29); discrimination proven both ways (shipped 7/7 +
+  independent probe agreement); frame-identical verified on all 3 corpora +
+  self-test at both revisions; N3-N6 detected (leg M 12/12); surviving-mutation
+  claim verified + judged acceptable-as-residual with the corpus-local caveat +
+  queued follow-up; governance mechanics green (manual equivalent PASS
+  1.0.33->1.0.34, CI 46/46, be90bee tests/qual-only, no /home/ added); QA's 4
+  devised negatives (incl. an LHS double-eval mirror) all detected.
+- Verdicts: F08 regression 7/7 legs; F06 regression 12/12 legs; evaluator
+  self-test PASS (179); run-qual-eval 174/174 + NC 7/7; CI 46/46; regressions
+  f03/f04/f05 green.
+- Residual: corpus600 CPU matrix (10,800) NOT re-run — frame provably
+  byte-identical; full-matrix rerun remains the Phase-5/O-3 promotion
+  prerequisite. Promote-only N3 survival documented + follow-up queued. No
+  compiler/driver changes; no physical-verification claims (level-R never run,
+  owner route).
+- Version 1.0.33 -> 1.0.34 (intermediate — both mirrors; no tag; no main merge).
