@@ -60,8 +60,8 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 
 | ID | Requirement | PR / revision | Evidence | Verdict |
 |---|---|---|---|---|
-| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1) | **1,200 executed** distinct corpus cases (1,219 records incl. 18 exclusion-validation + S5): 669 historical (verbatim, stable IDs) + 531 stage-'1200' (517 S1-generated + 14 historical-slack re-executed). Per-category refresh in Appendix 1 — 2,400 NOT complete (stages 2–3 queued: +600, +600) | GAP (G-1, staged — S1 stage 1 delivered) |
-| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200) | corpus150.json (150, byte-identical), corpus600.json (1,219 = 669 historical + 531 stage-'1200' + 19 non-executed; 1,200 executed); stage field; single-count discipline (configs are observations, never case count); append-only verified (688 historical records, 0 field diffs). 2,400 stage NOT reached | GAP (G-1, staged) |
+| M93-1 | 2,400 distinct logical checks across the 15-category table (§5 M9.3 table, lines 293-310) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2) | **1,800 executed** distinct corpus cases (1,819 records incl. 18 exclusion-validation + S5): 669 historical (verbatim, stable IDs) + 531 stage-'1200' + 600 stage-'1800' (all S2-generated; largest-remainder over the refreshed Appendix-1 gaps). Per-category refresh in Appendix 1 — 2,400 NOT complete (stage 3 queued: +600) | GAP (G-1, staged — S1 stages 1-2 delivered) |
+| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800) | corpus150.json (150, byte-identical), corpus600.json (1,819 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 19 non-executed; 1,800 executed); stage field; single-count discipline (configs are observations, never case count); append-only verified (1,219 historical records, 0 field diffs). 2,400 stage NOT reached | GAP (G-1, staged) |
 | M93-3 | Exhaustive unary byte sweeps + selected 65,536-pair sweeps, batched (§5 M9.3) | #24 / a3bed7a + Fix-A / a7903d1 | run-sweeps.sh: unary 4 ops × 256 (FNV), pairs 3 ops × 65,536 EXACT tuples (+,*, widened u16×u16) × O0/O2; SWEEPS VERDICT: PASS, checks=8, NC 3/3 | MET |
 | M93-4 | Checksum batches for speed, rerun mismatches with full tuples; retain data revealing swapped rows / compensating errors (§5 M9.3) | #24 → Fix-A deviation | F01 removed the lossy checksum path entirely: verification is EXACT tuple-by-tuple for every result (stronger than the plan's checksum-then-rerun; deviation recorded + owner-approved in Fix-A). NC legs cover row swaps + compensating errors | MET (recorded deviation) |
 | M93-5 | Cross-check the aggregator with an independent implementation (§5 M9.3) | #24 / a3bed7a | sweep-oracle.py: STANDALONE (no evaluator import), independent re-derivation from C/target semantics; FNV KATs + 5 detector controls | MET |
@@ -157,12 +157,25 @@ Audit rows: 5/5 accounted. Overall MET/accounted: 50 of 61.
 
 ## Appendix 1 — coverage gap by category + staged-delivery PROPOSAL
 
+**UPDATE 2026-12-26 (M9 corrective Phase 2b S1 stage-2):** STAGE 2
+(1,200 → 1,800, +600) is DELIVERED by work/m9/09-coverage-stage2 —
+the table below is refreshed with the measured post-stage-2 numbers
+(largest-remainder allocation of +600 over the post-stage-1 gaps:
+arith 61, conv 60, promo 37, bitwise 52, shifts 37, ptrs 50, arrays
+38, structs 51, bitfields 38, fptrs 26, varargs 26, recursion 26,
+control 36, volatile 26, init 36). Stage 3 (+600) remains queued.
+This package also fixed the discovered evaluator `!` C99 inversion
+(final-report item 8): evaluator.py v2.1, self-test rule, and four
+load-bearing corpus `!` cases (CF077-CF080) — a `!` case under the
+old inverted oracle flips the expected value and the matrix FAILs
+(differential proof in tests/qual/README.md).
+
 **UPDATE 2026-12-25 (M9 corrective Phase 2b S1 stage-1):** the owner
 chose S1 (progress v1.0.30 decision 1) and STAGE 1 (669 → 1,200, +531)
 is DELIVERED by work/m9/07-coverage-stage1 — the table below is
 refreshed with the measured post-stage-1 numbers; the original
-PROPOSAL text is preserved below it. Stages 2–3 (+600, +600) remain
-queued. The "PROPOSAL ONLY — corpus was NOT expanded" status statement
+PROPOSAL text is preserved below it. Stage 3 (+600) remains queued.
+The "PROPOSAL ONLY — corpus was NOT expanded" status statement
 applied to the analysis package at 481a21d; it no longer does.
 
 Counting rule (plan §5 M9.3 + §3.3): each distinct logical case counted
@@ -174,30 +187,31 @@ type-width rule, outside the 15-category table, counted separately).
 
 | Plan category | Goal | Executed (unique) | Gap |
 |---|---:|---:|---:|
-| Integer arithmetic | 250 | 127 (3 div + 13 + 57 + 54) | 123 |
-| Signed/unsigned conversions | 250 | 128 (4 + 13 + 57 + 54) | 122 |
-| Promotions | 150 | 76 (4 + 7 + 33 + 32) | 74 |
-| Bitwise | 200 | 96 (9 + 41 + 46) | 104 |
-| Shifts | 150 | 76 (3 + 9 + 31 + 33) | 74 |
-| Pointers | 200 | 99 (5 addr + 10 + 40 + 44) | 101 |
-| Arrays | 150 | 74 (7 + 33 + 34) | 76 |
-| Structures/unions | 200 | 98 (3 layout + 9 + 41 + 45) | 102 |
-| Bitfields | 150 | 74 (7 + 33 + 34) | 76 |
-| Function pointers | 100 | 48 (5 + 20 + 23) | 52 |
-| Variadic calls | 100 | 48 (5 + 20 + 23) | 52 |
-| Recursion and stack | 100 | 48 (5 + 20 + 23) | 52 |
-| Control flow | 150 | 78 (2 seq + 9 + 36 + 31) | 72 |
-| Volatile access | 100 | 48 (4 + 21 + 23) | 52 |
-| Initialisation | 150 | 77 (8 + 37 + 32) | 73 |
+| Integer arithmetic | 250 | 188 (3 div + 13 + 57 + 54 + 61) | 62 |
+| Signed/unsigned conversions | 250 | 188 (4 + 13 + 57 + 54 + 60) | 62 |
+| Promotions | 150 | 113 (4 + 7 + 33 + 32 + 37) | 37 |
+| Bitwise | 200 | 148 (9 + 41 + 46 + 52) | 52 |
+| Shifts | 150 | 113 (3 + 9 + 31 + 33 + 37) | 37 |
+| Pointers | 200 | 149 (5 addr + 10 + 40 + 44 + 50) | 51 |
+| Arrays | 150 | 112 (7 + 33 + 34 + 38) | 38 |
+| Structures/unions | 200 | 149 (3 layout + 9 + 41 + 45 + 51) | 51 |
+| Bitfields | 150 | 112 (7 + 33 + 34 + 38) | 38 |
+| Function pointers | 100 | 74 (5 + 20 + 23 + 26) | 26 |
+| Variadic calls | 100 | 74 (5 + 20 + 23 + 26) | 26 |
+| Recursion and stack | 100 | 74 (5 + 20 + 23 + 26) | 26 |
+| Control flow | 150 | 114 (2 seq + 9 + 36 + 31 + 36) | 36 |
+| Volatile access | 100 | 74 (4 + 21 + 23 + 26) | 26 |
+| Initialisation | 150 | 113 (8 + 37 + 32 + 36) | 37 |
 | (representation — M9.2 rule) | — | 5 | n/a |
-| **Total (plan categories)** | **2,400** | **1,195** | **1,205** |
+| **Total (plan categories)** | **2,400** | **1,795** | **605** |
 
-Breakdowns are frozen-30-mapped + stage-150 + stage-600 + stage-1200
-executed contributions. Stage-1200 includes 14 historical-slack
-re-executions (arith wider-width 9 + recursion trailing 5; the other
-517 are S1-generated).
+Breakdowns are frozen-30-mapped + stage-150 + stage-600 + stage-1200 +
+stage-1800 executed contributions. Stage-1200 includes 14 historical-slack
+re-executions (arith wider-width 9 + recursion trailing 5; the other 517
+are S1-generated). Stage-1800 is all S2-generated (600; no slack
+re-execution at stage 2).
 
-Corpus total: 1,200 executed of 1,219 records (the 5 representation
+Corpus total: 1,800 executed of 1,819 records (the 5 representation
 cases are additional evaluator-rule coverage outside the plan table).
 19 non-executed records = 18 exclusion-validation cases (AE/VE/SHE/PTE
 classes, asserted at generation) + S5 evaluator-only.
@@ -297,7 +311,7 @@ I01-I09 byte-exact); ABI.md §1 aggregate row [M] + §3 residual resolved.
 ## Reproduction of this matrix's claims (spot checks)
 
 ```sh
-python3 -c "import json;d=json.load(open('tests/qual/corpus600.json'));print(len(d['cases']),sum(1 for c in d['cases'] if c.get('executed')))"   # 688 669
+python3 -c "import json;d=json.load(open('tests/qual/corpus600.json'));print(len(d['cases']),sum(1 for c in d['cases'] if c.get('executed')))"   # 1819 1800
 grep -n "I0[5-9]" tests/m2/interop-main.c | head   # aggregate probes I05-I09
 grep -n "RUNNER VERDICT" artifacts/m2/m2-agg-summary-3.txt
 git log --oneline milestone/m9 | head -30           # PR/revision key
