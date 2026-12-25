@@ -7740,3 +7740,52 @@ integrates into recon §7 + design on landing.
   route separate); ledger semantics open; clean checkout ⇒ PARTIAL
   until venv; deck item-6 type nuance recorded as derivation.
 - Version 1.0.20 → 1.0.21 (intermediate — both mirrors; no tag).
+
+## v1.0.22 — M9.3a-i corpus widening to 150 (2026-12-25,
+## milestone/m9; base 4e9af49 = v1.0.21; branch work/m9/03-corpus-abi)
+
+- Scope narrowed by director per plan line 161 (split sanction):
+  stage-150 only; corpus600/sweeps/optimisation-level matrix
+  DEFERRED to M9.3a-ii (brief staged).
+- Evaluator v2 (tests/qual/evaluator.py): EVALUATOR_VERSION="2",
+  corpus-version gate (v1/v2; v2 requires stage), --corpus on all
+  modes, new AST nodes (cond/param/loop/switch-break fall-through/
+  vararg/structval/sfield/sref/unread-unwrite) + scope-stack/BSS/
+  unions env; self-test PASS 0; corpus30 frame byte-identical;
+  --ledger 6/6; --assert-target PASS.
+- Corpus: gen_corpus.py (deterministic generator, single source for
+  JSON + fixture); corpus150.json schema v2 — frozen 30 verbatim
+  (stable IDs) + 120 new per the plan stage-150 category column
+  (13/13/7/9/9/10/7/9/7/5/5/5/9/4/8 = 120); mandatory boundaries
+  exercised (0/±1/min/max, carry/borrow across bytes, 7F/80/
+  FF/100/7FFF/8000/FFFF/10000 pairs, shift counts 0/1/7/8/width−1
+  + exclusions, one-past/const/callback, switch fall-through,
+  wider-counter loops, BSS/designated/static, measured packed ABI
+  facts struct_P 3/struct_N 5/union 2/BF2 1/BF3 2/BF4 1 target-
+  measured 2026-12-25 with ftypes); fixtures/corpus150.c generated;
+  payload 8,442/9,834/11,454 B (QA-measured; the implementer's
+  8,729 claim for O0 was inaccurate — corrected here) vs ~23 KB
+  budget (no batch split).
+- run-corpus.sh leg: 3 configs (O0-flto/O2-noflto/Os-noflto) × 149
+  executed = 447/447 comparisons PASS; NC 7/7 detected; replay
+  IDENTICAL (447 × 29 stable fields); ~5 s wall.
+- Leg qual-corpus added (legs.conf 38→39; bounded subset; full-600
+  sweep deferred to standalone runner in M9.3a-ii).
+- Regressions: M9.1 18/18 + NC 7/7; M9.2 174/174 + NC 7/7.
+- QA (independent): READY — no behavioral failures; generator
+  determinism (byte-identical regenerations), evaluator v2 gates,
+  447/447 + NC 7/7 intended reasons, all QA-devised negatives
+  detected, replay identical, regressions green (M9.1/M9.2 runners
+  untouched), suite leg PASS + integrity CLEAN, exit-code 0/1/3 all
+  demonstrated, all four mandatory boundaries present with correct
+  derivations. Discrepancies (all documentation/interface-level):
+  D1 payload claim corrected (8,442 B measured, not 8,729 — carried
+  in this entry); D2 gen_corpus.py --out silent no-op + D3 raw
+  gate tracebacks DEFERRED to M9.3a-ii (non-blocking hygiene,
+  recorded in the deferred brief).
+- Residual: fixture↔evaluator share the generator's AST source
+  (documented — comparison still tests toolchain semantics
+  end-to-end); 600-stage size/batch check owed to M9.3a-ii;
+  plain-char unsignedness via measured -fno-signed-char gate
+  (widths-assert covers); CPU-only level C (no MOS/machine claims).
+- Version 1.0.21 → 1.0.22 (intermediate — both mirrors; no tag).
