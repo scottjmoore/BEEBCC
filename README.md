@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A + Fix-B landed) —
-v1.0.28). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; M9 promotion SUSPENDED pending audit-rework (corrective Phase 1 + Fix-A + Fix-B + Fix-C landed) —
+v1.0.29). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -259,13 +259,16 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   `-mrelocate` implementation wave).
   Exit conventions: 0 PASS / 1 FAIL / 3 PARTIAL (UNAVAILABLE recorded,
   never a pass — §9).
-- CI governance fixture: `tests/ci/test-version-bump.sh` (23 cases) —
-  validates the branch-pair version policy (plan §2.2: intermediate
-  PRs into `milestone/mN` carry +0.0.1 only; the promotion
-  `milestone/mN`→main carries +0.1.0 patch-zero; approved maintenance
-  to main carries +0.0.1; direct feature PRs to main are rejected;
-  both mirrors at both ends; stale targets fail). Run locally whenever
-  the checker, workflow, or version contract changes.
+- CI governance fixture: `tests/ci/test-version-bump.sh` (46 cases) —
+  validates the branch-pair version policy (plan §2.2: work branches
+  target their MATCHING `milestone/mN` only, intermediate +0.0.1; only
+  the EXPECTED milestone promotes `milestone/mN`→main +0.1.0
+  patch-zero; approved maintenance (`work/hotfix-*` + label) +0.0.1;
+  direct feature PRs to main prohibited; both mirrors at both ends;
+  stale targets fail; immutability step — a PR editing the trusted
+  governance files fails). Run locally whenever the checker, workflow,
+  or version contract changes. Governance self-changes ride the
+  owner-approved director landing route (not an ordinary PR).
 - M9 qualification suite (`tests/qual/`): one-command CPU regression
   `sh tests/qual/run-qual.sh` (6 configs × 3 expressions, independent
   oracle, negative controls, replay), separate beebjit machine route
