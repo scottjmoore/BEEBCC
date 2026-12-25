@@ -12,8 +12,8 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 [AGENTS.md](AGENTS.md)).
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
-M9-gov CI governance + M9.0/M9.1 pilot + M9.2 evaluator + M9.3a-i corpus-150 landed —
-v1.0.22). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+M9-gov CI governance + M9.0/M9.1 pilot + M9.2 evaluator + M9.3a-i corpus-150 + M9.3a-ii corpus-600/sweeps/optlevels landed —
+v1.0.23). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -276,7 +276,11 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   host-divergence demo `sh tests/qual/run-host-divergence.sh`; suite
   leg `qual-eval`. M9.3a-i widens the corpus to 150 records (schema
   v2): `sh tests/qual/run-corpus.sh` (3 configs × 149 = 447
-  comparisons, leg `qual-corpus`; 39 legs).
+  comparisons, leg `qual-corpus`). M9.3a-ii standalone runners:
+  `sh tests/qual/run-corpus600.sh` (6 configs × 4 batches × 669 =
+  4,014 comparisons), `run-sweeps.sh` (unary 1,024 + 65,536-pair
+  sweeps, independent oracle), `run-optlevels.sh` (12-config
+  optimisation matrix, effective-flag check); leg count 39.
   py65 1.2.0 venv route documented in `tests/qual/README.md`.
 
 ### Running discs in the emulators

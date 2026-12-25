@@ -7789,3 +7789,69 @@ integrates into recon §7 + design on landing.
   plain-char unsignedness via measured -fno-signed-char gate
   (widths-assert covers); CPU-only level C (no MOS/machine claims).
 - Version 1.0.21 → 1.0.22 (intermediate — both mirrors; no tag).
+
+## v1.0.23 — M9.3a-ii corpus600 + sweeps + optimisation levels
+## (2026-12-25, milestone/m9; base 7cc2120 = v1.0.22; branch
+## work/m9/03a2-corpus600)
+
+- Scope: deferred remainder of M9.3a (corpus600, sweeps,
+  optimisation matrix, D2/D3 hygiene) per the director split.
+- corpus600: 688 records = frozen 30 + 640 new executed + 18
+  exclusion-validation (669 executed); per-category n600 column sums
+  to 640 — the "570" in the M9.3a-i docstring/brief was an arithmetic
+  slip in its own breakdown (ERRATUM note added to gen_corpus.py
+  docstring; per-category counts authoritative). Batch split: single
+  image overflows region RAM by 18,571 B (~43.9 KB vs 23,552 B
+  budget — driver refuses loudly); batches ≤200 cases, max measured
+  20,090 B globally (O0-noflto b3; the 19,394 B figure is O0-flto)
+  — all under budget. Stage-150 byte-stability
+  re-verified (git diff empty).
+- Evaluator D3: clean gate diagnostics (EVAL-DIAG: GATE-REJECT/
+  CORPUS-IO/REJECT/LEDGER, exit 1, no tracebacks); excl_class
+  cross-check in self-test; corpus600 self-test PASS (688 records).
+  D2: gen_corpus.py --out honoured; unknown args hard-error.
+- Sweeps: unary 4 ops × 256 (FNV-1a per-op u32 checksums, uint32
+  counters) + pairs 65,536 u8×u8 (ops +/*/& with * widened u16×u16 —
+  255×255=65025 int16 UB; shift-1 accumulators + row-boundary FNV
+  after re-measurement showed per-pair FNV NMOS-prohibitive) —
+  SWEEPS VERDICT: PASS 4/4 (unary+pairs × O0/O2 -fno-lto), NC 3/3
+  (nibble-flip/row-swap/truncation), independent aggregator (no
+  evaluator import; row-swap/compensating self-test). Limits: unary
+  10M, pairs O0 110M / O2 40M, tuple 90M (≥30% headroom). O2 perf
+  finding recorded for M10 (per-pair FNV inlined zero-page-heavy
+  loop >250M steps; shift-1 design flipped O2 20.4M < O0 72.3M) —
+  perf note, not a correctness issue.
+- run-corpus600.sh: 6 configs (O0/O2/Os × flto/nolto) × 4 batches ×
+  669 executed = 4014/4014 comparisons PASS; NC 7/7; replay
+  IDENTICAL (4014 × 29 stable fields); ~41 s/run.
+- run-optlevels.sh: corpus150 × 6 opts × {flto,nolto} = 12/12
+  configs PASS; requested==effective everywhere (no silent
+  override); -c route check PASS (driver auto-adds -fno-lto);
+  NC 3/3; link route recorded.
+- Leg decision: NONE (standalone runners per M9.3a-i precedent) —
+  legs.conf stays 39.
+- Regressions: run-qual.sh 18/18 + NC 7/7; run-qual-eval.sh
+  174/174 + NC 7/7; run-corpus.sh 447/447 + NC 7/7 — all green.
+- QA (independent): READY — all positive claims reproduced
+  independently; all QA-devised negatives detected for intended
+  reasons; exit-code 0/1/3 demonstrated live; oracle independence
+  verified (imports only sys); * widening necessary + present;
+  preserved-FAIL story verified with corrected run ID (734803 is
+  the FAIL run — frames MATCHed, observed_hex empty → 0/4014;
+  739561 = final PASS+replay). Documentation/interface-level
+  discrepancies recorded: batch_file_sizes computed at
+  obs-eval.py:125 but NOT emitted in observation records (claim
+  amended here — frame comparison independent; emission queued as
+  follow-up); global max payload over the delivered matrix is
+  20,090 B (O0-noflto b3), not 19,394 (the O0-flto figure) — still
+  under budget; effective_flags reports -flto when contradictory
+  flags are echoed (driver does not loudly reject; cannot fire on
+  the single-flag matrix — queued as follow-up); sweep-oracle
+  usage-string typo + exclusion-count wording (trivial, recorded).
+- Residual: O2 sweep perf finding open for M10; corpus600 CPU-only
+  (level C); fixture↔evaluator share generator AST source (as
+  M9.3a-i); batch margin ~3.4 KB worst (b3 O0-noflto 20,090 vs
+  23,552) — future case growth needs re-measurement; FOLLOW-UPS
+  queued (not M9.4 scope): emit batch_file_sizes in observation
+  records; driver loud rejection of contradictory -flto/-fno-lto.
+- Version 1.0.22 → 1.0.23 (intermediate — both mirrors; no tag).
