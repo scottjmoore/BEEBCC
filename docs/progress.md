@@ -8179,3 +8179,52 @@ integrates into recon §7 + design on landing.
   changes; allow-list coupling (a new corpus field must join
   CANONICAL_IDENTITY_FIELDS); regressions still unwired from M3 (Phase-3).
 - Version 1.0.28 → 1.0.29 (intermediate — both mirrors; no tag).
+
+## v1.0.30 — M9 corrective Phase 2a: requirements reconciliation analysis (2026-12-26, milestone/m9; base 481a21d = v1.0.29; branch work/m9/06-requirements-reconciliation; commits c89f3cb matrix + 86f1719 bump)
+
+- Analysis package (no compiler/corpus/ABI changes). Committed
+  tests/qual/traceability-m9.md (293 lines): 61 rows assessed = 56
+  requirement rows (§5 M9.0-M9.4 + 6-criterion gate, §3.1-3.4 evidence
+  contract, §14.1-14.4, §16.1-16.7) + 5 audit-finding rows (F01-F05,
+  all accounted via Fix-A/B/C with exact commits + regressions).
+  Verdicts: MET/accounted 50, GAP 3, OMISSION 1, PENDING 6, OPEN 1.
+  Merged PRs treated as non-accepting; each requirement verified
+  against its evidence.
+- Coverage gap: corpus600 = 688 records / 669 executed; 664 distinct
+  logical cases in plan categories vs the 2,400 target. Largest gaps:
+  integer arithmetic 73/250, conversions 74/250, structs/unions 53/200,
+  bitwise 50/200, pointers 55/200.
+- ABI qualification: M2 evidence verified (I01-I09, m2-agg-summary-3
+  PASS): scalar C↔asm both directions, 3-arg __rc2, multi-TU externs,
+  ≤4B register pool by-value/return, ≥5B pointer/sret, pointer-arg both
+  directions, hardware stack (I07) + SWSP (I08), mixed -O0/-O2/-Os, all
+  -fno-lto -c. Gaps A1-A10 identified (C→asm sret, asm→C by-value ≥5B,
+  spill args, boundary function pointers, volatile effects, saved-register
+  preservation, SP-by-value, single-pass LTO vs mixed-object, DEFECTIVE
+  asm caller proving detection, cross-TU wide-value args).
+- Omissions O-1..O-7: O-1 hardware-trace oracle not built; O-2 stale
+  lib-inventory rows (docs owner); O-3 full qualification matrix not
+  re-run on the post-Fix-B/C tree (Fix-B touched all nine runners —
+  promotion prerequisite); O-4 regressions unwired from M3 (Phase 3);
+  O-5 level-R never run (owner route); O-6/O-7 closed by owner decisions.
+
+### Owner decisions (2026-12-26, recorded as the owning record)
+
+1. **Coverage stage path: S1 — three stages** (669→1,200→1,800→2,400;
+   +531/+600/+600 bounded packages; lower review risk; runtime
+   ~75s→~110s→~150s). NOT a single package.
+2. **ABI qualification scope: approve P1/P2 full** (gaps A1-A10; P1 =
+   ABI probes + the plan-required defective-asm-caller negative fixture,
+   stays disposable; P2 = single-pass LTO vs mixed-object comparison +
+   detection leg + evidence wiring).
+3. **O-1 hardware-trace oracle: BUILD IT NOW** (the separate oracle
+   class the plan names alongside arithmetic/ABI/byte-sequence oracles).
+4. **12-config/28,800 promotion gate: DEFER** (decide after the coverage
+   stages land).
+
+- Residual: matrix verdicts rest on recorded evidence at 481a21d; O-3
+  means the current tree has NOT had the full matrix re-run (Phase 5);
+  coverage/runtime estimates extrapolate from the measured baseline;
+  batch payload margins thin at the high end (corpus600-b3 19,394 B vs
+  23,552 B).
+- Version 1.0.29 → 1.0.30 (intermediate — both mirrors; no tag).
