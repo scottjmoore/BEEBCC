@@ -60,8 +60,8 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 
 | ID | Requirement | PR / revision | Evidence | Verdict |
 |---|---|---|---|---|
-| M93-1 | 2,400 DISTINCT LOGICAL CHECKS across the 15-category table (§5 M9.3 table, lines 293-310; owner directive Part 4: DISTINCT, not executed records) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2), PR-C mechanism (work/m9/12-coverage-accounting, v1.0.36), PR-D stage 3 (work/m9/13-stage3-expansion, v1.0.37) | **2,491 executed records = 2,405 UNIQUE AST signatures** — owner floor 2,400 MET (+5 head-room; coverage-account.py). Stage 3: +691 stage-'2400' records = EXACTLY the PR-C gap-table primary-allocation gaps (arith 69 … init 66); ALL 15 per-category gaps → 0; duplicate surplus 86 = 57 cross + 29 within UNCHANGED from stage-1800 (zero new duplicates). Candidate-picked families (deterministic picker, evaluator-accepted at pick time, rule text embeds oracle-computed values); NO commuted-operand variants (owner directive). GLOBAL cross-category guard UNTOUCHED (HIST_EXECUTED_MAX frozen; every addition i > bound, globally-unique canon_sig). 2,400 COMPLETE (S1 engineering package; full matrix + replay re-run at 2,491 × 6) | MET (G-1 closed by PR-D) |
-| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800), PR-C (v1.0.36), PR-D stage 3 (v1.0.37) | corpus150.json (150, byte-identical), corpus600.json (2,510 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 691 stage-'2400' + 19 non-executed; 2,491 executed); stage field; single-count discipline per config; global guard rejects a new addition whose canonical signature repeats any earlier record (N1); historical records append-only exempt (86 surplus stand). Stage-2400 allocation EXACT-enforced (count mismatch = hard error). Determinism 2x --out byte-identical; per-category historical prefixes verbatim; sn-window batch containment verified (batch 12). **2,400 stage REACHED** | MET (G-1 closed by PR-D) |
+| M93-1 | 2,400 DISTINCT LOGICAL CHECKS across the 15-category table (§5 M9.3 table, lines 293-310; owner directive Part 4: DISTINCT, not executed records) | #23, #24, S1 stage-1 (work/m9/07-coverage-stage1), S1 stage-2 (work/m9/09-coverage-stage2), PR-C mechanism (work/m9/12-coverage-accounting, v1.0.36), PR-D stage 3 (work/m9/13-stage3-expansion, v1.0.37) | **2,491 executed records = 2,405 UNIQUE AST signatures** — owner floor 2,400 MET (+5 head-room; coverage-account.py). Stage 3: +691 stage-'2400' records = EXACTLY the PR-C gap-table primary-allocation gaps (arith 69 … init 66); ALL 15 per-category gaps → 0; duplicate surplus 86 = 57 cross + 29 within UNCHANGED from stage-1800 (zero new duplicates). Candidate-picked families (deterministic picker, evaluator-accepted at pick time, rule text embeds oracle-computed values). PR-D REWORK (QA padding finding, owner decision strict+automate): independent QA detected that 27 stage-2400 additions were padded — B1: 16 commuted-operand pairs (thin side removed; for new×historical the NEW record was the variant), B2: 2 rename-disguised records (A193≡A053 wffff↔v65535, B187≡B131), B3: thin arrays (6 varr2 zero-index no-ops + AR113/AR132/AR153 same-index doublings), B4: 6 rule-text arithmetic errors (value fields correct) — ALL verified independently, removed and replaced with genuinely-distinct cases (new forms: field comparisons/logical ops/ternary/complement, nibble swap, mask-extract, computed index, ptrsub, new index pairs/products); +10 more rule-text/type-text mismatches fixed. An AUTHORING-REVIEW detector (audit_authoring: commutativity-normalised + name-normalised signatures, hard error) now enforces commuted/rename rejection mechanically (regression legs D1/D2 detect injected variants, M3 proves the detector is the mechanism). Counts unchanged (27 in / 27 out, all unique). GLOBAL cross-category guard UNTOUCHED (HIST_EXECUTED_MAX frozen; every addition i > bound, globally-unique canon_sig). Full matrix re-run at 2,491 × 6: 14,946/14,946 PASS + NC 7/7 + replay IDENTICAL (run 20261225T232655Z-952260) | MET (G-1 closed by PR-D; rework verified) |
+| M93-2 | Staged widening 30 → 150 → 600 → 2,400; count a case once regardless of flags/platforms (§5 M9.3) | #23 (150), #24 (600), S1 stage-1 (1,200), S1 stage-2 (1,800), PR-C (v1.0.36), PR-D stage 3 (v1.0.37) | corpus150.json (150, byte-identical), corpus600.json (2,510 = 669 historical + 531 stage-'1200' + 600 stage-'1800' + 691 stage-'2400' + 19 non-executed; 2,491 executed); stage field; single-count discipline per config; global guard rejects a new addition whose canonical signature repeats any earlier record (N1); historical records append-only exempt (86 surplus stand). Stage-2400 allocation EXACT-enforced (count mismatch = hard error). Determinism 2x --out byte-identical; per-category historical prefixes verbatim; sn-window batch containment verified (batch 12). PR-D rework (QA padding finding): 27 padded stage-2400 additions replaced with genuinely-distinct cases + authoring detector (audit_authoring; legs D1/D2/M3); append-only frozen history untouched. **2,400 stage REACHED** | MET (G-1 closed by PR-D; rework verified) |
 | M93-3 | Exhaustive unary byte sweeps + selected 65,536-pair sweeps, batched (§5 M9.3) | #24 / a3bed7a + Fix-A / a7903d1 | run-sweeps.sh: unary 4 ops × 256 (FNV), pairs 3 ops × 65,536 EXACT tuples (+,*, widened u16×u16) × O0/O2; SWEEPS VERDICT: PASS, checks=8, NC 3/3 | MET |
 | M93-4 | Checksum batches for speed, rerun mismatches with full tuples; retain data revealing swapped rows / compensating errors (§5 M9.3) | #24 → Fix-A deviation | F01 removed the lossy checksum path entirely: verification is EXACT tuple-by-tuple for every result (stronger than the plan's checksum-then-rerun; deviation recorded + owner-approved in Fix-A). NC legs cover row swaps + compensating errors | MET (recorded deviation) |
 | M93-5 | Cross-check the aggregator with an independent implementation (§5 M9.3) | #24 / a3bed7a | sweep-oracle.py: STANDALONE (no evaluator import), independent re-derivation from C/target semantics; FNV KATs + 5 detector controls | MET |
@@ -153,7 +153,7 @@ that package lands.
 | Verdict | Count | IDs |
 |---|---|---|
 | MET | 55 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-1..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F08 |
-| GAP | 1 | G-2 (M93-8: line-316 ABI remainder). G-1 (M93-1/M93-2: 2,400 DISTINCT target) CLOSED by PR-D stage 3 (work/m9/13-stage3-expansion, v1.0.37): 2,405 unique ASTs, all category gaps 0 |
+| GAP | 1 | G-2 (M93-8: line-316 ABI remainder). G-1 (M93-1/M93-2: 2,400 DISTINCT target) CLOSED by PR-D stage 3 (work/m9/13-stage3-expansion, v1.0.37): 2,405 unique ASTs, all category gaps 0; PR-D rework (QA padding finding B1-B4) removed 27 padded additions, replaced genuinely, detector-enforced |
 | OMISSION | 1 | O-1 (M92-3 hardware-trace oracle not built) |
 | PENDING | 6 | G1, C16-2..C16-6 (promotion-phase, correctly suspended) |
 | OPEN | 1 | C16-7 (owner re-acceptance after rework) |
@@ -270,15 +270,44 @@ Method: deterministic candidate-picked families under the exact
 stage-2400 guard semantics (per-category AST + GLOBAL canon_sig,
 corpus order), every candidate evaluated with the independent
 evaluator at pick time (fail-closed skip on Reject/Ledger/unemittable),
-rule text embedding the oracle-computed value. Genuine-distinctness
-discipline: NO commuted-operand variants; no cosmetic renaming /
-redundant casts / repeated constants / relabelling / repeated configs
-(owner directive). Append-only: historical per-category executed
-prefixes verbatim; HIST_EXECUTED_MAX + guard baseline untouched;
-stage-2400 allocation EXACT-enforced by the generator. Batch split
-recomputed (21 × ≤ 120); sn-window containment re-verified (batch 12).
-Remaining to target: **0** (S1 COMPLETE — pending the full matrix +
-replay re-run at 2,491 × 6 and independent QA).
+rule text embedding the oracle-computed value. Append-only:
+historical per-category executed prefixes verbatim; HIST_EXECUTED_MAX
++ guard baseline untouched; stage-2400 allocation EXACT-enforced by
+the generator. Batch split recomputed (21 × ≤ 120); sn-window
+containment re-verified (batch 12). (The original PR-D report claimed
+"NO commuted-operand variants / genuine distinctness" — QA
+independently falsified this; see the REWORK update below.)
+
+**REWORK UPDATE 2026-12-26 (PR-D rework — QA padding finding; owner
+decision "strict + automate"):** independent QA detected 27 padded
+stage-2400 additions: **B1** 16 commuted-operand pairs (new×new ST148/
+152, ST149/157, ST150/161, ST151/166, ST154/158, ST155/162, ST156/
+167, ST160/163, ST195/199; new×historical B115/156, B086/174,
+AR024/131, AR062/151, AR087/152, ST049/168, ST091/165 — thin side
+removed), **B2** 2 rename-disguised (A193≡A053, B187≡B131), **B3**
+thin arrays (AR127/129/130/147/149/150 varr2 zero-index no-ops +
+AR113/132 doublings; AR153 same-class caught in rework), **B4** 6
+rule-text arithmetic errors (A202/A206/A220/A225/A187/B196; values
+correct). All findings independently re-verified, then removed and
+replaced with genuinely-distinct cases (structs 11: comparisons/
+equality/inequality/&&/||/ternary/field+literal/complement/NOT/
+×literal; bitwise 3: nibble swap, ~(s7f&s80), mask-extract>>4; arrays
+12: computed index, 2 ptrsub, new index pairs/products, strlit−carr;
+arith 1: lu32max%v32b) — all state-safe (pure reads / idempotent
+stmts), all evaluator-verified, 3 historical AST collisions caught and
+re-picked. **10 additional rule/type-text mismatches fixed** (the 6
+B4 + ST163/AR113/AR132/AR151 type vocab). New **AUTHORING-REVIEW
+detector** (gen_corpus.py audit_authoring, hooked at stage-2400 build):
+commutativity-normalised + name-normalised signatures — hard error on
+commuted/rename-disguised stage-2400 additions; regression legs D1/D2
+(injected variants rejected) + M3 (detector off → accepted) prove the
+mechanism; the detector even self-caught one replacement (s7f|s80
+commutes historical B078) during verification. Counts UNCHANGED
+(27 in / 27 out): 2,491 executed / 2,405 unique / 2,417 canonical /
+86 = 57+29 / gaps 0 / primary 2,400 / remaining -5. Full matrix
+re-run: 14,946/14,946 PASS + NC 7/7 (run 20261225T232655Z-952260);
+replay IDENTICAL (manifest v2 SCOPE VERIFIED); payloads max 22,922 B
+(margin 630, b19); sn-window batch 12; regression 14/14.
 
 **UPDATE 2026-12-26 (M9 corrective Phase 2b S1 stage-2):** STAGE 2
 (1,200 → 1,800, +600) is DELIVERED by work/m9/09-coverage-stage2 —

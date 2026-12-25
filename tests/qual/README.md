@@ -533,15 +533,20 @@ changes, NO evaluator changes (oracle v2.3 post-F06/F08 unchanged).
   evaluating every candidate with the independent evaluator at pick
   time (Reject/Ledger/unemittable skipped — fail-closed). Rule text
   embeds the evaluator-computed value (the oracle is authoritative).
-* **Genuine-distinctness discipline (owner directive):** no commuted-
-  operand variants (PR-C flagged 38 historical pairs as thin — PR-D
-  adds none); no cosmetic renaming / redundant casts / repeated
-  constants / category relabelling / repeated configs; every case is a
-  new boundary value, type/signedness combination, state interaction
-  (prelude/stmts/comma ordering), or structural form (computed index,
-  3-op chain, cast+arith, by-value compound literal, nested
-  recursion/cond, switch fallthrough/default placement, RMW,
-  neighbour preservation, zero-width separator).
+* **Genuine-distinctness discipline — CORRECTED by the PR-D rework
+  (owner directive + QA finding):** the original PR-D report claimed
+  "no commuted-operand variants"; independent QA falsified this (see
+  the rework subsection below). What is TRUE now, mechanically:
+  the authoring-review detector (`audit_authoring` in gen_corpus.py)
+  hard-rejects any stage-2400 addition that commutes an earlier
+  same-category record (commutativity-normalised signature) or
+  disguises one by renaming a static to a declared twin
+  (name-normalised signature); regression legs D1/D2 prove detection
+  of injected variants, M3 proves the detector is the mechanism.
+  Remaining distinctness routes per owner directive: new boundary
+  values, type/signedness combinations, state interactions
+  (prelude/stmts/comma ordering), structural forms — NOT commuted,
+  NOT renamed, NOT thin.
 * **Append-only (verified):** stage-150/600/1200/1800 records preserved
   verbatim per category (historical executed prefix byte-identical);
   corpus150.json/corpus30.json + corpus150.c/corpus30.c byte-identical;
@@ -580,8 +585,56 @@ python3 tests/qual/gen_corpus.py                  # regenerate corpus + 21 batch
 python3 tests/qual/coverage-account.py            # dual counts + gap table (gaps 0)
 sh tests/qual/run-corpus600.sh                    # full matrix + NC 7/7
 sh tests/qual/run-corpus600.sh --replay-of <run>  # manifest-verified replay (F07)
-sh tests/qual/regression-coverage-accounting.sh   # 11 legs (G2 pins = stage-2400)
+sh tests/qual/regression-coverage-accounting.sh   # 14 legs (G2 pins = stage-2400; D1/D2/M3 detector legs)
 ```
+
+### PR-D rework — QA padding finding + authoring detector (2026-12-26)
+
+Independent QA detected that the original Stage 3 package was padded
+to hit the 2,400-distinct floor, and the original report's
+distinctness claims were false. Owner decision: **strict + automate**.
+
+* **Findings (all independently re-verified, then fixed):**
+  * **B1 — 16 commuted-operand pairs** (same category/type/value,
+    commutative op, top-level operands swapped): new×new ST148/152,
+    ST149/157, ST150/161, ST151/166, ST154/158, ST155/162, ST156/
+    167, ST160/163, ST195/199; new×historical B115/156, B086/174,
+    AR024/131, AR062/151, AR087/152, ST049/168, ST091/165. The thin
+    side of each was removed (for new×historical the NEW record was
+    the variant). ST049/ST050 + writers untouched (sn-window intact).
+  * **B2 — 2 rename-disguised records:** A193 (`v65535 * w0100`) ≡
+    A053 (`wffff * w0100`); B187 (`v65535 ^ wff`) ≡ B131 — removed.
+  * **B3 — thin arrays:** 6 varr2 zero-index no-ops (AR127/129/130/
+    147/149/150, `varr[k]+0`) + same-index doublings (AR113/AR132);
+    AR153 (`varr[2]+varr[2]`, same class QA missed) also removed.
+    Mixed-object AR116-120/135-140/155/156 verified genuinely-distinct
+    index pairs — kept.
+  * **B4 — 6 rule-text arithmetic errors** (value fields correct;
+    matrix unaffected): A202 (32768 not 32767), A206 (131076 not
+    131071), A220 (65279/255=255), A225 (`w01` is 1, result 2),
+    A187 (mod-2^32 wrap stated), B196 (20000&31 = 0). Plus 4 more
+    type-vocab mismatches caught in rework (ST163/AR113/AR132/AR151).
+* **27 replacements** (structs 11: field comparisons/equality/
+  inequality/&&/||/ternary/field+literal/complement/NOT/×literal;
+  bitwise 3: nibble swap, ~(s7f&s80), mask-extract>>4; arrays 12:
+  computed index, 2 ptrsub, new index pairs/products, strlit−carr;
+  arith 1: lu32max%v32b). All state-safe (pure reads / idempotent
+  stmts — no cross-batch state leak), all evaluator-verified, rule
+  text matches the oracle; 3 historical AST collisions caught and
+  re-picked (varr[0]×varr[3], m2[0]+varr[5], carr[0]×varr[2]).
+* **Detector:** `audit_authoring` (commutativity-normalised +
+  name-normalised signatures, hard error at stage-2400 build) +
+  regression legs D1/D2 (injected commuted/rename variants rejected)
+  + M3 (detector off → accepted). The detector self-caught one
+  replacement during verification (s7f|s80 commutes historical B078)
+  — replaced with ~(s7f&s80).
+* **Counts unchanged** (27 in / 27 out, all unique): 2,491 executed /
+  2,405 unique / 2,417 canonical / 86 = 57+29 / gaps 0 / remaining
+  -5. Evidence: matrix 14,946/14,946 + NC 7/7 (run
+  20261225T232655Z-952260), replay IDENTICAL, regression 14/14,
+  payloads max 22,922 B (margin 630), sn-window batch 12.
+  The padded original history is preserved (commits 3cd1f33/6317984)
+  as honest evidence of what happened; the rework rides on top.
 
 ## M9.4a — generated cases: generator strand (work/m9/04-generator)
 
