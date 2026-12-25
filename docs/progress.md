@@ -8272,3 +8272,48 @@ integrates into recon §7 + design on landing.
   (this package re-ran corpus runners only); level-R never run (owner
   route).
 - Version 1.0.30 → 1.0.31 (intermediate — both mirrors; no tag).
+
+## v1.0.32 — M9 corrective Phase 2b S1 stage-2: coverage 1,200 → 1,800 + evaluator `!` fix (2026-12-26, milestone/m9; base a9beefb = v1.0.31; branch work/m9/09-coverage-stage2; commits 849d810 `!` fix + 3b027a8 corpus + 439f18b bump + 119089d disclosure + dde3ad2 E3-5)
+
+- +600 stage-'1800' records (all S2-generated); 1,800 executed of 1,819
+  (18 exclusion-validation + S5). APPEND-ONLY verified (1,219 historical
+  records 0 field diffs; corpus150/30 + fixtures byte-identical; QA
+  record-level diff). Determinism: 2× --out byte-identical + in-tree;
+  no provenance in identity (generator v1). BATCH_CASES 150→120 (150
+  overflowed b11 O0-flto 1,028 B; 130 failed the matrix on the sn-window
+  split — first-attempt FAIL preserved 20261225T175004Z-191026; 120 max
+  18,038 B, margin 5,514 B vs 23,552 B).
+- DISCOVERED DEFECT (final-report item 8) FIXED: evaluator unary `!` was
+  C99-INVERTED (v2→v2.1: `1 if v == 0 else 0`; None→Reject fail-closed).
+  Self-test rule added (5 checks). 4 load-bearing corpus cases (CF077-
+  CF080). QA differential proof: old oracle flips 4/4 expected values,
+  frame differs at exactly 4 positions; matrix PASS only with the fix.
+- Verdicts: run-corpus600 PASS 10800/10800 (6 configs × 15 batches ×
+  1,800) + NC 7/7 + replay IDENTICAL (10800 × 30); regressions green
+  (174/174, 447/447, CI 46/46, ledger 6/6, evaluator self-test).
+- QA (independent): HOLD on a MEDIUM coverage-accounting discrepancy —
+  the disclosed duplicate breakdown was wrong (said 22 S2 cross-category
+  shares; QA counted 25 groups / 33 records) and "61 historical
+  within-category" is 61 TOTAL (37 cross + 24 within). The functional
+  `!` fix + matrix + replay + determinism + append-only + regressions
+  all reproduce green. CORRECTED (119089d + dde3ad2, disclosure only):
+  independent recount FULLY reconciles with QA — 1,800 executed records
+  = 1,714 UNIQUE AST signatures; 86 duplicate surplus = 62 cross-category
+  + 24 within-category; historical 61 = 37 cross + 24 within; stage-2
+  adds +25 ALL cross-category. traceability Appendix 1 + M93 rows +
+  README corrected (per-category table = EXECUTED RECORDS, distinct
+  logical checks = unique AST count; counting-once caveat holds per
+  config NOT across categories); E3-5 row consistency. FP067 added to
+  the preserved-FAIL cause list. Guard gap (per-category only;
+  cross-category dup passes --check) recorded as a stage-3 item.
+- Coverage accounting: the plan's "distinct logical checks" = the UNIQUE
+  AST count (1,714 at stage 2), NOT the executed-record count (1,800).
+  Stage 3 (+600, global cross-category guard) queued; the executed-vs-
+  distinct semantic for the 2,400 target is an owner-confirmation item.
+- Residual: b14 O0-flto margin 5,514 B; batch positions not frozen
+  (contract = JSON records + canonical frame); 86 duplicate surplus
+  disclosed (frozen historical + stage-2 cross-category; append-only —
+  cannot dedup history); guard gap → stage-3 global guard; O-3 full-
+  matrix rerun on the post-Fix-B/C tree still a promotion prerequisite;
+  level-R never run (owner route).
+- Version 1.0.31 → 1.0.32 (intermediate — both mirrors; no tag).
