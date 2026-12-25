@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""BeebCC M9.2 — summary + aggregate verdict writer (§3.3/§3.4; schema 2).
+
+Reads the observation stream (schema 2 ONLY — other schemas rejected),
+negative-control results and (optionally) the replay result; writes the
+human summary and the single verdict line.
+
+Verdict precedence (§3.4): FAIL > PARTIAL > PASS.
+  FAIL    (exit 1) — any comparison FAIL, any negative control NOT
+            detected/NOT run, any replay DRIFT, schema violation.
+  PARTIAL (exit 3) — a required route unavailable with no failed checks.
+  PASS    (exit 0) — every required check completed.
+
+Unique counts reported separately (§3.3): programs=1, expressions=30
+(29 executed + 1 evaluator-only), configs, attempted executions,
+comparisons, checks, negative controls, ledger cases.
+"""
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+
+SCHEMA = 2
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--obs", required=True)
+    ap.add_argument("--negctl", required=True)
+    ap.add_argument("--run-id", required=True)
+    ap.add_argument("--rev", required=True)
+    ap.add_argument("--dirty", required=True)
+    ap.add_argument("--limit", type=int, required=True)
+    ap.add_argument("--ev-dir", required=True)
+    ap.add_argument("--build-dir", required=True)
+    ap.add_argument("--replay-file", default="")
+    ap.add_argument("--ledger-count", type=int, default=0)
+    args = ap.parse_args(argv)
+
+    recs = []
+    with open(args.obs) as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                rec = json.loads(line)
+                if rec.get("schema") != SCHEMA:
+                    print("SUMMARY-ERROR: record schema %r != %d (M9.2 "
+                          "stream)" % (rec.get("schema"), SCHEMA))
+                    return 1
+                recs.append(rec)
+
+    comparisons = [r for r in recs if r.get("case") != "BUILD"]
+    build_fails = [r for r in recs if r.get("case") == "BUILD"]
+    fail_recs = [r for r in recs if r.get("verdict") == "FAIL"]
+    unavail_recs = [r for r in recs
+                    if r.get("verdict") not in ("PASS", "FAIL")
+                    and r.get("case") != "BUILD"]
+
+    nc_lines = [l.rstrip("\n") for l in open(args.negctl) if l.strip()]
+    nc_bad = [l for l in nc_lines if "NOT-DETECTED" in l or "NOT-RUN" in l]
+    nc_ok = [l for l in nc_lines if ": DETECTED" in l]
+
+    replay_state = "not-run (separate recorded invocation: see replay-command.txt)"
+    replay_bad = False
+    if args.replay_file:
+        try:
+            content = open(args.replay_file).read().strip()
+        except OSError:
+            content = "REPLAY-ERROR (result file unreadable)"
+        replay_state = content
+        replay_bad = not content.startswith("IDENTICAL")
+
+    expressions = len({r.get("case") for r in comparisons})
+    configs = len({r.get("config") for r in recs if r.get("config")})
+    npass = sum(1 for r in comparisons if r.get("verdict") == "PASS")
+    ncmp = len(comparisons)
+
+    print("# BeebCC M9.2 qual-eval summary — run %s — %s"
+          % (args.run_id, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    print("# revision %s (dirty=%s) — step limit %d" % (args.rev, args.dirty, args.limit))
+    print("# evidence: %s — build products: %s" % (args.ev_dir, args.build_dir))
+    print("# contract + pre-declared diagnostics: tests/qual/README.md (M9.2)")
+    for l in nc_lines:
+        print("# " + l)
+    print("# REPLAY: %s" % replay_state)
+    for r in fail_recs[:10]:
+        print("# FAIL record: case=%s config=%s expected=%s observed=%s adapter=%s"
+              % (r.get("case"), r.get("config"), r.get("expected_hex"),
+                 r.get("observed_hex"), r.get("adapter_status")))
+    print("# unique: programs=1 expressions=%d configs=%d attempted-configs=%d "
+          "comparisons=%d checks=%d negative-controls=%d/%d ledger-cases=%d"
+          % (expressions, configs, configs, ncmp, ncmp,
+             len(nc_ok), len(nc_lines), args.ledger_count))
+
+    if fail_recs or build_fails or nc_bad or replay_bad:
+        print("QUAL-EVAL VERDICT: FAIL — comparisons %d/%d PASS; negative "
+              "controls %d/%d detected; replay: %s"
+              % (npass, ncmp, len(nc_ok), len(nc_lines), replay_state))
+        return 1
+    if unavail_recs:
+        print("QUAL-EVAL VERDICT: PARTIAL — unavailable routes recorded (NOT "
+              "passes): %s" % ", ".join(sorted({str(r.get("verdict"))
+                                                for r in unavail_recs})))
+        return 3
+    print("QUAL-EVAL VERDICT: PASS — %d/%d comparisons PASS (%d configs × %d "
+          "executed expressions); negative controls %d/%d detected; replay: %s"
+          % (npass, ncmp, configs, expressions, len(nc_ok), len(nc_lines),
+             replay_state))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

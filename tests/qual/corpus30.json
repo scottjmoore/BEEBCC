@@ -1,0 +1,298 @@
+{
+  "corpus_version": "1",
+  "frozen": "2026-12-24",
+  "target": "model-b",
+  "note": "M9.2 frozen initial corpus (plan §5 M9.3: freeze the initial 30 cases before widening to 150/600/2400). Each record: expression (C text + typed AST), result TYPE, exact VALUE, and the RULE that produced it. Implementation-defined/UB cases are excluded from the numerical corpus and tracked in ledger_cases (impl-defined-ledger.md). S5 is an evaluator-only shift-count validation case (UB in C — never executed on target). 29 cases execute on target; the expected stream is derived by evaluator.py — never inside the program under test (fixtures/corpus30.c).",
+  "abi_facts": {
+    "struct_S": {
+      "size": 8,
+      "fields": { "a": 0, "b": 1, "c": 3, "d": 7 },
+      "source": "measured packed ABI (DataLayout a:8 + m2 probe: struct {u8,u16,u32,u8} size 8 — a@0 b@1 c@3 d@7; artifacts/m2/abi-promotion-draft.txt §B; SPEC.md §2 [M])"
+    },
+    "struct_BF": {
+      "size": 3,
+      "fields": {},
+      "source": "measured packed bitfields: struct {u8:3,u8:5,u16:4,u16:12} size 3 — byte 0 shared by the u8 pair (same source). L3 compares NAMED bitfield properties (neighbour preservation), not indeterminate padding."
+    }
+  },
+  "statics": {
+    "va":     { "type": "uint16_t", "value": 60000 },
+    "vb":     { "type": "uint16_t", "value": 10000 },
+    "vbyte":  { "type": "uint8_t",  "value": 255 },
+    "vch1":   { "type": "char",     "value": 200 },
+    "vch2":   { "type": "char",     "value": 56 },
+    "v32a":   { "type": "uint32_t", "value": 4000000000 },
+    "v32b":   { "type": "uint32_t", "value": 1000000000 },
+    "v16a":   { "type": "int16_t",  "value": 20000 },
+    "v16b":   { "type": "int16_t",  "value": 10000 },
+    "vneg":   { "type": "int16_t",  "value": -1 },
+    "vone":   { "type": "uint16_t", "value": 1 },
+    "v65535": { "type": "uint16_t", "value": 65535 },
+    "vone32": { "type": "uint32_t", "value": 1 },
+    "vsh1":   { "type": "uint8_t",  "value": 1 },
+    "vside":  { "type": "uint16_t", "value": 0 },
+    "vforty": { "type": "uint16_t", "value": 42 },
+    "vp":     { "type": "pointer",  "value": null },
+    "bfa":    { "type": "uint8_t",  "value": 1 },
+    "bfb":    { "type": "uint8_t",  "value": 31 }
+  },
+  "arrays": {
+    "varr": { "type": "uint16_t", "values": [10, 20, 30, 40, 50, 60] }
+  },
+  "funcs": {
+    "pick": { "ret": "uint16_t", "body": ["var", "vforty"] },
+    "bump": { "ret": "int", "body": ["assign", "vside", ["lit", 1, "int"]] }
+  },
+  "cases": [
+    {
+      "id": "R1", "category": "representation", "executed": true,
+      "expr_c": "(uint16_t)(va + vb)",
+      "ast": ["cast", "uint16_t", ["bin", "+", ["var", "va"], ["var", "vb"]]],
+      "type": "unsigned short", "value": 4464,
+      "rule": "Integer promotions: both operands promote to 16-bit unsigned (target int CANNOT represent every uint16_t value); 60000+10000=70000 mod 65536 = 4464 = 0x1170. Acceptance deck item 1."
+    },
+    {
+      "id": "R2", "category": "representation", "executed": true,
+      "expr_c": "vbyte + 1",
+      "ast": ["bin", "+", ["var", "vbyte"], ["lit", 1, "int"]],
+      "type": "int", "value": 256,
+      "rule": "Integer promotions: uint8_t promotes to int (target int represents EVERY uint8_t value); 255+1=256 representable as int. Acceptance deck item 3 (emission cast uint16_t is representational)."
+    },
+    {
+      "id": "R3", "category": "representation", "executed": true,
+      "expr_c": "(uint8_t)((uint8_t)vbyte + 1)",
+      "ast": ["cast", "uint8_t", ["bin", "+", ["cast", "uint8_t", ["var", "vbyte"]], ["lit", 1, "int"]]],
+      "type": "unsigned char", "value": 0,
+      "rule": "Conversion: int 256 -> unsigned char destination: 256 mod 2^8 = 0. Acceptance deck item 4."
+    },
+    {
+      "id": "R4", "category": "representation", "executed": true,
+      "expr_c": "vch1 + vch2",
+      "ast": ["bin", "+", ["var", "vch1"], ["var", "vch2"]],
+      "type": "int", "value": 256,
+      "rule": "Representation: plain char is UNSIGNED on target (measured -fno-signed-char); 200+56=256 as int. Host divergence case (host plain char signed: -56+56=0)."
+    },
+    {
+      "id": "R5", "category": "representation", "executed": true,
+      "expr_c": "(uint64_t)v32a + v32b",
+      "ast": ["bin", "+", ["cast", "uint64_t", ["var", "v32a"]], ["var", "v32b"]],
+      "type": "unsigned long long", "value": 5000000000,
+      "rule": "Representation: 64-bit unsigned long long arithmetic; 4000000000+1000000000=5000000000 < 2^64."
+    },
+    {
+      "id": "P1", "category": "promotions", "executed": true,
+      "expr_c": "v16a + v16b",
+      "ast": ["bin", "+", ["var", "v16a"], ["var", "v16b"]],
+      "type": "int", "value": 30000,
+      "rule": "Integer promotions: int16_t promotes to int (int represents every int16_t value); 20000+10000=30000 representable."
+    },
+    {
+      "id": "P2", "category": "promotions", "executed": true,
+      "expr_c": "vneg < vone",
+      "ast": ["bin", "<", ["var", "vneg"], ["var", "vone"]],
+      "type": "int", "value": 0,
+      "rule": "Mixed operands, EQUAL rank: int16_t vs uint16_t — one unsigned -> signed converted to unsigned (mod 2^16): -1 -> 65535; 65535 < 1 false -> 0. Acceptance deck item 2 (16-bit target promotions)."
+    },
+    {
+      "id": "P3", "category": "promotions", "executed": true,
+      "expr_c": "(uint32_t)v65535 + vone32",
+      "ast": ["bin", "+", ["cast", "uint32_t", ["var", "v65535"]], ["var", "vone32"]],
+      "type": "unsigned long", "value": 65536,
+      "rule": "Mixed operands, UNEQUAL rank: 16-bit unsigned vs 32-bit unsigned -> 32-bit wins; 65535+1=65536."
+    },
+    {
+      "id": "P4", "category": "promotions", "executed": true,
+      "expr_c": "v65535 + 1L",
+      "ast": ["bin", "+", ["var", "v65535"], ["lit", 1, "long"]],
+      "type": "long", "value": 65536,
+      "rule": "Mixed operands: 32-bit long with 16-bit unsigned int — long represents every uint16_t value -> long; 65535+1=65536. Acceptance deck item 9."
+    },
+    {
+      "id": "C1", "category": "conversion", "executed": true,
+      "expr_c": "(uint16_t)(-1)",
+      "ast": ["cast", "uint16_t", ["lit", -1, "int"]],
+      "type": "unsigned short", "value": 65535,
+      "rule": "Conversion: unsigned destination -> modulo 2^16: -1 mod 65536 = 65535. Acceptance deck item 5."
+    },
+    {
+      "id": "C2", "category": "conversion", "executed": true,
+      "expr_c": "(int16_t)30000",
+      "ast": ["cast", "int16_t", ["lit", 30000, "int"]],
+      "type": "short", "value": 30000,
+      "rule": "Conversion: signed destination, value in range -> defined (no ledger entry)."
+    },
+    {
+      "id": "C3", "category": "conversion", "executed": true,
+      "expr_c": "(uint8_t)(uint16_t)300u",
+      "ast": ["cast", "uint8_t", ["cast", "uint16_t", ["lit", 300, "unsigned int"]]],
+      "type": "unsigned char", "value": 44,
+      "rule": "Conversion: narrowing 300 -> unsigned char: 300 mod 256 = 44."
+    },
+    {
+      "id": "C5", "category": "conversion", "executed": true,
+      "expr_c": "(int32_t)((int32_t)200 * (int32_t)200)",
+      "ast": ["cast", "int32_t", ["bin", "*", ["cast", "int32_t", ["lit", 200, "int"]], ["cast", "int32_t", ["lit", 200, "int"]]]],
+      "type": "long", "value": 40000,
+      "rule": "Conversion + widened alternative to deck item 10: (uint8_t)200*(uint8_t)200 promotes to signed int (16-bit) and 40000 is unrepresentable -> EXCLUDED; explicitly widened long*long = 40000 representable."
+    },
+    {
+      "id": "D1", "category": "division", "executed": true,
+      "expr_c": "-7 / 3",
+      "ast": ["bin", "/", ["un", "-", ["lit", 7, "int"]], ["lit", 3, "int"]],
+      "type": "int", "value": -2,
+      "rule": "Division: signed quotient truncated TOWARD ZERO without host floating point: -7/3 = -2. Acceptance deck item 8a."
+    },
+    {
+      "id": "D2", "category": "division", "executed": true,
+      "expr_c": "-7 % 3",
+      "ast": ["bin", "%", ["un", "-", ["lit", 7, "int"]], ["lit", 3, "int"]],
+      "type": "int", "value": -1,
+      "rule": "Division: remainder = a - q*b = -7 - (-2*3) = -1. Acceptance deck item 8b."
+    },
+    {
+      "id": "D3", "category": "division", "executed": true,
+      "expr_c": "100000L / 7L",
+      "ast": ["bin", "/", ["lit", 100000, "long"], ["lit", 7, "long"]],
+      "type": "long", "value": 14285,
+      "rule": "Division: 32-bit long operands; 100000/7 = 14285 (truncation toward zero; quotient representable)."
+    },
+    {
+      "id": "S1", "category": "shifts", "executed": true,
+      "expr_c": "(uint16_t)0xff00u >> 8",
+      "ast": ["bin", ">>", ["cast", "uint16_t", ["lit", 65280, "unsigned int"]], ["lit", 8, "int"]],
+      "type": "unsigned int", "value": 255,
+      "rule": "Shifts: promoted LHS uint16_t -> unsigned int (16-bit); count 8 in [0,16); 0xff00 >> 8 = 0xff = 255. Result type = promoted type of left operand (C99 6.5.7). Acceptance deck item 6."
+    },
+    {
+      "id": "S3", "category": "shifts", "executed": true,
+      "expr_c": "(uint32_t)1 << 31",
+      "ast": ["bin", "<<", ["cast", "uint32_t", ["lit", 1, "int"]], ["lit", 31, "int"]],
+      "type": "unsigned long", "value": 2147483648,
+      "rule": "Shifts: count 31 < promoted width 32; unsigned result 2^31 representable."
+    },
+    {
+      "id": "S4", "category": "shifts", "executed": true,
+      "expr_c": "vsh1 << 12",
+      "ast": ["bin", "<<", ["var", "vsh1"], ["lit", 12, "int"]],
+      "type": "int", "value": 4096,
+      "rule": "Shifts: operands promoted SEPARATELY — uint8_t promotes to int (16-bit); count 12 < 16; 1<<12 = 4096 as int."
+    },
+    {
+      "id": "S5", "category": "shifts", "executed": false,
+      "expr_c": "(uint16_t)1 << 16",
+      "ast": ["bin", "<<", ["cast", "uint16_t", ["lit", 1, "int"]], ["lit", 16, "int"]],
+      "type": "unsigned short", "value": null,
+      "rule": "Shift exclusion validation: count 16 >= promoted LHS width 16 -> evaluator REJECTS (UB in C — never executed on target)."
+    },
+    {
+      "id": "Q1", "category": "sequencing", "executed": true,
+      "expr_c": "vside observed after (0 && bump())",
+      "prelude": [["bin", "&&", ["lit", 0, "int"], ["call", "bump"]]],
+      "ast": ["var", "vside"],
+      "type": "unsigned short", "value": 0,
+      "rule": "Sequencing: short-circuit && — left false, bump() NOT evaluated, observable counter vside stays 0."
+    },
+    {
+      "id": "Q2", "category": "sequencing", "executed": true,
+      "expr_c": "vside observed after (1 && bump())",
+      "prelude": [["bin", "&&", ["lit", 1, "int"], ["call", "bump"]]],
+      "ast": ["var", "vside"],
+      "type": "unsigned short", "value": 1,
+      "rule": "Sequencing: positive control — left true, bump() evaluated, counter vside = 1 (proves the observable works)."
+    },
+    {
+      "id": "A1", "category": "addresses", "executed": true,
+      "expr_c": "varr[3]",
+      "ast": ["idx", "varr", ["lit", 3, "int"]],
+      "type": "unsigned short", "value": 40,
+      "rule": "Addresses: element access within one live array (index 3 of 6)."
+    },
+    {
+      "id": "A2", "category": "addresses", "executed": true,
+      "expr_c": "(uint16_t)(&varr[2] - varr)",
+      "ast": ["cast", "uint16_t", ["ptrsub", ["addr", "varr", ["lit", 2, "int"]], ["addr", "varr", ["lit", 0, "int"]]]],
+      "type": "unsigned short", "value": 2,
+      "rule": "Addresses: offset within one live array (ptrdiff_t 2 elements, cast to uint16_t for emission); no host address involved."
+    },
+    {
+      "id": "A3", "category": "addresses", "executed": true,
+      "expr_c": "(varr + 6 == &varr[6])",
+      "ast": ["bin", "==", ["addr", "varr", ["lit", 6, "int"]], ["addr", "varr", ["lit", 6, "int"]]],
+      "type": "int", "value": 1,
+      "rule": "Addresses: valid one-past value (varr+6 == &varr[6], both one-past of the 6-element array)."
+    },
+    {
+      "id": "A4", "category": "addresses", "executed": true,
+      "expr_c": "fp()",
+      "ast": ["callfp", ["fpaddr", "pick"], []],
+      "type": "unsigned short", "value": 42,
+      "rule": "Addresses: valid function-pointer call (fp = pick; returns vforty = 42)."
+    },
+    {
+      "id": "A5", "category": "addresses", "executed": true,
+      "expr_c": "(vp == NULL)",
+      "ast": ["bin", "==", ["var", "vp"], ["nulllit"]],
+      "type": "int", "value": 1,
+      "rule": "Addresses: null test (vp initialised to NULL); boolean answer — never a host address."
+    },
+    {
+      "id": "L1", "category": "layout", "executed": true,
+      "expr_c": "sizeof(struct S)",
+      "ast": ["abi_sizeof", "struct_S"],
+      "type": "size_t", "value": 8,
+      "rule": "Layout: packed BeebCC ABI (measured): struct {u8,u16,u32,u8} size 8 — language rules and ABI facts kept separate; indeterminate padding NOT compared (emission cast uint16_t is representational)."
+    },
+    {
+      "id": "L2", "category": "layout", "executed": true,
+      "expr_c": "(char*)&s.c - (char*)&s",
+      "ast": ["abi_offset", "struct_S", "c"],
+      "type": "ptrdiff_t", "value": 3,
+      "rule": "Layout: measured packed field offset c@3 (byte offset from struct start); named-field property, not padding (emission cast uint16_t is representational)."
+    },
+    {
+      "id": "L3", "category": "layout", "executed": true,
+      "expr_c": "bf.a = 1u; bf.b = 31u; bf.a * 32 + bf.b",
+      "ast": ["bin", "+", ["bin", "*", ["var", "bfa"], ["lit", 32, "int"]], ["var", "bfb"]],
+      "type": "int", "value": 63,
+      "rule": "Layout: named bitfield property — neighbour preservation (u8:3 + u8:5 share byte 0, measured packed); both fields retain their written values: 1*32+31 = 63."
+    }
+  ],
+  "ledger_cases": [
+    {
+      "id": "LD1", "expr_c": "(int16_t)65535u",
+      "ast": ["cast", "int16_t", ["lit", 65535, "unsigned int"]],
+      "cls": "impl-defined",
+      "reason": "Out-of-range signed conversion (65535 -> int16_t): implementation-defined until the contract is fixed (plan §5 M9.2 Conversion rule)."
+    },
+    {
+      "id": "LD2", "expr_c": "(int16_t)-1 >> 1",
+      "ast": ["bin", ">>", ["cast", "int16_t", ["lit", -1, "int"]], ["lit", 1, "int"]],
+      "cls": "impl-defined",
+      "reason": "Negative signed right shift: implementation-defined in this profile (plan §5 M9.2 Shifts rule)."
+    },
+    {
+      "id": "LD3", "expr_c": "(int8_t)200",
+      "ast": ["cast", "int8_t", ["lit", 200, "int"]],
+      "cls": "impl-defined",
+      "reason": "Out-of-range signed conversion (200 -> int8_t): implementation-defined until the contract is fixed."
+    },
+    {
+      "id": "LD4", "expr_c": "(int16_t)32767 + 1",
+      "ast": ["bin", "+", ["cast", "int16_t", ["lit", 32767, "int"]], ["lit", 1, "int"]],
+      "cls": "undefined",
+      "reason": "Signed overflow (32768 not representable in int16_t): undefined behaviour — excluded from the numerical oracle (host divergence counterexample h4 class)."
+    },
+    {
+      "id": "LD5", "expr_c": "(uint8_t)200 * (uint8_t)200",
+      "ast": ["bin", "*", ["cast", "uint8_t", ["lit", 200, "int"]], ["cast", "uint8_t", ["lit", 200, "int"]]],
+      "cls": "undefined",
+      "reason": "Acceptance deck item 10 ORIGINAL: both operands promote to signed int (16-bit); 40000 unrepresentable -> excluded; widened alternative C5 tested instead."
+    },
+    {
+      "id": "LD6", "expr_c": "(int16_t)-32768 / -1",
+      "ast": ["bin", "/", ["cast", "int16_t", ["lit", -32768, "int"]], ["un", "-", ["lit", 1, "int"]]],
+      "cls": "undefined",
+      "reason": "Unrepresentable signed quotient (INT16_MIN / -1 = 32768): excluded by rule (Division: exclude unrepresentable signed quotients)."
+    }
+  ]
+}

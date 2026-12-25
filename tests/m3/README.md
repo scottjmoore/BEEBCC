@@ -535,3 +535,41 @@ evidence level E, normal-return validated) is SEPARATE and NOT part of
 this leg — CPU and machine results are never conflated. Leg count
 36 → 37 (m4-3-gated count stays 21); README.md/Makefile count updates
 are director-applied (rule 6).
+
+## M9.2 — qual-eval leg wired (work/m9/02-evaluator, v1.0.21)
+
+New leg `qual-eval` (tests/qual/run-qual-eval.sh — frozen mixed-type
+corpus CPU regression): ONE-COMMAND regression over the FROZEN initial
+corpus (tests/qual/corpus30.json v1, 2026-12-24: 30 records = 29
+target-executed + 1 evaluator-only shift-rejection S5), 6
+configurations (Model B MODE 7; -O0/-O2/-Os × explicit -flto/-fno-lto;
+whole-program compilation) × 29 executed cases = 174 comparisons
+against the INDEPENDENT evaluator stream (tests/qual/evaluator.py
+--frame; typed-operation evaluator, expected values outside the program
+under test fixtures/corpus30.c), schema-2 observation records (§3.3;
+per-case type/value/rule; schema != 2 rejected by the M9.2 parsers).
+STARTUP GATES (fail-closed, §3.1): target width assertion
+(fixtures/widths-assert.c compiled with the pinned mos-bbc-clang —
+mismatch = FAIL, evaluator refuses to run), evaluator self-test (rule
+checks + 10-item acceptance deck + corpus cross-check), ledger sanity
+(impl-defined/UB cases LD1–LD6 still classify as recorded —
+tests/qual/impl-defined-ledger.md). 7 negative controls with
+pre-declared EVAL-DIAG diagnostics (§3.1; corrupt expected nibble /
+truncate observed / duplicate frame / deliberate step-limit timeout /
+expected trailing newline / expected short / expected extra byte — each
+on a disposable copy, golden data untouched; expected-side length
+checked against the CANONICAL frame length — M9.1 QA D-MED
+discipline), clean replay via --replay-of (replay-check-eval.py,
+schema-2 stable fields; 29 fields × 174 records). CPU adapter: py65
+1.2.0 NMOS MPU (shared with qual-pilot; prepared venv build/qual-venv;
+missing py65 ⇒ exit 3 PARTIAL, never a pass). Evidence via
+QUAL_EVAL_EV/QUAL_EVAL_BUILD knobs (suite-v3 relative→snapshot
+expansion) → build/qual-eval-leg/qual-eval-summary.txt; per-run
+evidence under artifacts/qual-eval/<run-id>/ (observations.jsonl +
+summary + controls + replay command + startup-gates.txt). SEPARATE and
+NOT part of this leg: the host-divergence demonstration
+(tests/qual/run-host-divergence.sh, evidence level H — host C vs
+evaluator target answers, compatible-subset boundary) and the machine
+route (run-machine.sh, level E). Leg count 37 → 38 (m4-3-gated count
+stays 21); README.md/Makefile count updates are director-applied
+(rule 6).
