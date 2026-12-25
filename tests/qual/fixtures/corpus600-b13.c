@@ -117,1015 +117,413 @@ static void emit_n(uint64_t v, int nbytes) {
 
 int main(void) {
     oswrch('E');
-    /* RC014 */
-    emit_n((uint64_t)(uint16_t)(deep16(0)), 2);
-    /* RC015 */
-    emit_n((uint64_t)(uint16_t)(deep16(5)), 2);
-    /* RC016 */
-    emit_n((uint64_t)(uint16_t)(iseven(1)), 2);
-    /* RC017 */
-    emit_n((uint64_t)(uint16_t)(isodd(0)), 2);
-    /* RC018 */
-    emit_n((uint64_t)(uint16_t)(iseven(10)), 2);
-    /* RC019 */
-    emit_n((uint64_t)(uint16_t)(isodd(9)), 2);
-    /* RC020 */
-    emit_n((uint64_t)(uint16_t)(deep16(1)), 2);
-    /* RC021 */
-    emit_n((uint64_t)(uint16_t)(deep16(12)), 2);
-    /* RC022 */
-    emit_n((uint64_t)(uint16_t)(fact(7)), 2);
-    /* RC023 */
-    emit_n((uint64_t)(uint16_t)((fact(5) + fact(3))), 2);
-    /* RC024 */
-    emit_n((uint64_t)(uint16_t)(iseven(7)), 2);
-    /* RC025 */
-    emit_n((uint64_t)(uint16_t)(deep16(8)), 2);
-    /* RC026 */
-    emit_n((uint64_t)(uint16_t)(fact(6)), 2);
-    /* RC027 */
-    emit_n((uint64_t)(uint16_t)(isodd(2)), 2);
-    /* RC028 */
-    emit_n((uint64_t)(uint16_t)(iseven(2)), 2);
-    /* RC029 */
-    emit_n((uint64_t)(uint16_t)(deep16(3)), 2);
-    /* RC030 */
-    emit_n((uint64_t)(uint16_t)(fact(4)), 2);
-    /* RC031 */
-    emit_n((uint64_t)(uint16_t)(iseven(3)), 2);
-    /* RC032 */
-    emit_n((uint64_t)(uint16_t)(iseven(6)), 2);
-    /* RC033 */
-    emit_n((uint64_t)(uint16_t)(iseven(8)), 2);
-    /* RC034 */
-    emit_n((uint64_t)(uint16_t)(iseven(11)), 2);
-    /* RC035 */
-    emit_n((uint64_t)(uint16_t)(iseven(12)), 2);
-    /* RC036 */
-    emit_n((uint64_t)(uint16_t)(isodd(1)), 2);
-    /* RC037 */
-    emit_n((uint64_t)(uint16_t)(isodd(4)), 2);
-    /* RC038 */
-    emit_n((uint64_t)(uint16_t)(isodd(7)), 2);
-    /* RC039 */
-    emit_n((uint64_t)(uint16_t)(isodd(10)), 2);
-    /* RC040 */
-    emit_n((uint64_t)(uint16_t)(isodd(13)), 2);
-    /* RC041 */
-    emit_n((uint64_t)(uint16_t)(deep16(4)), 2);
-    /* RC042 */
-    emit_n((uint64_t)(uint16_t)(deep16(7)), 2);
-    /* RC043 */
-    emit_n((uint64_t)(uint16_t)(deep16(10)), 2);
-    /* RC044 */
-    emit_n((uint64_t)(uint16_t)(deep16(13)), 2);
-    /* RC045 */
-    emit_n((uint64_t)(uint16_t)(deep16(15)), 2);
-    /* RC046 */
-    emit_n((uint64_t)(uint16_t)((fact(6) - fact(5))), 2);
-    /* RC047 */
-    emit_n((uint64_t)(uint16_t)((fact(4) + fact(3))), 2);
-    /* RC048 */
-    emit_n((uint64_t)(uint16_t)((fact(5) * fact(1))), 2);
-    /* RC049 */
-    emit_n((uint64_t)(uint16_t)(iseven(5)), 2);
-    /* RC050 */
-    emit_n((uint64_t)(uint16_t)(iseven(9)), 2);
-    /* RC051 */
-    emit_n((uint64_t)(uint16_t)(iseven(13)), 2);
-    /* RC052 */
-    emit_n((uint64_t)(uint16_t)(isodd(5)), 2);
-    /* RC053 */
-    emit_n((uint64_t)(uint16_t)(isodd(8)), 2);
-    /* RC054 */
-    emit_n((uint64_t)(uint16_t)(isodd(11)), 2);
-    /* RC055 */
-    emit_n((uint64_t)(uint16_t)(isodd(12)), 2);
-    /* RC056 */
-    emit_n((uint64_t)(uint16_t)(deep16(2)), 2);
-    /* RC057 */
-    emit_n((uint64_t)(uint16_t)(deep16(6)), 2);
-    /* RC058 */
-    emit_n((uint64_t)(uint16_t)(deep16(9)), 2);
-    /* RC059 */
-    emit_n((uint64_t)(uint16_t)(deep16(11)), 2);
-    /* RC060 */
-    emit_n((uint64_t)(uint16_t)(deep16(14)), 2);
-    /* RC061 */
-    emit_n((uint64_t)(uint16_t)((fact(4) + fact(2))), 2);
-    /* RC062 */
-    emit_n((uint64_t)(uint16_t)((fact(3) + fact(2))), 2);
-    /* RC063 */
-    emit_n((uint64_t)(uint16_t)((fact(4) - fact(3))), 2);
-    /* RC064 */
-    emit_n((uint64_t)(uint16_t)((fact(5) - fact(4))), 2);
-    /* RC065 */
-    emit_n((uint64_t)(uint16_t)((fact(3) * fact(2))), 2);
-    /* RC066 */
-    emit_n((uint64_t)(uint16_t)((fact(4) * fact(2))), 2);
-    /* RC067 */
-    emit_n((uint64_t)(uint16_t)((fact(5) / fact(4))), 2);
-    /* RC068 */
-    emit_n((uint64_t)(uint16_t)((fact(4) / fact(3))), 2);
-    /* RC069 */
-    emit_n((uint64_t)(uint16_t)((fact(5) % fact(3))), 2);
-    /* RC070 */
-    emit_n((uint64_t)(uint16_t)((fact(4) % fact(3))), 2);
-    /* RC071 */
-    emit_n((uint64_t)(uint16_t)((fact(5) >> 3)), 2);
-    /* RC072 */
-    emit_n((uint64_t)(uint16_t)((fact(4) < fact(5))), 2);
-    /* RC073 */
-    emit_n((uint64_t)(uint16_t)((fact(7) == 5040)), 2);
-    /* RC074 */
-    emit_n((uint64_t)(uint16_t)((iseven(5) == isodd(5))), 2);
-    /* CF001 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)(((0 && bump()), vside)), 2);
-    /* CF002 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)(((1 && bump()), vside)), 2);
-    /* CF003 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)(((1 || bump()), vside)), 2);
-    /* CF004 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)(((0 || bump()), vside)), 2);
-    /* CF005 */
-    (void)((swr2 = 0));
-    switch (1) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF006 */
-    (void)((swr2 = 0));
-    switch (2) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF007 */
-    (void)((swr2 = 0));
-    switch (3) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF008 */
-    (void)((swr2 = 0));
-    switch (9) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF009 */
-    (void)((swr2 = 0));
-    switch (0) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF010 */
-    (void)((swr2 = 0));
-    switch (0) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF011 */
-    (void)((swr2 = 0));
-    switch (1) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF012 */
-    (void)((swr2 = 0));
-    switch (2) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF013 */
-    (void)((swr2 = 0));
-    switch (3) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF014 */
-    (void)((swr2 = 0));
-    switch (4) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF015 */
-    (void)((swr2 = 0));
-    switch (5) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF016 */
-    (void)((swr2 = 0));
-    switch (6) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF017 */
-    (void)((swr2 = 0));
-    switch (7) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF018 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 3; i += 1) { for (uint32_t j = 0; j < 3; j += 1) { (vobs = (vobs + 1));; }; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF019 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 3; i += 1) { for (uint32_t j = 0; j < 4; j += 1) { (vobs = (vobs + 1));; }; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF020 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 6; i += 2) { (vobs = (vobs + 1));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF021 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 10; i += 1) { (vobs = (vobs + i));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF022 */
-    (void)((vobs = 0));
-    for (uint32_t i = 10; i > 0; i += -1) { (vobs = (vobs + i));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF023 */
-    (void)((swr2 = 0));
-    switch (1) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF024 */
-    (void)((swr2 = 0));
-    switch (7) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF025 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 5; i += 1) { (vobs = (vobs + 2));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF026 */
-    (void)((vobs = 1));
-    for (uint32_t i = 1; i < 4; i += 1) { (vobs = (vobs * (i + 1)));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF027 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((0 && 0) && bump()), vside)), 2);
-    /* CF028 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((1 && 0) && bump()), vside)), 2);
-    /* CF029 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((1 && 1) && bump()), vside)), 2);
-    /* CF030 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((0 || 0) || bump()), vside)), 2);
-    /* CF031 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)(((1 || bump()), vside)), 2);
-    /* CF032 */
-    (void)((swr2 = 0));
-    switch (8) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  case 8:
-    (swr2 = (8 * 10));
-    break;
-  case 9:
-    (swr2 = (9 * 10));
-    break;
-  case 10:
-    (swr2 = (10 * 10));
-    break;
-  case 11:
-    (swr2 = (11 * 10));
-    break;
-  case 12:
-    (swr2 = (12 * 10));
-    break;
-  case 13:
-    (swr2 = (13 * 10));
-    break;
-  case 14:
-    (swr2 = (14 * 10));
-    break;
-  case 15:
-    (swr2 = (15 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF033 */
-    (void)((swr2 = 0));
-    switch (9) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  case 8:
-    (swr2 = (8 * 10));
-    break;
-  case 9:
-    (swr2 = (9 * 10));
-    break;
-  case 10:
-    (swr2 = (10 * 10));
-    break;
-  case 11:
-    (swr2 = (11 * 10));
-    break;
-  case 12:
-    (swr2 = (12 * 10));
-    break;
-  case 13:
-    (swr2 = (13 * 10));
-    break;
-  case 14:
-    (swr2 = (14 * 10));
-    break;
-  case 15:
-    (swr2 = (15 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF034 */
-    (void)((swr2 = 0));
-    switch (10) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  case 8:
-    (swr2 = (8 * 10));
-    break;
-  case 9:
-    (swr2 = (9 * 10));
-    break;
-  case 10:
-    (swr2 = (10 * 10));
-    break;
-  case 11:
-    (swr2 = (11 * 10));
-    break;
-  case 12:
-    (swr2 = (12 * 10));
-    break;
-  case 13:
-    (swr2 = (13 * 10));
-    break;
-  case 14:
-    (swr2 = (14 * 10));
-    break;
-  case 15:
-    (swr2 = (15 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF035 */
-    (void)((swr2 = 0));
-    switch (11) {
-  case 0:
-    (swr2 = (0 * 10));
-    break;
-  case 1:
-    (swr2 = (1 * 10));
-    break;
-  case 2:
-    (swr2 = (2 * 10));
-    break;
-  case 3:
-    (swr2 = (3 * 10));
-    break;
-  case 4:
-    (swr2 = (4 * 10));
-    break;
-  case 5:
-    (swr2 = (5 * 10));
-    break;
-  case 6:
-    (swr2 = (6 * 10));
-    break;
-  case 7:
-    (swr2 = (7 * 10));
-    break;
-  case 8:
-    (swr2 = (8 * 10));
-    break;
-  case 9:
-    (swr2 = (9 * 10));
-    break;
-  case 10:
-    (swr2 = (10 * 10));
-    break;
-  case 11:
-    (swr2 = (11 * 10));
-    break;
-  case 12:
-    (swr2 = (12 * 10));
-    break;
-  case 13:
-    (swr2 = (13 * 10));
-    break;
-  case 14:
-    (swr2 = (14 * 10));
-    break;
-  case 15:
-    (swr2 = (15 * 10));
-    break;
-  default:
-    (swr2 = -1);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF036 */
-    (void)((vobs = 0));
-    for (uint32_t i = 1; i < 6; i += 1) { (vobs = (vobs + i));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF037 */
-    (void)((vobs = 0));
-    for (uint32_t i = 20; i < 31; i += 5) { (vobs = (vobs + i));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF038 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 1; i += 1) { (vobs = (vobs + 7));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF039 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 6; i += 1) { (vobs = (vobs + 3));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF040 */
-    (void)((vobs = 0));
-    for (uint32_t i = 5; i > 0; i += -1) { (vobs = (vobs + i));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF041 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 2; i += 1) { for (uint32_t j = 0; j < 2; j += 1) { (vobs = (vobs + 1));; }; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF042 */
-    (void)((swr2 = 0));
-    switch (4) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF043 */
-    (void)((swr2 = 0));
-    switch (5) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF044 */
-    (void)((swr2 = 0));
-    switch (6) {
-  case 1:
-    (swr2 = 10);
-  case 2:
-    (swr2 = (swr2 + 1));
-    break;
-  case 3:
-    (swr2 = 30);
-    break;
-  default:
-    (swr2 = 99);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF045 */
-    (void)((vobs = 0));
-    for (uint32_t i = 0; i < 5; i += 1) { (vobs = (vobs + ((i > 2) ? 10 : 1)));; }
-    emit_n((uint64_t)(uint16_t)(vobs), 2);
-    /* CF046 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((0 && bump()) && bump()), vside)), 2);
-    /* CF047 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((1 && (1 && bump())) && bump()), vside)), 2);
-    /* CF048 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((1 || bump()) || bump()), vside)), 2);
-    /* CF049 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((0 || bump()) || bump()), vside)), 2);
-    /* CF050 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((0 || 0) && bump()), vside)), 2);
-    /* CF051 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)((((1 && 1) || bump()), vside)), 2);
-    /* CF052 */
-    (void)((vside = 0));
-    emit_n((uint64_t)(uint16_t)(((1 && (0 || bump())), vside)), 2);
-    /* CF053 */
-    (void)((swr2 = 0));
-    switch (0) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF054 */
-    (void)((swr2 = 0));
-    switch (4) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF055 */
-    (void)((swr2 = 0));
-    switch (8) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF056 */
-    (void)((swr2 = 0));
-    switch (12) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF057 */
-    (void)((swr2 = 0));
-    switch (16) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF058 */
-    (void)((swr2 = 0));
-    switch (20) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
-    /* CF059 */
-    (void)((swr2 = 0));
-    switch (24) {
-  case 0:
-    (swr2 = 100);
-  case 4:
-    (swr2 = 200);
-  case 8:
-    (swr2 = 300);
-    break;
-  case 12:
-    (swr2 = 400);
-  case 16:
-    (swr2 = 500);
-    break;
-  default:
-    (swr2 = 600);
-}
-    emit_n((uint64_t)(uint16_t)(swr2), 2);
+    /* ST058 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 128, .b = 128 }))), 2);
+    /* ST059 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 32, .b = 64 }))), 2);
+    /* ST060 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 2, .b = 3 }))), 2);
+    /* ST061 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 1, .b = 2 }), .c = 3 }))), 2);
+    /* ST062 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 10, .b = 20 }), .c = 30 }))), 2);
+    /* ST063 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 255, .b = 1 }), .c = 65535 }))), 2);
+    /* ST064 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 0, .b = 7 }), .c = 0 }))), 2);
+    /* ST065 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 128, .b = 128 }), .c = 255 }))), 2);
+    /* ST066 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 3, .b = 300 }), .c = 3 }))), 2);
+    /* ST067 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 1, .b = 1 }), .c = 1 }))), 2);
+    /* ST068 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 2, .b = 2 }), .c = 65535 }))), 2);
+    /* ST069 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a * (retP()).b)), 2);
+    /* ST070 */
+    emit_n((uint64_t)(uint16_t)(((retP()).b / (retP()).a)), 2);
+    /* ST071 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a % (retP()).b)), 2);
+    /* ST072 */
+    emit_n((uint64_t)(uint16_t)(((retP()).b >> 4)), 2);
+    /* ST073 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a + (retP()).a)), 2);
+    /* ST074 */
+    emit_n((uint64_t)(uint16_t)(((retP()).b << 1)), 2);
+    /* ST075 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; }) + sizeof(struct { struct P p; uint16_t c; }))), 2);
+    /* ST076 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { struct P p; uint16_t c; }) - sizeof(struct { uint8_t a; uint16_t b; }))), 2);
+    /* ST077 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; }) + sizeof(struct { uint16_t hi:8; uint16_t lo:8; }))), 2);
+    /* ST078 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) - sizeof(union { uint16_t u; uint8_t bytes[2]; }))), 2);
+    /* ST079 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { int8_t x:4; uint8_t y:4; }) + sizeof(struct { uint8_t :0; uint8_t b:4; }))), 2);
+    /* ST080 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) + sizeof(struct { uint8_t a; uint16_t b; }))), 2);
+    /* ST081 */
+    su.u = 0xABAB;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST082 */
+    su.u = 0x5A5A;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST083 */
+    su.u = 0x00FF;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST084 */
+    su.u = 0xFF00;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST085 */
+    su.u = 0x7FFF;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST086 */
+    su.u = 0x8001;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST087 */
+    su.u = 0xDEAD;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST088 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).b - (sp).a))), 2);
+    /* ST089 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).a * (sp).b))), 2);
+    /* ST090 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b - ((sn).p).a)), 2);
+    /* ST091 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sn).c + ((sn).p).b)), 2);
+    /* ST092 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).a * (sn).c)), 2);
+    /* ST093 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b / ((sn).p).a)), 2);
+    /* ST094 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).a < (sp).b))), 2);
+    /* ST095 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), (((sn).p).a <= (sn).c))), 2);
+    /* ST096 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 3, .b = 5 }))), 2);
+    /* ST097 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 8, .b = 8 }))), 2);
+    /* ST098 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 64, .b = 64 }))), 2);
+    /* ST099 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 6, .b = 7 }))), 2);
+    /* ST100 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 129, .b = 127 }))), 2);
+    /* ST101 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 200, .b = 55 }))), 2);
+    /* ST102 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 5, .b = 10 }))), 2);
+    /* ST103 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 50, .b = 50 }))), 2);
+    /* ST104 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 7, .b = 100 }))), 2);
+    /* ST105 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 1, .b = 65534 }))), 2);
+    /* ST106 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 2, .b = 127 }))), 2);
+    /* ST107 */
+    emit_n((uint64_t)(uint16_t)(byvalp(((struct P){ .a = 254, .b = 1 }))), 2);
+    /* ST108 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 4, .b = 5 }), .c = 6 }))), 2);
+    /* ST109 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 20, .b = 30 }), .c = 40 }))), 2);
+    /* ST110 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 255, .b = 255 }), .c = 255 }))), 2);
+    /* ST111 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 0, .b = 0 }), .c = 65535 }))), 2);
+    /* ST112 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 7, .b = 300 }), .c = 7 }))), 2);
+    /* ST113 */
+    emit_n((uint64_t)(uint16_t)(byvalN(((struct N){ .p = ((struct P){ .a = 100, .b = 200 }), .c = 100 }))), 2);
+    /* ST114 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a - (retP()).b)), 2);
+    /* ST115 */
+    emit_n((uint64_t)(uint16_t)(((retP()).b - (retP()).b)), 2);
+    /* ST116 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a >> 1)), 2);
+    /* ST117 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a << 3)), 2);
+    /* ST118 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a & (retP()).b)), 2);
+    /* ST119 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a | (retP()).b)), 2);
+    /* ST120 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a ^ (retP()).b)), 2);
+    /* ST121 */
+    emit_n((uint64_t)(uint16_t)(((retP()).a * (retP()).a)), 2);
+    /* ST122 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) + sizeof(struct { struct P p; uint16_t c; }))), 2);
+    /* ST123 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) + sizeof(struct { uint16_t hi:8; uint16_t lo:8; }))), 2);
+    /* ST124 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint16_t hi:8; uint16_t lo:8; }) + sizeof(struct { uint8_t :0; uint8_t b:4; }))), 2);
+    /* ST125 */
+    emit_n((uint64_t)(uint16_t)((sizeof(union { uint16_t u; uint8_t bytes[2]; }) + sizeof(struct { uint8_t a; uint16_t b; }))), 2);
+    /* ST126 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { struct P p; uint16_t c; }) + sizeof(union { uint16_t u; uint8_t bytes[2]; }))), 2);
+    /* ST127 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) - sizeof(struct { int8_t x:4; uint8_t y:4; }))), 2);
+    /* ST128 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) - sizeof(struct { uint16_t hi:8; uint16_t lo:8; }))), 2);
+    /* ST129 */
+    emit_n((uint64_t)(uint16_t)((sizeof(union { uint16_t u; uint8_t bytes[2]; }) - sizeof(struct { uint8_t :0; uint8_t b:4; }))), 2);
+    /* ST130 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { struct P p; uint16_t c; }) - sizeof(struct { uint8_t :0; uint8_t b:4; }))), 2);
+    /* ST131 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { int8_t x:4; uint8_t y:4; }) - sizeof(struct { uint8_t :0; uint8_t b:4; }))), 2);
+    /* ST132 */
+    emit_n((uint64_t)(uint16_t)((sizeof(struct { uint8_t a; uint16_t b; uint32_t c; uint8_t d; }) + sizeof(struct { int8_t x:4; uint8_t y:4; }))), 2);
+    /* ST133 */
+    emit_n((uint64_t)(uint16_t)((sizeof(union { uint16_t u; uint8_t bytes[2]; }) + sizeof(struct { uint16_t hi:8; uint16_t lo:8; }))), 2);
+    /* ST134 */
+    su.u = 0x2222;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST135 */
+    su.u = 0x3333;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST136 */
+    su.u = 0x4444;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST137 */
+    su.u = 0x5555;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST138 */
+    su.u = 0x6666;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST139 */
+    su.u = 0x7777;
+    emit_n((uint64_t)(uint16_t)(su.u), 2);
+    /* ST140 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).a + (sp).a))), 2);
+    /* ST141 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).b >> 4))), 2);
+    /* ST142 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).a & (sp).b))), 2);
+    /* ST143 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).a | (sp).b))), 2);
+    /* ST144 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((vobs = 0), ((sp).a ^ (sp).b))), 2);
+    /* ST145 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b >> 4)), 2);
+    /* ST146 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b % 7)), 2);
+    /* ST147 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).a + (sp).a)), 2);
+    /* ST148 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).a + (sp).b)), 2);
+    /* ST149 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).a + ((sn).p).a)), 2);
+    /* ST150 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).a + ((sn).p).b)), 2);
+    /* ST151 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).a + (sn).c)), 2);
+    /* ST152 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).b + (sp).a)), 2);
+    /* ST153 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).b + (sp).b)), 2);
+    /* ST154 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).b + ((sn).p).a)), 2);
+    /* ST155 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).b + ((sn).p).b)), 2);
+    /* ST156 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).b + (sn).c)), 2);
+    /* ST157 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).a + (sp).a)), 2);
+    /* ST158 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).a + (sp).b)), 2);
+    /* ST159 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).a + ((sn).p).a)), 2);
+    /* ST160 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).a + ((sn).p).b)), 2);
+    /* ST161 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b + (sp).a)), 2);
+    /* ST162 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b + (sp).b)), 2);
+    /* ST163 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b + ((sn).p).a)), 2);
+    /* ST164 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b + ((sn).p).b)), 2);
+    /* ST165 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)((((sn).p).b + (sn).c)), 2);
+    /* ST166 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sn).c + (sp).a)), 2);
+    /* ST167 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sn).c + (sp).b)), 2);
+    /* ST168 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sn).c + ((sn).p).a)), 2);
+    /* ST169 */
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sn).c + (sn).c)), 2);
+    /* ST170 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).a - (sp).a)), 2);
+    /* ST171 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).a - (sp).b)), 2);
+    /* ST172 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).a - ((sn).p).a)), 2);
+    /* ST173 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).a - ((sn).p).b)), 2);
+    /* ST174 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).a - (sn).c)), 2);
+    /* ST175 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).b - (sp).a)), 2);
+    /* ST176 */
+    sp.a = 1;
+    sp.b = 515;
+    emit_n((uint64_t)(uint16_t)(((sp).b - (sp).b)), 2);
+    /* ST177 */
+    sp.a = 1;
+    sp.b = 515;
+    sn.p.a = 2;
+    sn.p.b = 300;
+    sn.c = 7;
+    emit_n((uint64_t)(uint16_t)(((sp).b - ((sn).p).a)), 2);
     oswrch('!');
     return 0;
 }

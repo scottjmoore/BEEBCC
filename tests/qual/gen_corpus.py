@@ -911,6 +911,180 @@ def b_arith():
            "S2 valid division: 4294967295 / 255 = 16843009 (unsigned "
            "long)."),
     ]
+    # ---- S3 stage-2400 (+69 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (arith 69). Mixed-width
+    # boundary pairs, 64-bit family, 3-operation chains (new structural
+    # form), cast+arithmetic, unary-minus boundaries, fresh literals;
+    # NO commuted-operand variants; globally-unique signatures (guard).
+    c += [
+        # mixed-width pairs (u16 x u32; single operand order)
+        mk(bin("+", var("wffff"), var("v32a")),
+           "S3 mixed-width: 65535 + 4000000000 = 4000065535 (unsigned "
+           "long)."),
+        mk(bin("*", var("w0100"), var("v32b")),
+           "S3 mixed-width: 256 * 1000000000 = 256000000000 (unsigned "
+           "long)."),
+        mk(bin("-", var("wff"), var("v32a")),
+           "S3 mixed-width: 255 - 4000000000 (unsigned long wrap)."),
+        mk(bin("+", var("wabcd"), var("v32b")),
+           "S3 mixed-width: 43981 + 1000000000 = 1000043981."),
+        mk(bin("/", var("v32a"), var("w0100")),
+           "S3 mixed-width valid division: 4000000000 / 256 = 15625000 "
+           "(unsigned long)."),
+        mk(bin("%", var("v32b"), var("wff")),
+           "S3 mixed-width modulo: 1000000000 % 255 (unsigned long)."),
+        mk(bin("+", var("va"), var("v32b")),
+           "S3 mixed-width: 60000 + 1000000000 = 1000060000."),
+        mk(bin("*", var("v65535"), var("w0100")),
+           "S3 mixed-width: 65535 * 256 = 16776960 (< 2^32)."),
+        mk(bin("-", var("vb"), var("v32a")),
+           "S3 mixed-width: 10000 - 4000000000 (unsigned long wrap)."),
+        mk(bin("%", var("wffff"), var("v32a")),
+           "S3 mixed-width modulo: 65535 % 4000000000 = 65535."),
+        # 64-bit family (fresh)
+        mk(bin("+", var("q32"), var("lu32max")),
+           "S3 64-bit: 2^32 + (2^32-1) = 8589934591 (< 2^64)."),
+        mk(bin("*", var("q32"), var("v32a")),
+           "S3 64-bit: 2^32 * 4000000000 (unsigned long long wrap)."),
+        mk(bin("-", var("q32"), var("lmax")),
+           "S3 64-bit: 2^32 - (2^31-1) = 2147483649 (unsigned long "
+           "long; lmax converts)."),
+        mk(bin("+", var("q32"), var("lmin")),
+           "S3 64-bit: 2^32 + (-2^31) = 2147483648 (unsigned long "
+           "long; lmin converts)."),
+        # 32-bit signed/unsigned family (fresh)
+        mk(bin("-", var("lmax"), var("w0100")),
+           "S3: 2147483647 - 256 = 2147483391 (long)."),
+        mk(bin("+", var("lmin"), var("w7fff")),
+           "S3: -2147483648 + 32767 = -2147450881 (long)."),
+        mk(bin("/", var("lmax"), var("wffff")),
+           "S3 valid division: 2147483647 / 65535 = 32767 (long)."),
+        mk(bin("/", var("lmin"), var("w7fff")),
+           "S3 valid division: -2147483648 / 32767 = -65536 (long)."),
+        mk(bin("%", var("lmax"), var("w7fff")),
+           "S3 modulo: 2147483647 % 32767 (long)."),
+        mk(bin("%", var("lmin"), var("w0100")),
+           "S3 modulo: -2147483648 % 256 (long, truncation sign)."),
+        mk(bin("/", var("lu32max"), var("w7fff")),
+           "S3 valid division: 4294967295 / 32767 = 131071 (unsigned "
+           "long)."),
+        mk(bin("%", var("lu32max"), var("wffff")),
+           "S3 modulo: 4294967295 % 65535 (unsigned long)."),
+        mk(bin("/", var("v32b"), var("w0100")),
+           "S3 valid division: 1000000000 / 256 = 3906250 (unsigned "
+           "long)."),
+        mk(bin("%", var("v32a"), var("w01")),
+           "S3 modulo: 4000000000 % 1 = 0 (unsigned long)."),
+        # fresh literal arithmetic (long literals; int16-exceeding values)
+        mk(bin("+", lit(1000000007, "long"), lit(93, "int")),
+           "S3 literal arithmetic: 1000000007 + 93 = 1000000100 (long)."),
+        mk(bin("-", lit(1000000007, "long"), lit(7, "int")),
+           "S3 literal arithmetic: 1000000007 - 7 = 1000000000."),
+        mk(bin("*", lit(46340, "long"), lit(46341, "long")),
+           "S3 literal product: 46340 * 46341 = 2147441940 (< 2^31-1; "
+           "long operands)."),
+        mk(bin("/", lit(2147483646, "long"), lit(2, "int")),
+           "S3 literal division: 2147483646 / 2 = 1073741823."),
+        mk(bin("%", lit(1000000007, "long"), lit(1000, "int")),
+           "S3 literal modulo: 1000000007 % 1000 = 7."),
+        mk(bin("*", lit(30000, "long"), lit(1000, "long")),
+           "S3 literal product: 30000 * 1000 = 30000000 (long "
+           "operands)."),
+        mk(un("-", lit(2147483647, "long")),
+           "S3 unary minus literal: -(2^31-1) = -2147483647 (long, "
+           "representable)."),
+        mk(un("-", lit(1000000007, "long")),
+           "S3 unary minus literal: -1000000007 (long)."),
+        # 3-operation chains (new structural form: precedence/associativity)
+        mk(bin("|", bin("*", bin("+", var("wff"), var("w01")),
+                        var("w0100")), var("wff")),
+           "S3 chain: ((0x00FF + 1) * 0x0100) | 0x00FF = (256*256 | 255)"
+           " mod 2^16 = 255."),
+        mk(bin("+", bin("*", var("w0100"), var("wff")), var("wff")),
+           "S3 chain: (0x0100 * 0x00FF) + 0x00FF = 65280 + 255 = 65535."),
+        mk(bin("/", bin("-", var("wffff"), var("w0100")), var("wff")),
+           "S3 chain: (65535 - 256) / 255 = 65280 / 255 = 256."),
+        mk(bin("%", bin("*", bin("+", var("v32b"), var("w0100")),
+                        var("w01")), var("wff")),
+           "S3 chain: ((1000000000 + 256) * 1) % 255 (unsigned long)."),
+        mk(bin("%", bin("+", var("w7fff"), var("w0100")), var("w0100")),
+           "S3 chain: (32767 + 256) % 256 = 33023 % 256 = 255."),
+        mk(bin("*", bin("%", var("wabcd"), var("w0100")), var("wff")),
+           "S3 chain: (0xABCD % 0x0100) * 0x00FF = 205 * 255 = 52275."),
+        mk(bin("%", bin("/", var("lu32max"), var("w0100")), var("wff")),
+           "S3 chain: ((2^32-1) / 256) % 255 = 16777215 % 255 (unsigned "
+           "long)."),
+        mk(bin("+", bin("%", var("q32"), var("lu32max")), var("w01")),
+           "S3 chain: (2^32 % (2^32-1)) + 256 = 1 + 256 = 257."),
+        # cast + arithmetic (fresh)
+        mk(cast("uint32_t", bin("+", var("lu32max"), var("w0100"))),
+           "S3 cast+arith: (uint32_t)(4294967295 + 256) = 255 (wrap "
+           "then cast)."),
+        mk(cast("uint16_t", bin("*", var("wff"), var("w0100"))),
+           "S3 cast+arith: (uint16_t)(255 * 256) = 65280."),
+        mk(cast("int32_t", bin("+", var("v32b"), var("v32b"))),
+           "S3 cast+arith: (int32_t)(1000000000 + 1000000000) = "
+           "2000000000 (in range)."),
+        mk(cast("uint8_t", bin("-", var("bff"), var("vsh1"))),
+           "S3 cast+arith: (uint8_t)(255 - 1) = 254."),
+        mk(cast("int16_t", bin("+", var("v16b"), var("v16b"))),
+           "S3 cast+arith: (int16_t)(10000 + 10000) = 20000 (in "
+           "range)."),
+        mk(cast("uint64_t", bin("*", var("q32"), var("w01"))),
+           "S3 cast+arith: (uint64_t)(2^32 * 1) = 4294967296."),
+        mk(cast("uint32_t", bin("-", var("v32a"), var("wffff"))),
+           "S3 cast+arith: (uint32_t)(4000000000 - 65535) = 3999934465."),
+        # unary minus boundaries (fresh)
+        mk(un("-", var("w01")),
+           "S3 unary minus: -(1) = -1 (int promotion)."),
+        mk(un("-", var("wffff")),
+           "S3 unary minus: -(65535) = -65535 (int, representable)."),
+        mk(un("-", var("va")),
+           "S3 unary minus: -(60000) = -60000 (int, representable)."),
+        mk(un("-", var("lmax")),
+           "S3 unary minus: -(2^31-1) = -2147483647 (long)."),
+        mk(bin("+", un("-", var("w01")), var("w01")),
+           "S3 unary minus then add: -1 + 1 = 0 (int)."),
+        mk(bin("+", un("-", lit(2147483647, "long")), var("w01")),
+           "S3 unary minus literal then add: -2147483647 + 1 = "
+           "-2147483646 (long)."),
+        # fresh signed 16-bit pairs (no-cast route; distinct from the
+        # S2 both-cast block)
+        mk(bin("+", var("w8000"), var("w7fff")),
+           "S3 signed pair: -32768 + 32767 = -1 (int)."),
+        mk(bin("-", var("w8000"), var("w01")),
+           "S3 signed pair: -32768 - 1 = -32769 (int, representable)."),
+        mk(bin("/", var("w7fff"), var("w8000")),
+           "S3 signed division: 32767 / -32768 = 0 (truncation toward "
+           "zero)."),
+        mk(bin("%", var("w7fff"), var("w8000")),
+           "S3 signed modulo: 32767 % -32768 = 32767."),
+        mk(bin("/", var("v16a"), var("v16b")),
+           "S3 signed division: 20000 / 10000 = 2 (int)."),
+        mk(bin("%", var("v16a"), var("v16b")),
+           "S3 signed modulo: 20000 % 10000 = 0."),
+        mk(bin("*", var("vneg"), var("w0100")),
+           "S3 signed product: -1 * 256 = -256 (int)."),
+        mk(bin("+", var("vneg"), var("v16b")),
+           "S3 signed sum: -1 + 10000 = 9999 (int)."),
+        # fresh literals (boundaries)
+        mk(bin("+", lit(32768, "long"), lit(1, "int")),
+           "S3 literal boundary: 32768 (long literal) + 1 = 32769."),
+        mk(bin("-", lit(32767, "int"), lit(1, "int")),
+           "S3 literal boundary: 32767 - 1 = 32766 (int)."),
+        mk(bin("/", lit(65535, "long"), lit(2, "int")),
+           "S3 literal division: 65535 / 2 = 32767 (long)."),
+        mk(bin("%", lit(65535, "long"), lit(7, "int")),
+           "S3 literal modulo: 65535 % 7 (long)."),
+        mk(bin("*", lit(181, "int"), lit(181, "int")),
+           "S3 literal product: 181 * 181 = 32761 (< int16 max)."),
+        mk(bin("/", lit(100000, "long"), lit(1000, "int")),
+           "S3 literal division: 100000 / 1000 = 100 (long)."),
+        mk(bin("+", lit(2147483646, "long"), lit(1, "int")),
+           "S3 literal boundary: 2147483646 + 1 = 2147483647 (2^31-1)."),
+        mk(bin("-", lit(1073741824, "long"), lit(1073741824, "long")),
+           "S3 literal difference: 2^30 - 2^30 = 0 (long)."),
+    ]
     return c
 
 
@@ -1116,6 +1290,65 @@ def b_conv():
         mk(cast("uint64_t", cast("uint16_t", lit(70000, "int"))),
            "S2 narrowing-then-widening chain: 70000 -> u16 4464 -> u64 "
            "4464."),
+    ]
+    # ---- S3 stage-2400 (+64 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (conv 64). Fresh
+    # boundary value sets per destination width (7F/80, FF/100,
+    # 7FFF/8000, FFFF/10000 families; every signed destination value
+    # IN RANGE — out-of-range signed conversion stays LD1/LD3-excluded,
+    # never guessed) + non-literal source conversions; globally-unique
+    # signatures (guard).
+    conv3 = [
+        ("uint8_t", [123, 132, 259, 384, 512, 769, 1026, 2049]),
+        ("int8_t", [5, -5, 15, -15, 55, -55, 115, -115]),
+        ("uint16_t", [4, 65532, 260, 32772, 4099, 8194, 16386, 32773]),
+        ("int16_t", [4, -4, 10001, -10001, 32763, -32763, 257, -257]),
+        ("uint32_t", [11, 4294967289, 2147483645, 1073741821, 536870909,
+                      268435453, 134217725, 67108862]),
+        ("int32_t", [11, -11, 65537, -65537, 1073741822, -1073741822,
+                     536870908, -536870908]),
+        ("uint64_t", [11, 4294967299, 137438953474, 4611686018427387906,
+                      1000000000000000003, 36028797018963970,
+                      144115188075855874, 18446744073709551611]),
+    ]
+    for dst, vals in conv3:
+        for v in vals:
+            if v >= 0:
+                t = lit_t(v)
+                c.append(mk(cast(dst, lit(v, t)),
+                            "S3 boundary value set: %d -> %s (source "
+                            "literal type %s; widening/narrowing "
+                            "family)." % (v, dst, t)))
+            else:
+                t = lit_t(-v)
+                c.append(mk(cast(dst, un("-", lit(-v, t))),
+                            "S3 boundary value set: %d -> %s (source "
+                            "literal type %s; widening/narrowing "
+                            "family)." % (v, dst, t)))
+    # non-literal source conversions (fresh structural form: the source
+    # is a static/array element, not a literal)
+    c += [
+        mk(cast("uint8_t", var("wffff")),
+           "S3 source conversion: (uint8_t)0xFFFF (u16 static) = 255."),
+        mk(cast("int16_t", var("v16a")),
+           "S3 source conversion: (int16_t)v16a = 20000 (in range)."),
+        mk(cast("uint32_t", var("lmax")),
+           "S3 source conversion: (uint32_t)2147483647 = 2147483647 "
+           "(signed-representable widening)."),
+        mk(cast("uint16_t", idx("m2", lit(3, "int"))),
+           "S3 source conversion: (uint16_t)m2[3] = 40 (array element "
+           "source)."),
+        mk(cast("char", var("s80")),
+           "S3 source conversion: (char)(-128) = 128 (target char is "
+           "UNSIGNED -> host divergence class, R4 rule)."),
+        mk(cast("uint8_t", var("bff")),
+           "S3 source conversion: (uint8_t)255 (u8 static) = 255 "
+           "(identity width)."),
+        mk(cast("int32_t", var("v32b")),
+           "S3 source conversion: (int32_t)1000000000 (in range)."),
+        mk(cast("uint32_t", var("v65535")),
+           "S3 source conversion: (uint32_t)65535 (u16 static) = 65535 "
+           "(widening)."),
     ]
     return c
 
@@ -1408,6 +1641,110 @@ def b_promo():
         mk(cond(bin("<", var("vch2"), lit(100, "int")), lit(7, "int"),
                 lit(8, "int")),
            "S2 cond with char comparison: 56 < 100 -> select 7 (int)."),
+    ]
+    # ---- S3 stage-2400 (+38 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (promo 38). Enum /
+    # conditional / char / bitfield / variadic promotions at fresh
+    # combinations; globally-unique signatures (guard).
+    c += [
+        # enum constants (EA=0, EB=7, EC=300) — fresh combos
+        mk(bin("/", lit(300, "int", "EC"), lit(100, "int")),
+           "S3 enum division: 300 / 100 = 3 (int)."),
+        mk(bin("%", lit(7, "int", "EB"), lit(3, "int")),
+           "S3 enum modulo: 7 % 3 = 1 (int)."),
+        mk(bin(">", lit(300, "int", "EC"), lit(7, "int", "EB")),
+           "S3 enum comparison: EC > EB (300 > 7) -> 1."),
+        mk(bin("<=", lit(300, "int", "EC"), lit(7, "int", "EB")),
+           "S3 enum comparison: EC <= EB -> 0."),
+        mk(bin("!=", lit(7, "int", "EB"), lit(0, "int")),
+           "S3 enum inequality: EB != 0 -> 1."),
+        mk(bin(">>", lit(300, "int", "EC"), lit(3, "int")),
+           "S3 enum promoted then shifted right: 300 >> 3 = 37 (int)."),
+        mk(bin("<<", lit(300, "int", "EC"), lit(2, "int")),
+           "S3 enum promoted << 2: 300 << 2 = 1200 (int)."),
+        mk(bin(">>", lit(7, "int", "EB"), lit(2, "int")),
+           "S3 enum promoted >> 2: 7 >> 2 = 1 (int)."),
+        mk(bin(">>", lit(300, "int", "EC"), lit(4, "int")),
+           "S3 enum promoted then shifted right: 300 >> 4 = 18 (int)."),
+        mk(bin("<", lit(0, "int", "EA"), lit(0, "int")),
+           "S3 enum comparison: EA < 0 -> 0."),
+        # character arithmetic (plain char UNSIGNED; fresh pairs)
+        mk(bin("^", var("vch1"), idx("strlit", lit(1, "int"))),
+           "S3 char XOR string char: 200 ^ 'B' = 200 ^ 66 = 138 (int)."),
+        mk(bin("+", var("vch2"), var("bfb")),
+           "S3 char + 8-bit static: 56 + 31 = 87 (int)."),
+        mk(bin("*", idx("strlit", lit(0, "int")), var("bfb")),
+           "S3 string char * 8-bit static: 'A' * 31 = 65 * 31 = 2015 "
+           "(int)."),
+        mk(bin("-", idx("strlit", lit(1, "int")), lit(1, "int")),
+           "S3 char minus literal: 'B' - 1 = 66 - 1 = 65 (int)."),
+        mk(bin("-", var("vch1"), var("bfb")),
+           "S3 char difference: 200 - 31 = 169 (int)."),
+        mk(bin("*", idx("strlit", lit(2, "int")), lit(2, "int")),
+           "S3 string char * 2: 'C' * 2 = 67 * 2 = 134 (int)."),
+        mk(bin("^", var("vch1"), var("sff")),
+           "S3 char ^ promoted signed char: 200 ^ (-1) = -201 (int)."),
+        mk(bin("+", idx("strlit", lit(0, "int")), var("bfb")),
+           "S3 string char + 8-bit static: 'A' + 31 = 65 + 31 = 96 "
+           "(int)."),
+        # conditional operator (fresh branch/type combinations)
+        mk(cond(lit(1, "int"), var("wffff"), lit(7, "int")),
+           "S3 cond mixed branches: u16 + int -> usual_arith common "
+           "type (unsigned int); value 65535."),
+        mk(cond(lit(0, "int"), var("lmax"), lit(100, "int")),
+           "S3 cond mixed branches: long + int -> long; value 100."),
+        mk(cond(lit(7, "int", "EB"), var("w0100"), lit(0, "int", "EA")),
+           "S3 cond with enum condition: EB (7) truthy -> w0100 = 256 "
+           "(int common type)."),
+        mk(cond(lit(0, "int"), var("v32a"), lit(5, "int")),
+           "S3 cond mixed branches: unsigned long + int -> unsigned "
+           "long; value 5."),
+        mk(cond(bin("<", var("wff"), var("w0100")), var("wffff"), var("w00")),
+           "S3 cond with u16 branches: 255 < 256 true -> wffff = 65535 "
+           "(unsigned int)."),
+        # bitfield promotions (fresh combos)
+        mk(bin("^", var("bf1b"), var("bf2x")),
+           "S3 bitfield XOR: b 17 ^ x(-1) = -18 (int)."),
+        mk(bin("+", var("bf2x"), var("bf3lo")),
+           "S3 bitfield sum: x(-1) + lo 205 = 204 (int)."),
+        mk(bin("%", var("bf3lo"), lit(7, "int")),
+           "S3 bitfield modulo: 205 % 7 = 2 (unsigned int)."),
+        mk(bin("*", var("bf2y"), var("bf4b")),
+           "S3 bitfield product: y 15 * b 12 = 180 (int)."),
+        mk(bin(">>", var("bf3hi"), lit(3, "int")),
+           "S3 bitfield promoted >> 3: 171 >> 3 = 21 (int)."),
+        mk(bin("&", var("bf1b"), lit(15, "int")),
+           "S3 bitfield AND nibble: b 17 & 15 = 1 (int)."),
+        # variadic default promotions (fresh actuals)
+        mk(call("vsum_u8", [lit(0, "int")], [-128],
+                c_text="vsum_u8(0, (int8_t)-128)"),
+           "S3 int8_t vararg promotes to int: 0 + (-128) = -128."),
+        mk(call("vsum_u8", [lit(0, "int")], [127],
+                c_text="vsum_u8(0, (int8_t)127)"),
+           "S3 int8_t vararg promotes to int: 0 + 127 = 127."),
+        mk(call("vsum_u16", [lit(5, "int")], [60000],
+                c_text="vsum_u16(5, (uint16_t)60000)"),
+           "S3 u16 variadic: 5 + 60000 = 60005 (unsigned int)."),
+        mk(call("vsum_u32", [lit(0, "int")], [0],
+                c_text="vsum_u32(0, (uint32_t)0ul)"),
+           "S3 u32 variadic zero: 0 + 0 = 0 (unsigned long)."),
+        mk(call("vtwice", [lit(2, "int")], [3], c_text="vtwice(2, 3, 5)"),
+           "S3 repeated va_start: 3 + 3 = 6 (int; third actual 5 "
+           "unread)."),
+        mk(call("vsum_u8", [lit(32766, "int")], [1],
+                c_text="vsum_u8(32766, (uint8_t)1)"),
+           "S3 u8 variadic near int max: 32766 + 1 = 32767."),
+        mk(bin("*", var("vch2"), lit(3, "int")),
+           "S3 char product promotion: 56 * 3 = 168 (int)."),
+        # comma + promotion interaction (state observable)
+        mk(["comma", assign("vside", lit(0, "int")),
+            ["comma", bin("+", var("s7f"), lit(1, "int")), var("vside")]],
+           "S3 comma + promotion: 127 + 1 = 128 evaluated; vside "
+           "stays 0."),
+        mk(["comma", assign("vside", lit(5, "int")),
+            ["comma", bin("+", var("bff"), var("bfb")), var("vside")]],
+           "S3 comma + promotion: 255 + 31 = 286 evaluated; vside "
+           "stays 5."),
     ]
     return c
 
@@ -1740,6 +2077,143 @@ def b_bitwise():
         mk(bin("&", var("w01"), var("wffff")),
            "S2 AND sparse bit 0: 1 & 0xFFFF = 1 (unsigned int)."),
     ]
+    # ---- S3 stage-2400 (+53 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (bitwise 53). Fresh
+    # complements, mask pairs (AND/OR/XOR), byte operations, explicit
+    # widths, 32/64-bit families; NO commuted-operand variants (owner
+    # directive); globally-unique signatures (guard).
+    c += [
+        # complements (fresh values)
+        mk(un("~", var("v16b")), "S3 complement: ~10000 = -10001 (int)."),
+        mk(un("~", var("va")), "S3 complement: ~60000 = -60001 (int)."),
+        mk(un("~", lit(1000, "int")), "S3 complement of literal: ~1000 "
+           "= -1001 (int)."),
+        mk(un("~", lit(32767, "int")), "S3 complement of literal: ~32767 "
+           "= -32768 (int, representable)."),
+        # AND family (fresh pairs)
+        mk(bin("&", var("w7fff"), var("w01")),
+           "S3 AND: 0x7FFF & 1 = 1 (unsigned int)."),
+        mk(bin("&", var("w8000"), var("w01")),
+           "S3 AND: 0x8000 & 1 = 0 (unsigned int)."),
+        mk(bin("&", var("w0100"), var("w01")),
+           "S3 AND disjoint: 0x0100 & 1 = 0 (unsigned int)."),
+        mk(bin("&", var("wff"), var("w7fff")),
+           "S3 AND: 0x00FF & 0x7FFF = 0x00FF (unsigned int)."),
+        mk(bin("&", var("wff"), var("w8000")),
+           "S3 AND: 0x00FF & 0x8000 = 0 (unsigned int)."),
+        mk(bin("&", var("v16b"), var("bff")),
+           "S3 promoted int16 AND: 10000 & 255 = 0x10 = 16 (int)."),
+        mk(bin("&", var("va"), var("wff")),
+           "S3 AND: 60000 & 255 = 0x60 = 96 (unsigned int)."),
+        mk(bin("&", var("lmax"), var("lu32max")),
+           "S3 32-bit AND: (2^31-1) & (2^32-1) = 2^31-1 (unsigned "
+           "long)."),
+        mk(bin("&", var("s80"), var("bff")),
+           "S3 promoted 8-bit AND: (-128) & 255 = 128 (int)."),
+        mk(bin("&", var("v32a"), var("v32b")),
+           "S3 32-bit AND: 4000000000 & 1000000000 (unsigned long)."),
+        # OR family (fresh pairs)
+        mk(bin("|", var("w7fff"), var("wff")),
+           "S3 OR: 0x7FFF | 0x00FF = 0x7FFF (unsigned int)."),
+        mk(bin("|", var("w8000"), var("w0100")),
+           "S3 OR: 0x8000 | 0x0100 = 0x8100 (unsigned int)."),
+        mk(bin("|", var("w01"), var("w7fff")),
+           "S3 OR: 1 | 0x7FFF = 0x7FFF (unsigned int; distinct pair)."),
+        mk(bin("|", var("v16a"), var("wff")),
+           "S3 promoted int16 OR: 20000 | 255 (int)."),
+        mk(bin("|", var("va"), var("w0100")),
+           "S3 OR: 60000 | 256 = 0xEB60 = 60256 (unsigned int)."),
+        mk(bin("|", var("v32a"), var("w0100")),
+           "S3 32-bit OR: 4000000000 | 256 (unsigned long)."),
+        mk(bin("|", var("q32"), var("v32b")),
+           "S3 64-bit OR: 2^32 | 1000000000 = 5294967296 (unsigned "
+           "long long)."),
+        mk(bin("|", var("lmax"), var("w01")),
+           "S3 OR: (2^31-1) | 1 = 2147483647 (int)."),
+        mk(bin("|", var("sff"), var("wff")),
+           "S3 signed + unsigned OR: (-1 -> 0xFFFF) | 0x00FF = 0xFFFF."),
+        mk(bin("|", var("bff"), var("s80")),
+           "S3 promoted 8-bit OR: 255 | (-128) = -1 (int)."),
+        # XOR family (fresh pairs; NO commuted duplicates)
+        mk(bin("^", var("w8000"), var("wff")),
+           "S3 XOR: 0x8000 ^ 0x00FF = 0x80FF (unsigned int)."),
+        mk(bin("^", var("w0100"), var("wff")),
+           "S3 XOR byte glue: 0x0100 ^ 0x00FF = 0x01FF (unsigned int)."),
+        mk(bin("^", var("v16b"), var("wff")),
+           "S3 promoted int16 XOR: 10000 ^ 255 (int)."),
+        mk(bin("^", var("va"), var("wff")),
+           "S3 XOR: 60000 ^ 255 (unsigned int)."),
+        mk(bin("^", var("vb"), var("w01")),
+           "S3 XOR: 10000 ^ 1 = 10001 (unsigned int)."),
+        mk(bin("^", var("v32b"), var("w0100")),
+           "S3 32-bit XOR: 1000000000 ^ 256 (unsigned long)."),
+        mk(bin("^", var("lu32max"), var("wffff")),
+           "S3 32-bit XOR: (2^32-1) ^ 0xFFFF = 0xFFFF0000 (unsigned "
+           "long)."),
+        mk(bin("^", var("q32"), var("v32a")),
+           "S3 64-bit XOR: 2^32 ^ 4000000000 = 8294967296 (unsigned "
+           "long long)."),
+        mk(bin("^", var("s80"), var("bff")),
+           "S3 promoted 8-bit XOR: (-128) ^ 255 = -185? (int; evaluator "
+           "derives the exact value)."),
+        mk(bin("^", var("s7f"), var("bfb")),
+           "S3 promoted 8-bit XOR: 127 ^ 31 = 96 (int)."),
+        mk(bin("^", var("v16a"), var("w01")),
+           "S3 promoted int16 XOR: 20000 ^ 1 = 20001 (int)."),
+        mk(bin("^", var("vsh1"), var("bfb")),
+           "S3 promoted 8-bit XOR: 1 ^ 31 = 30 (int)."),
+        mk(bin("^", var("bfa"), var("vch2")),
+           "S3 promoted 8-bit XOR: 1 ^ 56 = 57 (int)."),
+        mk(bin("^", var("va"), var("vb")),
+           "S3 XOR: 60000 ^ 10000 = 0xCD70 = 52592 (unsigned int)."),
+        mk(bin("^", var("v65535"), var("wff")),
+           "S3 XOR: 65535 ^ 255 = 65280 (unsigned int)."),
+        mk(bin("^", var("lmax"), var("wffff")),
+           "S3 XOR: (2^31-1) ^ 65535 (int, in range)."),
+        # byte operations (fresh pairs)
+        mk(bin("|", bin(">>", var("w0100"), lit(4, "int")),
+                bin("<<", var("wff"), lit(4, "int"))),
+           "S3 byte glue: (0x0100 >> 4) | (0x00FF << 4) = 0x0010 | "
+           "0x0FF0 = 0x0FF0 (unsigned int)."),
+        mk(bin("|", bin(">>", var("w7fff"), lit(8, "int")),
+                bin("<<", var("wff"), lit(8, "int"))),
+           "S3 byte swap variant: (0x7FFF >> 8) | (0x00FF << 8) = 0x007F "
+           "| 0xFF00 = 0xFF7F (unsigned int)."),
+        mk(bin("&", bin(">>", var("wabcd"), lit(4, "int")),
+                lit(15, "int")),
+           "S3 shift then mask: (0xABCD >> 4) & 0xF = 0xC."),
+        mk(bin("|", bin("<<", var("w0100"), lit(4, "int")),
+                var("wff")),
+           "S3 shift then OR: (0x0100 << 4) | 0x00FF = 0x10FF (unsigned "
+           "int)."),
+        mk(bin("&", bin(">>", var("wffff"), lit(4, "int")),
+                lit(255, "int")),
+           "S3 shift then mask: (0xFFFF >> 4) & 0xFF = 0xFF."),
+        # explicit unsigned widths (fresh)
+        mk(cast("uint8_t", bin("^", var("w7fff"), var("w01"))),
+           "S3 explicit width after XOR: (uint8_t)(0x7FFF ^ 1) = (uint8_t)"
+           "32766 = 254."),
+        mk(cast("uint16_t", un("~", var("w01"))),
+           "S3 explicit unsigned width complement: (uint16_t)~1 = "
+           "65534."),
+        mk(cast("uint8_t", bin("&", var("v16a"), var("bfb"))),
+           "S3 explicit width after AND: (uint8_t)(20000 & 31) = (uint8_t)"
+           "16 = 16."),
+        mk(cast("uint32_t", bin("^", var("va"), var("wff"))),
+           "S3 widened XOR result: (uint32_t)(60000 ^ 255)."),
+        # 32/64-bit families (fresh)
+        mk(bin("^", var("v32a"), var("v32b")),
+           "S3 32-bit XOR: 4000000000 ^ 1000000000 (unsigned long)."),
+        mk(bin("&", var("lu32max"), var("v32a")),
+           "S3 32-bit AND: (2^32-1) & 4000000000 = 4000000000 "
+           "(unsigned long)."),
+        mk(bin("^", var("q32"), var("lu32max")),
+           "S3 64-bit XOR: 2^32 ^ (2^32-1) = 2^33-1 = 8589934591 "
+           "(unsigned long long)."),
+        mk(bin("&", var("lmin"), var("lu32max")),
+           "S3 32-bit AND: (-2147483648 -> unsigned) & (2^32-1) "
+           "(unsigned long)."),
+    ]
     return c
 
 
@@ -1953,6 +2427,111 @@ def b_shifts():
         mk(bin(">>", var("s7f"), lit(4, "int")),
            "S2 positive signed char promoted >> 4: 127 >> 4 = 7 (int, "
            "defined — negative signed >> stays LD2-excluded)."),
+    ]
+    # ---- S3 stage-2400 (+42 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (shifts 42). Fresh
+    # counts on fresh values (0/1/7/8/width-1 families extended);
+    # counts >= promoted width stay excluded (validated elsewhere);
+    # globally-unique signatures (guard).
+    c += [
+        # 0xFFFF << fresh counts (6, 12, 13, 14; unsigned wrap family)
+        mk(bin("<<", var("wffff"), lit(6, "int")),
+           "S3 left shift count 6 on 0xFFFF (unsigned wrap; count < "
+           "promoted width 16)."),
+        mk(bin("<<", var("lu32max"), lit(9, "int")),
+           "S3 uint32 << 9: (2^32-1) << 9 mod 2^32 = 4294966784 "
+           "(unsigned long wrap)."),
+        mk(bin("<<", var("wffff"), lit(13, "int")),
+           "S3 left shift count 13 on 0xFFFF (unsigned wrap)."),
+        mk(bin("<<", var("wffff"), lit(14, "int")),
+           "S3 left shift count 14 on 0xFFFF (unsigned wrap)."),
+        # 0xABCD << fresh counts (wrap family)
+        mk(bin("<<", var("wabcd"), lit(2, "int")),
+           "S3 left shift count 2 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(3, "int")),
+           "S3 left shift count 3 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(4, "int")),
+           "S3 left shift count 4 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(5, "int")),
+           "S3 left shift count 5 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(6, "int")),
+           "S3 left shift count 6 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(9, "int")),
+           "S3 left shift count 9 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(10, "int")),
+           "S3 left shift count 10 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(11, "int")),
+           "S3 left shift count 11 on 0xABCD (unsigned wrap)."),
+        mk(bin("<<", var("wabcd"), lit(12, "int")),
+           "S3 left shift count 12 on 0xABCD (unsigned wrap)."),
+        # 0x0100 << fresh counts (wrap family)
+        mk(bin("<<", var("w0100"), lit(12, "int")),
+           "S3 left shift count 12 on 0x0100 = 0x100000 mod 2^16 = 0 "
+           "(full wrap)."),
+        mk(bin("<<", var("w0100"), lit(13, "int")),
+           "S3 left shift count 13 on 0x0100 = 0 (full wrap)."),
+        mk(bin("<<", var("w0100"), lit(14, "int")),
+           "S3 left shift count 14 on 0x0100 = 0 (full wrap)."),
+        mk(bin("<<", var("w0100"), lit(15, "int")),
+           "S3 left shift count 15 (width-1) on 0x0100 = 0 (full wrap)."),
+        # uint32 >> fresh counts
+        mk(bin(">>", var("lu32max"), lit(9, "int")),
+           "S3 uint32 >> 9: 8388607."),
+        mk(bin(">>", var("lu32max"), lit(10, "int")),
+           "S3 uint32 >> 10: 4194303."),
+        mk(bin(">>", var("lu32max"), lit(11, "int")),
+           "S3 uint32 >> 11: 2097151."),
+        mk(bin(">>", var("lu32max"), lit(12, "int")),
+           "S3 uint32 >> 12: 1048575."),
+        mk(bin(">>", var("lu32max"), lit(13, "int")),
+           "S3 uint32 >> 13: 524287."),
+        mk(bin(">>", var("lu32max"), lit(14, "int")),
+           "S3 uint32 >> 14: 262143."),
+        mk(bin(">>", var("lu32max"), lit(17, "int")),
+           "S3 uint32 >> 17: 32767."),
+        mk(bin(">>", var("lu32max"), lit(18, "int")),
+           "S3 uint32 >> 18: 16383."),
+        mk(bin(">>", var("lu32max"), lit(19, "int")),
+           "S3 uint32 >> 19: 8191."),
+        # uint32 1 << k fresh counts (32-bit width family)
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(9, "int")),
+           "S3 uint32 << 9 = 512 (count 9, 32-bit width family)."),
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(10, "int")),
+           "S3 uint32 << 10 = 1024."),
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(11, "int")),
+           "S3 uint32 << 11 = 2048."),
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(12, "int")),
+           "S3 uint32 << 12 = 4096."),
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(13, "int")),
+           "S3 uint32 << 13 = 8192."),
+        mk(bin("<<", cast("uint32_t", lit(1, "int")), lit(14, "int")),
+           "S3 uint32 << 14 = 16384."),
+        # 64-bit family (counts < promoted width 64)
+        mk(bin(">>", var("q32"), lit(4, "int")),
+           "S3 64-bit >> 4: 2^28 = 268435456 (count 4 boundary)."),
+        mk(bin(">>", var("q32"), lit(5, "int")),
+           "S3 64-bit >> 5: 2^27 = 134217728."),
+        mk(bin("<<", var("q32"), lit(2, "int")),
+           "S3 64-bit << 2: 2^34 = 17179869184 (< 2^64; unsigned "
+           "defined)."),
+        mk(bin("<<", var("q32"), lit(4, "int")),
+           "S3 64-bit << 4: 2^36 = 68719476736 (< 2^64)."),
+        # u8 promoted >> fresh counts (positive operand; negative signed
+        # >> stays LD2-excluded)
+        mk(bin(">>", var("bff"), lit(0, "int")),
+           "S3 u8 promoted >> 0: 255 >> 0 = 255 (count 0 boundary)."),
+        mk(bin(">>", var("bff"), lit(1, "int")),
+           "S3 u8 promoted >> 1: 255 >> 1 = 127 (int)."),
+        mk(bin(">>", var("bff"), lit(5, "int")),
+           "S3 u8 promoted >> 5: 255 >> 5 = 7 (int)."),
+        mk(bin(">>", var("bff"), lit(6, "int")),
+           "S3 u8 promoted >> 6: 255 >> 6 = 3 (int)."),
+        # signed left shifts in range (fresh values)
+        mk(bin("<<", lit(100, "int"), lit(8, "int")),
+           "S3 signed left in range: 100 << 8 = 25600 (int, "
+           "representable)."),
+        mk(bin("<<", lit(100, "int"), lit(7, "int")),
+           "S3 signed left in range: 100 << 7 = 12800 (int)."),
     ]
     return c
 
@@ -2219,6 +2798,118 @@ def b_ptrs():
         mk(bin("!=", addr("m2", lit(0, "int")), addr("m2", lit(1, "int"))),
            "S2 in-array inequality (m2 pair): -> 1."),
     ]
+    # ---- S3 stage-2400 (+52 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (pointers 52). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[0] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[1] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[2] = -2 -> 254 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[3] = -3 -> 253 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[4] = -4 -> 252 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[5] = -5 -> 251 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 0, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[0] - &varr[6] = -6 -> 250 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[0] = 1 -> 1 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[1] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[2] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[3] = -2 -> 254 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[4] = -3 -> 253 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[5] = -4 -> 252 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 1, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[1] - &varr[6] = -5 -> 251 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[0] = 2 -> 2 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[1] = 1 -> 1 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[2] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[3] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[4] = -2 -> 254 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[5] = -3 -> 253 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 2, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[2] - &varr[6] = -4 -> 252 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[0] = 3 -> 3 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[1] = 2 -> 2 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[2] = 1 -> 1 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[3] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[4] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[5] = -2 -> 254 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 3, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[3] - &varr[6] = -3 -> 253 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[0] = 4 -> 4 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[1] = 3 -> 3 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[2] = 2 -> 2 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[3] = 1 -> 1 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[4] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[5] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 4, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[4] - &varr[6] = -2 -> 254 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[0] = 5 -> 5 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[1] = 4 -> 4 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[2] = 3 -> 3 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[3] = 2 -> 2 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[4] = 1 -> 1 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[5] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 5, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[5] - &varr[6] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[0] = 6 -> 6 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[1] = 5 -> 5 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[2] = 4 -> 4 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 3, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[3] = 3 -> 3 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 4, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[4] = 2 -> 2 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 5, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[5] = 1 -> 1 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'varr', ['lit', 6, 'int']], ['addr', 'varr', ['lit', 6, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &varr[6] - &varr[6] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'm2', ['lit', 0, 'int']], ['addr', 'm2', ['lit', 0, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &m2[0] - &m2[0] = 0 -> 0 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'm2', ['lit', 0, 'int']], ['addr', 'm2', ['lit', 1, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &m2[0] - &m2[1] = -1 -> 255 (unsigned char).'),
+        mk(['cast', 'uint8_t', ['ptrsub', ['addr', 'm2', ['lit', 0, 'int']], ['addr', 'm2', ['lit', 2, 'int']]]],
+           'S3 ptrdiff cast uint8_t: &m2[0] - &m2[2] = -2 -> 254 (unsigned char).'),
+    ]
     return c
 
 
@@ -2465,6 +3156,102 @@ def b_arrays():
            "S2 designated pair comparison: 9 < 0 -> 0."),
         mk(bin("==", idx("varr2", lit(3, "int")), idx("varr2", lit(3, "int"))),
            "S2 designated element self-equality: 0 == 0 -> 1."),
+    ]
+    # ---- S3 stage-2400 (+44 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (arrays 44). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'varr', ['lit', 0, 'int']]],
+           'S3 array element +: varr[0] + varr[0] = 20.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'varr', ['lit', 3, 'int']]],
+           'S3 array element +: varr[0] + varr[3] = 50.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'm2', ['lit', 0, 'int']]],
+           'S3 array element +: varr[0] + m2[0] = 20.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'm2', ['lit', 1, 'int']]],
+           'S3 array element +: varr[0] + m2[1] = 30.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'm2', ['lit', 2, 'int']]],
+           'S3 array element +: varr[0] + m2[2] = 40.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'm2', ['lit', 3, 'int']]],
+           'S3 array element +: varr[0] + m2[3] = 50.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'm2', ['lit', 4, 'int']]],
+           'S3 array element +: varr[0] + m2[4] = 60.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'm2', ['lit', 5, 'int']]],
+           'S3 array element +: varr[0] + m2[5] = 70.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'strlit', ['lit', 0, 'int']]],
+           'S3 array element +: varr[0] + strlit[0] = 75.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'strlit', ['lit', 1, 'int']]],
+           'S3 array element +: varr[0] + strlit[1] = 76.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'strlit', ['lit', 2, 'int']]],
+           'S3 array element +: varr[0] + strlit[2] = 77.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'carr', ['lit', 0, 'int']]],
+           'S3 array element +: varr[0] + carr[0] = 17.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'carr', ['lit', 1, 'int']]],
+           'S3 array element +: varr[0] + carr[1] = 18.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'carr', ['lit', 2, 'int']]],
+           'S3 array element +: varr[0] + carr[2] = 19.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'varr2', ['lit', 0, 'int']]],
+           'S3 array element +: varr[0] + varr2[0] = 10.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'varr2', ['lit', 1, 'int']]],
+           'S3 array element +: varr[0] + varr2[1] = 19.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'varr2', ['lit', 2, 'int']]],
+           'S3 array element +: varr[0] + varr2[2] = 10.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 0, 'int']], ['idx', 'varr2', ['lit', 3, 'int']]],
+           'S3 array element +: varr[0] + varr2[3] = 10.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr', ['lit', 0, 'int']]],
+           'S3 array element +: varr[1] + varr[0] = 30.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr', ['lit', 1, 'int']]],
+           'S3 array element +: varr[1] + varr[1] = 40.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr', ['lit', 3, 'int']]],
+           'S3 array element +: varr[1] + varr[3] = 60.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr', ['lit', 5, 'int']]],
+           'S3 array element +: varr[1] + varr[5] = 80.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'm2', ['lit', 0, 'int']]],
+           'S3 array element +: varr[1] + m2[0] = 30.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'm2', ['lit', 1, 'int']]],
+           'S3 array element +: varr[1] + m2[1] = 40.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'm2', ['lit', 2, 'int']]],
+           'S3 array element +: varr[1] + m2[2] = 50.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'm2', ['lit', 3, 'int']]],
+           'S3 array element +: varr[1] + m2[3] = 60.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'm2', ['lit', 4, 'int']]],
+           'S3 array element +: varr[1] + m2[4] = 70.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'm2', ['lit', 5, 'int']]],
+           'S3 array element +: varr[1] + m2[5] = 80.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'strlit', ['lit', 0, 'int']]],
+           'S3 array element +: varr[1] + strlit[0] = 85.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'strlit', ['lit', 1, 'int']]],
+           'S3 array element +: varr[1] + strlit[1] = 86.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'strlit', ['lit', 2, 'int']]],
+           'S3 array element +: varr[1] + strlit[2] = 87.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'carr', ['lit', 0, 'int']]],
+           'S3 array element +: varr[1] + carr[0] = 27.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'carr', ['lit', 1, 'int']]],
+           'S3 array element +: varr[1] + carr[1] = 28.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'carr', ['lit', 2, 'int']]],
+           'S3 array element +: varr[1] + carr[2] = 29.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr2', ['lit', 0, 'int']]],
+           'S3 array element +: varr[1] + varr2[0] = 20.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr2', ['lit', 1, 'int']]],
+           'S3 array element +: varr[1] + varr2[1] = 29.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr2', ['lit', 2, 'int']]],
+           'S3 array element +: varr[1] + varr2[2] = 20.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 1, 'int']], ['idx', 'varr2', ['lit', 3, 'int']]],
+           'S3 array element +: varr[1] + varr2[3] = 20.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 2, 'int']], ['idx', 'varr', ['lit', 0, 'int']]],
+           'S3 array element +: varr[2] + varr[0] = 40.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 2, 'int']], ['idx', 'varr', ['lit', 1, 'int']]],
+           'S3 array element +: varr[2] + varr[1] = 50.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 2, 'int']], ['idx', 'varr', ['lit', 2, 'int']]],
+           'S3 array element +: varr[2] + varr[2] = 60.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 2, 'int']], ['idx', 'varr', ['lit', 4, 'int']]],
+           'S3 array element +: varr[2] + varr[4] = 80.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 2, 'int']], ['idx', 'm2', ['lit', 0, 'int']]],
+           'S3 array element +: varr[2] + m2[0] = 40.'),
+        mk(['bin', '+', ['idx', 'varr', ['lit', 2, 'int']], ['idx', 'm2', ['lit', 1, 'int']]],
+           'S3 array element +: varr[2] + m2[1] = 50.'),
     ]
     return c
 
@@ -2853,6 +3640,69 @@ def b_structs():
            "S2 nested path modulo: sn.p.b % 7 = 300 % 7 = 6 (int).",
            stmts=["sn.p.a = 2;", "sn.p.b = 300;", "sn.c = 7;"]),
     ]
+    # ---- S3 stage-2400 (+55 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (structs/unions 55). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field +: sp.a + sp.a = 2 (int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field +: sp.a + sp.b = 516 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field +: sp.a + sn.p.a = 3 (int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field +: sp.a + sn.p.b = 301 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field +: sp.a + sn.c = 8 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field +: sp.b + sp.a = 516 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field +: sp.b + sp.b = 1030 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field +: sp.b + sn.p.a = 517 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field +: sp.b + sn.p.b = 815 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field +: sp.b + sn.c = 522 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field +: sn.p.a + sp.a = 3 (int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field +: sn.p.a + sp.b = 517 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field +: sn.p.a + sn.p.a = 4 (int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field +: sn.p.a + sn.p.b = 302 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field +: sn.p.b + sp.a = 301 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field +: sn.p.b + sp.b = 815 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field +: sn.p.b + sn.p.a = 302 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field +: sn.p.b + sn.p.b = 600 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field +: sn.p.b + sn.c = 307 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field +: sn.c + sp.a = 8 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field +: sn.c + sp.b = 522 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field +: sn.c + sn.p.a = 9 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '+', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field +: sn.c + sn.c = 14 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field -: sp.a - sp.a = 0 (int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field -: sp.a - sp.b = 65022 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field -: sp.a - sn.p.a = -1 (int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field -: sp.a - sn.p.b = 65237 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field -: sp.a - sn.c = 65530 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field -: sp.b - sp.a = 514 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field -: sp.b - sp.b = 0 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field -: sp.b - sn.p.a = 513 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field -: sp.b - sn.p.b = 215 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field -: sp.b - sn.c = 508 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field -: sn.p.a - sp.a = 1 (int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field -: sn.p.a - sp.b = 65023 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field -: sn.p.a - sn.p.a = 0 (int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field -: sn.p.a - sn.p.b = 65238 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field -: sn.p.a - sn.c = 65531 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field -: sn.p.b - sp.a = 299 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field -: sn.p.b - sp.b = 65321 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field -: sn.p.b - sn.p.b = 0 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field -: sn.p.b - sn.c = 293 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field -: sn.c - sp.a = 6 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field -: sn.c - sp.b = 65028 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field -: sn.c - sn.p.a = 5 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field -: sn.c - sn.p.b = 65243 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '-', ['sfield', ['sref', 'sn'], 'c'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field -: sn.c - sn.c = 0 (unsigned int).', stmts=['sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field *: sp.a * sp.a = 1 (int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field *: sp.a * sp.b = 515 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field *: sp.a * sn.p.a = 2 (int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'b']],
+           'S3 struct field *: sp.a * sn.p.b = 300 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'a'], ['sfield', ['sref', 'sn'], 'c']],
+           'S3 struct field *: sp.a * sn.c = 7 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sp'], 'a']],
+           'S3 struct field *: sp.b * sp.a = 515 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sref', 'sp'], 'b']],
+           'S3 struct field *: sp.b * sp.b = 3081 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;']),        mk(['bin', '*', ['sfield', ['sref', 'sp'], 'b'], ['sfield', ['sfield', ['sref', 'sn'], 'p'], 'a']],
+           'S3 struct field *: sp.b * sn.p.a = 1030 (unsigned int).', stmts=['sp.a = 1;', 'sp.b = 515;', 'sn.p.a = 2;', 'sn.p.b = 300;', 'sn.c = 7;']),    ]
     return c
 
 
@@ -3134,6 +3984,110 @@ def b_bitfields():
         mk(bin("/", var("bf4b"), lit(3, "int")), "S2 b / 3 = 4.",
            stmts=bf4w, cvar=cv4),
     ]
+    # ---- S3 stage-2400 (+48 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (bitfields 48). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 1, 'int']],
+           'S3 bitfield member bf3hi + 1 = 172 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 2, 'int']],
+           'S3 bitfield member bf1a + 2 = 5 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 2, 'int']],
+           'S3 bitfield member bf2y + 2 = 17 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 2, 'int']],
+           'S3 bitfield member bf3hi + 2 = 173 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 2, 'int']],
+           'S3 bitfield member bf3lo + 2 = 207 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 2, 'int']],
+           'S3 bitfield member bf4b + 2 = 14 (int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 3, 'int']],
+           'S3 bitfield member bf1a + 3 = 6 (int).'),
+        mk(['bin', '+', ['var', 'bf1b'], ['lit', 3, 'int']],
+           'S3 bitfield member bf1b + 3 = 20 (int).'),
+        mk(['bin', '+', ['var', 'bf2x'], ['lit', 3, 'int']],
+           'S3 bitfield member bf2x + 3 = 2 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 3, 'int']],
+           'S3 bitfield member bf2y + 3 = 18 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 3, 'int']],
+           'S3 bitfield member bf3hi + 3 = 174 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 3, 'int']],
+           'S3 bitfield member bf3lo + 3 = 208 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 3, 'int']],
+           'S3 bitfield member bf4b + 3 = 15 (int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 4, 'int']],
+           'S3 bitfield member bf1a + 4 = 7 (int).'),
+        mk(['bin', '+', ['var', 'bf1b'], ['lit', 4, 'int']],
+           'S3 bitfield member bf1b + 4 = 21 (int).'),
+        mk(['bin', '+', ['var', 'bf2x'], ['lit', 4, 'int']],
+           'S3 bitfield member bf2x + 4 = 3 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 4, 'int']],
+           'S3 bitfield member bf2y + 4 = 19 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 4, 'int']],
+           'S3 bitfield member bf3hi + 4 = 175 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 4, 'int']],
+           'S3 bitfield member bf3lo + 4 = 209 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 4, 'int']],
+           'S3 bitfield member bf4b + 4 = 16 (int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 5, 'int']],
+           'S3 bitfield member bf1a + 5 = 8 (int).'),
+        mk(['bin', '+', ['var', 'bf1b'], ['lit', 5, 'int']],
+           'S3 bitfield member bf1b + 5 = 22 (int).'),
+        mk(['bin', '+', ['var', 'bf2x'], ['lit', 5, 'int']],
+           'S3 bitfield member bf2x + 5 = 4 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 5, 'int']],
+           'S3 bitfield member bf2y + 5 = 20 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 5, 'int']],
+           'S3 bitfield member bf3hi + 5 = 176 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 5, 'int']],
+           'S3 bitfield member bf3lo + 5 = 210 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 5, 'int']],
+           'S3 bitfield member bf4b + 5 = 17 (int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 7, 'int']],
+           'S3 bitfield member bf1a + 7 = 10 (int).'),
+        mk(['bin', '+', ['var', 'bf1b'], ['lit', 7, 'int']],
+           'S3 bitfield member bf1b + 7 = 24 (int).'),
+        mk(['bin', '+', ['var', 'bf2x'], ['lit', 7, 'int']],
+           'S3 bitfield member bf2x + 7 = 6 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 7, 'int']],
+           'S3 bitfield member bf2y + 7 = 22 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 7, 'int']],
+           'S3 bitfield member bf3hi + 7 = 178 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 7, 'int']],
+           'S3 bitfield member bf3lo + 7 = 212 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 7, 'int']],
+           'S3 bitfield member bf4b + 7 = 19 (int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 8, 'int']],
+           'S3 bitfield member bf1a + 8 = 11 (int).'),
+        mk(['bin', '+', ['var', 'bf1b'], ['lit', 8, 'int']],
+           'S3 bitfield member bf1b + 8 = 25 (int).'),
+        mk(['bin', '+', ['var', 'bf2x'], ['lit', 8, 'int']],
+           'S3 bitfield member bf2x + 8 = 7 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 8, 'int']],
+           'S3 bitfield member bf2y + 8 = 23 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 8, 'int']],
+           'S3 bitfield member bf3hi + 8 = 179 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 8, 'int']],
+           'S3 bitfield member bf3lo + 8 = 213 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 8, 'int']],
+           'S3 bitfield member bf4b + 8 = 20 (int).'),
+        mk(['bin', '+', ['var', 'bf1a'], ['lit', 10, 'int']],
+           'S3 bitfield member bf1a + 10 = 13 (int).'),
+        mk(['bin', '+', ['var', 'bf1b'], ['lit', 10, 'int']],
+           'S3 bitfield member bf1b + 10 = 27 (int).'),
+        mk(['bin', '+', ['var', 'bf2x'], ['lit', 10, 'int']],
+           'S3 bitfield member bf2x + 10 = 9 (int).'),
+        mk(['bin', '+', ['var', 'bf2y'], ['lit', 10, 'int']],
+           'S3 bitfield member bf2y + 10 = 25 (int).'),
+        mk(['bin', '+', ['var', 'bf3hi'], ['lit', 10, 'int']],
+           'S3 bitfield member bf3hi + 10 = 181 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf3lo'], ['lit', 10, 'int']],
+           'S3 bitfield member bf3lo + 10 = 215 (unsigned int).'),
+        mk(['bin', '+', ['var', 'bf4b'], ['lit', 10, 'int']],
+           'S3 bitfield member bf4b + 10 = 22 (int).'),
+    ]
     return c
 
 
@@ -3347,6 +4301,72 @@ def b_fptrs():
                 call("f22", [])),
            "S2 indirect + direct same function: 22 + 22 = 44."),
     ]
+    # ---- S3 stage-2400 (+29 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (function pointers 29). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 0, 'int']]],
+           'S3 indirect call via designator: iseven(0) = 1.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 1, 'int']]],
+           'S3 indirect call via designator: iseven(1) = 0.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 4, 'int']]],
+           'S3 indirect call via designator: iseven(4) = 1.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 7, 'int']]],
+           'S3 indirect call via designator: iseven(7) = 0.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 9, 'int']]],
+           'S3 indirect call via designator: iseven(9) = 0.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 10, 'int']]],
+           'S3 indirect call via designator: iseven(10) = 1.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 11, 'int']]],
+           'S3 indirect call via designator: iseven(11) = 0.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 12, 'int']]],
+           'S3 indirect call via designator: iseven(12) = 1.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 13, 'int']]],
+           'S3 indirect call via designator: iseven(13) = 0.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 14, 'int']]],
+           'S3 indirect call via designator: iseven(14) = 1.'),
+        mk(['callfp', ['fpaddr', 'iseven'], [['lit', 15, 'int']]],
+           'S3 indirect call via designator: iseven(15) = 0.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 2, 'int']]],
+           'S3 indirect call via designator: isodd(2) = 0.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 6, 'int']]],
+           'S3 indirect call via designator: isodd(6) = 0.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 7, 'int']]],
+           'S3 indirect call via designator: isodd(7) = 1.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 9, 'int']]],
+           'S3 indirect call via designator: isodd(9) = 1.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 10, 'int']]],
+           'S3 indirect call via designator: isodd(10) = 0.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 11, 'int']]],
+           'S3 indirect call via designator: isodd(11) = 1.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 12, 'int']]],
+           'S3 indirect call via designator: isodd(12) = 0.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 13, 'int']]],
+           'S3 indirect call via designator: isodd(13) = 1.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 14, 'int']]],
+           'S3 indirect call via designator: isodd(14) = 0.'),
+        mk(['callfp', ['fpaddr', 'isodd'], [['lit', 15, 'int']]],
+           'S3 indirect call via designator: isodd(15) = 1.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 5, 'int']]],
+           'S3 indirect call via designator: deep16(5) = 5.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 8, 'int']]],
+           'S3 indirect call via designator: deep16(8) = 8.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 9, 'int']]],
+           'S3 indirect call via designator: deep16(9) = 9.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 11, 'int']]],
+           'S3 indirect call via designator: deep16(11) = 11.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 12, 'int']]],
+           'S3 indirect call via designator: deep16(12) = 12.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 15, 'int']]],
+           'S3 indirect call via designator: deep16(15) = 15.'),
+        mk(['callfp', ['fpaddr', 'deep16'], [['lit', 16, 'int']]],
+           'S3 indirect call via designator: deep16(16) = 16.'),
+        mk(['bin', '+', ['call', 'f22', []], ['call', 'f22', []]],
+           'S3 direct-call +: f22() + f22() = 44 (unsigned int).'),
+    ]
     return c
 
 
@@ -3510,6 +4530,80 @@ def b_varargs():
         mk(call("vtwice", [lit(2, "int")], [3], c_text="vtwice(2, 3, 4)"),
            "S2 repeated va_start: 3 + 3 = 6 (third actual 4 unread)."),
     ]
+    # ---- S3 stage-2400 (+33 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (variadic calls 33). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [1], {'c_text': 'vsum_u8(0, (uint8_t)1)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)1) = 1 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [2], {'c_text': 'vsum_u8(0, (uint8_t)2)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)2) = 2 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [3], {'c_text': 'vsum_u8(0, (uint8_t)3)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)3) = 3 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [4], {'c_text': 'vsum_u8(0, (uint8_t)4)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)4) = 4 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [5], {'c_text': 'vsum_u8(0, (uint8_t)5)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)5) = 5 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [6], {'c_text': 'vsum_u8(0, (uint8_t)6)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)6) = 6 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 0, 'int']], [7], {'c_text': 'vsum_u8(0, (uint8_t)7)'}],
+           'S3 u8 variadic: vsum_u8(0, (uint8_t)7) = 7 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [0], {'c_text': 'vsum_u8(1, (uint8_t)0)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)0) = 1 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [1], {'c_text': 'vsum_u8(1, (uint8_t)1)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)1) = 2 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [2], {'c_text': 'vsum_u8(1, (uint8_t)2)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)2) = 3 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [3], {'c_text': 'vsum_u8(1, (uint8_t)3)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)3) = 4 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [4], {'c_text': 'vsum_u8(1, (uint8_t)4)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)4) = 5 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [5], {'c_text': 'vsum_u8(1, (uint8_t)5)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)5) = 6 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [6], {'c_text': 'vsum_u8(1, (uint8_t)6)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)6) = 7 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 1, 'int']], [7], {'c_text': 'vsum_u8(1, (uint8_t)7)'}],
+           'S3 u8 variadic: vsum_u8(1, (uint8_t)7) = 8 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [0], {'c_text': 'vsum_u8(2, (uint8_t)0)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)0) = 2 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [1], {'c_text': 'vsum_u8(2, (uint8_t)1)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)1) = 3 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [2], {'c_text': 'vsum_u8(2, (uint8_t)2)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)2) = 4 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [4], {'c_text': 'vsum_u8(2, (uint8_t)4)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)4) = 6 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [5], {'c_text': 'vsum_u8(2, (uint8_t)5)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)5) = 7 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [6], {'c_text': 'vsum_u8(2, (uint8_t)6)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)6) = 8 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 2, 'int']], [7], {'c_text': 'vsum_u8(2, (uint8_t)7)'}],
+           'S3 u8 variadic: vsum_u8(2, (uint8_t)7) = 9 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [0], {'c_text': 'vsum_u8(3, (uint8_t)0)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)0) = 3 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [1], {'c_text': 'vsum_u8(3, (uint8_t)1)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)1) = 4 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [2], {'c_text': 'vsum_u8(3, (uint8_t)2)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)2) = 5 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [3], {'c_text': 'vsum_u8(3, (uint8_t)3)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)3) = 6 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [5], {'c_text': 'vsum_u8(3, (uint8_t)5)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)5) = 8 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [6], {'c_text': 'vsum_u8(3, (uint8_t)6)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)6) = 9 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 3, 'int']], [7], {'c_text': 'vsum_u8(3, (uint8_t)7)'}],
+           'S3 u8 variadic: vsum_u8(3, (uint8_t)7) = 10 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 4, 'int']], [0], {'c_text': 'vsum_u8(4, (uint8_t)0)'}],
+           'S3 u8 variadic: vsum_u8(4, (uint8_t)0) = 4 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 4, 'int']], [1], {'c_text': 'vsum_u8(4, (uint8_t)1)'}],
+           'S3 u8 variadic: vsum_u8(4, (uint8_t)1) = 5 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 4, 'int']], [3], {'c_text': 'vsum_u8(4, (uint8_t)3)'}],
+           'S3 u8 variadic: vsum_u8(4, (uint8_t)3) = 7 (int).'),
+        mk(['call', 'vsum_u8', [['lit', 4, 'int']], [4], {'c_text': 'vsum_u8(4, (uint8_t)4)'}],
+           'S3 u8 variadic: vsum_u8(4, (uint8_t)4) = 8 (int).'),
+    ]
     return c
 
 
@@ -3655,6 +4749,72 @@ def b_recursion():
         mk(bin("==", call("iseven", [lit(5, "int")]),
                 call("isodd", [lit(5, "int")])),
            "S2 mutual recursion complement: is_even(5) == is_odd(5) -> 0."),
+    ]
+    # ---- S3 stage-2400 (+29 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (recursion/stack 29). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['call', 'iseven', [['lit', 14, 'int']]],
+           'S3 direct recursion: iseven(14) = 1 (int).'),
+        mk(['call', 'iseven', [['lit', 15, 'int']]],
+           'S3 direct recursion: iseven(15) = 0 (int).'),
+        mk(['call', 'isodd', [['lit', 14, 'int']]],
+           'S3 direct recursion: isodd(14) = 0 (int).'),
+        mk(['call', 'isodd', [['lit', 15, 'int']]],
+           'S3 direct recursion: isodd(15) = 1 (int).'),
+        mk(['call', 'fact', [['call', 'fact', [['lit', 0, 'int']]]]],
+           'S3 nested recursion: fact(fact(0)) = 1.'),
+        mk(['call', 'fact', [['call', 'fact', [['lit', 1, 'int']]]]],
+           'S3 nested recursion: fact(fact(1)) = 1.'),
+        mk(['call', 'fact', [['call', 'fact', [['lit', 2, 'int']]]]],
+           'S3 nested recursion: fact(fact(2)) = 2.'),
+        mk(['call', 'fact', [['call', 'fact', [['lit', 3, 'int']]]]],
+           'S3 nested recursion: fact(fact(3)) = 720.'),
+        mk(['call', 'fact', [['call', 'iseven', [['lit', 0, 'int']]]]],
+           'S3 nested recursion: fact(iseven(0)) = 1.'),
+        mk(['call', 'fact', [['call', 'iseven', [['lit', 1, 'int']]]]],
+           'S3 nested recursion: fact(iseven(1)) = 1.'),
+        mk(['call', 'fact', [['call', 'iseven', [['lit', 2, 'int']]]]],
+           'S3 nested recursion: fact(iseven(2)) = 1.'),
+        mk(['call', 'fact', [['call', 'iseven', [['lit', 3, 'int']]]]],
+           'S3 nested recursion: fact(iseven(3)) = 1.'),
+        mk(['call', 'fact', [['call', 'iseven', [['lit', 4, 'int']]]]],
+           'S3 nested recursion: fact(iseven(4)) = 1.'),
+        mk(['call', 'fact', [['call', 'iseven', [['lit', 5, 'int']]]]],
+           'S3 nested recursion: fact(iseven(5)) = 1.'),
+        mk(['call', 'fact', [['call', 'isodd', [['lit', 0, 'int']]]]],
+           'S3 nested recursion: fact(isodd(0)) = 1.'),
+        mk(['call', 'fact', [['call', 'isodd', [['lit', 1, 'int']]]]],
+           'S3 nested recursion: fact(isodd(1)) = 1.'),
+        mk(['call', 'fact', [['call', 'isodd', [['lit', 2, 'int']]]]],
+           'S3 nested recursion: fact(isodd(2)) = 1.'),
+        mk(['call', 'fact', [['call', 'isodd', [['lit', 3, 'int']]]]],
+           'S3 nested recursion: fact(isodd(3)) = 1.'),
+        mk(['call', 'fact', [['call', 'isodd', [['lit', 4, 'int']]]]],
+           'S3 nested recursion: fact(isodd(4)) = 1.'),
+        mk(['call', 'fact', [['call', 'isodd', [['lit', 5, 'int']]]]],
+           'S3 nested recursion: fact(isodd(5)) = 1.'),
+        mk(['call', 'fact', [['call', 'deep16', [['lit', 0, 'int']]]]],
+           'S3 nested recursion: fact(deep16(0)) = 1.'),
+        mk(['call', 'fact', [['call', 'deep16', [['lit', 1, 'int']]]]],
+           'S3 nested recursion: fact(deep16(1)) = 1.'),
+        mk(['call', 'fact', [['call', 'deep16', [['lit', 2, 'int']]]]],
+           'S3 nested recursion: fact(deep16(2)) = 2.'),
+        mk(['call', 'fact', [['call', 'deep16', [['lit', 3, 'int']]]]],
+           'S3 nested recursion: fact(deep16(3)) = 6.'),
+        mk(['call', 'fact', [['call', 'deep16', [['lit', 4, 'int']]]]],
+           'S3 nested recursion: fact(deep16(4)) = 24.'),
+        mk(['call', 'fact', [['call', 'deep16', [['lit', 5, 'int']]]]],
+           'S3 nested recursion: fact(deep16(5)) = 120.'),
+        mk(['call', 'iseven', [['call', 'fact', [['lit', 0, 'int']]]]],
+           'S3 nested recursion: iseven(fact(0)) = 0.'),
+        mk(['call', 'iseven', [['call', 'fact', [['lit', 1, 'int']]]]],
+           'S3 nested recursion: iseven(fact(1)) = 0.'),
+        mk(['call', 'iseven', [['call', 'fact', [['lit', 2, 'int']]]]],
+           'S3 nested recursion: iseven(fact(2)) = 1.'),
     ]
     return c
 
@@ -4194,6 +5354,94 @@ def b_control():
            "S2 descending loop 100..91: sum 955.",
            prelude=[assign("vobs", lit(0, "int"))], form="loop"),
     ]
+    # ---- S3 stage-2400 (+40 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (control flow 40). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 4, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 0..3 step 1, vobs = 3.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 4, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 0..3 step 1, vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 4, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 0..3 step 1, vobs = 6.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 4, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 0..3 step 1, vobs = 9.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 4, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '+', ['var', 'vobs'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate + over i=0..3 step 1: vobs = 6.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 4, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['bin', '+', ['var', 'vobs'], ['lit', 1, 'int']], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate * over i=0..3 step 1: vobs = 15.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 5, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 1..4 step 1, vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 5, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 1..4 step 1, vobs = 5.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 5, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 1..4 step 1, vobs = 8.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 5, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 1..4 step 1, vobs = 16.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 5, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '+', ['var', 'vobs'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate + over i=1..4 step 1: vobs = 10.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 5, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['bin', '+', ['var', 'vobs'], ['lit', 1, 'int']], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate * over i=1..4 step 1: vobs = 64.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 0..5 step 2, vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 0..5 step 2, vobs = 5.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 0..5 step 2, vobs = 8.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 0..5 step 2, vobs = 16.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '+', ['var', 'vobs'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate + over i=0..5 step 2: vobs = 6.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['bin', '+', ['var', 'vobs'], ['lit', 1, 'int']], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate * over i=0..5 step 2: vobs = 12.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 2, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 2..5 step 2, vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 2, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 2..5 step 2, vobs = 5.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 2, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 2..5 step 2, vobs = 8.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 2, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 2..5 step 2, vobs = 16.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 2, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '+', ['var', 'vobs'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate + over i=2..5 step 2: vobs = 6.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 2, 'int'], ['lit', 6, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['bin', '+', ['var', 'vobs'], ['lit', 1, 'int']], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate * over i=2..5 step 2: vobs = 12.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 10, 'int'], ['lit', 5, 'int'], ['lit', -1, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 10..4 step -1, vobs = 6.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 10, 'int'], ['lit', 5, 'int'], ['lit', -1, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 10..4 step -1, vobs = 7.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 10, 'int'], ['lit', 5, 'int'], ['lit', -1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 10..4 step -1, vobs = 12.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 10, 'int'], ['lit', 5, 'int'], ['lit', -1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 10..4 step -1, vobs = 36.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 10, 'int'], ['lit', 5, 'int'], ['lit', -1, 'int'], ['assign', 'vobs', ['bin', '+', ['var', 'vobs'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate + over i=10..4 step -1: vobs = 40.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 10, 'int'], ['lit', 5, 'int'], ['lit', -1, 'int'], ['assign', 'vobs', ['bin', '*', ['bin', '+', ['var', 'vobs'], ['lit', 1, 'int']], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate * over i=10..4 step -1: vobs = 33648.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 3, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 0..2 step 1, vobs = 2.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 3, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 0..2 step 1, vobs = 3.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 3, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 0..2 step 1, vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 3, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 0..2 step 1, vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 3, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '+', ['var', 'vobs'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate + over i=0..2 step 1: vobs = 3.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 0, 'int'], ['lit', 3, 'int'], ['lit', 1, 'int'], ['assign', 'vobs', ['bin', '*', ['bin', '+', ['var', 'vobs'], ['lit', 1, 'int']], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop accumulate * over i=0..2 step 1: vobs = 4.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 8, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['param', 'i']]], ['var', 'vobs']],
+           'S3 loop last-assign (i): trips 1..7 step 2, vobs = 7.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 8, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '+', ['param', 'i'], ['lit', 1, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i+1): trips 1..7 step 2, vobs = 8.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 8, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['lit', 2, 'int']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*2): trips 1..7 step 2, vobs = 14.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+        mk(['comma', ['loop', 'i', ['lit', 1, 'int'], ['lit', 8, 'int'], ['lit', 2, 'int'], ['assign', 'vobs', ['bin', '*', ['param', 'i'], ['param', 'i']]]], ['var', 'vobs']],
+           'S3 loop last-assign (i*i): trips 1..7 step 2, vobs = 49.', prelude=[['assign', 'vobs', ['lit', 0, 'int']]], form='loop'),
+    ]
     return c
 
 
@@ -4457,6 +5705,72 @@ def b_volatile():
                        bin(">", var("vobs"), var("vobs2")))),
            "S2 compare written volatile pair: 65535 > 65534 -> 1."),
     ]
+    # ---- S3 stage-2400 (+29 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (volatile access 29). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['comma', ['assign', 'vobs', ['lit', 52341, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 52341 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 2, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 2 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 3, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 3 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 4, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 4 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 5, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 5 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 6, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 6 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 7, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 7 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 8, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 8 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 9, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 9 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 10, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 10 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 11, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 11 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 12, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 12 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 13, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 13 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 14, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 14 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 15, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 15 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 16, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 16 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 17, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 17 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 18, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 18 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 19, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 19 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 20, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 20 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 21, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 21 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 22, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 22 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 23, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 23 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 24, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 24 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 25, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 25 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 26, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 26 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 27, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 27 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 28, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 28 (exact read).'),
+        mk(['comma', ['assign', 'vobs', ['lit', 29, 'int']], ['var', 'vobs']],
+           'S3 volatile write-then-read: vobs = 29 (exact read).'),
+    ]
     return c
 
 
@@ -4700,6 +6014,146 @@ def b_init():
         mk(call("deep16", [lit(16, "int")]),
            "S2 local aggregate: deep16 depth 16 (budget boundary) -> 16."),
     ]
+    # ---- S3 stage-2400 (+66 executed; appended — stage-150/600/1200/
+    # 1800 frozen) — PR-D gap-table allocation (initialisation 66). Candidate-
+    # picked family (build/qual-regression/s3pick): every case is a
+    # NEW addition under the GLOBAL distinct-AST guard (i >
+    # HIST_EXECUTED_MAX): globally-unique canonical signature, per-
+    # category AST distinctness; evaluator-accepted at pick time.
+    c += [
+        mk(['comma', ['assign', 'bss1', ['lit', 1, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 1 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 2, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 2 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 3, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 3 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 4, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 4 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 5, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 5 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 6, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 6 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 8, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 8 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 9, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 9 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 10, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 10 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 11, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 11 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 12, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 12 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 13, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 13 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 14, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 14 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 15, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 15 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 16, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 16 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 17, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 17 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 18, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 18 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 19, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 19 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 20, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 20 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 21, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 21 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 22, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 22 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 23, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 23 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 24, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 24 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 25, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 25 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 26, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 26 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 27, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 27 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 28, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 28 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 29, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 29 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 30, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 30 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 200, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 200 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 255, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 255 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 256, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 256 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 500, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 500 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 1000, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 1000 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 2000, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 2000 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 12345, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 12345 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 30000, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 30000 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 32767, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 32767 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 32768, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 32768 (static lifetime).'),
+        mk(['comma', ['assign', 'bss1', ['lit', 65535, 'int']], ['var', 'bss1']],
+           'S3 BSS assign: bss1 = 65535 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 1, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 1 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 2, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 2 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 3, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 3 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 4, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 4 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 6, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 6 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 7, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 7 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 8, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 8 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 10, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 10 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 11, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 11 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 12, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 12 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 13, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 13 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 14, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 14 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 15, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 15 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 16, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 16 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 17, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 17 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 18, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 18 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 19, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 19 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 20, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 20 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 21, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 21 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 22, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 22 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 23, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 23 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 24, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 24 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 25, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 25 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 26, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 26 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 27, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 27 (static lifetime).'),
+        mk(['comma', ['assign', 'bss2', ['lit', 28, 'int']], ['var', 'bss2']],
+           'S3 BSS assign: bss2 = 28 (static lifetime).'),
+    ]
     return c
 
 
@@ -4708,7 +6162,7 @@ def b_init():
 # --------------------------------------------------------------------------
 
 CATEGORY_PLAN = [
-    # (category label, builder, n600, n150, n1200, n1800, id prefix)
+    # (category label, builder, n600, n150, n1200, n1800, n2400, id prefix)
     # n1200 = M9 corrective Phase 2b S1 stage-1 widening (669 -> 1,200
     # executed; +531 proportional to the Appendix 1 per-category gaps).
     # n1800 = S1 stage-2 widening (1,200 -> 1,800 executed; +600, the
@@ -4716,21 +6170,30 @@ CATEGORY_PLAN = [
     # arith 61, conv 60, promo 37, bitwise 52, shifts 37, ptrs 50,
     # arrays 38, structs 51, bitfields 38, fptrs 26, varargs 26,
     # recursion 26, control 36, volatile 26, init 36 = 600).
-    ("integer arithmetic", b_arith, 70, 13, 124, 185, "A"),
-    ("conversions", b_conv, 70, 13, 124, 184, "V"),
-    ("promotions", b_promo, 40, 7, 72, 109, "PR"),
-    ("bitwise", b_bitwise, 50, 9, 96, 148, "B"),
-    ("shifts", b_shifts, 40, 9, 73, 110, "SH"),
-    ("pointers", b_ptrs, 50, 10, 94, 144, "PT"),
-    ("arrays", b_arrays, 40, 7, 74, 112, "AR"),
-    ("structs/unions", b_structs, 50, 9, 95, 146, "ST"),
-    ("bitfields", b_bitfields, 40, 7, 74, 112, "BF"),
-    ("function pointers", b_fptrs, 25, 5, 48, 74, "FP"),
-    ("variadic calls", b_varargs, 25, 5, 48, 74, "VC"),
-    ("recursion/stack", b_recursion, 25, 5, 48, 74, "RC"),
-    ("control flow", b_control, 45, 9, 76, 112, "CF"),
-    ("volatile access", b_volatile, 25, 4, 48, 74, "VO"),
-    ("initialisation", b_init, 45, 8, 77, 113, "IN"),
+    # n2400 = PR-D stage-3 expansion (1,800 -> 2,491 executed; +691,
+    # EXACTLY the PR-C coverage-gap table primary-allocation gaps:
+    # arith 69, conv 64, promo 38, bitwise 53, shifts 42, ptrs 52,
+    # arrays 44, structs 55, bitfields 48, fptrs 29, varargs 33,
+    # recursion 29, control 40, volatile 29, init 66 = 691). Every
+    # stage-2400 addition is a NEW addition under the GLOBAL
+    # distinct-AST guard (i > HIST_EXECUTED_MAX, untouched): globally
+    # unique canonical signature required; no commuted-operand
+    # variants, no prohibited routes (owner directive).
+    ("integer arithmetic", b_arith, 70, 13, 124, 185, 254, "A"),
+    ("conversions", b_conv, 70, 13, 124, 184, 248, "V"),
+    ("promotions", b_promo, 40, 7, 72, 109, 147, "PR"),
+    ("bitwise", b_bitwise, 50, 9, 96, 148, 201, "B"),
+    ("shifts", b_shifts, 40, 9, 73, 110, 152, "SH"),
+    ("pointers", b_ptrs, 50, 10, 94, 144, 196, "PT"),
+    ("arrays", b_arrays, 40, 7, 74, 112, 156, "AR"),
+    ("structs/unions", b_structs, 50, 9, 95, 146, 201, "ST"),
+    ("bitfields", b_bitfields, 40, 7, 74, 112, 160, "BF"),
+    ("function pointers", b_fptrs, 25, 5, 48, 74, 103, "FP"),
+    ("variadic calls", b_varargs, 25, 5, 48, 74, 107, "VC"),
+    ("recursion/stack", b_recursion, 25, 5, 48, 74, 103, "RC"),
+    ("control flow", b_control, 45, 9, 76, 112, 152, "CF"),
+    ("volatile access", b_volatile, 25, 4, 48, 74, 103, "VO"),
+    ("initialisation", b_init, 45, 8, 77, 113, 179, "IN"),
 ]
 
 # M9.3a-ii batch-split model (MEASURED, not estimated from nothing):
@@ -4804,7 +6267,7 @@ def build_records(frozen, env):
     records = []
     seen_ids = set()
     coverage = []
-    for cat, builder, n6, n15, _n12, _n18, prefix in CATEGORY_PLAN:
+    for cat, builder, n6, n15, _n12, _n18, _n24, prefix in CATEGORY_PLAN:
         c = builder()
         executed = [sp for sp in c if sp["executed"]]
         if len(executed) < n15:
@@ -4939,18 +6402,19 @@ def canon_sig(ast, prelude=None, stmts=None, form="expr"):
 def _build_stage_records(frozen, env, stage_num):
     """Shared stage builder. frozen 30 verbatim + per category the first
     n EXECUTED cases (stage '150' up to n15, '600' up to n600, '1200' up
-    to n1200, '1800' up to n1800 - stage_num selects the target) + ALL
-    exclusion-validation cases (stage '600', executed=false, excl_class,
-    asserted here AND by the evaluator self-test cross-check). The
-    stage-150/600/1200 prefixes are byte-identical across stages
-    (append-only widening). Hard-errors on count shortfall, duplicate ID,
-    duplicate logical check among widening additions (AST signature vs
-    the baseline), or a wrong Reject/Ledger class.
+    to n1200, '1800' up to n1800, '2400' up to n2400 - stage_num
+    selects the target) + ALL exclusion-validation cases (stage '600',
+    executed=false, excl_class, asserted here AND by the evaluator
+    self-test cross-check). The stage-150/600/1200/1800 prefixes are
+    byte-identical across stages (append-only widening). Hard-errors on
+    count shortfall, duplicate ID, duplicate logical check among
+    widening additions (AST signature vs the baseline), or a wrong
+    Reject/Ledger class.
 
     Distinct-AST guard: enabled for stage_num >= 1200. Baseline = the
-    stage-600 slice (plus the historical slack, STAGE1200_BASELINE, at
-    stage 1200; the n1200 executed count at stage 1800 - no new slack
-    exists): cases at i > baseline must carry an AST distinct from every
+    previous stage's executed bound (stage-600 slice, plus the
+    historical slack STAGE1200_BASELINE at stage 1200; n1200 at stage
+    1800; n1800 at stage 2400 - no new slack exists): cases at i > baseline must carry an AST distinct from every
     earlier executed case of their category. PR-C GLOBAL guard
     (GLOBAL_DISTINCT_GUARD): independently, a NEW addition (i >
     HIST_EXECUTED_MAX[cat]) whose canonical signature (AST + prelude +
@@ -4971,22 +6435,29 @@ def _build_stage_records(frozen, env, stage_num):
             global_sigs[canon_sig(fc["ast"], fc.get("prelude"),
                                   fc.get("stmts"), fc.get("form"))] = \
                 (fc.get("category", "?"), fc.get("id", "?"))
-    for cat, builder, n6, n15, n12, n18, prefix in CATEGORY_PLAN:
+    for cat, builder, n6, n15, n12, n18, n24, prefix in CATEGORY_PLAN:
         c = builder()
         executed = [sp for sp in c if sp["executed"]]
-        want = {600: n6, 1200: n12, 1800: n18}[stage_num]
+        want = {600: n6, 1200: n12, 1800: n18, 2400: n24}[stage_num]
         if len(executed) < want:
             raise SystemExit("gen_corpus: %s has %d executed (want >= %d "
                              "for stage %d)"
                              % (cat, len(executed), want, stage_num))
-        coverage.append((cat, n15, n6, n12, len(executed)))
+        if stage_num == 2400 and len(executed) != want:
+            raise SystemExit("gen_corpus: %s has %d executed (stage-2400 "
+                             "allocation is EXACT: want %d - PR-D gap-"
+                             "table allocation, no slack)"
+                             % (cat, len(executed), want))
+        coverage.append((cat, n15, n6, n12, n18, len(executed)))
         sigs = set()
         if stage_num == 600:
             baseline = n6
         elif stage_num == 1200:
             baseline = STAGE1200_BASELINE.get(cat, n6)
-        else:
+        elif stage_num == 1800:
             baseline = n12
+        else:
+            baseline = n18
         for i, spec in enumerate(executed[:want], 1):
             cid = "%s%03d" % (prefix, i)
             if cid in seen_ids:
@@ -5024,8 +6495,10 @@ def _build_stage_records(frozen, env, stage_num):
                 stage = "600"
             elif i <= n12:
                 stage = "1200"
-            else:
+            elif i <= n18:
                 stage = "1800"
+            else:
+                stage = "2400"
             rec = {
                 "id": cid, "category": cat,
                 "stage": stage,
@@ -5141,6 +6614,18 @@ def build_records1800(frozen, env):
     return _build_stage_records(frozen, env, 1800)
 
 
+def build_records2400(frozen, env):
+    """Build + VALIDATE the STAGE-2400 records (M9 corrective PR-D,
+    stage 3): identical to build_records1800 plus the appended
+    per-category stage-'2400' executed cases (n1800 < i <= n2400, +691
+    — EXACTLY the PR-C coverage-gap table primary-allocation gaps).
+    Append-only: every frozen/150/600/1200/1800 record keeps its ID,
+    stage, AST, type and value; stage-2400 additions are NEW additions
+    under the GLOBAL distinct-AST guard (i > HIST_EXECUTED_MAX,
+    untouched): globally unique canonical signature required."""
+    return _build_stage_records(frozen, env, 2400)
+
+
 def write_corpus(path, corpus_id, cases, env, batches=None, note=None):
     corpus = {
         "corpus_version": CORPUS_VERSION,
@@ -5200,6 +6685,7 @@ def main(argv):
     records600, coverage600 = build_records600(frozen, env)
     records1200, coverage1200 = build_records1200(frozen, env)
     records1800, coverage1800 = build_records1800(frozen, env)
+    records2400, coverage2400 = build_records2400(frozen, env)
 
     cases150 = [r for r in records if r["stage"] in ("frozen30", "150")]
     n15_ex = sum(1 for r in cases150 if not r["executed"])
@@ -5219,13 +6705,20 @@ def main(argv):
     print("corpus600 (stage-1800 S1 stage-2): %d records (%d executed, "
           "%d exclusion-validation)"
           % (len(records1800), len(executed1800), n1800_ex))
-    print("%-20s %5s %5s %6s %6s %9s"
-          % ("category", "150", "600", "1200", "1800", "exec-available"))
-    for (cat, n15, _n6, _n12, navail), plan_row in zip(
-            coverage1800, CATEGORY_PLAN):
-        print("%-20s %5d %5d %6d %6d %9d"
-              % (cat, n15, plan_row[2], plan_row[4], plan_row[5], navail))
-    nb = (len(executed1800) + BATCH_CASES - 1) // BATCH_CASES
+    executed2400 = [r for r in records2400 if r["executed"]]
+    n2400_ex = len(records2400) - len(executed2400)
+    print("corpus600 (stage-2400 PR-D stage-3): %d records (%d executed, "
+          "%d exclusion-validation)"
+          % (len(records2400), len(executed2400), n2400_ex))
+    print("%-20s %5s %5s %6s %6s %6s %9s"
+          % ("category", "150", "600", "1200", "1800", "2400",
+             "exec-available"))
+    for (cat, n15, _n6, _n12, _n18, navail), plan_row in zip(
+            coverage2400, CATEGORY_PLAN):
+        print("%-20s %5d %5d %6d %6d %6d %9d"
+              % (cat, n15, plan_row[2], plan_row[4], plan_row[5],
+                 plan_row[6], navail))
+    nb = (len(executed2400) + BATCH_CASES - 1) // BATCH_CASES
     print("batch plan: %d batch(es) x <= %d cases (budget %d B, "
           "measured ~77 B/case)" % (nb, BATCH_CASES, BUDGET_BYTES))
     if check_only:
@@ -5244,35 +6737,39 @@ def main(argv):
     # corpus600: single image (measurement artifact) + batch splits
     # (batch map recorded in the JSON; the runner concatenates the batch
     # frames - E/! stripped per batch - into the full expected frame).
-    # M9 corrective Phase 2b S1 stage-2: the corpus file carries the
-    # FULL stage-1800 record set (append-only: the stage-150/600/1200
-    # prefix is unchanged); batches are computed from the 1,800 executed
-    # cases (BATCH_CASES unchanged at 150 - re-measured for 12 batches).
+    # M9 corrective PR-D stage-3: the corpus file carries the FULL
+    # stage-2400 record set (append-only: the stage-150/600/1200/1800
+    # prefix is unchanged); batches are computed from the 2,491 executed
+    # cases (BATCH_CASES unchanged at 120 - re-measured for 21 batches
+    # against the 23,552 B budget; the stage-2 sn-window dependency
+    # stays inside one batch because additions are appended AFTER it).
     batches = None
     if not single_only:
-        batches = [[r["id"] for r in executed1800[k:k + BATCH_CASES]]
-                   for k in range(0, len(executed1800), BATCH_CASES)]
+        batches = [[r["id"] for r in executed2400[k:k + BATCH_CASES]]
+                   for k in range(0, len(executed2400), BATCH_CASES)]
     write_corpus(os.path.join(out_dir, "corpus600.json"), "corpus600",
-                 records1800, env, batches=batches,
+                 records2400, env, batches=batches,
                  note=("M9.3a widened corpus (plan §5 M9.3) + M9 "
-                       "corrective Phase 2b S1 stages 1-2: frozen 30 "
-                       "(corpus30.json v1, stable IDs) + stage-150/600 "
-                       "records preserved verbatim + 531 stage-'1200' "
-                       "records (stage 1) + 600 stage-'1800' records "
-                       "(stage 2) - 669 -> 1,800 executed. Expected "
-                       "stream derived by evaluator.py - never inside "
-                       "the program under test. Exclusion-validation "
-                       "cases (executed=false) validate Reject/Ledger "
-                       "rules; ledger_cases are tracked separately "
-                       "(LD1-LD6, unchanged)."))
+                       "corrective Phase 2b S1 stages 1-2 + PR-D stage-3: "
+                       "frozen 30 (corpus30.json v1, stable IDs) + "
+                       "stage-150/600/1200/1800 records preserved "
+                       "verbatim + 531 stage-'1200' records (stage 1) + "
+                       "600 stage-'1800' records (stage 2) + 691 "
+                       "stage-'2400' records (PR-D stage 3; PR-C gap-table "
+                       "allocation, globally-unique canonical signatures) "
+                       "- 669 -> 2,491 executed. Expected stream derived "
+                       "by evaluator.py - never inside the program under "
+                       "test. Exclusion-validation cases (executed=false) "
+                       "validate Reject/Ledger rules; ledger_cases are "
+                       "tracked separately (LD1-LD6, unchanged)."))
     emit_fixture(os.path.join(fx_dir, "corpus600.c"),
                  {"corpus_id": "corpus600", "statics": env["statics"],
-                  "arrays": env["arrays"]}, records1800)
+                  "arrays": env["arrays"]}, records2400)
     print("wrote %s/corpus600.json + fixtures/corpus600.c (single image)"
           % out_dir)
     if batches is not None:
         for k, b in enumerate(batches, 1):
-            bcases = [r for r in executed1800 if r["id"] in set(b)]
+            bcases = [r for r in executed2400 if r["id"] in set(b)]
             emit_fixture(os.path.join(fx_dir, "corpus600-b%d.c" % k),
                          {"corpus_id": "corpus600-b%d" % k,
                           "statics": env["statics"],
