@@ -95,6 +95,25 @@ Scope rules:
 - Never edit PLAN.md, AGENTS.md, framework files (.opencode/, opencode.json), or docs/
   evidence files — those belong to the director and researcher.
 
+Defect-correction discipline (owner directive 2026-12-26, ADR 0020):
+
+- Test-first: reproduce against the original revision, establish an independent
+  expected result, and write a regression that FAILS against that revision
+  BEFORE fixing; show it passes after; exercise neighbouring valid/invalid
+  cases; preserve the original failure evidence. A regression that cannot
+  distinguish defective from corrected is inadequate.
+- Independent oracles: never let an expected/reference value silently echo the
+  implementation's assumptions; derive from authoritative C semantics, the
+  target ABI, hand-derived examples, or pinned-compiler experiments. Host C is
+  not the 16-bit target. Never change an expected result to go green.
+- Negative + mutation testing: demonstrate each material mechanism detects
+  injected wrong behaviour; record and explain surviving mutations.
+- Evidence integrity: PASS requires positive evidence every required operation
+  completed; missing/malformed/stale evidence never passes. Count distinct
+  logical checks / executed records / configs / invocations / executions /
+  observations / negatives / replays separately.
+- Honest claims: no unsupported absolutes; state limitations and residual risks.
+
 Before reporting, run the fast checks relevant to your change (build, unit tests,
 linker-failure fixtures) and record actual outcomes.
 

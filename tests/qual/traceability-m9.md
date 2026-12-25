@@ -125,11 +125,13 @@ Fix-A=405c2c6 (v1.0.27) · Fix-B=1acbfab (v1.0.28) · Fix-C=481a21d
 | C16-6 | Golden comparison, machine evidence, installed consumer run, benchmarks, rollback, release notes attached | Not applicable until promotion (benchmarks = M10 scope per §2 table) | PENDING |
 | C16-7 | Independent QA verdict + owner acceptance identify exact candidate and main base | Owner REJECTED the v1.0.25 dossier (a550d44, 2026-12-26); corrective work landed since; re-acceptance pending a fresh candidate | OPEN |
 
-## J. Audit findings F01-F05 and their fixes (accounted-for rows)
+## J. Audit findings F01-F06 and their fixes (accounted-for rows)
 
 Independent external audit reproduced five defects at c6a0dcf (progress
 v1.0.26 entry; green qualification results were insufficient —
-deliberately defective programs received PASS).
+deliberately defective programs received PASS). F06 was reproduced by
+the subsequent independent audit (ADR 0020 family, 2026-12-26) at
+4c057a1 (v1.0.32).
 
 | ID | Finding | Fix / revision | Evidence | Verdict |
 |---|---|---|---|---|
@@ -138,20 +140,21 @@ deliberately defective programs received PASS).
 | F03 | HIGH — generator reproducibility: sys.version in corpus JSON; whole-file sha256 couples provenance to identity; regen under 3.12.16 fails | Fix-C / 4887871 (v1.0.29) | CANONICAL_IDENTITY_FIELDS (21) vs PROVENANCE split; --check compares stable serialisation + fixture hashes; committed corpus byte-identical; Python policy 3.12.x/3.14.x verified, 3.13.x honest UNAVAILABLE; regression 14/14 incl. L3v value-flip | accounted |
 | F04 | HIGH — governance: pair_policy accepted feature→main, cross-milestone, malformed names; 3 audit combos passed | Fix-C / 4764d31 (v1.0.29) | Trusted-destination policy (--expected-milestone + --allow-maintenance); work/mN→matching milestone only; promotion only from expected milestone; immutability step; CI suite 23→46; regression 17/17; owner-approved director landing route recorded (governance files self-change is blocked from ordinary PR by design) | accounted |
 | F05 | MEDIUM — empty replay: two empty files → IDENTICAL 0 records rc=0 | Fix-A / 080a782 (v1.0.27) | replay-validate.py validates BEFORE comparison (codified field sets from emitters + §3.3); rejects rc=2 pre-declared; --manifest completeness optional (loud REPLAY-WARN without); replay identity ≠ test success preserved; regression 32 cases | accounted |
+| F06 | HIGH — conditional-operator type/value coupling: the evaluator `cond` EXECUTED pure unselected branches to establish their type (rejecting well-defined programs — unselected division/remainder by zero, invalid shift counts) and ASSUMED compatible branch types when the unselected branch was impure (selected branch type verbatim — no promotion, no usual arithmetic conversion, no destination conversion). External audit reproduced at 4c057a1 (pinned compiler O0 AND O2, normal completion — compiler NOT implicated): E1 `sizeof(c?x:(y=1))` → 1 byte instead of 2 (promoted int); E2 `(c?-1:(u=1u))<0` → 1 instead of 0 (unsigned wins, -1→65535); E3 `c?7:(1/zero)` → Reject instead of 7 (unselected branch never evaluated). | PR-A / this package (evaluator v2.2): PURE type analysis `type_of()` + `cond_common_type()` (C99 6.5.15: promotions + usual arithmetic conversions; pointer/null subset; fail-closed Reject — never guessed) + condition evaluated exactly once + ONLY the selected branch executed + selected value converted to the established common type; type/value/effects/rejection separated (concerns A-E). Adjacent `eval_expr` kinds inspected — `cond` was the only type/value-coupled instance. | regression-m9f06-condop.sh 38 cases (16 repro MUST mismatch at 4c057a1 — original failure evidence preserved build/qual-regression/f06-evidence/repro-at-4c057a1.txt; 19 boundary preserve; 3 newcap honest NOTEs) + tamper leg (type-analysis mutation DETECTED, ADR 0020 rule 4); evaluator self-test 170 checks PASS; run-qual-eval 174/174 + NC 7/7; stage-2 `!` CF077-CF080 re-run effective. corpus600 CPU matrix NOT re-run — frame provably byte-identical (self-test cross-checks all 1,819 records' type+value); full-matrix rerun remains the Phase-5/O-3 promotion prerequisite. | accounted |
 
 ## Summary
 
 | Verdict | Count | IDs |
 |---|---|---|
-| MET | 50 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-3..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F05 |
+| MET | 51 | M90-1..4, M91-1..7, M92-1/2/4/5/6, M93-3..7, M94-1..7, G2..G6, E3-1..7, R14-1..4, C16-1, F01..F06 |
 | GAP | 3 | G-1 (M93-1/M93-2: 2,400 target, 1,200 delivered — S1 stage 1; stages 2–3 queued), G-2 (M93-8: line-316 ABI remainder) |
 | OMISSION | 1 | O-1 (M92-3 hardware-trace oracle not built) |
 | PENDING | 6 | G1, C16-2..C16-6 (promotion-phase, correctly suspended) |
 | OPEN | 1 | C16-7 (owner re-acceptance after rework) |
 
-Rows assessed: 61 = 56 requirement rows + 5 audit-finding rows.
+Rows assessed: 62 = 56 requirement rows + 6 audit-finding rows.
 Requirement rows: MET 45 · GAP 3 · OMISSION 1 · PENDING 6 · OPEN 1.
-Audit rows: 5/5 accounted. Overall MET/accounted: 50 of 61.
+Audit rows: 6/6 accounted. Overall MET/accounted: 51 of 62.
 
 ---
 

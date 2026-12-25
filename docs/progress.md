@@ -8317,3 +8317,67 @@ integrates into recon §7 + design on landing.
   matrix rerun on the post-Fix-B/C tree still a promotion prerequisite;
   level-R never run (owner route).
 - Version 1.0.31 → 1.0.32 (intermediate — both mirrors; no tag).
+
+## v1.0.33 — M9 corrective PR-A: engineering discipline (ADR 0020) + M9-F06 evaluator conditional fix (2026-12-26, milestone/m9; base 4c057a1 = v1.0.32 audited; branch work/m9/10-oracle-replay-hardening; commits 6afc4b5 governance + 279b0f3 F06 fix + 3c1050d bump)
+
+- Owner release-blocking directive (2026-12-26): two new reproducible defects
+  (M9-F06 evaluator conditional operator; M9-F07 replay-manifest — PR-B) +
+  permanent engineering discipline + the coverage-accounting answer (the S1
+  target is 2,400 DISTINCT logical checks, >=686 more needed; executed>2,400
+  acceptable). M9 promotion to 1.1.0 remains SUSPENDED.
+- Engineering discipline (ADR 0020, director-owned): root-cause analysis of the
+  escaped defects (oracles echoing implementation assumptions; missing evidence
+  read as pass; no test-first gate; ad-hoc mutation testing; coverage-count
+  conflation) + the seven principles codified in AGENTS.md "Engineering
+  discipline" + role reinforcements in .opencode/agents/{implementer,qa}.md.
+  Model routing / permissions / branch governance / concurrency UNCHANGED.
+- M9-F06 (HIGH, evaluator conditional operator): reproduced E1/E2/E3 against
+  4c057a1 — correct target results 2/0/7; base returned 1/1/Reject. Root cause:
+  the `cond` node evaluated a pure unselected branch to infer its type,
+  coupling type analysis to value evaluation/side effects. Fix (evaluator
+  v2.1->v2.2): separate the concerns — pure `type_of` (no execution, no env
+  mutation, fail-closed Reject), `cond_common_type` (C99 6.5.15), condition
+  evaluated exactly once, only the selected branch executed, conversion via
+  `to_common`, unselected potentially-undefined ops NOT diagnosed, unsupported
+  -> explicit Reject. Adjacent-expression inspection: `cond` was the ONLY
+  type/value coupling.
+- Regression `regression-m9f06-condop` (38 cases: 16 repro / 19 boundary /
+  3 newcap; TYPE + VALUE + final state/side-effect counts checked
+  independently). Leg O proves discriminating power (16 repro cases mismatch
+  at base 4c057a1; 19 boundary preserved); leg T detects a type-analysis
+  mutation. Stage-2 `!` fix still effective (CF077-CF080 + self-test rules).
+  FRAME-IDENTICAL proven: the self-test corpus cross-check re-evaluates all
+  1,800 executed records (incl. the 21 cond records) vs recorded type+value —
+  PASS, so the F06 fix changed no corpus expected value; the stage-2 matrix
+  verdict (10800/10800, observed==recorded) stands. Full corpus600 matrix
+  re-run deferred to Phase 5/O-3 (promotion prerequisite).
+- Verdicts: F06 regression 8/8 legs; evaluator self-test PASS; run-qual-eval
+  174/174 + NC 7/7; CI version fixtures 46/46; regressions f03/f04/f05 green.
+- QA (independent): READY to land. Derived E1/E2/E3 independently (2/0/7),
+  confirmed base wrong / fixed correct (true AND false conditions);
+  discrimination proven both ways (QA's independent 45-case matrix: base
+  11 FAIL / fixed 45/45; shipped regression 8/8, leg O reproduces base
+  failures); frame-identical cross-check VERIFIED (1800 type + 1800 value
+  checks == executed set, set-equality confirmed; all 21 cond records
+  hand-derived and matching); version/governance mechanics green (manual
+  equivalent PASS 1.0.32->1.0.33, CI 46/46, no /home/ added, 279b0f3
+  tests/qual-only); governance light review PASS (pure additions; routing /
+  permissions / concurrency unchanged).
+- ADJACENT-REVIEW DEFECT FILED — M9-F08 (LOW/MEDIUM, PRE-EXISTING, not an F06
+  regression): shift-RHS double-evaluation — evaluator.py evaluates a shift
+  RHS twice (bin-branch line ~771 + shift-path line ~774); C99 evaluates it
+  exactly once, so an impure RHS fires its side effects twice (QA probe
+  `1 << (comma(assign ia+=1,2))` -> ia=2, C requires ia=1). No frame impact
+  (the 1800-record cross-check passes — no corpus case exercises an impure
+  shift RHS). Fix is a dedicated test-first follow-up (work off the post-PR-A
+  milestone tip), NOT folded into PR-A (keeps the clean QA boundary); QA's
+  unexecuted planned mutations N2-N6 fold into that follow-up.
+- QA residual: planned mutations N2-N6 not executed (step budget); shipped
+  T-leg covers the type-analysis mutation; N2-N6 deferred to M9-F08 follow-up.
+- Residual: pointer-cond accepts pointer+pointer without pointee-class
+  comparison (uniform pointer model, documented); switch/callfp type analysis
+  has stated limits (uniform-type / static-funcptr only, else Reject); leg O
+  requires git history (4c057a1 preserved). No compiler/driver changes; no
+  physical-verification claims (level-R never run, owner route).
+- Version 1.0.32 -> 1.0.33 (intermediate — both mirrors; no tag; no main
+  merge).
