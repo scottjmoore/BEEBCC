@@ -109,8 +109,8 @@ res() { # res <name> <expect-rc> <actual-rc> <verdict-grep> <log>
             "$1" "$3" "$2" "$4" "$5"
     fi
 }
-adapter_statuses() { # adapter_statuses <build-dir> <status-prefix>
-    find "$1" -name adapter.json -exec python3 -c \
+adapter_statuses() { # adapter_statuses <build-dir> <status-prefix> [file-name]
+    find "$1" -name "${3:-adapter.json}" -exec python3 -c \
         "import json,sys; print(json.load(open(sys.argv[1]))['status'])" {} \; \
         2>/dev/null | grep -c "^$2" || true
 }
@@ -137,7 +137,7 @@ if [ "$ONLY" = "ALL" ] || [ "$ONLY" = "L2" ]; then
     rc=$?
     res "L2 sweep-pairs+BRK must fail run-sweeps.sh" 1 "$rc" \
         "SWEEPS VERDICT: FAIL" "$W/sweeps-l2.log"
-    nb=$(adapter_statuses "$W/build-l2" "BRK executed")
+    nb=$(adapter_statuses "$W/build-l2" "BRK executed" "pairs.json")
     if [ "$nb" -ge 1 ]; then
         PASSN=$((PASSN + 1)); printf 'PASS: L2b adapter recorded BRK in %s config(s)\n' "$nb"
     else
