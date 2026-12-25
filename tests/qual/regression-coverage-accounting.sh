@@ -21,9 +21,14 @@
 # MEANINGFUL: same AST + different prelude/stmts/form is a DIFFERENT
 # check and must NOT be rejected.
 #
-# Battery (11 legs). EXPECTED AT BASE 36fd5ec: N1, M1, M2 FAIL by
+# Battery (14 legs). EXPECTED AT BASE 36fd5ec: N1, M1, M2 FAIL by
 # design (no global guard / no flag / no canonical sig); every other
-# leg passes at base AND at the fix (controls). At the fix ALL 11 pass.
+# leg passes at base AND at the fix (controls). At the fix ALL pass.
+# PR-D rework (QA stage-3 padding finding, owner decision "strict +
+# automate") adds 3 legs: D1/D2 FAIL at base 62adfed by design (no
+# authoring detector existed — the padded stage-2400 corpus was
+# accepted); M3 fails at base (no detector flag to mutate). At the
+# fix (detector in gen_corpus.py) ALL 14 pass.
 #   G1  shipped corpus --check OK (no guard false positives)
 #   G2  coverage-account.py pins the stage-2400 dual counts
 #       (2,491 executed / 2,405 unique AST / 2,417 canonical / 86
@@ -49,6 +54,14 @@
 #       the corpus (stage "2400", other category) -> coverage-account
 #       reports it (executed 1801 / unique 1714 / surplus 87 / cross
 #       58) — an accounting regression cannot slip through silently
+#   D1  NEW commuted-operand stage-2400 injection (QA B1 class) ->
+#       AUTHORING detector REJECTS (COMMUTED-OPERAND) [fails at base
+#       62adfed: no detector]
+#   D2  NEW rename-disguised stage-2400 injection (QA B2 class: static
+#       renamed to declared twin) -> AUTHORING detector REJECTS
+#       (RENAME-DISGUISED) [fails at base: no detector]
+#   M3  MUTATION: AUTHORING_DETECTOR=False -> D1's injection passes =>
+#       the detector IS the mechanism [fails at base: no flag]
 #
 # Usage: regression-coverage-accounting.sh
 # Exit: 0 = expectations met, 1 = regression violated, 2 = usage,
@@ -119,6 +132,22 @@ def append_spec(G, spec):
     def mut(ex, rest):
         return ex + [spec]
     _wrap_cf(G, mut)
+
+def wrap_cat(G, cat, mutate):
+    """mutate(executed_list, excluded_list) -> new full list, for any
+    category (PR-D rework detector legs D1/D2/M3)."""
+    orig = None
+    for r in _rows(G):
+        if r[0] == cat:
+            orig = r[1]
+    def wrapped():
+        c = orig()
+        ex = [sp for sp in c if sp["executed"]]
+        rest = [sp for sp in c if not sp["executed"]]
+        return list(mutate(ex, rest)) + rest
+    G.CATEGORY_PLAN = [
+        (r[0], wrapped if r[0] == cat else r[1],
+         r[2], r[3], r[4], r[5], r[6], r[7]) for r in _rows(G)]
 
 def insert_spec(G, spec, pos):
     def mut(ex, rest):
@@ -350,6 +379,132 @@ print("M2 VIOLATED: AST-only mutation still accepted the state variant "
 sys.exit(1)
 PYEOF
 leg M2 python3 "$W/m2.py" "$QUAL" "$W"
+
+# ---- D1: commuted-operand injection -> AUTHORING detector rejects --------
+cat > "$W/d1.py" <<'PYEOF'
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import inj
+G, frozen, env = inj.setup(sys.argv[1])
+COMM = ("+", "*", "&", "|", "^")
+def js(x):
+    return json.dumps(x, separators=(",", ":"))
+bw = [sp for sp in G.b_bitwise() if sp["executed"]]
+seen = set(js(sp["ast"]) for sp in bw)
+hist = sw = None
+for sp in bw[:148]:                      # within the HIST bound
+    a = sp["ast"]
+    if (isinstance(a, list) and len(a) == 4 and a[0] == "bin"
+            and a[1] in COMM and js(a[2]) != js(a[3])):
+        cand = ["bin", a[1], a[3], a[2]]   # the commuted variant
+        if js(cand) not in seen:
+            hist, sw = sp, cand
+            break
+assert hist is not None, "no suitable historical bitwise spec"
+injv = inj.copy.deepcopy(hist)
+injv["ast"] = sw
+injv["rule"] = "regression synthetic: commuted-operand injection (QA B1)"
+# replace the FIRST stage-2400 bitwise slot (count stays EXACT)
+inj.wrap_cat(G, "bitwise",
+             lambda ex, rest: [injv if i == 148 else sp
+                               for i, sp in enumerate(ex)] + rest)
+try:
+    G._build_stage_records(frozen, env, 2400)
+except SystemExit as e:
+    msg = str(e)
+    assert "AUTHORING detector" in msg and "COMMUTED-OPERAND" in msg, msg
+    print("D1 OK:", msg.splitlines()[0][:120])
+    sys.exit(0)
+print("D1 VIOLATED: detector accepted a commuted-operand injection")
+sys.exit(1)
+PYEOF
+leg D1 python3 "$W/d1.py" "$QUAL" "$W"
+
+# ---- D2: rename-disguised injection -> AUTHORING detector rejects --------
+cat > "$W/d2.py" <<'PYEOF'
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import inj
+G, frozen, env = inj.setup(sys.argv[1])
+def js(x):
+    return json.dumps(x, separators=(",", ":"))
+def uses(node, name):
+    if isinstance(node, list):
+        return any(uses(x, name) for x in node)
+    return node == name
+def rename(node):
+    if isinstance(node, list):
+        return [rename(x) for x in node]
+    return "v65535" if node == "wffff" else node
+ar = [sp for sp in G.b_arith() if sp["executed"]]
+seen = set(js(sp["ast"]) for sp in ar)
+hist = ren = None
+for sp in ar[:185]:                      # within the HIST bound
+    if uses(sp["ast"], "wffff"):
+        cand = rename(sp["ast"])         # wffff -> declared twin v65535
+        if js(cand) not in seen:
+            hist, ren = sp, cand
+            break
+assert hist is not None, "no suitable wffff-using historical arith spec"
+injv = inj.copy.deepcopy(hist)
+injv["ast"] = ren
+injv["rule"] = "regression synthetic: rename-disguised injection (QA B2)"
+# replace the FIRST stage-2400 arith slot (count stays EXACT)
+inj.wrap_cat(G, "integer arithmetic",
+             lambda ex, rest: [injv if i == 185 else sp
+                               for i, sp in enumerate(ex)] + rest)
+try:
+    G._build_stage_records(frozen, env, 2400)
+except SystemExit as e:
+    msg = str(e)
+    assert "AUTHORING detector" in msg and "RENAME-DISGUISED" in msg, msg
+    print("D2 OK:", msg.splitlines()[0][:120])
+    sys.exit(0)
+print("D2 VIOLATED: detector accepted a rename-disguised injection")
+sys.exit(1)
+PYEOF
+leg D2 python3 "$W/d2.py" "$QUAL" "$W"
+
+# ---- M3: MUTATION detector disabled -> D1 injection passes ---------------
+cat > "$W/m3.py" <<'PYEOF'
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import inj
+G, frozen, env = inj.setup(sys.argv[1])
+if not hasattr(G, "AUTHORING_DETECTOR"):
+    print("M3 VIOLATED (at base): no detector flag to mutate")
+    sys.exit(1)
+COMM = ("+", "*", "&", "|", "^")
+def js(x):
+    return json.dumps(x, separators=(",", ":"))
+bw = [sp for sp in G.b_bitwise() if sp["executed"]]
+seen = set(js(sp["ast"]) for sp in bw)
+hist = sw = None
+for sp in bw[:148]:
+    a = sp["ast"]
+    if (isinstance(a, list) and len(a) == 4 and a[0] == "bin"
+            and a[1] in COMM and js(a[2]) != js(a[3])):
+        cand = ["bin", a[1], a[3], a[2]]
+        if js(cand) not in seen:
+            hist, sw = sp, cand
+            break
+assert hist is not None
+injv = inj.copy.deepcopy(hist)
+injv["ast"] = sw
+injv["rule"] = "regression synthetic: commuted injection, detector OFF"
+inj.wrap_cat(G, "bitwise",
+             lambda ex, rest: [injv if i == 148 else sp
+                               for i, sp in enumerate(ex)] + rest)
+G.AUTHORING_DETECTOR = False             # inject the mutation
+try:
+    G._build_stage_records(frozen, env, 2400)
+except SystemExit as e:
+    print("M3 VIOLATED: detector off yet still rejected:", str(e)[:80])
+    sys.exit(1)
+print("M3 OK: with the detector disabled the commuted injection passes "
+      "=> the detector IS the mechanism")
+PYEOF
+leg M3 python3 "$W/m3.py" "$QUAL" "$W"
 
 # ---- C2: accounting detects an introduced duplicate ----------------------
 cat > "$W/c2.py" <<'PYEOF'
