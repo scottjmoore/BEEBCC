@@ -17,7 +17,20 @@ execution-identity incompatibility; and — with --manifest —
 incompleteness against the declared run manifest. Two equally-broken
 sets never establish a successful replay. Replay IDENTITY (same bytes
 = same evidence) is distinct from test SUCCESS (verdict): a faithful
-replay of a FAILED run is IDENTICAL rc=0 by design.
+replay of a FAILED run is IDENTICAL rc=0 by design — and is labelled
+as reproducibility of the FAILURE, never a successful qualification.
+
+M9 corrective F07 (v1.0.35): manifests are VERSIONED. Legacy v1
+({"record_count", "cases"}) is accepted under the compat policy but
+establishes ONLY record-count + case-set completeness (labelled
+LEGACY-V1); v2 declares the FULL execution scope (case×config
+membership, per-config requested + effective opt/LTO settings, batch
+plan, target/engine/seed/corpus identities, immutable inputs) and is
+validated on BOTH sides. The three concepts — structural validity,
+execution-scope completeness, replay identity — are reported
+SEPARATELY: identical evidence can still be incomplete. Comparison is
+key-aligned on (case, config) — record identities compared
+consistently, membership order-insensitive (documented policy).
 
 Usage: replay-check.py --of OLD/observations.jsonl --new NEW/observations.jsonl
                        [--manifest MANIFEST.json]
@@ -46,11 +59,11 @@ rv = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rv)
 
 
-def _reject(errors):
+def _reject(errors, concept="evidence"):
     for e in errors:
         print("REPLAY-ERROR: %s" % e)
-    print("REPLAY: REJECT — evidence invalid (%d diagnostic(s)); "
-          "comparison not performed" % len(errors))
+    print("REPLAY: REJECT — %s invalid (%d diagnostic(s)); "
+          "comparison not performed" % (concept, len(errors)))
     return 2
 
 
@@ -59,53 +72,81 @@ def main(argv):
     ap.add_argument("--of", required=True)
     ap.add_argument("--new", required=True)
     ap.add_argument("--manifest", default=None,
-                    help="declared run manifest (independent expectation "
-                         "of record_count + cases); without it, evidence "
-                         "completeness is UNVERIFIED (loudly marked)")
+                    help="declared run manifest (manifest_schema 2: full "
+                         "execution scope — case×config membership, "
+                         "settings, batches, identities; legacy v1: "
+                         "record-count + cases only, labelled LEGACY-V1); "
+                         "without it, completeness is UNVERIFIED (loudly "
+                         "marked — diagnostic only, not a release gate)")
     args = ap.parse_args(argv)
 
     try:
         old, errs = rv.validate_stream(args.of, 1, rv.S1_REQUIRED)
         if errs:
-            return _reject(errs)
+            return _reject(errs, "evidence structure (concept 1)")
         new, errs = rv.validate_stream(args.new, 1, rv.S1_REQUIRED)
         if errs:
-            return _reject(errs)
+            return _reject(errs, "evidence structure (concept 1)")
         errs = rv.cross_identity_errors(old, new, rv.S1_CROSS_IDENTITY)
         if errs:
-            return _reject(errs)
+            return _reject(errs, "cross-stream identity (concept 1)")
+        scope_state = None
         if args.manifest:
             man, merrs = rv.load_manifest(args.manifest)
             if merrs:
-                return _reject(merrs)
-            merrs = (rv.manifest_errors(man, old, "old")
-                     + rv.manifest_errors(man, new, "new"))
+                return _reject(merrs, "manifest structure (concept 2)")
+            if man.get("manifest_schema") == 2:
+                merrs = rv.manifest_scope_errors(
+                    man, [("old", old), ("new", new)])
+                scope_state = "VERIFIED"
+            else:
+                merrs = (rv.manifest_errors(man, old, "old")
+                         + rv.manifest_errors(man, new, "new"))
+                scope_state = "LEGACY-V1"
             if merrs:
-                return _reject(merrs)
+                return _reject(merrs, "execution scope (concept 2)")
     except Exception as ex:            # last resort: never a traceback
         print("REPLAY-ERROR: UNEXPECTED-ERROR:%s: %s"
               % (type(ex).__name__, ex))
         return 2
 
-    if len(old) != len(new):
-        print("DRIFT — record count %d vs %d" % (len(old), len(new)))
+    diffs, ident = rv.key_aligned_diffs(old, new, STABLE)
+    if diffs is None:
+        print("DRIFT — %s" % ident)
         return 1
-
-    diffs = []
-    for i, (a, b) in enumerate(zip(old, new)):
-        for k in STABLE:
-            if a.get(k) != b.get(k):
-                diffs.append("rec%d.%s: %r != %r" % (i, k, a.get(k), b.get(k)))
     if diffs:
         print("DRIFT — %d field difference(s):" % len(diffs))
         for d in diffs[:20]:
             print("  " + d)
         return 1
     print("IDENTICAL — %d records × %d stable fields" % (len(old), len(STABLE)))
+    # M9-F07: the three concepts, reported separately
+    print("REPLAY-CONCEPT-1-STRUCTURE: VALID — old %d / new %d records "
+          "(required fields, types, stream identity)"
+          % (len(old), len(new)))
     if args.manifest:
-        print("REPLAY: completeness verified against manifest")
+        if scope_state == "VERIFIED":
+            print("REPLAY-CONCEPT-2-SCOPE: VERIFIED — manifest v2 plan "
+                  "%s: both sides satisfy the declared case×config "
+                  "membership, config settings, batch plan and identities "
+                  "(expected %d records/side)"
+                  % (man["plan"], man["record_count"]))
+        else:
+            print("REPLAY-CONCEPT-2-SCOPE: LEGACY-V1 — record-count + "
+                  "case-set only; execution scope NOT verified (compat: "
+                  "v1 predates manifest_schema)")
     else:
-        print("REPLAY-WARN: COMPLETENESS: UNVERIFIED (no --manifest)")
+        print("REPLAY-CONCEPT-2-SCOPE: UNVERIFIED — no --manifest "
+              "(standalone diagnostic comparison; cannot satisfy a "
+              "complete-replay release gate)")
+    print("REPLAY-CONCEPT-3-IDENTITY: IDENTICAL — key-aligned "
+          "(case,config) comparison of stable fields")
+    nf = rv.failed_verdict_count(old) + rv.failed_verdict_count(new)
+    if nf:
+        print("REPLAY-NOTE: %d FAIL verdict record(s) across sides — a "
+              "faithful replay of a FAILED run establishes reproducibility "
+              "of the FAILURE; it is not a successful qualification "
+              "(verdicts are data)" % nf)
     return 0
 
 

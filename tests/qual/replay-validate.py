@@ -32,20 +32,44 @@ Stream-level identity (one run = one identity):
   corpus_version; no duplicate (case, config) records.
 
 Completeness is validated against the DECLARED RUN MANIFEST when the
-checker is given --manifest (JSON: {"record_count": N, "cases": [...]}
-— an independent expectation of the stream content); without it the
-completeness of the evidence is explicitly UNVERIFIED (the checker
-says so in its output). Two equally-broken sets are rejected whenever
-the manifest is declared; with no manifest the checkers can only
-enforce internal consistency — recorded as a residual risk, never
+checker is given --manifest. M9-F07 (v1.0.35): manifests are VERSIONED
+("manifest_schema"): legacy v1 {"record_count": N, "cases": [...]} is
+accepted under the compat policy but establishes ONLY record-count +
+case-set completeness (loudly labelled LEGACY-V1 — never execution
+scope); v2 declares the FULL execution scope (work/plan identity,
+corpus identity+version, case ids, CONFIG ids with requested +
+effective opt/LTO settings, target/mode, engine + evidence level,
+case×config membership — sparse supported — batch plan, record count,
+generator, seed, immutable-input identities) and is validated on EVERY
+side (original AND replay). v2 manifests are DERIVED FROM THE PLAN
+BEFORE EXECUTION (gen-run-manifest.py) — never from observations.jsonl.
+Without --manifest the completeness of the evidence is explicitly
+UNVERIFIED (the checker says so in its output): a standalone
+manifest-less comparison is a diagnostic only and cannot satisfy a
+complete-replay release gate. Two equally-broken sets are rejected
+whenever the manifest is declared; with no manifest the checkers can
+only enforce internal consistency — recorded as a residual risk, never
 silently upgraded to a completeness claim.
+
+The three concepts are reported SEPARATELY (identical evidence can
+still be incomplete/incorrect):
+  (1) evidence STRUCTURAL validity (validate_stream),
+  (2) execution-SCOPE completeness (manifest v1 legacy / v2 scope),
+  (3) replay IDENTITY (key-aligned (case,config) stable-field compare).
+A faithful replay of a FAILED run establishes reproducibility of the
+FAILURE — the checkers say so; it is never a successful qualification.
 
 Diagnostics (pre-declared §3.1 style; all rc=2 validation rejects):
   EMPTY-EVIDENCE / MALFORMED-JSON / RECORD-NOT-OBJECT /
   UNSUPPORTED-SCHEMA / MISSING-FIELD:<k> / FIELD-TYPE:<k> /
   DUPLICATE-RECORD:<case>/<config> / IDENTITY-INCONSISTENT:<what> /
   IDENTITY-INCOMPATIBLE:<field> (cross-stream) /
-  MANIFEST-MALFORMED / MANIFEST-COUNT / MANIFEST-CASES / STREAM-IO
+  MANIFEST-MALFORMED / MANIFEST-SCHEMA-UNSUPPORTED /
+  MANIFEST-COUNT-CONTRADICTION / MANIFEST-COUNT / MANIFEST-CASES (v1) /
+  MANIFEST-CONFIG-UNKNOWN / MANIFEST-CONFIG-MISSING / MANIFEST-MEMBERSHIP /
+  MANIFEST-CONFIG-SETTINGS / MANIFEST-IDENTITY / MANIFEST-CORPUS /
+  MANIFEST-SEED / MANIFEST-BATCH / MANIFEST-BATCHES / MANIFEST-FIXTURE /
+  STREAM-IO
 """
 
 # --- codified required-field sets (emitters + §3.3) --------------------------
@@ -198,7 +222,16 @@ def cross_identity_errors(old_recs, new_recs, fields):
 
 
 def load_manifest(path):
-    """Returns (manifest_dict_or_None, errors)."""
+    """Returns (manifest_dict_or_None, errors).
+
+    Dispatch on "manifest_schema" (M9-F07): absent/1 = legacy v1
+    ({"record_count": N, "cases": [...]} — record-count + case-set only);
+    2 = full execution scope (see _v2_load); anything else =
+    MANIFEST-SCHEMA-UNSUPPORTED. Historical v1 manifests are ACCEPTED
+    under the compat policy (loudly labelled LEGACY-V1 by the checkers —
+    they cannot establish execution-scope completeness); historical
+    evidence is never rewritten.
+    """
     import json
     try:
         with open(path, "r") as fh:
@@ -207,6 +240,17 @@ def load_manifest(path):
         return None, ["MANIFEST-MALFORMED:%s" % ex]
     if not isinstance(man, dict):
         return None, ["MANIFEST-MALFORMED:top level not an object"]
+    ver = man.get("manifest_schema")
+    if ver is None or (isinstance(ver, int) and not isinstance(ver, bool)
+                       and ver == 1):
+        return _v1_load(man)
+    if isinstance(ver, int) and not isinstance(ver, bool) and ver == 2:
+        return _v2_load(man)
+    return None, ["MANIFEST-SCHEMA-UNSUPPORTED:manifest_schema %r "
+                  "(supported: 1 legacy, 2 full scope)" % (ver,)]
+
+
+def _v1_load(man):
     rc = man.get("record_count")
     if not (isinstance(rc, int) and not isinstance(rc, bool)):
         return None, ["MANIFEST-MALFORMED:record_count missing/not int"]
@@ -217,7 +261,154 @@ def load_manifest(path):
     return man, []
 
 
+# --- manifest v2 (M9-F07): strict, versioned, plan-derived --------------
+# Declares the FULL expected execution scope: work/plan identity, corpus
+# identity+version, expected case ids, expected CONFIG ids with
+# requested + effective opt/LTO settings, target/mode, engine + evidence
+# level, case×config MEMBERSHIP (sparse supported), batch plan + count,
+# expected record count, generator identity, seed and immutable-input
+# identities. Unknown top-level fields are REJECTED (§3.2: a parser that
+# rejects unrecognised required fields).
+
+V2_TOP = {
+    "manifest_schema": "int", "work": "str-ne", "plan": "str-ne",
+    "corpus": "obj", "target": "str-ne", "mode": "int",
+    "engine": "str-ne", "engine_version": "str-ne",
+    "evidence_level": "str-ne", "seed": "str",
+    "generator": "obj", "configs": "list", "cases": "list",
+    "membership": "obj", "batches": "list", "batch_count": "int",
+    "record_count": "int", "inputs": "obj",
+}
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_str_ne(v):
+    return isinstance(v, str) and v != ""
+
+
+def _v2_load(man):
+    errs = []
+    for k in V2_TOP:
+        if k not in man:
+            errs.append("MANIFEST-MALFORMED:MISSING-FIELD:%s" % k)
+    for k in man:
+        if k not in V2_TOP:
+            errs.append("MANIFEST-MALFORMED:UNKNOWN-FIELD:%s" % k)
+    if errs:
+        return None, errs
+    if not _is_int(man["mode"]):
+        errs.append("MANIFEST-MALFORMED:mode not int")
+    if not _is_int(man["batch_count"]):
+        errs.append("MANIFEST-MALFORMED:batch_count not int")
+    if not _is_int(man["record_count"]):
+        errs.append("MANIFEST-MALFORMED:record_count not int")
+    if not isinstance(man["seed"], str):
+        errs.append("MANIFEST-MALFORMED:seed not str")
+    corp = man["corpus"]
+    if not (isinstance(corp, dict) and all(_is_str_ne(corp.get(k))
+                                           for k in ("id", "version",
+                                                     "sha256"))):
+        errs.append("MANIFEST-MALFORMED:corpus not {id,version,sha256} "
+                    "str-ne")
+    gen = man["generator"]
+    if not (isinstance(gen, dict) and all(_is_str_ne(gen.get(k))
+                                          for k in ("name", "version"))):
+        errs.append("MANIFEST-MALFORMED:generator not {name,version} "
+                    "str-ne")
+    cfgs = man["configs"]
+    if not (isinstance(cfgs, list) and cfgs
+            and all(isinstance(c, dict)
+                    and all(_is_str_ne(c.get(k)) for k in
+                            ("id", "opt_requested", "lto_requested",
+                             "opt_effective", "lto_effective"))
+                    for c in cfgs)):
+        errs.append("MANIFEST-MALFORMED:configs not list[{id,"
+                    "opt_requested,lto_requested,opt_effective,"
+                    "lto_effective} str-ne]")
+        cfgs = []
+    cfg_ids = [c["id"] for c in cfgs if isinstance(c, dict)]
+    if len(cfg_ids) != len(set(cfg_ids)):
+        errs.append("MANIFEST-MALFORMED:configs duplicate id")
+    cases = man["cases"]
+    if not (isinstance(cases, list) and cases
+            and all(_is_str_ne(c) for c in cases)
+            and len(cases) == len(set(cases))):
+        errs.append("MANIFEST-MALFORMED:cases not unique list[str-ne]")
+        cases = []
+    case_set = set(cases)
+    mem = man["membership"]
+    if not isinstance(mem, dict):
+        errs.append("MANIFEST-MALFORMED:membership not object")
+        mem = {}
+    else:
+        if set(mem) - set(cfg_ids):
+            errs.append("MANIFEST-MEMBERSHIP:plan:unknown config keys %s"
+                        % sorted(set(mem) - set(cfg_ids)))
+        for cid, cl in mem.items():
+            if not (isinstance(cl, list)
+                    and all(isinstance(x, str) for x in cl)):
+                errs.append("MANIFEST-MEMBERSHIP:plan:%s not list[str]"
+                            % cid)
+            elif not set(cl) <= case_set:
+                errs.append("MANIFEST-MEMBERSHIP:plan:%s cases outside "
+                            "declared case set" % cid)
+        union = set()
+        for cl in mem.values():
+            if isinstance(cl, list):
+                union.update(cl)
+        if union != case_set:
+            errs.append("MANIFEST-MEMBERSHIP:plan:union %s != cases %s"
+                        % (sorted(union), sorted(case_set)))
+    batches = man["batches"]
+    if not (isinstance(batches, list) and batches
+            and all(isinstance(b, dict) and _is_str_ne(b.get("id"))
+                    and isinstance(b.get("cases"), list)
+                    and b["cases"] for b in batches)):
+        errs.append("MANIFEST-MALFORMED:batches not "
+                    "list[{id str-ne, cases non-empty list}]")
+        batches = []
+    else:
+        b_ids = [b["id"] for b in batches]
+        if len(b_ids) != len(set(b_ids)):
+            errs.append("MANIFEST-BATCHES:duplicate batch id %s"
+                        % sorted(i for i in set(b_ids)
+                                 if b_ids.count(i) > 1))
+        seen = set()
+        for b in batches:
+            for c in b["cases"]:
+                if c not in case_set:
+                    errs.append("MANIFEST-BATCHES:%s case %r outside "
+                                "declared case set" % (b["id"], c))
+                if c in seen:
+                    errs.append("MANIFEST-BATCHES:duplicate case %r in "
+                                "batch plan" % c)
+                seen.add(c)
+        if seen != case_set:
+            errs.append("MANIFEST-BATCHES:union %s != cases %s"
+                        % (sorted(seen), sorted(case_set)))
+    if isinstance(man.get("batch_count"), int) and not isinstance(
+            man.get("batch_count"), bool):
+        if len(batches) != man["batch_count"]:
+            errs.append("MANIFEST-BATCHES:batch_count %d != %d batch "
+                        "entries" % (man["batch_count"], len(batches)))
+    if not errs and isinstance(mem, dict) and cases:
+        total = sum(len(v) for v in mem.values() if isinstance(v, list))
+        if total != man["record_count"]:
+            errs.append("MANIFEST-COUNT-CONTRADICTION:record_count %d != "
+                        "membership total %d" % (man["record_count"],
+                                                 total))
+    if errs:
+        return None, errs[:20]
+    return man, []
+
+
 def manifest_errors(man, recs, side):
+    """Legacy v1 scope: record count + case set ONLY (execution scope —
+    config matrix, settings, batches, identities — is NOT established by
+    a v1 manifest; checkers label the result LEGACY-V1)."""
     errs = []
     if len(recs) != man["record_count"]:
         errs.append("MANIFEST-COUNT:side %s:expected %d got %d"
@@ -230,3 +421,128 @@ def manifest_errors(man, recs, side):
         errs.append("MANIFEST-CASES:side %s:missing %s extra %s"
                     % (side, missing, extra))
     return errs
+
+
+def manifest_scope_errors(man, sides):
+    """v2 execution-scope validation (concept 2), applied to EVERY side
+    (original AND replay must each satisfy the manifest). Establishes:
+    every required case/config pair exists EXACTLY once (duplicates are
+    rejected earlier by the structural layer); no undeclared pair; no
+    missing/substituted config; config ids agree with the declared
+    requested AND effective compiler settings; target/mode/engine/
+    evidence-level/seed identity; corpus version; immutable fixture
+    identities; batch plan agreement.
+
+    sides: list of (label, records)."""
+    errs = []
+    cfg_map = {c["id"]: c for c in man["configs"]}
+    fixtures = (man.get("inputs") or {}).get("fixtures") or {}
+    fixture_hashes = set(fixtures.values())
+    for side, recs in sides:
+        if len(recs) != man["record_count"]:
+            errs.append("MANIFEST-COUNT:side %s:expected %d got %d"
+                        % (side, man["record_count"], len(recs)))
+        got_cfgs = set(r.get("config") for r in recs)
+        unknown = sorted(got_cfgs - set(cfg_map))
+        missing_cfg = sorted(set(cfg_map) - got_cfgs)
+        if unknown:
+            errs.append("MANIFEST-CONFIG-UNKNOWN:side %s:%s"
+                        % (side, unknown))
+        if missing_cfg:
+            errs.append("MANIFEST-CONFIG-MISSING:side %s:%s"
+                        % (side, missing_cfg))
+        for cid in sorted(set(cfg_map) & got_cfgs):
+            want = set(man["membership"].get(cid, []))
+            got = set(r.get("case") for r in recs if r.get("config") == cid)
+            miss = sorted(want - got)
+            extra = sorted(got - want)
+            if miss or extra:
+                errs.append("MANIFEST-MEMBERSHIP:side %s:config %s:"
+                            "missing %s extra %s"
+                            % (side, cid, miss, extra))
+        for r in recs:
+            cid = r.get("config")
+            c = cfg_map.get(cid)
+            tag = "%s:%s/%s" % (side, r.get("case"), cid)
+            if c:
+                for f in ("opt_requested", "lto_requested"):
+                    if r.get(f) != c[f]:
+                        errs.append("MANIFEST-CONFIG-SETTINGS:%s:%s:"
+                                    "record %r declared %r"
+                                    % (tag, f, r.get(f), c[f]))
+                for f in ("opt_effective", "lto_effective"):
+                    if r.get(f) != c[f]:
+                        errs.append("MANIFEST-CONFIG-SETTINGS:%s:%s:"
+                                    "record %r declared %r"
+                                    % (tag, f, r.get(f), c[f]))
+            for f in ("target", "mode", "engine", "engine_version",
+                      "evidence_level"):
+                if f not in r:
+                    errs.append("MANIFEST-IDENTITY:%s:missing %s"
+                                % (tag, f))
+                elif r[f] != man[f]:
+                    errs.append("MANIFEST-IDENTITY:%s:%s:record %r "
+                                "declared %r" % (tag, f, r[f], man[f]))
+            if "seed" not in r:
+                errs.append("MANIFEST-SEED:%s:seed missing" % tag)
+            elif r["seed"] != man["seed"]:
+                errs.append("MANIFEST-SEED:%s:record %r declared %r"
+                            % (tag, r["seed"], man["seed"]))
+            if "corpus_version" in r and r["corpus_version"] != \
+                    man["corpus"]["version"]:
+                errs.append("MANIFEST-CORPUS:%s:record %r declared %r"
+                            % (tag, r["corpus_version"],
+                               man["corpus"]["version"]))
+            # QA D1 (M12): the corpus IS a declared immutable input — bind
+            # its content hash like the fixtures (same F07 attack class:
+            # a declared input not validated). Schema-1 records predate
+            # corpus identity (no corpus_sha256 field) and are skipped;
+            # schema-2 records always carry it (a null fails the binding).
+            if "corpus_sha256" in r and r["corpus_sha256"] != \
+                    man["corpus"]["sha256"]:
+                errs.append("MANIFEST-CORPUS-SHA:%s:record %r declared %r"
+                            % (tag, r["corpus_sha256"],
+                               man["corpus"]["sha256"]))
+            if fixture_hashes and r.get("fixture_sha256") not in \
+                    fixture_hashes:
+                errs.append("MANIFEST-FIXTURE:%s:record fixture %r not "
+                            "among declared %s"
+                            % (tag, r.get("fixture_sha256"),
+                               sorted(fixtures)))
+            bc = man["batch_count"]
+            if "batch_count" in r:
+                if r["batch_count"] != bc:
+                    errs.append("MANIFEST-BATCH:%s:record batch_count %r "
+                                "plan %d" % (tag, r["batch_count"], bc))
+            elif bc > 1:
+                errs.append("MANIFEST-BATCH:%s:batch_count absent "
+                            "(plan declares %d)" % (tag, bc))
+    return errs[:20]
+
+
+def key_aligned_diffs(old, new, stable):
+    """Compare two validated streams by record IDENTITY (case, config) —
+    not by stream position (M9-F07: record identities compared
+    consistently; membership is order-insensitive by documented policy).
+    Returns (diffs, identity_error): exactly one is not None."""
+    old_by = {(r["case"], r["config"]): r for r in old}
+    new_by = {(r["case"], r["config"]): r for r in new}
+    if len(old) != len(new):
+        return None, "record count %d vs %d" % (len(old), len(new))
+    only_old = sorted(k for k in old_by if k not in new_by)
+    only_new = sorted(k for k in new_by if k not in old_by)
+    if only_old or only_new:
+        return None, ("record identity mismatch (equal counts): "
+                      "only-old %s only-new %s" % (only_old, only_new))
+    diffs = []
+    for k in sorted(old_by):
+        a, b = old_by[k], new_by[k]
+        for f in stable:
+            if a.get(f) != b.get(f):
+                diffs.append("%s/%s.%s: %r != %r"
+                             % (k[0], k[1], f, a.get(f), b.get(f)))
+    return diffs, None
+
+
+def failed_verdict_count(recs):
+    return sum(1 for r in recs if r.get("verdict") == "FAIL")

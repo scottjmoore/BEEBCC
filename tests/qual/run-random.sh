@@ -237,6 +237,24 @@ FRAME_LEN=${#FRAME}
     echo "quotas: wall ${WALL_SECS}s disk ${DISK_MB}MB"
 } >> "$GATE_LOG"
 
+# ---- run manifest (M9-F07) — plan-derived BEFORE execution (corpus batch
+# plan + config matrix + declared inputs + seed); complete replay requires
+# it (no silent fallback to unverified completeness) -----------------------
+MANIFEST="$EV_RUN/manifest.json"
+cfg_args=""
+for cfgspec in $CONFIGS; do cfg_args="$cfg_args --config $cfgspec"; done
+fix_args=""
+k=1
+while [ $k -le "$NB" ]; do
+    fix_args="$fix_args --fixture $(fixture_for "$k")"
+    k=$((k+1))
+done
+python3 "$QUAL/gen-run-manifest.py" --corpus "$CORPUS" --work M9.4 \
+    --plan run-random $cfg_args --seed "${SEED:-N/A}" \
+    --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
+    --evidence-level C --linker "$LINKLD" $fix_args --out "$MANIFEST" \
+    || { echo "run-random: MANIFEST GENERATION FAILED — refusing to run without a plan manifest" >&2; exit 1; }
+
 # ---- configuration matrix -----------------------------------------------------
 UNRUN_LIST=""          # "cfg:frombatch" entries (quota stops)
 QUOTA_STOP=""
@@ -472,8 +490,10 @@ printf 'sh tests/qual/run-random.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/repla
 REPLAY_FILE=""
 if [ -n "$REPLAY_OF" ]; then
     [ -s "$REPLAY_OF/observations.jsonl" ] || { echo "run-random: replay source missing: $REPLAY_OF/observations.jsonl" >&2; exit 2; }
+    # M9-F07: complete replay requires the plan manifest — no silent fallback
+    [ -s "$MANIFEST" ] || { echo "run-random: replay REFUSED — no run manifest ($MANIFEST)" >&2; exit 1; }
     REPLAY_FILE="$EV_RUN/replay-result.txt"
-    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" \
+    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" --manifest "$MANIFEST" \
         > "$REPLAY_FILE" 2>&1
     rr=$?
     echo "REPLAY: $(cat "$REPLAY_FILE")"
