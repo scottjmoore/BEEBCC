@@ -59,6 +59,9 @@ REPLAY_OF=""
 STEPS=2000000
 CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
 
+# F-QA1: capture the original invocation before the parse
+# loop consumes $@ (reproducible replay-command.txt).
+ORIG_ARGV="$*"
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
@@ -359,7 +362,13 @@ else
 fi
 
 # ---- replay command record ----------------------------------------------------
-printf 'sh tests/qual/run-corpus600.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+# F-QA1: record the FULL original invocation (configs/ev/build/...)
+# so the recorded command reproduces this run; replay mode writes
+# no record of its own.
+if [ -z "$REPLAY_OF" ]; then
+    printf 'sh tests/qual/run-corpus600.sh %s --replay-of %s\n' \
+        "$ORIG_ARGV" "$EV_RUN" > "$EV_RUN/replay-command.txt"
+fi
 
 # ---- replay-of mode -----------------------------------------------------------
 REPLAY_FILE=""

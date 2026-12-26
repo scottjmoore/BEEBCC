@@ -8779,3 +8779,21 @@ integrates into recon §7 + design on landing.
   2515/2515 NC 7/7). QA did not re-run F01/F02/random-1000.
   **M9 acceptance still WITHHELD — owner decision on the tested SHA
   gates merges and promotion.**
+
+- **01c3315 (QA follow-ups D3/D4, v1.0.43)**: run-corpus600 header
+  numbers corrected (2515/15,090); NC source derived from first
+  $CONFIGS entry (Os-only PASS 2515/2515, NC 7/7). Independent QA
+  VERIFIED candidate be59ce6 (12-config 30,180/30,180 + replay
+  IDENTICAL; F07/F10/F11 green). Owner then required QA re-runs of
+  F01/F02/random-1000: all PASS at 01c3315 (F01 30/30, F02 28/28,
+  random-1000 2000/2000 + replay IDENTICAL, D4 re-confirmed).
+- **29c1d18 (QA LOW fixes F-QA1/F-QA2, v1.0.43)**: replay-command.txt
+  records full argv (scale replay reproducible as-is); summarize-eval
+  programs derived from manifest batch_count x configs. Independent
+  QA of 29c1d18: both fixes VERIFIED discriminatingly; findings
+  D-A (fixes unpinned), D-B (same class in 5 other runners), D-C
+  (this record), D-D (persisted 12cfg summary programs=1 — annotate,
+  never rewrite evidence). All four addressed in the follow-up commit
+  on this branch (D-B pattern extended to run-corpus600/run-corpus/
+  run-reducer/run-qual/run-qual-eval; D-A regression
+  regression-m9fqa1fqa2-recorded-evidence.sh 5/5).

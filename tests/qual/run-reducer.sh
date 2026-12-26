@@ -64,6 +64,9 @@ COUNT=8
 MACHINE=1
 REPLAY_OF=""
 
+# F-QA1: capture the original invocation before the parse
+# loop consumes $@ (reproducible replay-command.txt).
+ORIG_ARGV="$*"
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
@@ -409,7 +412,13 @@ FINAL_EXPR=$(python3 -c "import json;print(json.load(open('$REC'))['final']['exp
 } > "$EV_RUN/qa-reproduction.txt"
 
 # ---- replay command record ------------------------------------------------------
-printf 'sh tests/qual/run-reducer.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+# F-QA1: record the FULL original invocation (configs/ev/build/...)
+# so the recorded command reproduces this run; replay mode writes
+# no record of its own.
+if [ -z "$REPLAY_OF" ]; then
+    printf 'sh tests/qual/run-reducer.sh %s --replay-of %s\n' \
+        "$ORIG_ARGV" "$EV_RUN" > "$EV_RUN/replay-command.txt"
+fi
 
 # ---- replay-of mode: re-run + stable-field comparison ---------------------------
 if [ -n "$REPLAY_OF" ]; then

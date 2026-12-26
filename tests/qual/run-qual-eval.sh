@@ -58,6 +58,9 @@ BUILD_BASE="$ROOT/build/qual-eval"
 REPLAY_OF=""
 STEPS=200000
 
+# F-QA1: capture the original invocation before the parse
+# loop consumes $@ (reproducible replay-command.txt).
+ORIG_ARGV="$*"
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
@@ -299,7 +302,13 @@ else
 fi
 
 # ---- replay command record (clean replay = fresh dir + this command) ---------
-printf 'sh tests/qual/run-qual-eval.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+# F-QA1: record the FULL original invocation (configs/ev/build/...)
+# so the recorded command reproduces this run; replay mode writes
+# no record of its own.
+if [ -z "$REPLAY_OF" ]; then
+    printf 'sh tests/qual/run-qual-eval.sh %s --replay-of %s\n' \
+        "$ORIG_ARGV" "$EV_RUN" > "$EV_RUN/replay-command.txt"
+fi
 
 # ---- replay-of mode: fresh run + stable-field diff ----------------------------
 REPLAY_FILE=""

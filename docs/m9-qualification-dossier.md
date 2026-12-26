@@ -155,6 +155,21 @@ QA findings disposition:
    director evidence only. Level-R routes never run (no physical
    claims).
 
+## 6a. QA of final candidate 29c1d18 + follow-ups
+
+Independent QA of `29c1d18` VERIFIED both F-QA1 and F-QA2
+discriminatingly (defective 01c3315 recorded command REJECTs as-is;
+corrected command reproduces IDENTICAL; programs=252 on the real
+12-config evidence). Findings: D-A (fixes unpinned — addressed by
+`regression-m9fqa1fqa2-recorded-evidence.sh` 5/5), D-B (same defect
+class in run-corpus600/run-corpus/run-reducer/run-qual/run-qual-eval
+— addressed by extending the full-argv pattern to all five runners),
+D-C (progress records — this entry), D-D (persisted 12-config
+`summary.txt` still shows the pre-fix `programs=1`; the comparison
+and replay payloads are unaffected — annotate here, never rewrite
+persisted evidence). L-1/L-2 (env-override and spacing hardening)
+noted as residual low-severity observations.
+
 ## 7. Recommendation
 
 The candidate is technically verified by independent QA. The owner
