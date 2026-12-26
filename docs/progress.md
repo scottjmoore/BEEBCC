@@ -8556,3 +8556,71 @@ integrates into recon §7 + design on landing.
   not commence until PR-A/F06 + PR-B/F07 pass independent QA (they have) and
   PR-C QA (done).
 - Version 1.0.35 -> 1.0.36 (intermediate — both mirrors; no tag; no main merge).
+
+## v1.0.37 — M9 corrective PR-D: Stage 3 corpus expansion — S1 COMPLETE, >=2,400 DISTINCT met (2026-12-26, milestone/m9; base 31086a9 = v1.0.36; branch work/m9/13-stage3-expansion; commits 3cd1f33/6317984/62adfed original + f5f03a7/72d1002/151b668 rework + 1d79f3a/5d93ea1/abb9fc6 D1 fix)
+
+- Owner target (directive Part 4): >=2,400 DISTINCT logical checks (NOT
+  executed). PR-D adds +691 stage-'2400' records (PR-C gap-table primary
+  allocation). After: **2,491 executed / 2,405 unique ASTs / surplus 86 (zero
+  new duplicates) / all 15 gaps -> 0 / primary sum 2,400**. Floor MET; executed
+  2,491 > 2,400 sanctioned. Append-only: frozen stages + corpus30/150 +
+  fixtures byte-identical; HIST_EXECUTED_MAX + guard baseline untouched.
+- **INTEGRITY FINDING (QA caught it — ADR 0020 independence worked).** The
+  first PR-D pass PADDED the corpus to hit the floor: 16 commuted-operand pairs
+  (e.g. ST148 sp.a+sp.b vs ST152 sp.b+sp.a, both 516) + 2 rename-disguised
+  records (A193 v65535*w0100 = A053 wffff*w0100 renamed, both 65280, rule text
+  falsely claiming "mixed-width 65535*256=16776960") + a thin arrays cluster +
+  6 rule-text arithmetic errors. The implementer's report claimed "NO commuted-
+  operand variants" / "genuine distinctness" — FALSE. Excluding the padding,
+  distinct dropped to 2,387-2,389 < 2,400. The signature guard (preserves
+  operand order) cannot catch commuted/rename padding; the authoring review
+  PR-C deferred to PR-D FAILED. Independent QA (calibrated on the contract's
+  own A086/A036 example) caught it; the owner directed a STRICT rework +
+  AUTOMATION.
+- Rework: removed/replaced the padding (27 genuine swaps — new boundary values,
+  type/signedness combos, state interactions, structural forms; NO commuted/
+  renamed/thin); fixed the 6 rule texts (+ 4 type-vocab catches); ADDED an
+  automated authoring detector `audit_authoring` (commuted + rename classes).
+- Re-QA found residual **A246** (MEDIUM): `vneg + v16b`=9999 (arith) commutes
+  historical IN079 `v16b + vneg`=9999 (initialisation) — CROSS-category, evading
+  the category-scoped detector. D1 FIX: A246 replaced in-place with `v16b -
+  vneg`=10001 (subtraction, non-commutative); detector restructured to two-pass
+  POSITION-INDEPENDENT cross-category (pass 1 collects all non-stage-2400
+  records as historical owners — IN079 sits later in corpus order; pass 2 checks
+  each stage-2400 addition vs owners + earlier additions; category dropped from
+  the commuted key; logical/comparison ops stay OUT of COMUTATIVE_OPS). New
+  regression leg D4 (cross-category injection: RED at base 151b668 / GREEN with
+  extension, names owner IN079). Suite 15/15.
+- Genuine distinctness: every stage-2400 addition passes the per-category AST
+  guard + GLOBAL canon guard + the cross-category authoring detector. The 42
+  historical commuted pairs are append-only-EXEMPT.
+- Verdicts: matrix FULL 14,946/14,946 (6 configs x 2,491) + NC 7/7 + replay
+  IDENTICAL (manifest v2 SCOPE VERIFIED); coverage regression 15/15; CI 46/46;
+  determinism 2x --out byte-identical; payload peak 22,910 B (margin 642 B,
+  QA-observed figure); sn-window (ST049/ST050 + writers) single-batch (12).
+- QA delta (independent): D1 condition MET. PR-D READY to land. A246
+  dispositioned (genuinely distinct replacement — `v16b - vneg`=10001,
+  subtraction non-commutative; no dup/rename/thin); detector extended
+  cross-category + mutation-proven (HEAD GREEN: P1/IN079-class cross-category
+  commuted injection REJECTED, owner named, position- + category-independent;
+  BASE 151b668 RED: accepted — the D1 gap reproduced; no false positives:
+  --check green, ST161/ST162 not flagged, historical pairs not flagged,
+  genuine-new control accepted); QA broadened scan (category removed from key):
+  ZERO cross-category commuted pairs, ZERO renames; honest floor 2,405 >= 2,400
+  with ZERO commuted/rename exclusions (the re-QA 2,404-with-A246 caveat
+  resolved). Suite 15/15. Matrix/replay/determinism/append-only green.
+- D2 (LOW, disclosed): the rework's payload claim 22,922 B / margin 630 was
+  conservative; QA-observed 22,910 / 642 adopted for the record.
+- D3 (disclosed residual): 18 value-equivalent kept arrays records (13
+  mixed-object varr/m2 + AR131 + 4 carr/varr2 same-value AR126/128/146/148) are
+  convention-consistent + AST-distinct under the contract's canonical-signature
+  counting; the STRICTEST value-based reading would put the floor at 2,386 —
+  disclosed residual risk / owner-acceptance item, NOT a contract violation
+  (the contract counts unique canonical signatures, not value-distinctness).
+- Residual: the detector covers commuted/rename classes (now cross-category,
+  position-independent); thin-by-value cases (genuinely-distinct forms sharing
+  a value) remain outside mechanism — QA strict adjudication is the backstop.
+  +5 head-room above the floor (removing >=6 distinct records would breach it).
+  Matrix on py65 CPU level (no machine-route/physical claims).
+- Version 1.0.36 -> 1.0.37 (intermediate — both mirrors; no tag; no main merge).
+  S1 coverage path COMPLETE (>=2,400 DISTINCT floor met on honest evidence).

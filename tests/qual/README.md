@@ -447,11 +447,13 @@ order, and the prelude (state) ALL participate. Consequences:
 | duplicate surplus | 86 | = 57 cross-category + 29 within-category (mapped-category, corpus-order owner rule) |
 | remaining to target | >= 686 | 2,400 - 1,714; primary-allocation gaps sum to 691 (representation not allocated) |
 
-QA reconciliation: QA-cited split 62 cross / 24 within (traceability
-Appendix 1) uses a slightly different frozen-30 attribution; under the
-raw-label rule this package computes 61/25. TOTALS are identical (86 /
-1,714 / 686) — the split is convention-dependent, the distinct count
-is not. The accounting rule is pinned in regression leg G2.
+QA reconciliation: the surplus split is convention-dependent — the
+PINNED attribution (regression G2, mapped-category corpus-order owner
+rule) computes 57 cross / 29 within; the QA stage-2 recount
+(traceability Appendix 1) cites 62/24 under its own frozen-30
+attribution. TOTALS are identical (86 surplus / 1,714 unique at
+stage-1800 / 686 remaining then) — only the split convention differs.
+The accounting rule is pinned in regression leg G2.
 
 ### Semantic-duplicate inspection (findings)
 
@@ -495,6 +497,174 @@ python3 tests/qual/coverage-account.py            # dual counts + gap table
 python3 tests/qual/coverage-account.py --json     # machine-readable pins
 sh tests/qual/regression-coverage-accounting.sh   # 11 legs
 ```
+
+## M9 corrective PR-D — Stage 3 corpus expansion: 1,800 → 2,491 executed / 2,405 DISTINCT (work/m9/13-stage3-expansion, v1.0.36 -> 1.0.37)
+
+OWNER TARGET (definitive, Part 4): **≥ 2,400 DISTINCT LOGICAL CHECKS**
+(unique canonical/AST signatures), each PR-C gap-table category
+allocation satisfied, executed records allowed to exceed 2,400
+(append-only). PR-D delivers the S1 engineering package: NO compiler
+changes, NO evaluator changes (oracle v2.3 post-F06/F08 unchanged).
+
+### What was added
+
+* **+691 stage-'2400' records** (1,800 → 2,491 executed; 2,510 total
+  records incl. 19 exclusion-validation), EXACTLY the PR-C
+  coverage-gap-table primary-allocation gaps: arith 69, conv 64,
+  promo 38, bitwise 53, shifts 42, ptrs 52, arrays 44, structs 55,
+  bitfields 48, fptrs 29, varargs 33, recursion 29, control 40,
+  volatile 29, init 66. `gen_corpus.py` enforces the allocation
+  EXACTLY (stage-2400 count mismatch is a hard error — no slack).
+* **Result: 2,405 unique AST signatures** (floor 2,400 MET, +5 head-
+  room); canonical (AST+state) 2,417; duplicate surplus 86 = 57 cross
+  + 29 within — IDENTICAL to the stage-1800 historical surplus: the
+  691 additions contribute ZERO new duplicates. All 15 per-category
+  primary-allocation gaps → **0** (coverage-account.py).
+* **Method — candidate-picked families** (10 saturated categories):
+  a deterministic picker (disposable: build/qual-regression/s3pick/)
+  enumerated parameterised families (fresh offset pairs + cast widths,
+  computed indices, element/static mixing, struct-field + compound-
+  literal + sizeof/offset families, bitfield member/separator ops +
+  neighbour-preservation write-read-back, table/designator consistency,
+  fresh variadic actuals, fresh loop bounds/switch sets, volatile RMW/
+  ordering, BSS startup-ordering, ...) and picked the first N
+  NON-COLLIDING candidates under the exact stage-2400 guard semantics
+  (per-category AST distinctness + GLOBAL canon_sig, corpus order),
+  evaluating every candidate with the independent evaluator at pick
+  time (Reject/Ledger/unemittable skipped — fail-closed). Rule text
+  embeds the evaluator-computed value (the oracle is authoritative).
+* **Genuine-distinctness discipline — CORRECTED by the PR-D rework
+  (owner directive + QA finding):** the original PR-D report claimed
+  "no commuted-operand variants"; independent QA falsified this (see
+  the rework subsection below). What is TRUE now, mechanically:
+  the authoring-review detector (`audit_authoring` in gen_corpus.py)
+  hard-rejects any stage-2400 addition that commutes an earlier
+  same-category record (commutativity-normalised signature) or
+  disguises one by renaming a static to a declared twin
+  (name-normalised signature); regression legs D1/D2 prove detection
+  of injected variants, M3 proves the detector is the mechanism.
+  Remaining distinctness routes per owner directive: new boundary
+  values, type/signedness combinations, state interactions
+  (prelude/stmts/comma ordering), structural forms — NOT commuted,
+  NOT renamed, NOT thin.
+* **Append-only (verified):** stage-150/600/1200/1800 records preserved
+  verbatim per category (historical executed prefix byte-identical);
+  corpus150.json/corpus30.json + corpus150.c/corpus30.c byte-identical;
+  batch fixtures are a runner property recomputed from the executed
+  order — b1 (first 120 executed, all historical) byte-identical,
+  b2..b21 re-split (the stage-2 sn-window — ST008/ST009/ST016 writers
+  + ST049/ST050 readers — stays ENTIRELY inside batch 12, verified
+  programmatically); HIST_EXECUTED_MAX + GLOBAL_DISTINCT_GUARD
+  baseline UNTOUCHED.
+* **Batches:** 21 × ≤ 120 cases (BATCH_CASES unchanged at 120); every
+  batch × 6 config re-measured against the 23,552 B budget by the
+  runner (loud overflow refusal, never a claim) — see the matrix run
+  record in artifacts/qual-corpus600/.
+* **Cross-case state:** a shared-env simulation (batch-local static
+  persistence, target semantics) over all 21 batches found ZERO
+  state-leak mismatches among the additions (the only two shared-env
+  deltas, ST015/IN011, are historical reset-stmt cases whose stmts the
+  evaluator does not model — on target the stmts write executes before
+  the expression; self-contained by design, disclosed in their rules).
+
+### Dual counts (stage-2400, measured — never conflated)
+
+| Figure | Value | Meaning |
+|---|---:|---|
+| executed records | 2,491 | plan categories 2,486 + representation 5 |
+| unique AST signatures | **2,405** | owner-directive baseline: DISTINCT logical checks — floor 2,400 MET |
+| canonical unique (AST+state) | 2,417 | state-sensitive refinement (+15 state-variant groups vs 12 historical) |
+| duplicate surplus | 86 | = 57 cross + 29 within — UNCHANGED from stage-1800 (zero new duplicates) |
+| remaining to target | -5 (met) | 2,400 - 2,405; primary-allocation gaps sum to 0 |
+
+### Reproduction (PR-D)
+
+```sh
+python3 tests/qual/gen_corpus.py --check          # stage-2400 exact counts + guards
+python3 tests/qual/gen_corpus.py                  # regenerate corpus + 21 batches
+python3 tests/qual/coverage-account.py            # dual counts + gap table (gaps 0)
+sh tests/qual/run-corpus600.sh                    # full matrix + NC 7/7
+sh tests/qual/run-corpus600.sh --replay-of <run>  # manifest-verified replay (F07)
+sh tests/qual/regression-coverage-accounting.sh   # 14 legs (G2 pins = stage-2400; D1/D2/M3 detector legs)
+```
+
+### PR-D rework — QA padding finding + authoring detector (2026-12-26)
+
+Independent QA detected that the original Stage 3 package was padded
+to hit the 2,400-distinct floor, and the original report's
+distinctness claims were false. Owner decision: **strict + automate**.
+
+* **Findings (all independently re-verified, then fixed):**
+  * **B1 — 16 commuted-operand pairs** (same category/type/value,
+    commutative op, top-level operands swapped): new×new ST148/152,
+    ST149/157, ST150/161, ST151/166, ST154/158, ST155/162, ST156/
+    167, ST160/163, ST195/199; new×historical B115/156, B086/174,
+    AR024/131, AR062/151, AR087/152, ST049/168, ST091/165. The thin
+    side of each was removed (for new×historical the NEW record was
+    the variant). ST049/ST050 + writers untouched (sn-window intact).
+  * **B2 — 2 rename-disguised records:** A193 (`v65535 * w0100`) ≡
+    A053 (`wffff * w0100`); B187 (`v65535 ^ wff`) ≡ B131 — removed.
+  * **B3 — thin arrays:** 6 varr2 zero-index no-ops (AR127/129/130/
+    147/149/150, `varr[k]+0`) + same-index doublings (AR113/AR132);
+    AR153 (`varr[2]+varr[2]`, same class QA missed) also removed.
+    Mixed-object AR116-120/135-140/155/156 verified genuinely-distinct
+    index pairs — kept.
+  * **B4 — 6 rule-text arithmetic errors** (value fields correct;
+    matrix unaffected): A202 (32768 not 32767), A206 (131076 not
+    131071), A220 (65279/255=255), A225 (`w01` is 1, result 2),
+    A187 (mod-2^32 wrap stated), B196 (20000&31 = 0). Plus 4 more
+    type-vocab mismatches caught in rework (ST163/AR113/AR132/AR151).
+* **27 replacements** (structs 11: field comparisons/equality/
+  inequality/&&/||/ternary/field+literal/complement/NOT/×literal;
+  bitwise 3: nibble swap, ~(s7f&s80), mask-extract>>4; arrays 12:
+  computed index, 2 ptrsub, new index pairs/products, strlit−carr;
+  arith 1: lu32max%v32b). All state-safe (pure reads / idempotent
+  stmts — no cross-batch state leak), all evaluator-verified, rule
+  text matches the oracle; 3 historical AST collisions caught and
+  re-picked (varr[0]×varr[3], m2[0]+varr[5], carr[0]×varr[2]).
+* **Detector:** `audit_authoring` (commutativity-normalised +
+  name-normalised signatures, hard error at stage-2400 build) +
+  regression legs D1/D2 (injected commuted/rename variants rejected)
+  + M3 (detector off → accepted). The detector self-caught one
+  replacement during verification (s7f|s80 commutes historical B078)
+  — replaced with ~(s7f&s80).
+* **Counts unchanged** (27 in / 27 out, all unique): 2,491 executed /
+  2,405 unique / 2,417 canonical / 86 = 57+29 / gaps 0 / remaining
+  -5. Evidence: matrix 14,946/14,946 + NC 7/7, replay IDENTICAL,
+  regression green, sn-window batch 12. Payload figure (corrected per
+  QA re-QA observation D2): max **22,910 B / margin 642 B** (QA
+  re-QA observed; the implementer's range-based estimate was 22,922 /
+  630 — conservative direction, same batch-19 peak).
+  The padded original history is preserved (commits 3cd1f33/6317984)
+  as honest evidence of what happened; the rework rides on top.
+* **Re-QA condition D1 fix (cross-category commutation):** QA found
+  A246 (`vneg + v16b`, integer arithmetic) commutes historical IN079
+  (`v16b + vneg`, initialisation) — identical state, CROSS-category,
+  evading the per-category guard, the global canon guard AND the
+  category-scoped detector. FIXED: A246 replaced in place
+  (`v16b - vneg` = 10001, arith allocation unchanged — subtraction,
+  non-commutative top level); `audit_authoring` extended to
+  CROSS-category commutation via a two-pass check (historical owners
+  are position-independent — IN079 sits LATER in corpus order than
+  the arith additions; logical/comparison ops stay OUT of the
+  commutative set so short-circuit state cannot false-positive).
+  New regression leg D4 injects the A246/IN079 class (init -> arith):
+  RED at 151b668 (category-scoped detector accepted — proven),
+  GREEN with the extension. Suite: 15/15. Matrix re-run at the fix:
+  14,946/14,946 + NC 7/7 (run 20261225T234800Z-1055998), replay
+  IDENTICAL. The 42 historical commuted pairs remain append-only
+  EXEMPT (the detector guards NEW stage-2400 additions, not frozen
+  history).
+* **D3 disclosed residual (value-equivalence, NOT a contract
+  violation):** 18 kept arrays records are value-equivalent to other
+  records (13 mixed-object varr/m2 pairs + AR131 + 4 carr/varr2
+  same-value AR126/128/146/148). They are convention-consistent and
+  AST-distinct under the contract's AST+state counting policy — the
+  contract counts unique CANONICAL SIGNATURES, not value-distinctness.
+  The STRICTEST value-based reading would put the distinct floor at
+  2,386 (< 2,400); disclosed as a residual risk for the landing
+  record, not acted on (changing it would violate append-only / the
+  exact-allocation contract).
 
 ## M9.4a — generated cases: generator strand (work/m9/04-generator)
 

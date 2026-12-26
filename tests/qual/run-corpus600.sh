@@ -1,17 +1,18 @@
 #!/bin/sh
 # BeebCC M9.3a-ii — corpus600 FULL runner (STANDALONE; not a suite leg).
 #
-# Plan §5 M9.3 / M9.3a deferred remainder: the full widened corpus
-# (tests/qual/corpus600.json — frozen 30 + 150-stage + 600-stage +
-# 1200-stage (S1 coverage stage 1) + 1800-stage (S1 coverage stage 2);
-# 1800 executed cases) x 6 configurations (Model B MODE 7; -O0/-O2/-Os
-# x explicit -flto/-fno-lto; whole-program) = 10800 comparisons
-# against the INDEPENDENT evaluator stream (evaluator.py v2.1
+# Plan §5 M9.3 / M9.3a deferred remainder + M9 corrective PR-D: the full
+# widened corpus (tests/qual/corpus600.json — frozen 30 + 150-stage +
+# 600-stage + 1200-stage (S1 coverage stage 1) + 1800-stage (S1 coverage
+# stage 2) + 2400-stage (PR-D stage 3); 2491 executed cases) x 6
+# configurations (Model B MODE 7; -O0/-O2/-Os
+# x explicit -flto/-fno-lto; whole-program) = 14946 comparisons
+# against the INDEPENDENT evaluator stream (evaluator.py v2.3
 # --corpus corpus600.json --frame).
 #
 # BATCH SPLIT (measured 2026-12-26): the single-image corpus600.c
-# overflows the region; gen_corpus.py splits the 1800 executed cases
-# into 15 batches (<= 120 cases — stage 1 measured 200 overflowed
+# overflows the region; gen_corpus.py splits the 2491 executed cases
+# into 21 batches (<= 120 cases — stage 1 measured 200 overflowed
 # O2-flto by 890 B -> 150; stage 2 measured 150 overflowed O0-flto on
 # the control-dense batch-11 by 1,028 B, and 130 FAILED the matrix on
 # the cross-batch sn window (ST049/ST050); 120 keeps the whole window
