@@ -685,6 +685,13 @@ runners re-run green, see regressions below): obs-eval.py `--seed`
 (default N/A); replay-check-eval.py STABLE + "seed"; summarize-eval.py
 `--extra KEY=VAL` (repeatable) + unrun>0 → PARTIAL.
 
+M9-F09 (v1.0.39): summarize-eval.py requires `--manifest` and validates
+completeness fail-closed via the shared evidence-validate.py contract
+(structure, identity, semantic consistency, manifest scope, negative-
+control completeness) before any verdict — empty/duplicate/missing
+ evidence is FAIL, never PASS; quota stops are PARTIAL. summarize.py
+uses the same contract (manifest optional until the PR-F pilot manifest).
+
 Measured results (2026-12-25, py65 CPU adapter, level C):
 
 - **Determinism gate**: PASS (seed 20261225, count 100; same seed →

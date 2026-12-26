@@ -4,21 +4,32 @@
 Reads the observation stream, negative-control results and (optionally)
 the replay result; writes the human summary and the single verdict line.
 
-Verdict precedence (§3.4): FAIL > PARTIAL > PASS.
-  FAIL    (exit 1) — any comparison FAIL, any negative control NOT
-            detected/NOT run, any replay DRIFT.
-  PARTIAL (exit 3) — a required route unavailable with no failed checks.
-  PASS    (exit 0) — every required check completed.
+M9-F09 (v1.0.39): fail-closed completeness validation via the shared
+tests/qual/evidence-validate.py contract BEFORE any verdict: structural
+validation, run/revision identity, semantic consistency, negative-
+control completeness, and — when --manifest is given — execution-scope
+completeness. Without --manifest the pilot's completeness is
+UNVERIFIED (labelled; PR-F adds the pilot manifest). Empty/duplicate/
+missing/unexpected evidence is FAIL, never PASS.
 
-Unique counts are reported separately (§3.3: unique program IDs,
-vectors, attempted executions, checks and verdict lines — a repeated
-assertion does not increase coverage).
+Verdict precedence (§3.4): FAIL > PARTIAL > PASS.
+  FAIL    (exit 1) — validation error, any comparison FAIL, any
+            negative control NOT detected/NOT run, any replay DRIFT.
+  PARTIAL (exit 3) — a declared quota stop with no failed checks.
+  PASS    (exit 0) — every required check completed and validated.
 """
 
 import argparse
-import json
+import importlib.util
+import os
 import sys
 from datetime import datetime, timezone
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location(
+    "evidence_validate", os.path.join(_here, "evidence-validate.py"))
+ev = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ev)
 
 
 def main(argv):
@@ -31,27 +42,38 @@ def main(argv):
     ap.add_argument("--limit", type=int, required=True)
     ap.add_argument("--ev-dir", required=True)
     ap.add_argument("--build-dir", required=True)
+    ap.add_argument("--manifest", default="")
+    ap.add_argument("--expected-negctl", default="NC1,NC2,NC3,NC4,NC5,NC6,NC7")
     ap.add_argument("--replay-file", default="")
     args = ap.parse_args(argv)
 
-    recs = []
-    with open(args.obs) as fh:
-        for line in fh:
-            line = line.strip()
-            if line:
-                recs.append(json.loads(line))
+    def fail_validation(errors, kind):
+        for e in errors:
+            print("SUMMARY-ERROR: %s" % e)
+        print("QUAL VERDICT: FAIL — %s validation failed (%d diagnostic(s)); "
+              "no PASS on incomplete/invalid evidence"
+              % (kind, len(errors)))
+        return 1
 
-    comparisons = [r for r in recs if r.get("case") != "BUILD"]
-    build_fails = [r for r in recs if r.get("case") == "BUILD"]
+    recs, build_recs, errors = ev.validate_summary_stream(
+        args.obs, 1, ev.rv.S1_REQUIRED, args.run_id, args.rev)
+    if errors:
+        return fail_validation(errors, "evidence")
+    if args.manifest:
+        man, merrs = ev.load_manifest_checked(args.manifest)
+        if merrs:
+            return fail_validation(merrs, "manifest")
+        scope_errors = ev.validate_manifest_scope(man, recs)
+        if scope_errors:
+            return fail_validation(scope_errors, "manifest-scope")
+    expected_nc = [x for x in args.expected_negctl.split(",") if x]
+    detected, _skipped, nc_errors = ev.validate_negctl(
+        args.negctl, expected_nc)
+    if nc_errors:
+        return fail_validation(nc_errors, "negative-controls")
+
+    comparisons = recs
     fail_recs = [r for r in recs if r.get("verdict") == "FAIL"]
-    unavail_recs = [r for r in recs
-                    if r.get("verdict") not in ("PASS", "FAIL")
-                    and r.get("case") != "BUILD"]
-
-    nc_lines = [l.rstrip("\n") for l in open(args.negctl) if l.strip()]
-    nc_bad = [l for l in nc_lines if "NOT-DETECTED" in l or "NOT-RUN" in l]
-    nc_ok = [l for l in nc_lines if ": DETECTED" in l]
-
     replay_state = "not-run (separate recorded invocation: see replay-command.txt)"
     replay_bad = False
     if args.replay_file:
@@ -61,23 +83,25 @@ def main(argv):
             content = "REPLAY-ERROR (result file unreadable)"
         replay_state = content
         replay_bad = not content.startswith("IDENTICAL")
-
-    # unique counts (§3.3)
-    programs = 1  # one fixture program (widths.c)
+    programs = 1
     expressions = len({r.get("case") for r in comparisons})
     configs = len({r.get("config") for r in recs if r.get("config")})
-    attempted = configs
-
     npass = sum(1 for r in comparisons if r.get("verdict") == "PASS")
     ncmp = len(comparisons)
-
     print("# BeebCC M9.1 qual summary — run %s — %s"
           % (args.run_id, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
     print("# revision %s (dirty=%s) — step limit %d" % (args.rev, args.dirty, args.limit))
     print("# evidence: %s — build products: %s" % (args.ev_dir, args.build_dir))
+    print("# completeness: %s" % ("manifest %s" % args.manifest
+          if args.manifest else "UNVERIFIED (no --manifest; pilot manifest "
+                                 "integration outstanding — PR-F)"))
     print("# contract + pre-declared diagnostics: tests/qual/README.md")
-    for l in nc_lines:
-        print("# " + l)
+    try:
+        for l in open(args.negctl):
+            if l.strip():
+                print("# " + l.rstrip("\n"))
+    except OSError:
+        pass
     print("# REPLAY: %s" % replay_state)
     for r in fail_recs[:10]:
         print("# FAIL record: case=%s config=%s diagnostic=%s"
@@ -89,22 +113,17 @@ def main(argv):
     print("# unique: programs=%d expressions=%d configs=%d "
           "attempted-configs=%d comparisons=%d checks=%d "
           "negative-controls=%d/%d"
-          % (programs, expressions, configs, attempted, ncmp, ncmp,
-             len(nc_ok), len(nc_lines)))
-
-    if fail_recs or nc_bad or replay_bad:
+          % (programs, expressions, configs, configs, ncmp, ncmp,
+             len(detected), len(expected_nc)))
+    if fail_recs or build_recs or replay_bad:
         print("QUAL VERDICT: FAIL — comparisons %d/%d PASS; negative controls "
               "%d/%d detected; replay: %s"
-              % (npass, ncmp, len(nc_ok), len(nc_lines), replay_state))
+              % (npass, ncmp, len(detected), len(expected_nc), replay_state))
         return 1
-    if unavail_recs:
-        print("QUAL VERDICT: PARTIAL — unavailable routes recorded (NOT passes): "
-              "%s" % ", ".join(sorted({str(r.get("verdict")) for r in unavail_recs})))
-        return 3
     print("QUAL VERDICT: PASS — %d/%d comparisons PASS (%d configs × %d expressions); "
           "negative controls %d/%d detected; replay: %s"
-          % (npass, ncmp, configs, expressions, len(nc_ok), len(nc_lines),
-             replay_state))
+          % (npass, ncmp, configs, expressions, len(detected),
+             len(expected_nc), replay_state))
     return 0
 
 

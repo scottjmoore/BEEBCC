@@ -527,6 +527,7 @@ cat "$EV_RUN/published-counts.txt"
 python3 "$ROOT/tests/qual/summarize-eval.py" --obs "$OBS" --negctl "$NEG" \
     --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" --limit "$STEPS" \
     --ev-dir "$EV_RUN" --build-dir "$BUILD_RUN" --replay-file "$REPLAY_FILE" \
+    --manifest "$MANIFEST" \
     --ledger-count "$LEDGER_COUNT" --work M9.4 --verdict-prefix QUAL-RANDOM \
     --extra "completed=$COMPLETED" --extra "rejected=$REJECTED" \
     --extra "unrun=$UNRUN" --extra "quota-stop=${QUOTA_STOP:-none}" \
