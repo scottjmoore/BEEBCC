@@ -4,14 +4,17 @@
 # Plan §5 M9.3 / M9.3a deferred remainder + M9 corrective PR-D: the full
 # widened corpus (tests/qual/corpus600.json — frozen 30 + 150-stage +
 # 600-stage + 1200-stage (S1 coverage stage 1) + 1800-stage (S1 coverage
-# stage 2) + 2400-stage (PR-D stage 3); 2491 executed cases) x 6
+# stage 2) + 2400-stage (PR-D stage 3) + PR-H arrays margin
+# (AR157-AR180); 2515 executed cases) x 6
 # configurations (Model B MODE 7; -O0/-O2/-Os
-# x explicit -flto/-fno-lto; whole-program) = 14946 comparisons
+# x explicit -flto/-fno-lto; whole-program) = 15090 comparisons
+# (--configs overrides the matrix; the 12-config promotion matrix
+# {-O0,-O1,-O2,-O3,-Os,-Oz} x {-flto,-fno-lto} = 30180 comparisons)
 # against the INDEPENDENT evaluator stream (evaluator.py v2.3
 # --corpus corpus600.json --frame).
 #
 # BATCH SPLIT (measured 2026-12-26): the single-image corpus600.c
-# overflows the region; gen_corpus.py splits the 2491 executed cases
+# overflows the region; gen_corpus.py splits the 2515 executed cases
 # into 21 batches (<= 120 cases — stage 1 measured 200 overflowed
 # O2-flto by 890 B -> 150; stage 2 measured 150 overflowed O0-flto on
 # the control-dense batch-11 by 1,028 B, and 130 FAILED the matrix on
@@ -54,12 +57,23 @@ EV_BASE="$ROOT/artifacts/qual-corpus600"
 BUILD_BASE="$ROOT/build/qual-corpus600"
 REPLAY_OF=""
 STEPS=2000000
+CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
 
+# F-QA1: capture the original invocation before the parse
+# loop consumes $@ (reproducible replay-command.txt).
+# F-QA1/L-2: record argv POSIX-single-quoted so paths with spaces
+# (or quotes) round-trip through the recorded command.
+ORIG_ARGV=""
+for _a in "$@"; do
+    _q=$(printf '%s' "$_a" | sed "s/'/'\\''/g")
+    ORIG_ARGV="$ORIG_ARGV '$_q'"
+done
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
         --build)     BUILD_BASE=$2; shift 2 ;;
         --steps)     STEPS=$2; shift 2 ;;
+        --configs)   CONFIGS=$2; shift 2 ;;
         --replay-of) REPLAY_OF=$2; shift 2 ;;
         *) echo "run-corpus600: unknown argument $1" >&2; exit 2 ;;
     esac
@@ -139,8 +153,9 @@ FRAME=$(python3 -c "import sys; sys.path.insert(0,'$QUAL'); import evaluator; pr
 FRAME_LEN=${#FRAME}
 echo "expected frame length: $FRAME_LEN" >> "$GATE_LOG"
 
-# ---- configuration matrix (6 configs x NB batches) ---------------------------
-CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
+# ---- configuration matrix (default 6 configs x NB batches; --configs
+# overrides — the 12-config promotion matrix is
+# {-O0,-O1,-O2,-O3,-Os,-Oz} x {-flto,-fno-lto}) -------------------------------
 
 # ---- run manifest (M9-F07) — derived from the PLAN BEFORE execution -----
 # (corpus batch plan + config matrix + input identities; gen-run-manifest.py
@@ -275,7 +290,10 @@ done
 # Each control corrupts a DISPOSABLE copy only — golden data is never modified.
 NEG="$EV_RUN/negative-controls.txt"
 : > "$NEG"
-first="$BUILD_RUN/corpus600/O0-flto"
+# NC source: first entry of $CONFIGS (was hardcoded O0-flto;
+# D4 — a --configs set omitting O0-flto must still run the NCs).
+first_id=$(printf '%s' "$CONFIGS" | awk '{print $1}'); first_id=${first_id%%:*}
+first="$BUILD_RUN/corpus600/$first_id"
 if [ -s "$first/observed-frame-hex.txt" ]; then
     observed_hex=$(cat "$first/observed-frame-hex.txt")
     first_bin="$first/batch-1/corpus600-b1.bin"
@@ -350,7 +368,14 @@ else
 fi
 
 # ---- replay command record ----------------------------------------------------
-printf 'sh tests/qual/run-corpus600.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+# F-QA1: record the FULL original invocation (configs/ev/build/...)
+# so the recorded command reproduces this run; replay mode writes
+# no record of its own.
+if [ -z "$REPLAY_OF" ]; then
+    _evq=$(printf '%s' "$EV_RUN" | sed "s/'/'\\''/g")
+    printf '%s\n' "sh tests/qual/run-corpus600.sh$ORIG_ARGV --replay-of '$_evq'" \
+        > "$EV_RUN/replay-command.txt"
+fi
 
 # ---- replay-of mode -----------------------------------------------------------
 REPLAY_FILE=""

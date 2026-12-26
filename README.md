@@ -13,7 +13,7 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
 M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; corrective package COMPLETE — F01–F08 fixed + independently QA-verified red-at-base/green-at-tip, ADR 0020 discipline, coverage floor 2,400 MET (2,405 AST-distinct), Phase 5 battery + clean-window M3 suite done; final acceptance report landed — M9 promotion AWAITING OWNER ACCEPTANCE of tested candidate 7059a0c —
-v1.0.38; external audit F09–F11 corrective work in progress (acceptance WITHHELD, v1.0.39+)). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+v1.0.38; external-audit corrective round PR-E…PR-I complete through v1.0.43: F09 completeness, F10 replay provenance (manifest v3), F11 exit propagation, residual debt (shared batching, N3P mutant, U2b/U2c pins, 24 distinct arrays cases → 2,429 unique / 2,515 executed) and full qualification — 12-config matrix PASS 30,180/30,180 + replay IDENTICAL, random-1000 PASS 2000/2000 + replay IDENTICAL. **Acceptance WITHHELD**: independent QA UNAVAILABLE for PR-E…PR-I (all gates open) and owner acceptance of the tested SHA is still required before any promotion; no tags, no M10. See `docs/m9-qualification-dossier.md`). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support
@@ -291,9 +291,11 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   classify; QA reproduction in the run's qa-reproduction.txt) +
   `tests/qual/external-fixtures-review.md` (licence review); leg
   `qual-reducer` (41 legs). M9 coverage S1 stage 1 widened the
-  deterministic corpus 669 → 1,200 → 1,800 executed (`sh
-  tests/qual/run-corpus600.sh` = 6 configs × 15 batches, 10,800
-  comparisons, PASS); stage 3 (→2,400) queued. Coverage accounting:
+  deterministic corpus 669 → 1,200 → 1,800 → 2,515 executed (`sh
+  tests/qual/run-corpus600.sh` = 6 configs × 21 batches, 15,090
+  comparisons, PASS; `--configs` selects the 12-config promotion
+  matrix {-O0,-O1,-O2,-O3,-Os,-Oz} × {-flto,-fno-lto} =
+  30,180 comparisons, PASS + replay IDENTICAL). Coverage accounting:
   executed records vs unique AST signatures reported separately (QA-
   corrected); the evaluator unary `!` C99 inversion was found + fixed
   (v2.1, load-bearing corpus cases).

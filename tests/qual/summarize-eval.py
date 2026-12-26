@@ -135,9 +135,13 @@ def main(argv):
         print("# FAIL record: case=%s config=%s expected=%s observed=%s adapter=%s"
               % (r.get("case"), r.get("config"), r.get("expected_hex"),
                  r.get("observed_hex"), r.get("adapter_status")))
-    print("# unique: programs=1 expressions=%d configs=%d attempted-configs=%d "
+    # F-QA2: programs = batch programs actually compiled
+    # (manifest batch_count x configs); schema-1 manifests predate
+    # batch_count and fall back to 1.
+    programs = man.get("batch_count", 1) * configs
+    print("# unique: programs=%d expressions=%d configs=%d attempted-configs=%d "
           "comparisons=%d checks=%d negative-controls=%d/%d ledger-cases=%d"
-          % (expressions, configs, configs, ncmp, ncmp,
+          % (programs, expressions, configs, configs, ncmp, ncmp,
              len(detected), len(expected_nc), args.ledger_count))
 
     if fail_recs or build_recs or replay_bad:

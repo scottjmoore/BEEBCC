@@ -60,6 +60,15 @@ CONFIGS="O0-flto:-O0:-flto Os-noflto:-Os:-fno-lto"
 WALL_SECS=3600
 DISK_MB=512
 
+# F-QA1: capture the original invocation before the parse loop
+# consumes $@ (used to write a reproducible replay-command.txt).
+# F-QA1/L-2: record argv POSIX-single-quoted so paths with spaces
+# (or quotes) round-trip through the recorded command.
+ORIG_ARGV=""
+for _a in "$@"; do
+    _q=$(printf '%s' "$_a" | sed "s/'/'\\''/g")
+    ORIG_ARGV="$ORIG_ARGV '$_q'"
+done
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
@@ -494,7 +503,14 @@ else
 fi
 
 # ---- replay command record ----------------------------------------------------
-printf 'sh tests/qual/run-random.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+# F-QA1: record the FULL original invocation (count/seed/configs/ev/
+# build) so the recorded command reproduces this run; a bare
+# --replay-of defaults to pilot mode and cannot replay scale evidence.
+if [ -z "$REPLAY_OF" ]; then
+    _evq=$(printf '%s' "$EV_RUN" | sed "s/'/'\\''/g")
+    printf '%s\n' "sh tests/qual/run-random.sh$ORIG_ARGV --replay-of '$_evq'" \
+        > "$EV_RUN/replay-command.txt"
+fi
 
 # ---- replay-of mode -----------------------------------------------------------
 REPLAY_FILE=""

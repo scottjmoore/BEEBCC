@@ -8730,3 +8730,70 @@ integrates into recon §7 + design on landing.
   14,946/14,946). M9 promotion AWAITING OWNER ACCEPTANCE of tested candidate
   7059a0c + battery evidence; promotion PR (milestone/m9 -> main, +0.1.0 =
   1.1.0) only on acceptance. Tags remain held; no M10 start.
+
+## 2026-12-26 — PR-E…PR-I: F09–F11 corrective round + residual debt + full qualification (candidate v1.0.43)
+
+- **PR-E (v1.0.39, `dffd6ef`) F09 completeness**: shared fail-closed
+  `evidence-validate.py`; `summarize-eval.py` manifest-required;
+  quota stops partial-scope PARTIAL. Regression 20/20.
+- **PR-F (v1.0.40, `c9ca4bc`) F10 replay provenance**: manifest
+  schema 3, per-batch fixture attribution, linker/work/target-manifest
+  bindings; v2 labelled LEGACY-V2. Regression 12/12; pilot+replay
+  v3 VERIFIED.
+- **PR-G (v1.0.41, `29bba11`) F11 exit propagation**: nonzero frame
+  comparator exit now FRAME-CMP-FAIL (run-corpus600/run-random);
+  systematic audit clean elsewhere. Regression 6/6.
+- **PR-H (v1.0.42, `44e8080`) residual debt**: shared batching
+  constant 120 (random-1000 seeds 20261226/20261227 PASS 2000/2000);
+  N3P promote-only mutant detected 6/6 (F06-39..44); U2b/U2c
+  diagnostic+phase pins; 24 distinct arrays cases AR157-AR180
+  tail-appended (unique AST 2429, executed 2515, append-only
+  verified 0 missing/0 changed; corpus600 15090/15090).
+- **PR-I (v1.0.43) full qualification**: `run-corpus600.sh --configs`
+  override; 12-config matrix PASS 30,180/30,180 + replay IDENTICAL
+  30,180 records; random-1000 PASS 2000/2000 + replay IDENTICAL;
+  pilots, sweeps, optlevels, corpus150 all PASS; regression battery
+  12 scripts green (F02 28/28 under 1200 s; F01 30/30 under 2400 s —
+  both exceed a 600 s budget while passing every leg).
+- **Independent QA UNAVAILABLE throughout** (Strata key does not
+  reach the subagent runtime; "missing or wrong API key" on every
+  dispatch; global config not modified). All QA gates OPEN.
+- **M9 acceptance WITHHELD** pending restored independent QA and
+  owner acceptance of the tested SHA. No promotion, no tags, no M10.
+  Dossier: docs/m9-qualification-dossier.md.
+
+- **Owner decision (2026-12-26, question tool): QA gap handling =
+  RESTORE QA, then re-verify (recommended option).** No merges of
+  PR-E…PR-I until independent QA actually runs on the candidate.
+  Promotion to main remains separately gated on owner acceptance of
+  the tested SHA. The Strata-key/global-config fix is owner-side;
+  director re-attempts QA after the fix and records the outcome.
+
+- **Independent QA RESTORED + VERIFIED (2026-12-26):** after the
+  owner fixed the QA API key, `independent-qa` verified candidate
+  `be59ce6` (v1.0.43): 12-config PASS 30,180/30,180, replay
+  IDENTICAL, F07/F10/F11 green, D1 identity gap closed by direct
+  candidate re-run. Findings D2 (evidence persisted to
+  artifacts/qual-corpus600/qa-candidate-*), D3 (header numbers
+  fixed), D4 (NC source from first $CONFIGS entry; Os-only PASS
+  2515/2515 NC 7/7). QA did not re-run F01/F02/random-1000.
+  **M9 acceptance still WITHHELD — owner decision on the tested SHA
+  gates merges and promotion.**
+
+- **01c3315 (QA follow-ups D3/D4, v1.0.43)**: run-corpus600 header
+  numbers corrected (2515/15,090); NC source derived from first
+  $CONFIGS entry (Os-only PASS 2515/2515, NC 7/7). Independent QA
+  VERIFIED candidate be59ce6 (12-config 30,180/30,180 + replay
+  IDENTICAL; F07/F10/F11 green). Owner then required QA re-runs of
+  F01/F02/random-1000: all PASS at 01c3315 (F01 30/30, F02 28/28,
+  random-1000 2000/2000 + replay IDENTICAL, D4 re-confirmed).
+- **29c1d18 (QA LOW fixes F-QA1/F-QA2, v1.0.43)**: replay-command.txt
+  records full argv (scale replay reproducible as-is); summarize-eval
+  programs derived from manifest batch_count x configs. Independent
+  QA of 29c1d18: both fixes VERIFIED discriminatingly; findings
+  D-A (fixes unpinned), D-B (same class in 5 other runners), D-C
+  (this record), D-D (persisted 12cfg summary programs=1 — annotate,
+  never rewrite evidence). All four addressed in the follow-up commit
+  on this branch (D-B pattern extended to run-corpus600/run-corpus/
+  run-reducer/run-qual/run-qual-eval; D-A regression
+  regression-m9fqa1fqa2-recorded-evidence.sh 5/5).
