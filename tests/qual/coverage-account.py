@@ -231,10 +231,17 @@ def main(argv):
           % (acct["duplicate_surplus"], acct["surplus_cross"],
              acct["surplus_within"]))
     rem = acct["remaining_to_target"]
-    print("  S1 target: %d DISTINCT logical checks -> remaining >= %d "
-          "(primary-allocation gaps sum to %d)"
-          % (S1_TARGET, acct["remaining_to_target"],
-             acct["remaining_primary_allocation_gap"]))
+    rem = acct["remaining_to_target"]
+    if rem <= 0:
+        print("  S1 target: %d DISTINCT logical checks -> FLOOR MET: "
+              "shortfall 0, surplus +%d (primary-allocation gaps sum to "
+              "%d; a negative gap is SURPLUS coverage — goals are minima)"
+              % (S1_TARGET, -rem,
+                 acct["remaining_primary_allocation_gap"]))
+    else:
+        print("  S1 target: %d DISTINCT logical checks -> REMAINING "
+              "SHORTFALL %d (primary-allocation gaps sum to %d)"
+              % (S1_TARGET, rem, acct["remaining_primary_allocation_gap"]))
     print("")
     print("%-22s %5s %8s %8s %8s %6s %5s"
           % ("category", "goal", "records", "unique*", "primary",
