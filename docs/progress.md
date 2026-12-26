@@ -8917,3 +8917,21 @@ per owner directive)
 - **Docs-only note**: this append touches docs/progress.md only; the
   engineering tree (tests/qual) is unchanged vs 538c0b3 (verified by
   git diff before freeze).
+
+### PR-J integration (2026-12-26T22:4xZ, milestone/m9)
+- Merged work/m9/19-evidence-integrity (tip 20ae839; engineering
+  content 538c0b3; frozen reviewed tip 69c21c3) into milestone/m9 @
+  a4576ba (merge commit; tree b6b1b1dc identical to work tip).
+  Pushed: origin/milestone/m9 4ef56cb..a4576ba; origin/work/
+  m9/19-evidence-integrity (new).
+- Manual version-governance equivalent (Appendix C; live CI not yet
+  demonstrated for this pair): check-version-bump.py
+  base 4ef56cb (1.0.43) -> head 20ae839 (1.0.44), source
+  work/m9/19-evidence-integrity, dest milestone/m9: PASS (intermediate
+  +0.0.1, both mirrors, matching milestone).
+- Docs-only follow-ups after the Muse freeze (engineering tree
+  proven unchanged vs 538c0b3 for tests/qual: git diff = 0 lines at
+  both 69c21c3 and 20ae839): 69c21c3 (F01 + engineering-QA record),
+  20ae839 (README status).
+- No promotion to main, no v1.1.0 preparation, no tags, no M10.
+  Owner acceptance of the tested SHA remains required.
