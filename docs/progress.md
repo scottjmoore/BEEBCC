@@ -8797,3 +8797,12 @@ integrates into recon §7 + design on landing.
   on this branch (D-B pattern extended to run-corpus600/run-corpus/
   run-reducer/run-qual/run-qual-eval; D-A regression
   regression-m9fqa1fqa2-recorded-evidence.sh 5/5).
+
+- **M9 INTEGRATED (2026-12-26):** PR-E…PR-I merged into milestone/m9
+  in dependency order (one +0.0.1 per PR, both mirrors), integrated
+  tip `6400825` (v1.0.43), tree byte-identical to tested candidate
+  `76cde71`; integrated-tree spot checks green (FQA 6/6, F10 12/12).
+  Final acceptance dossier: docs/m9-final-acceptance-dossier.md.
+  **STOP: no promotion to main, no v1.1.0 preparation, no tags, no
+  M10. External independent audit outstanding; promotion requires
+  separate owner acceptance of the tested SHA.**
