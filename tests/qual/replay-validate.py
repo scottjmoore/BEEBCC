@@ -423,7 +423,7 @@ def manifest_errors(man, recs, side):
     return errs
 
 
-def manifest_scope_errors(man, sides):
+def manifest_scope_errors(man, sides, partial=False):
     """v2 execution-scope validation (concept 2), applied to EVERY side
     (original AND replay must each satisfy the manifest). Establishes:
     every required case/config pair exists EXACTLY once (duplicates are
@@ -433,13 +433,19 @@ def manifest_scope_errors(man, sides):
     evidence-level/seed identity; corpus version; immutable fixture
     identities; batch plan agreement.
 
+    partial=True (M9-F09 summarizer quota-stop mode only): missing
+    count/config/membership is NOT an error (the caller returns
+    PARTIAL); present records must still be a declared subset with
+    correct settings/identities. Replay checkers always use the
+    default complete mode.
+
     sides: list of (label, records)."""
     errs = []
     cfg_map = {c["id"]: c for c in man["configs"]}
     fixtures = (man.get("inputs") or {}).get("fixtures") or {}
     fixture_hashes = set(fixtures.values())
     for side, recs in sides:
-        if len(recs) != man["record_count"]:
+        if not partial and len(recs) != man["record_count"]:
             errs.append("MANIFEST-COUNT:side %s:expected %d got %d"
                         % (side, man["record_count"], len(recs)))
         got_cfgs = set(r.get("config") for r in recs)
@@ -448,7 +454,7 @@ def manifest_scope_errors(man, sides):
         if unknown:
             errs.append("MANIFEST-CONFIG-UNKNOWN:side %s:%s"
                         % (side, unknown))
-        if missing_cfg:
+        if missing_cfg and not partial:
             errs.append("MANIFEST-CONFIG-MISSING:side %s:%s"
                         % (side, missing_cfg))
         for cid in sorted(set(cfg_map) & got_cfgs):
@@ -456,7 +462,7 @@ def manifest_scope_errors(man, sides):
             got = set(r.get("case") for r in recs if r.get("config") == cid)
             miss = sorted(want - got)
             extra = sorted(got - want)
-            if miss or extra:
+            if (miss and not partial) or extra:
                 errs.append("MANIFEST-MEMBERSHIP:side %s:config %s:"
                             "missing %s extra %s"
                             % (side, cid, miss, extra))

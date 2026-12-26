@@ -13,7 +13,7 @@ the M9–M17 development roadmap is [BEEBCC-Development-Plan.md](BEEBCC-Developm
 
 **Status:** M9 in progress on `milestone/m9` (qualification roadmap;
 M9-gov CI governance + M9.0/M9.1 pilot + M9.2–M9.4 landed; corrective package COMPLETE — F01–F08 fixed + independently QA-verified red-at-base/green-at-tip, ADR 0020 discipline, coverage floor 2,400 MET (2,405 AST-distinct), Phase 5 battery + clean-window M3 suite done; final acceptance report landed — M9 promotion AWAITING OWNER ACCEPTANCE of tested candidate 7059a0c —
-v1.0.38). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
+v1.0.38; external audit F09–F11 corrective work in progress (acceptance WITHHELD, v1.0.39+)). M1–M8 complete (v1.0.0 baseline; audit series v1.0.12–
 v1.0.18).
 
 ## Target support

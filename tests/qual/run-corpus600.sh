@@ -362,6 +362,7 @@ fi
 python3 "$ROOT/tests/qual/summarize-eval.py" --obs "$OBS" --negctl "$NEG" \
     --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" --limit "$STEPS" \
     --ev-dir "$EV_RUN" --build-dir "$BUILD_RUN" --replay-file "$REPLAY_FILE" \
+    --manifest "$MANIFEST" \
     --ledger-count "$LEDGER_COUNT" --work M9.3 --verdict-prefix QUAL-CORPUS600 \
     > "$EV_RUN/summary.txt" 2>&1
 src=$?

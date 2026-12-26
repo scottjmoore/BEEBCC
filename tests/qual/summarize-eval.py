@@ -5,21 +5,34 @@ Reads the observation stream (schema 2 ONLY — other schemas rejected),
 negative-control results and (optionally) the replay result; writes the
 human summary and the single verdict line.
 
-Verdict precedence (§3.4): FAIL > PARTIAL > PASS.
-  FAIL    (exit 1) — any comparison FAIL, any negative control NOT
-            detected/NOT run, any replay DRIFT, schema violation.
-  PARTIAL (exit 3) — a required route unavailable with no failed checks.
-  PASS    (exit 0) — every required check completed.
+M9-F09 (v1.0.39): fail-closed completeness validation via the shared
+tests/qual/evidence-validate.py contract BEFORE any verdict: structural
+validation, run/revision identity, semantic consistency (a PASS string
+alone is insufficient), execution-scope completeness against the
+pre-execution --manifest (required), and negative-control completeness
+(every expected NC exactly once, all DETECTED; SKIPPED only under a
+declared quota stop). Empty/duplicate/missing/unexpected evidence is
+FAIL, never PASS. Quota stops (extra unrun>0 or quota-stop set) are
+PARTIAL in partial-scope mode, distinguishable from evidence loss.
 
-Unique counts reported separately (§3.3): programs=1, expressions=30
-(29 executed + 1 evaluator-only), configs, attempted executions,
-comparisons, checks, negative controls, ledger cases.
+Verdict precedence (§3.4): FAIL > PARTIAL > PASS.
+  FAIL    (exit 1) — validation error, any comparison FAIL, any
+            negative control NOT detected/NOT run, any replay DRIFT.
+  PARTIAL (exit 3) — declared quota stop with no failed checks.
+  PASS    (exit 0) — every required check completed and validated.
 """
 
 import argparse
-import json
+import importlib.util
+import os
 import sys
 from datetime import datetime, timezone
+
+_here = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location(
+    "evidence_validate", os.path.join(_here, "evidence-validate.py"))
+ev = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ev)
 
 SCHEMA = 2
 
@@ -34,15 +47,15 @@ def main(argv):
     ap.add_argument("--limit", type=int, required=True)
     ap.add_argument("--ev-dir", required=True)
     ap.add_argument("--build-dir", required=True)
+    ap.add_argument("--manifest", required=True,
+                    help="pre-execution plan manifest (required: no "
+                         "manifest, no completeness claim)")
+    ap.add_argument("--expected-negctl", default="NC1,NC2,NC3,NC4,NC5,NC6,NC7")
     ap.add_argument("--replay-file", default="")
     ap.add_argument("--ledger-count", type=int, default=0)
-    ap.add_argument("--work", default="M9.2",
-                    help="work-package tag for the summary header")
-    ap.add_argument("--verdict-prefix", default="QUAL-EVAL",
-                    help="verdict line prefix (e.g. QUAL-CORPUS)")
-    ap.add_argument("--extra", action="append", default=[],
-                    help="published count KEY=VALUE (M9.4: completed/"
-                         "rejected/unrun); repeatable")
+    ap.add_argument("--work", default="M9.2")
+    ap.add_argument("--verdict-prefix", default="QUAL-EVAL")
+    ap.add_argument("--extra", action="append", default=[])
     args = ap.parse_args(argv)
     extra = {}
     for kv in args.extra:
@@ -51,30 +64,41 @@ def main(argv):
             return 2
         k, v = kv.split("=", 1)
         extra[k] = v
+    quota_stop = bool(extra.get("unrun", "0") not in ("0", "")
+                      or extra.get("quota-stop", "none") not in ("", "none"))
 
-    recs = []
-    with open(args.obs) as fh:
-        for line in fh:
-            line = line.strip()
-            if line:
-                rec = json.loads(line)
-                if rec.get("schema") != SCHEMA:
-                    print("SUMMARY-ERROR: record schema %r != %d (M9.2 "
-                          "stream)" % (rec.get("schema"), SCHEMA))
-                    return 1
-                recs.append(rec)
+    def fail_validation(errors, kind):
+        for e in errors:
+            print("SUMMARY-ERROR: %s" % e)
+        print("%s VERDICT: FAIL — %s validation failed (%d diagnostic(s)); "
+              "no PASS on incomplete/invalid evidence"
+              % (args.verdict_prefix, kind, len(errors)))
+        return 1
 
-    comparisons = [r for r in recs if r.get("case") != "BUILD"]
-    build_fails = [r for r in recs if r.get("case") == "BUILD"]
+    recs, build_recs, errors = ev.validate_summary_stream(
+        args.obs, SCHEMA, ev.rv.S2_REQUIRED, args.run_id, args.rev)
+    # Declared quota stop before ANY execution: an empty stream is the
+    # published unrun state (PARTIAL), not evidence loss. Any other
+    # error, or a quota stop with build failures, remains FAIL.
+    if quota_stop and len(errors) == 1 and errors[0].startswith(
+            "EMPTY-EVIDENCE") and not build_recs:
+        recs, errors = [], []
+    if errors:
+        return fail_validation(errors, "evidence")
+    man, merrs = ev.load_manifest_checked(args.manifest)
+    if merrs:
+        return fail_validation(merrs, "manifest")
+    scope_errors = ev.validate_manifest_scope(man, recs, partial=quota_stop)
+    if scope_errors:
+        return fail_validation(scope_errors, "manifest-scope")
+    expected_nc = [x for x in args.expected_negctl.split(",") if x]
+    detected, skipped, nc_errors = ev.validate_negctl(
+        args.negctl, expected_nc, quota_stop=quota_stop)
+    if nc_errors:
+        return fail_validation(nc_errors, "negative-controls")
+
+    comparisons = recs
     fail_recs = [r for r in recs if r.get("verdict") == "FAIL"]
-    unavail_recs = [r for r in recs
-                    if r.get("verdict") not in ("PASS", "FAIL")
-                    and r.get("case") != "BUILD"]
-
-    nc_lines = [l.rstrip("\n") for l in open(args.negctl) if l.strip()]
-    nc_bad = [l for l in nc_lines if "NOT-DETECTED" in l or "NOT-RUN" in l]
-    nc_ok = [l for l in nc_lines if ": DETECTED" in l]
-
     replay_state = "not-run (separate recorded invocation: see replay-command.txt)"
     replay_bad = False
     if args.replay_file:
@@ -89,15 +113,21 @@ def main(argv):
     configs = len({r.get("config") for r in recs if r.get("config")})
     npass = sum(1 for r in comparisons if r.get("verdict") == "PASS")
     ncmp = len(comparisons)
-
     print("# BeebCC %s qual summary — run %s — %s"
           % (args.work, args.run_id,
              datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
     print("# revision %s (dirty=%s) — step limit %d" % (args.rev, args.dirty, args.limit))
     print("# evidence: %s — build products: %s" % (args.ev_dir, args.build_dir))
+    print("# completeness: manifest %s plan %s expected %d records "
+          "(partial-scope=%s)" % (args.manifest, man.get("plan"),
+                                  man.get("record_count"), quota_stop))
     print("# contract + pre-declared diagnostics: tests/qual/README.md (M9.2)")
-    for l in nc_lines:
-        print("# " + l)
+    try:
+        for l in open(args.negctl):
+            if l.strip():
+                print("# " + l.rstrip("\n"))
+    except OSError:
+        pass
     print("# REPLAY: %s" % replay_state)
     for k in sorted(extra):
         print("# extra: %s=%s" % (k, extra[k]))
@@ -108,24 +138,15 @@ def main(argv):
     print("# unique: programs=1 expressions=%d configs=%d attempted-configs=%d "
           "comparisons=%d checks=%d negative-controls=%d/%d ledger-cases=%d"
           % (expressions, configs, configs, ncmp, ncmp,
-             len(nc_ok), len(nc_lines), args.ledger_count))
+             len(detected), len(expected_nc), args.ledger_count))
 
-    if fail_recs or build_fails or nc_bad or replay_bad:
+    if fail_recs or build_recs or replay_bad:
         print("%s VERDICT: FAIL — comparisons %d/%d PASS; negative "
               "controls %d/%d detected; replay: %s"
-              % (args.verdict_prefix, npass, ncmp, len(nc_ok), len(nc_lines),
-                 replay_state))
+              % (args.verdict_prefix, npass, ncmp, len(detected),
+                 len(expected_nc), replay_state))
         return 1
-    if unavail_recs:
-        print("%s VERDICT: PARTIAL — unavailable routes recorded (NOT "
-              "passes): %s"
-              % (args.verdict_prefix,
-                 ", ".join(sorted({str(r.get("verdict"))
-                                   for r in unavail_recs}))))
-        return 3
-    # M9.4: a quota stop leaves cases UNRUN — the run is incomplete by
-    # design, nothing failed: PARTIAL, never a pass (§3.4).
-    if extra.get("unrun", "0") not in ("0", ""):
+    if quota_stop:
         print("%s VERDICT: PARTIAL — quota stop: unrun=%s (completed=%s, "
               "rejected=%s); incomplete by design, NOT a pass"
               % (args.verdict_prefix, extra.get("unrun"),
@@ -135,7 +156,7 @@ def main(argv):
           "executed expressions); negative controls %d/%d detected; "
           "replay: %s"
           % (args.verdict_prefix, npass, ncmp, configs, expressions,
-             len(nc_ok), len(nc_lines), replay_state))
+             len(detected), len(expected_nc), replay_state))
     return 0
 
 
