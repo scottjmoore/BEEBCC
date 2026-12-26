@@ -60,6 +60,9 @@ CONFIGS="O0-flto:-O0:-flto Os-noflto:-Os:-fno-lto"
 WALL_SECS=3600
 DISK_MB=512
 
+# F-QA1: capture the original invocation before the parse loop
+# consumes $@ (used to write a reproducible replay-command.txt).
+ORIG_ARGV="$*"
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
@@ -494,7 +497,13 @@ else
 fi
 
 # ---- replay command record ----------------------------------------------------
-printf 'sh tests/qual/run-random.sh --replay-of %s\n' "$EV_RUN" > "$EV_RUN/replay-command.txt"
+# F-QA1: record the FULL original invocation (count/seed/configs/ev/
+# build) so the recorded command reproduces this run; a bare
+# --replay-of defaults to pilot mode and cannot replay scale evidence.
+if [ -z "$REPLAY_OF" ]; then
+    printf 'sh tests/qual/run-random.sh %s --replay-of %s\n' \
+        "$ORIG_ARGV" "$EV_RUN" > "$EV_RUN/replay-command.txt"
+fi
 
 # ---- replay-of mode -----------------------------------------------------------
 REPLAY_FILE=""
