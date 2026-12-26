@@ -8730,3 +8730,34 @@ integrates into recon §7 + design on landing.
   14,946/14,946). M9 promotion AWAITING OWNER ACCEPTANCE of tested candidate
   7059a0c + battery evidence; promotion PR (milestone/m9 -> main, +0.1.0 =
   1.1.0) only on acceptance. Tags remain held; no M10 start.
+
+## 2026-12-26 — PR-E…PR-I: F09–F11 corrective round + residual debt + full qualification (candidate v1.0.43)
+
+- **PR-E (v1.0.39, `dffd6ef`) F09 completeness**: shared fail-closed
+  `evidence-validate.py`; `summarize-eval.py` manifest-required;
+  quota stops partial-scope PARTIAL. Regression 20/20.
+- **PR-F (v1.0.40, `c9ca4bc`) F10 replay provenance**: manifest
+  schema 3, per-batch fixture attribution, linker/work/target-manifest
+  bindings; v2 labelled LEGACY-V2. Regression 12/12; pilot+replay
+  v3 VERIFIED.
+- **PR-G (v1.0.41, `29bba11`) F11 exit propagation**: nonzero frame
+  comparator exit now FRAME-CMP-FAIL (run-corpus600/run-random);
+  systematic audit clean elsewhere. Regression 6/6.
+- **PR-H (v1.0.42, `44e8080`) residual debt**: shared batching
+  constant 120 (random-1000 seeds 20261226/20261227 PASS 2000/2000);
+  N3P promote-only mutant detected 6/6 (F06-39..44); U2b/U2c
+  diagnostic+phase pins; 24 distinct arrays cases AR157-AR180
+  tail-appended (unique AST 2429, executed 2515, append-only
+  verified 0 missing/0 changed; corpus600 15090/15090).
+- **PR-I (v1.0.43) full qualification**: `run-corpus600.sh --configs`
+  override; 12-config matrix PASS 30,180/30,180 + replay IDENTICAL
+  30,180 records; random-1000 PASS 2000/2000 + replay IDENTICAL;
+  pilots, sweeps, optlevels, corpus150 all PASS; regression battery
+  12 scripts green (F02 28/28 under 1200 s; F01 30/30 under 2400 s —
+  both exceed a 600 s budget while passing every leg).
+- **Independent QA UNAVAILABLE throughout** (Strata key does not
+  reach the subagent runtime; "missing or wrong API key" on every
+  dispatch; global config not modified). All QA gates OPEN.
+- **M9 acceptance WITHHELD** pending restored independent QA and
+  owner acceptance of the tested SHA. No promotion, no tags, no M10.
+  Dossier: docs/m9-qualification-dossier.md.

@@ -54,12 +54,14 @@ EV_BASE="$ROOT/artifacts/qual-corpus600"
 BUILD_BASE="$ROOT/build/qual-corpus600"
 REPLAY_OF=""
 STEPS=2000000
+CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
         --build)     BUILD_BASE=$2; shift 2 ;;
         --steps)     STEPS=$2; shift 2 ;;
+        --configs)   CONFIGS=$2; shift 2 ;;
         --replay-of) REPLAY_OF=$2; shift 2 ;;
         *) echo "run-corpus600: unknown argument $1" >&2; exit 2 ;;
     esac
@@ -139,8 +141,9 @@ FRAME=$(python3 -c "import sys; sys.path.insert(0,'$QUAL'); import evaluator; pr
 FRAME_LEN=${#FRAME}
 echo "expected frame length: $FRAME_LEN" >> "$GATE_LOG"
 
-# ---- configuration matrix (6 configs x NB batches) ---------------------------
-CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
+# ---- configuration matrix (default 6 configs x NB batches; --configs
+# overrides — the 12-config promotion matrix is
+# {-O0,-O1,-O2,-O3,-Os,-Oz} x {-flto,-fno-lto}) -------------------------------
 
 # ---- run manifest (M9-F07) — derived from the PLAN BEFORE execution -----
 # (corpus batch plan + config matrix + input identities; gen-run-manifest.py
