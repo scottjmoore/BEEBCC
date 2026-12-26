@@ -519,7 +519,7 @@ if [ -n "$REPLAY_OF" ]; then
     # M9-F07: complete replay requires the plan manifest — no silent fallback
     [ -s "$MANIFEST" ] || { echo "run-random: replay REFUSED — no run manifest ($MANIFEST)" >&2; exit 1; }
     REPLAY_FILE="$EV_RUN/replay-result.txt"
-    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" --manifest "$MANIFEST" \
+    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" --manifest "$MANIFEST" --corpus "$CORPUS" \
         > "$REPLAY_FILE" 2>&1
     rr=$?
     echo "REPLAY: $(cat "$REPLAY_FILE")"
@@ -553,7 +553,7 @@ cat "$EV_RUN/published-counts.txt"
 python3 "$ROOT/tests/qual/summarize-eval.py" --obs "$OBS" --negctl "$NEG" \
     --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" --limit "$STEPS" \
     --ev-dir "$EV_RUN" --build-dir "$BUILD_RUN" --replay-file "$REPLAY_FILE" \
-    --manifest "$MANIFEST" \
+    --manifest "$MANIFEST" --corpus "$CORPUS" \
     --ledger-count "$LEDGER_COUNT" --work M9.4 --verdict-prefix QUAL-RANDOM \
     --extra "completed=$COMPLETED" --extra "rejected=$REJECTED" \
     --extra "unrun=$UNRUN" --extra "quota-stop=${QUOTA_STOP:-none}" \

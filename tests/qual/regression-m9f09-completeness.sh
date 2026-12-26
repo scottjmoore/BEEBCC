@@ -69,7 +69,7 @@ def rec(case, cfg, **over):
     r = {"schema": 2, "work": "M9.4", "run": "RUN1", "case": case,
          "category": "arith", "expr_c": "1+1", "config": cfg,
          "corpus_version": "2", "rule": "x", "case_type": "int",
-         "case_value": 2, "expected_hex": "02", "observed_hex": "02",
+         "case_value": 2, "expected_hex": "0002", "observed_hex": "0002",
          "verdict": "PASS", "opt_requested": c["opt_requested"],
          "lto_requested": c["lto_requested"], "opt_effective": c["opt_effective"],
          "lto_effective": c["lto_effective"], "adapter_status": "COMPLETE",

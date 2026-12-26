@@ -79,7 +79,7 @@ def rec(case, **over):
     r = {"schema": 2, "work": "M9.4", "run": "RUN1", "case": case,
          "category": "arith", "expr_c": "1+1", "config": "O0-flto",
          "corpus_version": "2", "rule": "x", "case_type": "int",
-         "case_value": 2, "expected_hex": "02", "observed_hex": "02",
+         "case_value": 2, "expected_hex": "0002", "observed_hex": "0002",
          "verdict": "PASS", "opt_requested": "-O0", "lto_requested": "-flto",
          "opt_effective": "-O0", "lto_effective": "-flto",
          "adapter_status": "COMPLETE", "file_size_bytes": 100,
@@ -147,13 +147,16 @@ corpus = {"corpus_id": "g1", "corpus_version": "2",
 json.dump(corpus, open(os.path.join(W, "g1.json"), "w"))
 open(os.path.join(W, "g1-link.ld"), "w").write("link\n")
 open(os.path.join(W, "g1-fix.c"), "w").write("fix\n")
+open(os.path.join(W, "g1-tm.txt"), "w").write("tm\n")
 PYEOF
 out=$(python3 "$QUAL/gen-run-manifest.py" --corpus "$W/g1.json" --work M9.4 \
     --plan g1 --config "O0-flto:-O0:-flto" --target model-b --mode 7 \
     --engine py65 --engine-version 1.2.0 --evidence-level C \
-    --linker "$W/g1-link.ld" --fixture "$W/g1-fix.c" --out "$W/g1-man.json" 2>&1); rc=$?
-if [ "$rc" = 2 ]; then PASSN=$((PASSN+1)); echo "PASS: G1 multi-batch single-fixture refused (rc=2)";
-else FAILN=$((FAILN+1)); echo "FAIL: G1 generator rc=$rc expected 2: $out"; fi
+    --linker "$W/g1-link.ld" --target-manifest "$W/g1-tm.txt" --fixture "$W/g1-fix.c" --out "$W/g1-man.json" 2>&1); rc=$?
+# PR-J E14 hardening: rc=2 alone could now come from the mandatory
+# --target-manifest argparse refusal — require the intended diagnostic.
+if [ "$rc" = 2 ] && printf '%s' "$out" | grep -q "per-batch fixture attribution"; then PASSN=$((PASSN+1)); echo "PASS: G1 multi-batch single-fixture refused (rc=2, attribution diagnostic)";
+else FAILN=$((FAILN+1)); echo "FAIL: G1 generator rc=$rc expected 2 + attribution diagnostic: $out"; fi
 
 # O1: obs-eval batch attribution — synthetic 2-batch corpus30 prefix
 python3 - "$W" "$QUAL" <<'PYEOF'

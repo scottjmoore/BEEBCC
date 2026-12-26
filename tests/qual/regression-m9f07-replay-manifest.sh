@@ -82,8 +82,12 @@ def s2f(case, config, **over):
     r = {"schema": 2, "work": "M9.7", "run": "r1", "case": case,
          "category": "arith", "expr_c": "(uint8_t)1+1", "config": config,
          "corpus_version": "2", "rule": "promote", "case_type": "int",
-         "case_value": 2, "expected_hex": "30303032",
-         "observed_hex": "30303032", "verdict": "PASS",
+         "case_value": 2,
+         # PR-J fixture alignment: emit_hex contract (int = 16-bit ->
+         # "0002" for value 2); previous "30303032"/"02" widths
+         # contradicted the ABI table. Leg intent unchanged.
+         "expected_hex": "0002",
+         "observed_hex": "0002", "verdict": "PASS",
          "opt_requested": c["opt_requested"],
          "lto_requested": c["lto_requested"],
          "opt_effective": c["opt_effective"],
@@ -114,7 +118,10 @@ def s1f(case, config, **over):
          "manifest_sha256": "m" * 64, "linker_sha256": "l" * 64,
          "completion": "__after_main@1900", "limit_steps": 1000000,
          "seed": "N/A", "oracle_version": "1.0",
-         "expected_ascii": "30303032", "observed_ascii": "30303032",
+         # PR-J fixture alignment: schema-1 expected_ascii is a fixed
+         # 4-digit uppercase hex slice (oracle.py widths.c contract);
+         # the previous 8-char value violated the encoding.
+         "expected_ascii": "0002", "observed_ascii": "0002",
          "verdict": "PASS", "adapter_status": "COMPLETE",
          "file_size_bytes": 512, "steps": 100, "cycles": 1000}
     r.update(over)
@@ -393,11 +400,15 @@ PYEOF
 printf 'dummy linker\n' > "$W/link.ld"
 printf 'dummy fixture\n' > "$W/fix-b1.c"
 printf 'dummy fixture 2\n' > "$W/fix-b2.c"
+# PR-J D-1: gen-run-manifest.py now REQUIRES --target-manifest (the
+# binding is part of the current production contract); the dummy keeps
+# each leg's ORIGINAL test intent (missing input / batch-union refusals).
+printf 'dummy target manifest\n' > "$W/tm.txt"
 u2out=$(python3 "$QUAL/gen-run-manifest.py" \
     --corpus "$W/oracle-corpus.json" --work M9.7 --plan oracle \
     --config "O0-flto:-O0:-flto" --config "O2-noflto:-O2:-fno-lto" \
     --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
-    --evidence-level C --linker "$W/link.ld" \
+    --evidence-level C --linker "$W/link.ld" --target-manifest "$W/tm.txt" \
     --fixture "$W/fix-b1.c" --fixture "$W/fix-b2.c" --out "$W/oracle-actual.json" 2>&1); u2rc=$?
 u2=""
 if [ $u2rc -eq 0 ]; then
@@ -443,7 +454,7 @@ rm -f "$W/oracle-actual2.json"
 u2b_out=$(python3 "$QUAL/gen-run-manifest.py" --corpus "$W/oracle-corpus.json" \
     --work M9.7 --plan oracle --config "O0-flto:-O0:-flto" \
     --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
-    --evidence-level C --linker /nonexistent-link.ld \
+    --evidence-level C --linker /nonexistent-link.ld --target-manifest "$W/tm.txt" \
     --out "$W/oracle-actual2.json" 2>&1); u2b_rc=$?
 if [ -s "$QUAL/gen-run-manifest.py" ] && [ "$u2b_rc" = 2 ] && \
    printf '%s' "$u2b_out" | grep -q "INPUT UNREADABLE.*nonexistent-link.ld" && \
@@ -458,7 +469,7 @@ u2c_out=$(python3 "$QUAL/gen-run-manifest.py" \
     --corpus "$W/bad-corpus.json" --work M9.7 --plan oracle \
     --config "O0-flto:-O0:-flto" --target model-b --mode 7 \
     --engine py65 --engine-version 1.2.0 --evidence-level C \
-    --linker /nonexistent-link.ld --out "$W/bad-manifest.json" 2>&1); u2c_rc=$?
+    --linker /nonexistent-link.ld --target-manifest "$W/tm.txt" --out "$W/bad-manifest.json" 2>&1); u2c_rc=$?
 # PR-H hardened (as U2b): require the batch-union diagnostic and no
 # output manifest — rc=2 alone could come from a missing generator.
 if [ -s "$QUAL/gen-run-manifest.py" ] && [ "$u2c_rc" = 2 ] && \

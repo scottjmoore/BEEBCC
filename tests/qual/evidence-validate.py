@@ -134,13 +134,23 @@ def validate_summary_stream(path, schema, required, run_id, rev):
             errors.append("VERDICT-INCONSISTENT:%s:FAIL with matching "
                           "expected/observed, COMPLETE adapter and rc 0"
                           % tag)
-        if schema == 2 and "frame_len" in r and r.get("frame_len") is not None \
-                and (not _is_int(r["frame_len"]) or r["frame_len"] <= 0):
-            errors.append("FIELD-TYPE:frame_len:%s:%r"
-                          % (tag, r.get("frame_len")))
+        # PR-J D-2: the previous local frame_len check (positive int when
+        # present) was too weak — 999 and null passed (reproduced at
+        # 4ef56cb). Frame validity now lives in the SINGLE structural
+        # source (replay-validate.validate_stream): FRAME-LEN on PASS
+        # records, FRAME-LEN-UNIFORM across the stream, and — where a
+        # corpus is supplied — FRAME-WIDTH against the independently
+        # derived canonical length. No local duplicate here (E06).
     if errors:
         return [], build_recs, errors[:20]
     return recs, build_recs, []
+
+
+def validate_corpus_binding(man, recs, corpus_path):
+    """PR-J D-6/D-2 adjacent: corpus + oracle binding for the summary
+    path (delegates to replay-validate.corpus_binding_errors — single
+    source shared with the replay checkers). Returns an error list."""
+    return rv.corpus_binding_errors(recs, man, corpus_path, schema=2)
 
 
 def validate_manifest_scope(man, recs, partial=False):

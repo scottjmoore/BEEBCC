@@ -88,7 +88,14 @@ def s2(case, config="O0-flto", verdict="PASS", man="m1", steps=100, **over):
          "case": case, "category": "arith", "expr_c": "(uint8_t)1+1",
          "config": config, "corpus_version": "2", "rule": "promote",
          "case_type": "int", "case_value": 2,
-         "expected_hex": "30303032", "observed_hex": "30303032",
+         # PR-J fixture alignment: expected_hex/observed_hex are the
+         # emitter contract (obs-eval.py emit_hex: value mod 2^(8w) as
+         # w*2 uppercase hex digits; int = 16-bit target type -> w=2 ->
+         # "0002" for value 2). The previous "30303032" (8 chars) was
+         # ASCII-of-digits, not the target emission — the new ABI-width
+         # check (E07, verified against genuine 30,180-record evidence)
+         # rejects it. Mutation intent of every leg unchanged.
+         "expected_hex": "0002", "observed_hex": "0002",
          "verdict": verdict,
          "opt_requested": "-O0", "lto_requested": "-flto",
          "opt_effective": "-O0", "lto_effective": "-flto",
