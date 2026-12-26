@@ -160,7 +160,8 @@ done
 python3 "$QUAL/gen-run-manifest.py" --corpus "$CORPUS" --work M9.3 \
     --plan run-corpus600 $cfg_args --target model-b --mode 7 \
     --engine py65 --engine-version 1.2.0 --evidence-level C \
-    --linker "$LINKLD" $fix_args --out "$MANIFEST" \
+    --linker "$LINKLD" \
+    --target-manifest "$ROOT/targets/model-b/manifest.txt" $fix_args --out "$MANIFEST" \
     || { echo "run-corpus600: MANIFEST GENERATION FAILED — refusing to run without a plan manifest" >&2; exit 1; }
 
 for cfgspec in $CONFIGS; do

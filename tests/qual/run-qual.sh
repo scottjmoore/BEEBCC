@@ -108,7 +108,25 @@ FRAME_LEN=$(python3 -c "import sys; sys.path.insert(0,'$ROOT/tests/qual'); impor
 # Explicit LTO flags only — never a silently overridden setting (§5 M9.3):
 # the platform default -flto is overridden ONLY by an explicit -fno-lto.
 CONFIGS="O0-flto:-O0:-flto O0-noflto:-O0:-fno-lto O2-flto:-O2:-flto \
+
 O2-noflto:-O2:-fno-lto Os-flto:-Os:-flto Os-noflto:-Os:-fno-lto"
+
+# ---- run manifest (M9-F10) — plan-derived BEFORE execution from the
+# pilot plan (oracle case ids) + config matrix + declared inputs;
+# replay and summary completeness are validated against it. Generation
+# failure is fail-closed (a run without a plan manifest is not a
+# complete-replay run). ---------------------------------------------------
+MANIFEST="$EV_RUN/manifest.json"
+cfg_args=""
+for cfgspec in $CONFIGS; do cfg_args="$cfg_args --config $cfgspec"; done
+python3 "$QUAL/gen-run-manifest.py" --corpus "$ROOT/tests/qual/pilot-plan.json" \
+    --work M9.1 --plan run-qual $cfg_args \
+    --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
+    --evidence-level C --linker "$LINKLD" \
+    --target-manifest "$ROOT/targets/model-b/manifest.txt" \
+    --fixture "$FIXTURE" --out "$MANIFEST" \
+    || { echo "run-qual: MANIFEST GENERATION FAILED — refusing to run without a plan manifest" >&2; exit 1; }
+
 
 for cfgspec in $CONFIGS; do
     cfg=$(echo "$cfgspec" | cut -d: -f1)
@@ -254,7 +272,8 @@ REPLAY_FILE=""
 if [ -n "$REPLAY_OF" ]; then
     [ -s "$REPLAY_OF/observations.jsonl" ] || { echo "run-qual: replay source missing: $REPLAY_OF/observations.jsonl" >&2; exit 2; }
     REPLAY_FILE="$EV_RUN/replay-result.txt"
-    python3 "$ROOT/tests/qual/replay-check.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" \
+    [ -s "$MANIFEST" ] || { echo "run-qual: replay REFUSED — no run manifest ($MANIFEST)" >&2; exit 1; }
+    python3 "$ROOT/tests/qual/replay-check.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" --manifest "$MANIFEST" \
         > "$REPLAY_FILE" 2>&1
     rr=$?
     echo "REPLAY: $(cat "$REPLAY_FILE")"
@@ -265,6 +284,7 @@ fi
 python3 "$ROOT/tests/qual/summarize.py" --obs "$OBS" --negctl "$NEG" \
     --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" --limit "$STEPS" \
     --ev-dir "$EV_RUN" --build-dir "$BUILD_RUN" --replay-file "$REPLAY_FILE" \
+    --manifest "$MANIFEST" \
     > "$EV_RUN/summary.txt" 2>&1
 src=$?
 cat "$EV_RUN/summary.txt"

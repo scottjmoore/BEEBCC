@@ -113,7 +113,7 @@ IDENTITY_REQUIRED = {"work": "str-ne", "run": "str-ne"}
 # execution/generator identity fields compared ACROSS the two streams
 # (mismatch = the comparison is meaningless -> validation reject)
 S1_CROSS_IDENTITY = ["engine", "engine_version", "target", "mode",
-                     "oracle_version"]
+                     "oracle_version", "work"]
 S2_CROSS_IDENTITY = S1_CROSS_IDENTITY + ["corpus_version"]
 
 
@@ -246,8 +246,11 @@ def load_manifest(path):
         return _v1_load(man)
     if isinstance(ver, int) and not isinstance(ver, bool) and ver == 2:
         return _v2_load(man)
+    if isinstance(ver, int) and not isinstance(ver, bool) and ver == 3:
+        return _v3_load(man)
     return None, ["MANIFEST-SCHEMA-UNSUPPORTED:manifest_schema %r "
-                  "(supported: 1 legacy, 2 full scope)" % (ver,)]
+                  "(supported: 1 legacy, 2 legacy-v2, 3 full provenance)"
+                  % (ver,)]
 
 
 def _v1_load(man):
@@ -405,6 +408,64 @@ def _v2_load(man):
     return man, []
 
 
+def _is_hex64(v):
+    return isinstance(v, str) and len(v) == 64 and all(
+        c in "0123456789abcdef" for c in v.lower()) and v == v.lower()
+
+
+def _v3_load(man):
+    """manifest_schema 3 (M9-F10): v2 scope PLUS strict provenance
+    inputs and per-batch fixture bindings. Legacy v2 manifests remain
+    loadable (labelled LEGACY-V2 by the checkers) but do NOT establish
+    the v3 bindings."""
+    man, errs = _v2_load(man)
+    if man is None:
+        return None, errs
+    if not (isinstance(man.get("generator"), dict)
+            and man["generator"].get("name") == "gen-run-manifest.py"
+            and man["generator"].get("version") == "2"):
+        errs.append("MANIFEST-MALFORMED:generator must be "
+                    "gen-run-manifest.py version 2 for schema 3")
+    inputs = man.get("inputs")
+    if not isinstance(inputs, dict):
+        errs.append("MANIFEST-MALFORMED:inputs not object")
+        inputs = {}
+    unknown = sorted(set(inputs) - {"linker_sha256", "fixtures",
+                                    "target_manifest_sha256"})
+    if unknown:
+        errs.append("MANIFEST-MALFORMED:inputs unknown keys %s" % unknown)
+    if not _is_hex64(inputs.get("linker_sha256")):
+        errs.append("MANIFEST-MALFORMED:inputs.linker_sha256 missing/not "
+                    "lowercase hex64")
+    if "target_manifest_sha256" in inputs and not _is_hex64(
+            inputs["target_manifest_sha256"]):
+        errs.append("MANIFEST-MALFORMED:inputs.target_manifest_sha256 "
+                    "not lowercase hex64")
+    fixtures = inputs.get("fixtures")
+    if not isinstance(fixtures, dict) or not fixtures or not all(
+            isinstance(k, str) and k and _is_hex64(v)
+            for k, v in fixtures.items()):
+        errs.append("MANIFEST-MALFORMED:inputs.fixtures missing/not "
+                    "non-empty {basename: hex64}")
+        fixtures = {}
+    for b in man.get("batches", []):
+        if not isinstance(b, dict) or not _is_str_ne(b.get("fixture")) \
+                or not _is_hex64(b.get("fixture_sha256")):
+            errs.append("MANIFEST-BATCHES:%s missing fixture/fixture_sha256 "
+                        "binding" % b.get("id") if isinstance(b, dict)
+                        else "batch entry malformed")
+        elif fixtures and b["fixture"] not in fixtures:
+            errs.append("MANIFEST-BATCHES:%s fixture %r not declared in "
+                        "inputs.fixtures" % (b["id"], b["fixture"]))
+        elif fixtures and fixtures.get(b["fixture"]) != b["fixture_sha256"]:
+            errs.append("MANIFEST-BATCHES:%s fixture_sha256 %r != declared "
+                        "%r" % (b["id"], b["fixture_sha256"],
+                                fixtures.get(b["fixture"])))
+    if errs:
+        return None, errs[:20]
+    return man, []
+
+
 def manifest_errors(man, recs, side):
     """Legacy v1 scope: record count + case set ONLY (execution scope —
     config matrix, settings, batches, identities — is NOT established by
@@ -509,7 +570,61 @@ def manifest_scope_errors(man, sides, partial=False):
                 errs.append("MANIFEST-CORPUS-SHA:%s:record %r declared %r"
                             % (tag, r["corpus_sha256"],
                                man["corpus"]["sha256"]))
-            if fixture_hashes and r.get("fixture_sha256") not in \
+            if man.get("manifest_schema") == 3:
+                # M9-F10 provenance bindings (v3 only; v2 keeps the
+                # set-membership fixture check below).
+                bc = man["batch_count"]
+                if r.get("work") != man["work"]:
+                    errs.append("MANIFEST-WORK:%s:record work %r declared "
+                                "%r" % (tag, r.get("work"), man["work"]))
+                _inputs = man.get("inputs") or {}
+                if _is_hex64(_inputs.get("linker_sha256")) and \
+                        r.get("linker_sha256") != _inputs["linker_sha256"]:
+                    errs.append("MANIFEST-LINKER:%s:record %r declared %r"
+                                % (tag, r.get("linker_sha256"),
+                                   _inputs["linker_sha256"]))
+                if _is_hex64(_inputs.get("target_manifest_sha256")) and \
+                        r.get("manifest_sha256") != \
+                        _inputs["target_manifest_sha256"]:
+                    errs.append("MANIFEST-TARGET-MANIFEST:%s:record %r "
+                                "declared %r"
+                                % (tag, r.get("manifest_sha256"),
+                                   _inputs["target_manifest_sha256"]))
+                _bmap = {b["id"]: b for b in man.get("batches", [])
+                         if isinstance(b, dict) and b.get("id")}
+                if "batch_id" in r:
+                    _b = _bmap.get(r.get("batch_id"))
+                    if _b is None:
+                        errs.append("MANIFEST-BATCH:%s:unknown batch_id %r"
+                                    % (tag, r.get("batch_id")))
+                    else:
+                        if r.get("case") not in _b.get("cases", []):
+                            errs.append("MANIFEST-BATCH:%s:case %r not in "
+                                        "batch %s"
+                                        % (tag, r.get("case"), _b["id"]))
+                        if r.get("fixture_sha256") != \
+                                _b.get("fixture_sha256"):
+                            errs.append("MANIFEST-FIXTURE:%s:record "
+                                        "fixture %r != batch %s fixture %r"
+                                        % (tag, r.get("fixture_sha256"),
+                                           _b["id"],
+                                           _b.get("fixture_sha256")))
+                        if not _is_hex64(r.get("bin_sha256")):
+                            errs.append("MANIFEST-BIN:%s:bin_sha256 %r "
+                                        "not hex64 (batch artifact "
+                                        "attribution)"
+                                        % (tag, r.get("bin_sha256")))
+                elif bc > 1:
+                    errs.append("MANIFEST-BATCH:%s:batch_id absent "
+                                "(plan declares %d batches)"
+                                % (tag, bc))
+                elif fixture_hashes and r.get("fixture_sha256") not in \
+                        fixture_hashes:
+                    errs.append("MANIFEST-FIXTURE:%s:record fixture %r "
+                                "not among declared %s"
+                                % (tag, r.get("fixture_sha256"),
+                                   sorted(fixtures)))
+            elif fixture_hashes and r.get("fixture_sha256") not in \
                     fixture_hashes:
                 errs.append("MANIFEST-FIXTURE:%s:record fixture %r not "
                             "among declared %s"

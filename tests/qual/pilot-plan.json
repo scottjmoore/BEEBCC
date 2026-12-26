@@ -1,0 +1,10 @@
+{
+  "corpus_id": "widths-pilot",
+  "corpus_version": "1",
+  "cases": [
+    {"id": "wrap-u16", "executed": true},
+    {"id": "cmp-mixed", "executed": true},
+    {"id": "promote-u8", "executed": true}
+  ],
+  "batches": [["wrap-u16", "cmp-mixed", "promote-u8"]]
+}

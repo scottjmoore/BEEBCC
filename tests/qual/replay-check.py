@@ -95,10 +95,13 @@ def main(argv):
             man, merrs = rv.load_manifest(args.manifest)
             if merrs:
                 return _reject(merrs, "manifest structure (concept 2)")
-            if man.get("manifest_schema") == 2:
+            if man.get("manifest_schema") in (2, 3):
                 merrs = rv.manifest_scope_errors(
                     man, [("old", old), ("new", new)])
-                scope_state = "VERIFIED"
+                # v3 establishes provenance bindings; v2 is legacy scope
+                # only (no linker/work/batch-attribution bindings).
+                scope_state = "VERIFIED" if man.get("manifest_schema") == 3 \
+                    else "LEGACY-V2"
             else:
                 merrs = (rv.manifest_errors(man, old, "old")
                          + rv.manifest_errors(man, new, "new"))
@@ -126,11 +129,17 @@ def main(argv):
           % (len(old), len(new)))
     if args.manifest:
         if scope_state == "VERIFIED":
-            print("REPLAY-CONCEPT-2-SCOPE: VERIFIED — manifest v2 plan "
+            print("REPLAY-CONCEPT-2-SCOPE: VERIFIED — manifest v3 plan "
                   "%s: both sides satisfy the declared case×config "
-                  "membership, config settings, batch plan and identities "
+                  "membership, config settings, batch plan, per-batch "
+                  "fixture attribution and provenance bindings "
                   "(expected %d records/side)"
                   % (man["plan"], man["record_count"]))
+        elif scope_state == "LEGACY-V2":
+            print("REPLAY-CONCEPT-2-SCOPE: LEGACY-V2 — manifest v2 scope "
+                  "checked (membership/settings/identities) but "
+                  "provenance bindings (linker/work/per-batch fixture) "
+                  "NOT enforced (pre-F10); not a complete-replay gate")
         else:
             print("REPLAY-CONCEPT-2-SCOPE: LEGACY-V1 — record-count + "
                   "case-set only; execution scope NOT verified (compat: "
