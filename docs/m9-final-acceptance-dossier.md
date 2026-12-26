@@ -89,8 +89,16 @@ discriminatingly verified (29c1d18); D-A/D-B fixes verified
 4. QA did not re-execute the full 12-config matrix in the final
    follow-up passes (covered by direct summarizer reproduction and
    unchanged comparison logic).
-5. Per-category shortfalls disclosed (not waivers): conversions
-   248/250, pointers 196/200; aggregate distinctness target met.
+5. Per-category accounting — RECOMPUTED 2026-12-26 (D-4, PR-K): under
+   the mandated distinct-checks primary-allocation semantics
+   (coverage-account.py), conversions 250/250 and pointers 200/200 —
+   ALL 15 category goals met (arrays surplus +24; aggregate distinctness
+   2,429 ≥ 2,400 target; global surplus +29). The earlier v1.0.43 line
+   ("conversions 248/250, pointers 196/200") conflated EXECUTED RECORDS
+   with DISTINCT CHECKS and is superseded by this entry; the external
+   audit's recomputation (250/250, 200/200) is CONFIRMED by the
+   authoritative tool. Historical results elsewhere (v1.0.38 report,
+   earlier progress entries) are kept clearly identified and unchanged.
 
 ## 6. Recommendation
 

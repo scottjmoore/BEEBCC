@@ -230,6 +230,7 @@ def main(argv):
           "%d within-category (mapped-category, corpus-order owner rule)"
           % (acct["duplicate_surplus"], acct["surplus_cross"],
              acct["surplus_within"]))
+    rem = acct["remaining_to_target"]
     print("  S1 target: %d DISTINCT logical checks -> remaining >= %d "
           "(primary-allocation gaps sum to %d)"
           % (S1_TARGET, acct["remaining_to_target"],
@@ -245,7 +246,9 @@ def main(argv):
                  v["primary_assigned"], v["secondary_memberships"], v["gap"]))
     print("* unique = distinct AST signatures touching the category "
           "(secondary memberships included); gap uses PRIMARY allocation "
-          "only (counting policy: one primary category per check).")
+          "only (counting policy: one primary category per check). "
+          "Only POSITIVE gaps are shortfalls; a NEGATIVE gap is surplus "
+          "coverage (goals are minima).")
     print("")
     print("REPRESENTATION (separate contribution — M9.2 type-width rule, "
           "outside the 15-category plan table):")
