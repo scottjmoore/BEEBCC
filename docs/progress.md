@@ -8761,3 +8761,10 @@ integrates into recon §7 + design on landing.
 - **M9 acceptance WITHHELD** pending restored independent QA and
   owner acceptance of the tested SHA. No promotion, no tags, no M10.
   Dossier: docs/m9-qualification-dossier.md.
+
+- **Owner decision (2026-12-26, question tool): QA gap handling =
+  RESTORE QA, then re-verify (recommended option).** No merges of
+  PR-E…PR-I until independent QA actually runs on the candidate.
+  Promotion to main remains separately gated on owner acceptance of
+  the tested SHA. The Strata-key/global-config fix is owner-side;
+  director re-attempts QA after the fix and records the outcome.
