@@ -8768,3 +8768,14 @@ integrates into recon §7 + design on landing.
   Promotion to main remains separately gated on owner acceptance of
   the tested SHA. The Strata-key/global-config fix is owner-side;
   director re-attempts QA after the fix and records the outcome.
+
+- **Independent QA RESTORED + VERIFIED (2026-12-26):** after the
+  owner fixed the QA API key, `independent-qa` verified candidate
+  `be59ce6` (v1.0.43): 12-config PASS 30,180/30,180, replay
+  IDENTICAL, F07/F10/F11 green, D1 identity gap closed by direct
+  candidate re-run. Findings D2 (evidence persisted to
+  artifacts/qual-corpus600/qa-candidate-*), D3 (header numbers
+  fixed), D4 (NC source from first $CONFIGS entry; Os-only PASS
+  2515/2515 NC 7/7). QA did not re-run F01/F02/random-1000.
+  **M9 acceptance still WITHHELD — owner decision on the tested SHA
+  gates merges and promotion.**

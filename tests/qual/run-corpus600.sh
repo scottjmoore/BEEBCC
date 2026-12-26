@@ -4,14 +4,17 @@
 # Plan §5 M9.3 / M9.3a deferred remainder + M9 corrective PR-D: the full
 # widened corpus (tests/qual/corpus600.json — frozen 30 + 150-stage +
 # 600-stage + 1200-stage (S1 coverage stage 1) + 1800-stage (S1 coverage
-# stage 2) + 2400-stage (PR-D stage 3); 2491 executed cases) x 6
+# stage 2) + 2400-stage (PR-D stage 3) + PR-H arrays margin
+# (AR157-AR180); 2515 executed cases) x 6
 # configurations (Model B MODE 7; -O0/-O2/-Os
-# x explicit -flto/-fno-lto; whole-program) = 14946 comparisons
+# x explicit -flto/-fno-lto; whole-program) = 15090 comparisons
+# (--configs overrides the matrix; the 12-config promotion matrix
+# {-O0,-O1,-O2,-O3,-Os,-Oz} x {-flto,-fno-lto} = 30180 comparisons)
 # against the INDEPENDENT evaluator stream (evaluator.py v2.3
 # --corpus corpus600.json --frame).
 #
 # BATCH SPLIT (measured 2026-12-26): the single-image corpus600.c
-# overflows the region; gen_corpus.py splits the 2491 executed cases
+# overflows the region; gen_corpus.py splits the 2515 executed cases
 # into 21 batches (<= 120 cases — stage 1 measured 200 overflowed
 # O2-flto by 890 B -> 150; stage 2 measured 150 overflowed O0-flto on
 # the control-dense batch-11 by 1,028 B, and 130 FAILED the matrix on
@@ -278,7 +281,10 @@ done
 # Each control corrupts a DISPOSABLE copy only — golden data is never modified.
 NEG="$EV_RUN/negative-controls.txt"
 : > "$NEG"
-first="$BUILD_RUN/corpus600/O0-flto"
+# NC source: first entry of $CONFIGS (was hardcoded O0-flto;
+# D4 — a --configs set omitting O0-flto must still run the NCs).
+first_id=$(printf '%s' "$CONFIGS" | awk '{print $1}'); first_id=${first_id%%:*}
+first="$BUILD_RUN/corpus600/$first_id"
 if [ -s "$first/observed-frame-hex.txt" ]; then
     observed_hex=$(cat "$first/observed-frame-hex.txt")
     first_bin="$first/batch-1/corpus600-b1.bin"

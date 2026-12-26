@@ -113,22 +113,52 @@ passing every leg; F01 completed under a 2400 s budget, F02 under
   2,441 canonical-unique, duplicate surplus 86 (57 cross + 29
   within) — all counted separately, never conflated.
 
-## 5. Outstanding / residual risks
+## 5. Independent QA (restored 2026-12-26)
 
-1. **Independent QA UNAVAILABLE** for PR-E…PR-I (Strata key does not
-   reach the subagent runtime). Every package's QA gate is open.
-   Fixing this requires a global-config change outside this round's
-   authority; the director has not substituted self-review.
+Owner decision: restore QA, then re-verify. Independent QA
+(`independent-qa`, scratch `/tmp/opencode/qa-pri/`, candidate copy
+clean at `be59ce6` dirty=0) verdict: **technical qualification of
+candidate `be59ce6` (v1.0.43): VERIFIED** — 12-config matrix PASS
+30,180/30,180 NC 7/7, replay IDENTICAL 30,180×33 SCOPE VERIFIED,
+F07 46/46, F10 12/12, F11 6/6, coverage counts and append-only
+reconcile, LD1–LD6 ledger live. Adversarial O0-flto-exclusion run
+correctly FAILs (fail-closed). QA's identity-gap finding (director
+evidence pinned to `44e8080 dirty=4`) was closed by QA's own
+candidate re-run; candidate vs director streams differ only in the
+`revision` field (32/33 stable fields byte-identical, manifest
+identical). QA did not re-run F01/F02/random-1000 (director evidence
+only) and performed no systematic external mutation injection.
+QA findings disposition:
+- D1 (identity gap): closed by QA candidate re-run (above).
+- D2 (evidence persistence): candidate matrix + replay evidence
+  persisted to `artifacts/qual-corpus600/qa-candidate-12cfg-be59ce6`
+  and `…/qa-candidate-12cfg-replay-be59ce6` (30,180 records each;
+  manifest `2b8b4bf246d27c48…`; observations SHA-256
+  `130adf0b95fdbd34…` / `e2cf4412fe20ff8c…`).
+- D3 (stale header numbers 2491/14946): fixed to 2515/15,090.
+- D4 (NC source hardcoded O0-flto): NC source now derived from the
+  first `$CONFIGS` entry; verified: `--configs "Os-flto:-Os:-flto"`
+  PASS 2515/2515, NC 7/7 detected (previously FAIL).
+
+## 6. Outstanding / residual risks
+
+1. **M9 acceptance WITHHELD** — QA verified the candidate, but
+   acceptance and any promotion are the owner's decision. PR-E…PR-I
+   remain unmerged (stacked work branches); merging them into
+   milestone/m9 and the promotion PR (milestone/m9 → main, +0.1.0,
+   patch zero) require explicit owner acceptance of the tested SHA.
+   No tags. Next milestone starts from accepted main.
 2. **Owner deferrals (unchanged):** A1–A10, O-1, physical BBC
    machine verification.
-3. **M9 promotion** requires owner acceptance of the tested SHA;
-   promotion PR (milestone/m9 → main, +0.1.0, patch zero) only on
-   that acceptance. No tags. Next milestone starts from accepted main.
+3. **Not independently re-run by QA:** F01 (30/30, 2400 s budget)
+   and F02 (28/28, 1200 s), random-1000 (2000/2000 + replay) —
+   director evidence only. Level-R routes never run (no physical
+   claims).
 
-## 6. Recommendation
+## 7. Recommendation
 
-Accept the PR-I candidate as the M9 acceptance candidate **only after**
-independent QA is restored and the F01/F02 long-budget rerun is
-recorded; then owner acceptance of the tested SHA gates the
-promotion PR. If QA cannot be restored, the owner should accept or
-reject on the evidence above with the QA gap explicitly recorded.
+The candidate is technically verified by independent QA. The owner
+should decide acceptance of `be59ce6` (v1.0.43) — or require the
+F01/F02/random-1000 re-runs by QA first — and only then authorise
+the PR-E…PR-I merges into milestone/m9 and, separately, the
+promotion to main.
