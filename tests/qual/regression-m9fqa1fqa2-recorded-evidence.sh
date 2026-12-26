@@ -29,14 +29,20 @@ sh tests/qual/run-random.sh --count 100 --seed 20261226 \
     --ev "$W/ev" --build "$W/build" > "$W/scale.log" 2>&1; rc=$?
 EV=$(ls -dt "$W/ev"/*/ 2>/dev/null | head -1)
 if [ "$rc" = 0 ] && [ -n "$EV" ] && \
-   grep -q -- "--count 100" "$EV/replay-command.txt" && \
-   grep -q -- "--seed 20261226" "$EV/replay-command.txt"; then
+   grep -q -- "'--count' '100'" "$EV/replay-command.txt" && \
+   grep -q -- "'--seed' '20261226'" "$EV/replay-command.txt"; then
     PASSN=$((PASSN+1)); echo "PASS: P1 recorded command carries full argv"
 else
     FAILN=$((FAILN+1)); echo "FAIL: P1 recorded command rc=$rc or argv missing: $(cat $EV/replay-command.txt 2>/dev/null)"
 fi
-sed 's#--ev '"$W/ev"'#--ev '"$W/ev-replay"'#; s#--build '"$W/build"'#--build '"$W/build-replay"'#' \
-    "$EV/replay-command.txt" > "$W/replay-as-is.sh"
+python3 - "$EV/replay-command.txt" "$W/ev" "$W/ev-replay" "$W/build" "$W/build-replay" "$W/replay-as-is.sh" <<'PYEOF'
+import shlex, sys
+src, ev, evr, b, br, dst = sys.argv[1:7]
+argv = shlex.split(open(src).read())
+argv = [evr if a == ev else br if a == b else a for a in argv]
+with open(dst, "w") as fh:
+    fh.write(" ".join(shlex.quote(a) for a in argv) + "\n")
+PYEOF
 sh "$W/replay-as-is.sh" > "$W/replay-as-is.log" 2>&1; rc=$?
 if [ "$rc" = 0 ] && grep -q "REPLAY: IDENTICAL" "$W/replay-as-is.log"; then
     PASSN=$((PASSN+1)); echo "PASS: P1 recorded command as-is -> IDENTICAL (rc=0)"
@@ -67,6 +73,28 @@ if [ "$rc" != 0 ] && grep -qiE "MANIFEST-(SEED|CORPUS|FIXTURE)|REJECT" "$W/bare.
     PASSN=$((PASSN+1)); echo "PASS: N1 bare-form replay REJECTed (rc=$rc)"
 else
     FAILN=$((FAILN+1)); echo "FAIL: N1 bare-form replay rc=$rc (expected nonzero + manifest rejection)"; tail -2 "$W/bare.log" | sed 's/^/  /'
+fi
+# P3 (L-2): space-containing paths must round-trip through the
+# recorded command (POSIX single-quoting of argv).
+sh tests/qual/run-qual.sh --ev "$W/ev space" --build "$W/build" > "$W/space.log" 2>&1; rc=$?
+EVS=$(ls -dt "$W/ev space"/*/ 2>/dev/null | head -1)
+if [ "$rc" = 0 ] && [ -n "$EVS" ]; then
+    python3 - "$EVS/replay-command.txt" "$W/ev space" "$W/ev-space-replay" "$W/build" "$W/build-space-replay" "$W/space-replay.sh" <<'PYEOF'
+import shlex, sys
+src, ev, evr, b, br, dst = sys.argv[1:7]
+argv = shlex.split(open(src).read())
+argv = [evr if a == ev else br if a == b else a for a in argv]
+with open(dst, "w") as fh:
+    fh.write(" ".join(shlex.quote(a) for a in argv) + "\n")
+PYEOF
+    sh "$W/space-replay.sh" > "$W/space-replay.log" 2>&1; rc=$?
+    if [ "$rc" = 0 ] && grep -q "REPLAY: IDENTICAL" "$W/space-replay.log"; then
+        PASSN=$((PASSN+1)); echo "PASS: P3 space-containing path round-trips (as-is IDENTICAL)"
+    else
+        FAILN=$((FAILN+1)); echo "FAIL: P3 space-path replay rc=$rc"; tail -2 "$W/space-replay.log" | sed 's/^/  /'
+    fi
+else
+    FAILN=$((FAILN+1)); echo "FAIL: P3 space-path run rc=$rc"
 fi
 echo "REG-M9FQA1FQA2-RECORDED-EVIDENCE: cases $((PASSN + FAILN)) — PASS $PASSN / FAIL $FAILN (workspace $W)"
 [ "$FAILN" = 0 ] || exit 1

@@ -62,7 +62,13 @@ DISK_MB=512
 
 # F-QA1: capture the original invocation before the parse loop
 # consumes $@ (used to write a reproducible replay-command.txt).
-ORIG_ARGV="$*"
+# F-QA1/L-2: record argv POSIX-single-quoted so paths with spaces
+# (or quotes) round-trip through the recorded command.
+ORIG_ARGV=""
+for _a in "$@"; do
+    _q=$(printf '%s' "$_a" | sed "s/'/'\\''/g")
+    ORIG_ARGV="$ORIG_ARGV '$_q'"
+done
 while [ $# -gt 0 ]; do
     case "$1" in
         --ev)        EV_BASE=$2; shift 2 ;;
@@ -501,8 +507,9 @@ fi
 # build) so the recorded command reproduces this run; a bare
 # --replay-of defaults to pilot mode and cannot replay scale evidence.
 if [ -z "$REPLAY_OF" ]; then
-    printf 'sh tests/qual/run-random.sh %s --replay-of %s\n' \
-        "$ORIG_ARGV" "$EV_RUN" > "$EV_RUN/replay-command.txt"
+    _evq=$(printf '%s' "$EV_RUN" | sed "s/'/'\\''/g")
+    printf '%s\n' "sh tests/qual/run-random.sh$ORIG_ARGV --replay-of '$_evq'" \
+        > "$EV_RUN/replay-command.txt"
 fi
 
 # ---- replay-of mode -----------------------------------------------------------
