@@ -122,9 +122,18 @@ CANONICAL_IDENTITY_FIELDS = (
 # evidence, EXCLUDED from canonical identity (M9-F03).
 PROVENANCE_FIELDS = ("python_version",)
 
-BATCH_CASES = 200               # batch-split discipline (gen_corpus precedent)
-BUDGET_BYTES = 23552            # planning budget (gen_corpus constant); the
-                                # driver/lld enforce the real fit loudly
+# Shared batching policy (PR-H): the single measured constant lives in
+# gen_corpus (BATCH_CASES=120 — 200 overflowed O2-flto by 890 B and
+# 150 overflowed O0-flto by 1,028 B on measured corpora). Random
+# cases are self-contained by construction (pure expressions over
+# volatile statics initialised per batch fixture; no stmts/prelude,
+# unlike gen_corpus cases such as ST049/ST050 that read state written
+# by earlier cases), so batching here is purely payload-bounded and
+# any split is semantically safe. Importing GC.BATCH_CASES keeps one
+# policy for both generators — never a local magic number.
+BATCH_CASES = GC.BATCH_CASES
+BUDGET_BYTES = GC.BUDGET_BYTES  # planning budget; the driver/lld
+                                # enforce the real fit loudly
 
 # unsigned-first fixed widths (bytes)
 WIDTHS = (("uint8_t", 1), ("uint16_t", 2), ("uint32_t", 4))

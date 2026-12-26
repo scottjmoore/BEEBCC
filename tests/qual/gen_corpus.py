@@ -3263,6 +3263,70 @@ def b_arrays():
     return c
 
 
+
+def prh_arrays():
+    """PR-H (v1.0.42) arrays diversity margin: 24 genuinely-distinct
+    executed cases (computed indices, pointer differences, casts,
+    comparisons, shifts, cond-on-index). Appended as AR157-AR180 at
+    the END of the stage-2400 record list (never inside b_arrays) so
+    every existing batch boundary — including the ST049/ST050 `sn`
+    dependency window — is untouched. Global distinct-AST guard
+    applies in _build_stage_records. Closes the D3 value-equivalent
+    diversity gap (strictest value-based floor 2,386 + 24 >= 2,400)."""
+    return [
+        mk(idx("varr", bin("*", lit(2, "int"), lit(2, "int"))),
+           "PR-H computed index: varr[2*2] = varr[4] = 50."),
+        mk(idx("m2", bin("-", lit(3, "int"), lit(1, "int"))),
+           "PR-H computed index: m2[3-1] = m2[2] = 30."),
+        mk(bin("%", idx("varr", lit(5, "int")), lit(7, "int")),
+           "PR-H array element modulo: varr[5] % 7 = 60 % 7 = 4."),
+        mk(bin("-", idx("varr", lit(5, "int")), idx("varr", lit(0, "int"))),
+           "PR-H array element difference: varr[5] - varr[0] = 60 - 10 = 50."),
+        mk(bin("<", idx("carr", lit(2, "int")), idx("varr", lit(1, "int"))),
+           "PR-H array element comparison: carr[2] < varr[1]: 9 < 20 -> 1."),
+        mk(bin(">=", idx("strlit", lit(2, "int")), lit(67, "int")),
+           "PR-H char element promotion: strlit[2] >= 67 -> 1."),
+        mk(cast("int8_t", idx("carr", lit(2, "int"))),
+           "PR-H cast of array element: (int8_t)carr[2] = 9."),
+        mk(cond(bin("==", idx("varr", lit(0, "int")), lit(10, "int")),
+                idx("varr", lit(5, "int")), idx("varr", lit(1, "int"))),
+           "PR-H cond on array element: varr[0]==10 -> varr[5] = 60."),
+        mk(idx("varr", bin("+", lit(1, "int"), bin("*", lit(2, "int"), lit(2, "int")))),
+           "PR-H nested computed index: varr[1+2*2] = varr[5] = 60."),
+        mk(ptrsub(addr("varr", bin("*", lit(2, "int"), lit(3, "int"))),
+                  addr("varr", lit(1, "int"))),
+           "PR-H pointer difference: &varr[2*3] - &varr[1] = 6 - 1 = 5."),
+        mk(ptrsub(addr("m2", lit(5, "int")), addr("m2", lit(2, "int"))),
+           "PR-H pointer difference: &m2[5] - &m2[2] = 3."),
+        mk(bin("*", idx("varr", lit(1, "int")), idx("carr", lit(2, "int"))),
+           "PR-H mixed array element product: varr[1] * carr[2] = 20 * 9 = 180."),
+        mk(bin("/", idx("varr", lit(5, "int")), idx("varr", lit(2, "int"))),
+           "PR-H array element division: varr[5] / varr[2] = 60 / 30 = 2."),
+        mk(bin("&", idx("varr", lit(5, "int")), lit(15, "int")),
+           "PR-H array element bitwise-and: varr[5] & 15 = 60 & 15 = 12."),
+        mk(bin("^", idx("varr", lit(3, "int")), idx("varr", lit(1, "int"))),
+           "PR-H array element xor: varr[3] ^ varr[1] = 40 ^ 20 = 52."),
+        mk(un("-", idx("varr", lit(0, "int"))),
+           "PR-H negated array element: -varr[0] = -10 (int)."),
+        mk(idx("varr2", bin("+", lit(1, "int"), lit(1, "int"))),
+           "PR-H computed index: varr2[1+1] = varr2[2] = 0."),
+        mk(bin("==", idx("varr2", lit(1, "int")), lit(9, "int")),
+           "PR-H array element equality: varr2[1] == 9 -> 1."),
+        mk(bin("!=", idx("varr2", lit(0, "int")), idx("varr2", lit(2, "int"))),
+           "PR-H array element inequality: varr2[0] != varr2[2]: 0 != 0 -> 0."),
+        mk(cast("uint8_t", idx("varr", lit(5, "int"))),
+           "PR-H cast of array element: (uint8_t)varr[5] = 60."),
+        mk(bin("<<", idx("carr", lit(0, "int")), lit(2, "int")),
+           "PR-H array element shift: carr[0] << 2 = 7 << 2 = 28."),
+        mk(bin(">>", idx("varr", lit(5, "int")), lit(2, "int")),
+           "PR-H array element shift: varr[5] >> 2 = 60 >> 2 = 15."),
+        mk(idx("strlit", bin("-", lit(2, "int"), lit(1, "int"))),
+           "PR-H computed char index: strlit[2-1] = strlit[1] = 66."),
+        mk(cond(bin(">", idx("varr", lit(4, "int")), lit(40, "int")),
+                idx("m2", lit(0, "int")), idx("m2", lit(5, "int"))),
+           "PR-H cond on array element: varr[4] > 40 -> m2[0] = 10."),
+    ]
+
 def b_structs():
     """Structures/unions: nested fields, initialisation, by-value calls and
     return, packed offsets (plan boundaries; measured ABI facts)."""
@@ -6733,6 +6797,51 @@ def _build_stage_records(frozen, env, stage_num):
                 raise SystemExit("gen_corpus: %s expected %s, got value %r"
                                  % (cid, spec["expected"], res))
             records.append(rec)
+    if stage_num == 2400:
+        # PR-H (v1.0.42): tail-append the arrays diversity margin as
+        # AR157-AR180 AFTER every category (append-only at the batch
+        # level: the first 2,491 records keep their order, so batch
+        # boundaries and the ST049/ST050 `sn` window are untouched).
+        # Same global distinct-AST guard + evaluator probe as the
+        # category loop.
+        for k, spec in enumerate(prh_arrays(), 1):
+            cid = "AR%03d" % (156 + k)
+            if cid in seen_ids:
+                raise SystemExit("gen_corpus: duplicate id %s" % cid)
+            seen_ids.add(cid)
+            if GLOBAL_DISTINCT_GUARD:
+                gsig = canon_sig(spec["ast"], spec.get("prelude"),
+                                 spec.get("stmts"), spec.get("form"))
+                if gsig in global_sigs:
+                    oc, oid = global_sigs[gsig]
+                    raise SystemExit(
+                        "gen_corpus: GLOBAL distinct-AST guard: PR-H "
+                        "case %s repeats the canonical signature of "
+                        "earlier case %s (%s)" % (cid, oid, oc))
+                global_sigs[gsig] = ("arrays", cid)
+            probe = {"ast": spec["ast"],
+                     "prelude": spec.get("prelude", [])}
+            try:
+                res = EV.eval_case(probe, env)
+            except EV.Reject as rx:
+                raise SystemExit("gen_corpus: %s REJECTED unexpectedly: %s"
+                                 % (cid, rx))
+            except EV.Ledger as lx:
+                raise SystemExit("gen_corpus: %s LEDGER unexpectedly: %s"
+                                 % (cid, lx))
+            if res["value"] is None or res["type"] == "pointer" \
+                    or res["type"].startswith("struct"):
+                raise SystemExit("gen_corpus: %s unemittable result %r"
+                                 % (cid, res))
+            rec = {"id": cid, "category": "arrays", "stage": "2400",
+                   "executed": True, "rule": spec["rule"],
+                   "ast": spec["ast"], "type": res["type"],
+                   "value": res["value"], "expr_c": expr_doc(spec)}
+            if spec.get("stmts"):
+                rec["stmts"] = spec["stmts"]
+            if spec.get("prelude"):
+                rec["prelude"] = spec["prelude"]
+            records.append(rec)
     frozen_recs = []
     for fc in frozen["cases"]:
         rec = dict(fc)
@@ -6903,10 +7012,13 @@ def main(argv):
     # frames - E/! stripped per batch - into the full expected frame).
     # M9 corrective PR-D stage-3: the corpus file carries the FULL
     # stage-2400 record set (append-only: the stage-150/600/1200/1800
-    # prefix is unchanged); batches are computed from the 2,491 executed
+    # prefix is unchanged); batches are computed from the executed
     # cases (BATCH_CASES unchanged at 120 - re-measured for 21 batches
     # against the 23,552 B budget; the stage-2 sn-window dependency
     # stays inside one batch because additions are appended AFTER it).
+    # PR-H (v1.0.42): +24 arrays cases (AR157-AR180, tail-appended in
+    # _build_stage_records) -> 2,515 executed; existing batch plan
+    # untouched (append-only at the batch level too).
     batches = None
     if not single_only:
         batches = [[r["id"] for r in executed2400[k:k + BATCH_CASES]]
@@ -6920,8 +7032,10 @@ def main(argv):
                        "verbatim + 531 stage-'1200' records (stage 1) + "
                        "600 stage-'1800' records (stage 2) + 691 "
                        "stage-'2400' records (PR-D stage 3; PR-C gap-table "
-                       "allocation, globally-unique canonical signatures) "
-                       "- 669 -> 2,491 executed. Expected stream derived "
+                       "allocation, globally-unique canonical signatures; "
+                       "PR-H +24 arrays) "
+                       "- 669 -> 2,515 executed (PR-H +24 arrays diversity "
+                       "margin, AR157-AR180). Expected stream derived "
                        "by evaluator.py - never inside the program under "
                        "test. Exclusion-validation cases (executed=false) "
                        "validate Reject/Ledger rules; ledger_cases are "

@@ -276,6 +276,42 @@ CASES = [
     dict(id="F06-38", cls="boundary", corpus600=["CF077", "CF078",
                                                  "CF079", "CF080"],
          desc="stage-2 `!` corpus cases CF077-CF080 still correct"),
+    # ---- M9-F11/PR-H: promote-only N3 variant detectors. C99 6.3.1.1:
+    # int8_t and uint8_t BOTH promote to int (16-bit int represents
+    # every 8-bit value), so the conditional result type is int and
+    # the selected value is taken unconverted. A mutant that skips
+    # promote() but keeps the represents_all_of fallback returns
+    # unsigned char (value 255 for -1) — detected here.
+    dict(id="F06-39", cls="boundary",
+         desc="cond(1,(int8_t)-1,(uint8_t)200): both promote to int -> -1",
+         ast=C(V("c"), ["cast", "int8_t", L(-1)],
+               ["cast", "uint8_t", L(200)]),
+         want_type="int", want_value=-1, want_state={}),
+    dict(id="F06-40", cls="boundary",
+         desc="cond(0,(int8_t)-1,(uint8_t)200): else branch -> int 200",
+         ast=C(V("c0"), ["cast", "int8_t", L(-1)],
+               ["cast", "uint8_t", L(200)]),
+         want_type="int", want_value=200, want_state={}),
+    dict(id="F06-41", cls="boundary",
+         desc="cond(1,(uint8_t)200,(int8_t)-1): then branch -> int 200",
+         ast=C(V("c"), ["cast", "uint8_t", L(200)],
+               ["cast", "int8_t", L(-1)]),
+         want_type="int", want_value=200, want_state={}),
+    dict(id="F06-42", cls="boundary",
+         desc="cond(0,(uint8_t)200,(int8_t)-1): else branch -> int -1",
+         ast=C(V("c0"), ["cast", "uint8_t", L(200)],
+               ["cast", "int8_t", L(-1)]),
+         want_type="int", want_value=-1, want_state={}),
+    dict(id="F06-43", cls="boundary",
+         desc="cond(1,(int8_t)-128,(uint8_t)255): extremes -> int -128",
+         ast=C(V("c"), ["cast", "int8_t", L(-128)],
+               ["cast", "uint8_t", L(255)]),
+         want_type="int", want_value=-128, want_state={}),
+    dict(id="F06-44", cls="boundary",
+         desc="cond(0,(int8_t)127,(uint8_t)128): extremes -> int 128",
+         ast=C(V("c0"), ["cast", "int8_t", L(127)],
+               ["cast", "uint8_t", L(128)]),
+         want_type="int", want_value=128, want_state={}),
 ]
 
 

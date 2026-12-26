@@ -189,26 +189,30 @@ QUAL = sys.argv[1]
 out = subprocess.check_output(
     [sys.executable, QUAL + "/coverage-account.py", "--json"])
 d = json.loads(out)
-assert d["executed_records"] == 2491, d["executed_records"]
-assert d["executed_plan_categories"] == 2486
+# PR-H (v1.0.42): +24 arrays diversity cases (AR157-AR180) -> executed
+# 2515, unique_ast 2429 (>= 2400 floor with margin), arrays primary
+# overshoot 174 vs goal 150 (gap -24; goals are minima).
+assert d["executed_records"] == 2515, d["executed_records"]
+assert d["executed_plan_categories"] == 2510
 assert d["representation_records"] == 5
-assert d["unique_ast"] == 2405, d["unique_ast"]
-assert d["unique_canon"] == 2417, d["unique_canon"]
+assert d["unique_ast"] == 2429, d["unique_ast"]
+assert d["unique_canon"] == 2441, d["unique_canon"]
 assert d["canon_surplus"] == 74
 assert d["duplicate_surplus"] == 86, d["duplicate_surplus"]
 assert d["surplus_cross"] == 57 and d["surplus_within"] == 29
-assert d["remaining_to_target"] == -5          # FLOOR MET (2405 >= 2400)
-assert d["remaining_primary_allocation_gap"] == 0
+assert d["remaining_to_target"] == -29       # FLOOR MET (2429 >= 2400)
+assert d["remaining_primary_allocation_gap"] == -24   # arrays overshoot
 assert d["semantic_dup_groups"] == 2
 pc = d["per_category"]
-assert all(v["gap"] == 0 for v in pc.values()), \
-    {k: v["gap"] for k, v in pc.items() if v["gap"]}
+assert {k: v["gap"] for k, v in pc.items() if v["gap"]} == \
+    {"arrays": -24}, {k: v["gap"] for k, v in pc.items() if v["gap"]}
+assert pc["arrays"]["primary_assigned"] == 174
 assert pc["bitfields"]["primary_assigned"] == 150
 assert pc["variadic calls"]["primary_assigned"] == 100
 assert pc["initialisation"]["primary_assigned"] == 150
 assert pc["initialisation"]["secondary_memberships"] == 28
-assert sum(v["primary_assigned"] for v in pc.values()) == 2400
-assert sum(v["gap"] for v in pc.values()) == 0
+assert sum(v["primary_assigned"] for v in pc.values()) == 2424
+assert sum(v["gap"] for v in pc.values()) == -24
 print("G2 pins OK")
 PYEOF
 leg G2 python3 "$W/g2.py" "$QUAL"
@@ -578,11 +582,11 @@ spec = importlib.util.spec_from_file_location(
 ca = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ca)
 d = ca.account(cases)
-assert d["executed_records"] == 2492, d["executed_records"]
-assert d["unique_ast"] == 2405, d["unique_ast"]          # unchanged
+assert d["executed_records"] == 2516, d["executed_records"]
+assert d["unique_ast"] == 2429, d["unique_ast"]          # unchanged
 assert d["duplicate_surplus"] == 87, d["duplicate_surplus"]
 assert d["surplus_cross"] == 58, d["surplus_cross"]
-assert d["unique_canon"] == 2417                         # unchanged
+assert d["unique_canon"] == 2441                         # unchanged
 rc = subprocess.call([sys.executable, QUAL + "/coverage-account.py",
                       "--corpus", tampered],
                      stdout=open(W + "/c2-cli.log", "w"))

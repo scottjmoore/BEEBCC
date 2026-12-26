@@ -7071,6 +7071,54 @@ int main(void) {
     emit_n((uint64_t)(uint16_t)(((bss2 = 27), bss2)), 2);
     /* IN179 */
     emit_n((uint64_t)(uint16_t)(((bss2 = 28), bss2)), 2);
+    /* AR157 */
+    emit_n((uint64_t)(uint16_t)(varr[(2 * 2)]), 2);
+    /* AR158 */
+    emit_n((uint64_t)(uint16_t)(m2[(3 - 1)]), 2);
+    /* AR159 */
+    emit_n((uint64_t)(uint16_t)((varr[5] % 7)), 2);
+    /* AR160 */
+    emit_n((uint64_t)(uint16_t)((varr[5] - varr[0])), 2);
+    /* AR161 */
+    emit_n((uint64_t)(uint16_t)((carr[2] < varr[1])), 2);
+    /* AR162 */
+    emit_n((uint64_t)(uint16_t)((strlit[2] >= 67)), 2);
+    /* AR163 */
+    emit_n((uint64_t)(uint8_t)(((int8_t)(carr[2]))), 1);
+    /* AR164 */
+    emit_n((uint64_t)(uint16_t)(((varr[0] == 10) ? varr[5] : varr[1])), 2);
+    /* AR165 */
+    emit_n((uint64_t)(uint16_t)(varr[(1 + (2 * 2))]), 2);
+    /* AR166 */
+    emit_n((uint64_t)(uint16_t)((&varr[(2 * 3)] - &varr[1])), 2);
+    /* AR167 */
+    emit_n((uint64_t)(uint16_t)((&m2[5] - &m2[2])), 2);
+    /* AR168 */
+    emit_n((uint64_t)(uint16_t)((varr[1] * carr[2])), 2);
+    /* AR169 */
+    emit_n((uint64_t)(uint16_t)((varr[5] / varr[2])), 2);
+    /* AR170 */
+    emit_n((uint64_t)(uint16_t)((varr[5] & 15)), 2);
+    /* AR171 */
+    emit_n((uint64_t)(uint16_t)((varr[3] ^ varr[1])), 2);
+    /* AR172 */
+    emit_n((uint64_t)(uint16_t)((-varr[0])), 2);
+    /* AR173 */
+    emit_n((uint64_t)(uint16_t)(varr2[(1 + 1)]), 2);
+    /* AR174 */
+    emit_n((uint64_t)(uint16_t)((varr2[1] == 9)), 2);
+    /* AR175 */
+    emit_n((uint64_t)(uint16_t)((varr2[0] != varr2[2])), 2);
+    /* AR176 */
+    emit_n((uint64_t)(uint8_t)(((uint8_t)(varr[5]))), 1);
+    /* AR177 */
+    emit_n((uint64_t)(uint16_t)((carr[0] << 2)), 2);
+    /* AR178 */
+    emit_n((uint64_t)(uint16_t)((varr[5] >> 2)), 2);
+    /* AR179 */
+    emit_n((uint64_t)(uint8_t)(strlit[(2 - 1)]), 1);
+    /* AR180 */
+    emit_n((uint64_t)(uint16_t)(((varr[4] > 40) ? m2[0] : m2[5])), 2);
     oswrch('!');
     return 0;
 }
