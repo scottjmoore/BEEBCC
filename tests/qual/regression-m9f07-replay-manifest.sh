@@ -435,28 +435,38 @@ if [ $u2rc -eq 0 ] && [ -n "$u2" ]; then
 else
     FAILN=$((FAILN + 1)); echo "FAIL: U2-generator-oracle (rc=$u2 $u2out $u2)"
 fi
-# U2b: a missing declared input must be refused (fail-closed, rc=2 — D2:
-# the generator's plan/input inconsistency exit code is PINNED to 2)
-python3 "$QUAL/gen-run-manifest.py" --corpus "$W/oracle-corpus.json" \
+# U2b: a missing declared input must be refused (fail-closed, rc=2 — D2
+# pin, PR-H hardened: a missing generator also exits 2, so the leg
+# requires the generator to exist, the INPUT UNREADABLE diagnostic
+# naming the missing path, and NO output manifest written).
+rm -f "$W/oracle-actual2.json"
+u2b_out=$(python3 "$QUAL/gen-run-manifest.py" --corpus "$W/oracle-corpus.json" \
     --work M9.7 --plan oracle --config "O0-flto:-O0:-flto" \
     --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
     --evidence-level C --linker /nonexistent-link.ld \
-    --out "$W/oracle-actual2.json" >/dev/null 2>&1; u2b_rc=$?
-if [ "$u2b_rc" = 2 ]; then
-    PASSN=$((PASSN + 1)); echo "PASS: U2b-missing-input-refused (rc=2)"
+    --out "$W/oracle-actual2.json" 2>&1); u2b_rc=$?
+if [ -s "$QUAL/gen-run-manifest.py" ] && [ "$u2b_rc" = 2 ] && \
+   printf '%s' "$u2b_out" | grep -q "INPUT UNREADABLE.*nonexistent-link.ld" && \
+   [ ! -e "$W/oracle-actual2.json" ]; then
+    PASSN=$((PASSN + 1)); echo "PASS: U2b-missing-input-refused (rc=2, INPUT UNREADABLE, no manifest)"
 else
-    FAILN=$((FAILN + 1)); echo "FAIL: U2b-missing-input-refused (rc=$u2b_rc expected 2)"
+    FAILN=$((FAILN + 1)); echo "FAIL: U2b-missing-input-refused (rc=$u2b_rc expected 2 + INPUT UNREADABLE diagnostic + no output) out: $u2b_out"
 fi
 # U2c: inconsistent batch plan (union misses B) must be refused (rc=2 — D2 pin)
+rm -f "$W/bad-manifest.json"
 u2c_out=$(python3 "$QUAL/gen-run-manifest.py" \
     --corpus "$W/bad-corpus.json" --work M9.7 --plan oracle \
     --config "O0-flto:-O0:-flto" --target model-b --mode 7 \
     --engine py65 --engine-version 1.2.0 --evidence-level C \
     --linker /nonexistent-link.ld --out "$W/bad-manifest.json" 2>&1); u2c_rc=$?
-if [ "$u2c_rc" = 2 ]; then
-    PASSN=$((PASSN + 1)); echo "PASS: U2c-generator-refuses-inconsistent-plan (rc=2)"
+# PR-H hardened (as U2b): require the batch-union diagnostic and no
+# output manifest — rc=2 alone could come from a missing generator.
+if [ -s "$QUAL/gen-run-manifest.py" ] && [ "$u2c_rc" = 2 ] && \
+   printf '%s' "$u2c_out" | grep -q "batch union" && \
+   [ ! -e "$W/bad-manifest.json" ]; then
+    PASSN=$((PASSN + 1)); echo "PASS: U2c-generator-refuses-inconsistent-plan (rc=2, batch-union diagnostic, no manifest)"
 else
-    FAILN=$((FAILN + 1)); echo "FAIL: U2c-generator-refuses-inconsistent-plan (rc=$u2c_rc expected 2 $u2c_out)"
+    FAILN=$((FAILN + 1)); echo "FAIL: U2c-generator-refuses-inconsistent-plan (rc=$u2c_rc expected 2 + batch-union diagnostic + no output) $u2c_out"
 fi
 
 echo "REG-M9F07-REPLAYMANIFEST: cases $((PASSN + FAILN)) — PASS $PASSN / FAIL $FAILN (workspace $W)"

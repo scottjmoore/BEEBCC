@@ -50,7 +50,8 @@
 #                                      -> F06-37 FAIL
 #   Mutation-survival note (ADR 0020 rule 4): the promote-ONLY N3
 #   variant (skip promote() but KEEP the represents_all_of fallback)
-#   SURVIVES the 38-case set (verified 2026-12-25: rc=0, 0 FAILs).
+#   SURVIVED the original 38-case set (verified 2026-12-25: rc=0).
+#   PR-H (v1.0.42): F06-39..44 detect it permanently (N3P leg).
 #   type_of pre-promotes in most operand positions (assign/un/bin-
 #   shift), and for the corpus-exercised pairings the target promotion
 #   coincides with the fallback (unsigned_version(int) ==
@@ -123,7 +124,7 @@ print("LEG-F: %d cases executed, failures: %s" % (len(cases), bad or "none"),
       file=sys.stderr)
 sys.exit(1 if bad else 0)
 PYEOF
-    res "F fixed tree: every case verdict PASS (38 cases)" 0 $?
+    res "F fixed tree: every case verdict PASS (44 cases)" 0 $?
     nc=$(note_count "$W/leg-fixed.json.err")
     if [ "$nc" = "0" ]; then
         PASSN=$((PASSN + 1))
@@ -160,8 +161,8 @@ boundary = [c["case"] for c in cases if c["case"]["cls"] == "boundary"]
 bad = []
 if len(repro) != 16:
     bad.append("repro count %d != 16" % len(repro))
-if len(boundary) != 19:
-    bad.append("boundary count %d != 19" % len(boundary))
+if len(boundary) != 25:
+    bad.append("boundary count %d != 25" % len(boundary))
 for c in repro:
     if c["verdict"] != "FAIL":
         bad.append("%s: repro case PASSED at base — NOT a discriminating "
@@ -174,7 +175,7 @@ for b in bad:
     print("LEG-O-FAIL: %s" % b, file=sys.stderr)
 sys.exit(1 if bad else 0)
 PYEOF
-    res "O base: 16 repro mismatch + 19 boundary preserve" 0 $?
+    res "O base: 16 repro mismatch + 25 boundary preserve" 0 $?
 fi
 
 if [ "$ONLY" = "ALL" ] || [ "$ONLY" = "T" ]; then
@@ -246,6 +247,20 @@ MUTATIONS = [
      '        return u\n'
      '    return unsigned_version(s)',
      ["F06-01", "F06-02", "F06-17", "F06-36"]),
+    ("N3P", "promote-ONLY skip (raw ladder + represents_all_of fallback)",
+     '    return usual_arith(t1, t2)               # promotions inside',
+     '    # TAMPER N3P: skip promote() — raw-type ladder with fallback\n'
+     '    if t1.name == t2.name:\n'
+     '        return t1\n'
+     '    if t1.signed == t2.signed:\n'
+     '        return t1 if t1.rank > t2.rank else t2\n'
+     '    s, u = (t1, t2) if t1.signed else (t2, t1)\n'
+     '    if u.rank >= s.rank:\n'
+     '        return u\n'
+     '    if s.represents_all_of(u):\n'
+     '        return s\n'
+     '    return unsigned_version(s)',
+     ["F06-39", "F06-40", "F06-41", "F06-42", "F06-43", "F06-44"]),
     ("N4", "selected type returned without to_common",
      '        return common, to_common(v, common)',
      '        return common, v  # TAMPER N4: no to_common',
@@ -290,7 +305,7 @@ for name, desc, anchor, mutant, detectors in MUTATIONS:
         verdicts[c["id"]] = c["verdict"]
     ndet = sum(1 for i in detectors if verdicts.get(i) == "FAIL")
     ok = (r.returncode == 1 and ndet == len(detectors)
-          and len(verdicts) == 38)
+          and len(verdicts) == 44)
     print("MUT %s (%s): %s — driver rc=%d, %d/%d expected detectors FAIL"
           % (name, desc, "DETECTED" if ok else "SURVIVED",
              r.returncode, ndet, len(detectors)))
@@ -299,7 +314,7 @@ for name, desc, anchor, mutant, detectors in MUTATIONS:
     shutil.rmtree(d)
 sys.exit(rc_all)
 PYEOF
-    for m in N3 N4 N5 N6; do
+    for m in N3 N3P N4 N5 N6; do
         line=$(grep "^MUT $m " "$W/leg-mut.txt" 2>/dev/null || true)
         case "$line" in
             "MUT $m "*DETECTED*)
