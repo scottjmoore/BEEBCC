@@ -8624,3 +8624,109 @@ integrates into recon §7 + design on landing.
   Matrix on py65 CPU level (no machine-route/physical claims).
 - Version 1.0.36 -> 1.0.37 (intermediate — both mirrors; no tag; no main merge).
   S1 coverage path COMPLETE (>=2,400 DISTINCT floor met on honest evidence).
+
+## 2026-12-26 — Phase 4 package QA + Phase 5 battery (in progress)
+
+- Phase 4 whole-package independent QA (sole worker; read-only;
+  /tmp/opencode/qa-phase4/): verdict VERIFIED-WITH-RESERVATIONS. F06 (base
+  4c057a1), F07 (29e0f77; pre-QA 3fa7399), F08 (46b288c) independently
+  reproduced at base; regressions red-at-base / green-at-tip (F06 12/12; F07
+  battery rc=1 at base / 46/46 at tip; F08 7/7 incl. leg-T re-injection 6/6);
+  QA own negatives (10 + 6 + 1 cases) all detected; no weakened tests found.
+  PR-B a29ca7f: D1 VERIFIED (at 3fa7399 M12 zero-both-sides corpus_sha256 gives
+  false PASS rc=0; at tip rc=2 + MANIFEST-CORPUS-SHA; base battery exactly 3
+  FAILs M12/U2b/U2c — matches claim; binding real not cosmetic) + D2 VERIFIED
+  (exit 1 -> 2; U2b/U2c pin rc=2; --help contract). Coverage regression 15/15.
+  False-positive hunt: 2 QA probe bugs caught by the evaluator (ADR 0020 rule
+  3 working both sides); U2b/U2c vacuous-pass weakness at 29e0f77 (generator
+  absent -> rc=2 coincidence; cosmetic at tip; base red proof independent of
+  those legs). Reservations (NOT passes): coverage recomputation (2,491/2,405),
+  audit_authoring padding injection, N3 promote-only variant disposition,
+  F01–F05 base reproduction -> narrowed re-dispatch (same session) running.
+- QA narrowed re-dispatch FINAL: all four reservations RESOLVED — package
+  disposition upgraded (no new failures, no false-positive PASS found).
+  (1) Coverage recomputed independently: 2,491 exec / 2,405 AST-distinct /
+  canon_sig (AST+state) 2,417; floor MET on both bases; primary plan sum
+  2,400, all 15 category goals met, gaps 0. LABELLING NOTE: the "2,405 via
+  canon_sig" phrasing is imprecise — 2,405 is the AST-only conservative
+  baseline; the 12-record delta = documented historical AST+state-split
+  groups. (2) audit_authoring injection: 4/4 DETECTED (commuted same-cat,
+  cross-category position-independent IN076-owner, rename-disguised A053,
+  new x new commuted) + 3/3 controls clean (shipped corpus, genuine
+  subtraction, && vs ||); 0 survivors. (3) N3 promote-only variant: real
+  deviation confirmed (unsigned char/255 vs C int/-1); survives shipped
+  38-case driver (rc=0) exactly as documented; corpus-locality empirically
+  confirmed (23 cond records, zero frame divergences); documentation present.
+  (4) F01–F05: ALL red-at-base c6a0dcf (F01 L1 corrupted sweep passes
+  undetected; F02 L1/L2 BRK+corpus verdict-PASS defect; F03 11/14; F04 5/17;
+  F05 script route UNAVAILABLE at base — replay-validate guard absent — red
+  proven via direct base replay-check.py false pass "IDENTICAL — 0 records";
+  tip rejects both attacks rc=2). Tip green: f03/f04 FULL batteries, f05
+  32/32, f01/f02 LEG SUBSETS (full ALL batteries = director's concurrent
+  main-tree run). No test weakening found (FAILN-counter + exit 1 verified).
+  U2b/U2c vacuous-pass at 29e0f77 confirmed cosmetic — cannot produce false
+  red-at-base at tip (generator-oracle proves real execution); progress claim
+  accurately scoped to 3fa7399.
+- Phase 5 battery (Part 6) — merged tip 7059a0c health green: evaluator
+  self-test PASS; F06 12/12; F07 46/46; F08 7/7; coverage 15/15; CI 46/46.
+  fs-safety PASS; alias-preflight PASS; pubif PARTIAL (P13 tube-6502
+  beebjit-no-Tube + P15 BEEBCC_BEM unset — honest UNAVAILABLE, not a pass);
+  ABI mixed-opt run-m2-agg PASS (I01–I09 measured; A1–A10 G-2 + O-1 reported
+  as gaps per owner decision); reducer PASS; random pilot 200/200 PASS (NC
+  7/7); run-random --count 1000 --seed 20261226: comparisons 1000/1000 PASS +
+  NC 7/7 but Os-noflto batch-2 build overflowed 386 B -> VERDICT FAIL
+  (fail-closed; driver correct — gen_random.py BATCH_CASES=200 stale vs
+  gen_corpus's measured-safe 120; 200->120 fix queued residual, out of Phase 5
+  scope); sweeps PASS (unary 1,024 + pairs 196,608 tuple-exact, checks=8
+  nc=3/3); corpus30 174/174 PASS; corpus150 447/447 PASS. RUNNING: F01–F05
+  regressions (tip); run-corpus600 FULL 14,946 (= O-3 full matrix on
+  post-Fix-B/C tree): **PASS 14,946/14,946** (6 configs x 2,491, NC 7/7) —
+  O-3 promotion prerequisite satisfied on the merged tip. DONE since: golden hello 4xSHA-256 PASS 4/4 EXACT
+  (check-goldens.sh; bin 04e77de0…, ssd 14cf8f9a…, adl 1f39fed7…, rom
+  1822e3ac…5242200e85d — length check 4/4); run-random pilot deterministic
+  replay IDENTICAL (200 records x 30 stable fields; concepts VALID/VERIFIED/
+  IDENTICAL, manifest v2); release-gate BUILD-ONLY PASS. PENDING:
+  run-corpus600 --replay-of; release gate FULL; clean-window M3 suite
+  (41 legs — legs.conf NF>4 count; --milestone m5-5 selects all; default
+  scope m3-1 = 11 legs); 20-item final report. run-qual.sh (pilot) has NO
+  F07 manifest integration (4 integrated runners = corpus600/corpus/
+  qual-eval/random) — deferral confirmed real, disclosed item 18.
+  run-corpus600 manifest-verified replay: IDENTICAL PASS — 14,946 records x
+  30 stable fields; concepts VALID / SCOPE VERIFIED (manifest v2) / IDENTICAL.
+  F01–F05 tip batteries (main tree): ALL PASS — F01 30/30, F02 28/28, F03
+  14/14, F04 17/17, F05 32/32 (full ALL batteries; QA had covered leg
+  subsets concurrently). Release gate FULL: PASS (release-check-
+  20261226T002750Z — offline gate; doctor + bootstrap + smoke + manifest
+   legs). M3 suite clean window (run m3-suite-20261226-010716; 41 legs;
+   --milestone m5-5; serial; zero concurrent writers): 24 PASS / 17 PARTIAL /
+   0 FAIL — INTEGRITY CLEAN; verdict PARTIAL (recorded, not passes). All qual
+   legs PASS inside the suite. PARTIAL classification: m2-files + m5-sideways
+   = documented discrepancy treatment (ADR 0003 §Consequences + QA#8 F7 +
+   director decision 2026-12-17; fail-safe exact-signature downgrade; raw
+   FAIL preserved verbatim; m5-sideways = PROVEN INHERENT DFS SRAM 1.04
+   limitation, M5-2c / m5-acceptance-map row 5, failing expectations
+   preserved); m2-exitbrk P5-(a) = beebjit 0.9.8 no IRQ/BRK injection (true
+   hw); m1-build/m2-core/m2-bindings/m2-rtin/m8-release = recorded UNAVAILABLE
+   sections/legs; instant exit-3s (m2-runtime, launcher, m4-examples,
+   m5-build/sideways/shadow/demo, pubif) = B-Em-gated, BEEBCC_BEM unset.
+   Targeted re-run (m3-suite-20261226-030058; 9 legs; BEEBCC_BEM set; --legs
+   override recorded): m4-examples -> PASS (5 UNAVAILABLE sections recorded);
+   5 legs converted instant-UNAVAILABLE to real executions (m2-runtime 838 s
+   etc.) — all PARTIAL with recorded reasons; pubif P15 reason refined:
+   isolated B-Em home /tmp/opencode/bem-home/.config/b-em not provisioned in
+   this environment (P13 tube-6502 true hw regardless). INTEGRITY CLEAN both
+   runs. Golden hello 4xSHA-256 PASS 4/4 EXACT (check-goldens.sh). Release
+   gates: build-only PASS + FULL PASS.
+- Phase 5 feasibility: doctor fail=0 unavailable=1 (B-Em cfg guard,
+  auto-created on first run; model=3 + vdfsenable=false); ROMs at $BEM/roms
+  (os12 2d9fea69…, dfs09 ea8230cf…, basic2 45bd55dc… — sha256 match
+  m0-inventory); beebjit + B-Em binaries present; M3 legs 41 total (26
+  emulator-based: 18 beebjit + 8 beebjit+B-Em; 1 host-gcc; 14 none).
+- v1.0.37 -> 1.0.38 (intermediate — both mirrors; doc-only, no code/test
+  change): FINAL ACCEPTANCE REPORT landed (docs/m9-final-acceptance-report.md,
+  20 items per directive Part 8; Phase 4 QA CLOSED — all four reservations
+  resolved; Phase 5 battery COMPLETE incl. M3 clean window 24/17/0 +
+  targeted B-Em re-run + golden 4/4 + both replays IDENTICAL + O-3
+  14,946/14,946). M9 promotion AWAITING OWNER ACCEPTANCE of tested candidate
+  7059a0c + battery evidence; promotion PR (milestone/m9 -> main, +0.1.0 =
+  1.1.0) only on acceptance. Tags remain held; no M10 start.
