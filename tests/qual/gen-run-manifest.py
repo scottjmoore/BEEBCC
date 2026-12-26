@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BeebCC M9-F07 — run-manifest generator (manifest_schema 2, v1.0.35).
+"""BeebCC M9-F07/F10 — run-manifest generator (manifest_schema 3, v1.0.40).
 
 Derives the expected execution scope of a qualification run BEFORE
 execution, from the DECLARED PLAN + immutable inputs ONLY:
@@ -43,7 +43,7 @@ import json
 import os
 import sys
 
-GENERATOR = {"name": "gen-run-manifest.py", "version": "1"}
+GENERATOR = {"name": "gen-run-manifest.py", "version": "2"}
 
 
 def sha256_file(path):
@@ -95,6 +95,9 @@ def main(argv):
     ap.add_argument("--evidence-level", required=True)
     ap.add_argument("--seed", default="N/A")
     ap.add_argument("--linker", default=None)
+    ap.add_argument("--target-manifest", default=None,
+                    help="target manifest file (hashed as "
+                         "inputs.target_manifest_sha256)")
     ap.add_argument("--fixture", action="append", default=[])
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
@@ -176,14 +179,35 @@ def main(argv):
     inputs = {}
     if args.linker:
         inputs["linker_sha256"] = sha256_file(args.linker)
+    if args.target_manifest:
+        inputs["target_manifest_sha256"] = sha256_file(args.target_manifest)
     fixtures = {}
+    fixture_paths = []
     for f in args.fixture:
+        fixture_paths.append(f)
         fixtures[os.path.basename(f)] = sha256_file(f)
     if fixtures:
         inputs["fixtures"] = fixtures
+    # M9-F10: bind each batch to its fixture. Fixtures are declared in
+    # batch order by the runners; a multi-batch plan requires exactly
+    # one fixture per batch (a single fixture for many batches cannot
+    # be attributed). Fail-closed, rc=2.
+    if len(plan) > 1 and len(fixture_paths) != len(plan):
+        raise SystemExit("gen-run-manifest: %d batches but %d --fixture "
+                         "paths — per-batch fixture attribution requires "
+                         "exactly one fixture per batch"
+                         % (len(plan), len(fixture_paths)))
+    if len(plan) == 1 and len(fixture_paths) > 1:
+        raise SystemExit("gen-run-manifest: single batch but %d --fixture "
+                         "paths" % len(fixture_paths))
+    for i, b in enumerate(plan):
+        if fixture_paths:
+            fp = fixture_paths[i] if len(plan) > 1 else fixture_paths[0]
+            b["fixture"] = os.path.basename(fp)
+            b["fixture_sha256"] = fixtures[os.path.basename(fp)]
 
     man = {
-        "manifest_schema": 2,
+        "manifest_schema": 3,
         "work": args.work,
         "plan": args.plan,
         "corpus": {"id": corpus.get("corpus_id")

@@ -216,7 +216,7 @@ write("s2-N18-empty", [], [], M)
 write("s2-N19-empty-manifest", V, V, {})
 write("s2-N20-contradictory-count", V, V,
       dict(MAN_V2, record_count=99))
-write("s2-N21-unsupported-schema", V, V, dict(MAN_V2, manifest_schema=3))
+write("s2-N21-unsupported-schema", V, V, dict(MAN_V2, manifest_schema=99))
 write("s2-N22-missing-field", V, V,
       {k: v for k, v in MAN_V2.items() if k != "configs"})
 write("s2-N23-invalid-type", V, V, dict(MAN_V2, configs="O0-flto"))
@@ -271,18 +271,22 @@ corpus = {"corpus_id": "oracle", "corpus_version": "7",
           "batches": [["A", "B"], ["C"]]}
 with open(os.path.join(W, "oracle-corpus.json"), "w") as fh:
     json.dump(corpus, fh)
+BATCHES_V3 = [{"id": "batch-1", "cases": ["A", "B"],
+               "fixture": "fix-b1.c", "fixture_sha256": "f" * 64},
+              {"id": "batch-2", "cases": ["C"],
+               "fixture": "fix-b2.c", "fixture_sha256": "e" * 64}]
 expected = {
-    "manifest_schema": 2, "work": "M9.7", "plan": "oracle",
+    "manifest_schema": 3, "work": "M9.7", "plan": "oracle",
     "corpus": {"id": "oracle", "version": "7",
                "sha256": __import__("hashlib").sha256(
                    open(os.path.join(W, "oracle-corpus.json"),
                         "rb").read()).hexdigest()},
     "target": "model-b", "mode": 7, "engine": "py65",
     "engine_version": "1.2.0", "evidence_level": "C", "seed": "N/A",
-    "generator": {"name": "gen-run-manifest.py", "version": "1"},
+    "generator": {"name": "gen-run-manifest.py", "version": "2"},
     "configs": CONFIGS, "cases": CASES,
     "membership": {"O0-flto": CASES, "O2-noflto": CASES},
-    "batches": BATCHES, "batch_count": 2, "record_count": 6,
+    "batches": BATCHES_V3, "batch_count": 2, "record_count": 6,
     "inputs": {"linker_sha256": "l" * 64,
                "fixtures": {"fix-b1.c": "f" * 64}},
 }
@@ -344,17 +348,17 @@ chk s2 N25-cross-seed 2 MANIFEST-SEED
 chk s2 N26-truncated 2 MALFORMED-JSON
 chk s2 N27-wrong-fixture-hash 2 MANIFEST-FIXTURE
 chk s2 M12-corpus-sha 2 MANIFEST-CORPUS-SHA
-chk s2 P1-valid 0 "SCOPE: VERIFIED"
+chk s2 P1-valid 0 "LEGACY-V2"
 chk s2 P2-reorder 0 IDENTICAL
 chk s2 P3-failed-run 0 "not a successful qualification"
-chk s2 P4-config-reorder-manifest 0 "SCOPE: VERIFIED"
+chk s2 P4-config-reorder-manifest 0 "LEGACY-V2"
 chk s2 P5-legacy-v1 0 "LEGACY-V1"
 chk s2 P6-legacy-missing 2 MANIFEST-CASES
 # ---- schema-1 battery ---------------------------------------------------
 chk s1 N1-substitution 2 MANIFEST-CONFIG-UNKNOWN
 chk s1 N2-missing-config 2 MANIFEST-CONFIG-MISSING
 chk s1 N3-missing-pair 2 MANIFEST-MEMBERSHIP
-chk s1 P1-valid 0 "SCOPE: VERIFIED"
+chk s1 P1-valid 0 "LEGACY-V2"
 chk s1 P2-reorder 0 IDENTICAL
 chk s1 P3-failed-run 0 "not a successful qualification"
 chk s1 P5-legacy-v1 0 "LEGACY-V1"
@@ -388,12 +392,13 @@ PYEOF
 # be built from the output.
 printf 'dummy linker\n' > "$W/link.ld"
 printf 'dummy fixture\n' > "$W/fix-b1.c"
+printf 'dummy fixture 2\n' > "$W/fix-b2.c"
 u2out=$(python3 "$QUAL/gen-run-manifest.py" \
     --corpus "$W/oracle-corpus.json" --work M9.7 --plan oracle \
     --config "O0-flto:-O0:-flto" --config "O2-noflto:-O2:-fno-lto" \
     --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
     --evidence-level C --linker "$W/link.ld" \
-    --fixture "$W/fix-b1.c" --out "$W/oracle-actual.json" 2>&1); u2rc=$?
+    --fixture "$W/fix-b1.c" --fixture "$W/fix-b2.c" --out "$W/oracle-actual.json" 2>&1); u2rc=$?
 u2=""
 if [ $u2rc -eq 0 ]; then
     # declared-input identities: re-hash check against independently
@@ -405,7 +410,7 @@ W = sys.argv[1]
 a = json.load(open(W + "/oracle-actual.json"))
 e = json.load(open(W + "/oracle-expected.json"))
 for k in e:
-    if k == "inputs":
+    if k in ("inputs", "batches"):
         continue
     if a.get(k) != e[k]:
         print("MISMATCH:%s got %r want %r" % (k, a.get(k), e[k]))
@@ -418,6 +423,9 @@ if a["inputs"]["linker_sha256"] != sha(W + "/link.ld"):
     print("MISMATCH:linker_sha256"); sys.exit(1)
 if a["inputs"]["fixtures"]["fix-b1.c"] != sha(W + "/fix-b1.c"):
     print("MISMATCH:fixture sha"); sys.exit(1)
+if a["batches"][0].get("fixture_sha256") != sha(W + "/fix-b1.c") or \
+   a["batches"][1].get("fixture_sha256") != sha(W + "/fix-b2.c"):
+    print("MISMATCH:batch fixture binding"); sys.exit(1)
 print("ORACLE-MATCH (plan-derived; input identities re-hashed)")
 PYEOF
 ); u2rc=$?

@@ -22,8 +22,8 @@ Usage:
   obs-eval.py --batches DIR1,DIR2,... --config NAME ...   (M9.3a-ii:
               batch-split corpus — each DIR has the four inputs above;
               per-batch frames E...! are stripped and concatenated into
-              the full observed frame; size/provenance fields come from
-              batch 1 (batch_count + per-batch sizes recorded))
+              the full observed frame; every record is attributed to its
+              own batch (M9-F10: batch_id + per-batch fixture/bin/sizes))
 
 Output: one JSON object per line on stdout (executed cases per config).
 Exit codes: 0 always (record assembly; verdicts are data).
@@ -87,23 +87,26 @@ def main(argv):
               file=sys.stderr)
         return 2
 
+    # M9-F10: per-batch attribution. Every record is attributed to the
+    # batch that actually built and executed it (fixture, bin, sizes,
+    # steps/cycles, effective flags) — never inherited from batch 1.
+    # Single mode is the one-batch special case.
     if args.batches:
         batch_dirs = [d for d in args.batches.split(",") if d]
         metas, adapters, reports, logs = [], [], [], []
-        for d in batch_dirs:
-            with open(os.path.join(d, "meta.json")) as fh:
-                metas.append(json.load(fh))
-            with open(os.path.join(d, "adapter.json")) as fh:
-                adapters.append(json.load(fh))
-            with open(os.path.join(d, "memory-report.json")) as fh:
-                reports.append(json.load(fh))
-            logs.append(os.path.join(d, "build.log"))
-        meta = dict(metas[0])
-        meta["batch_count"] = len(batch_dirs)
-        meta["bin_sha256"] = "+".join(m.get("bin_sha256") or "" for m
-                                      in metas)
-        # concatenate batch frames: strip each batch's leading E and
-        # trailing !, join the case hex, wrap the global E ... !
+        try:
+            for d in batch_dirs:
+                with open(os.path.join(d, "meta.json")) as fh:
+                    metas.append(json.load(fh))
+                with open(os.path.join(d, "adapter.json")) as fh:
+                    adapters.append(json.load(fh))
+                with open(os.path.join(d, "memory-report.json")) as fh:
+                    reports.append(json.load(fh))
+                logs.append(os.path.join(d, "build.log"))
+        except (OSError, ValueError) as ex:
+            print("obs-eval: batch input unreadable: %s" % ex,
+                  file=sys.stderr)
+            return 2
         parts = []
         for a in adapters:
             h = a.get("captured_hex", "")
@@ -121,36 +124,52 @@ def main(argv):
             "cycles": sum(a.get("cycles") or 0 for a in adapters),
             "captured_hex": captured,
         }
-        report = reports[0]
-        report = dict(report)
-        sizes = report.get("sizes", {})
-        sizes = dict(sizes)
-        sizes["batch_file_sizes"] = [
-            (r.get("sizes", {}).get("file_size_bytes") or {}).get(
-                "raw_image") for r in reports]
-        report["sizes"] = sizes
-        opt_eff, lto_eff = effective_flags(logs[0])
-        for lg in logs[1:]:
-            o2, l2 = effective_flags(lg)
-            if (o2, l2) != (opt_eff, lto_eff):
-                opt_eff, lto_eff = "MIXED", "MIXED"
+        meta = dict(metas[0])
+        meta["batch_count"] = len(batch_dirs)
+        batch_effs = [effective_flags(lg) for lg in logs]
     else:
         cfg = args.cfg_dir
-        with open(os.path.join(cfg, "meta.json")) as fh:
-            meta = json.load(fh)
-        with open(os.path.join(cfg, "adapter.json")) as fh:
-            adapter = json.load(fh)
-        with open(os.path.join(cfg, "memory-report.json")) as fh:
-            report = json.load(fh)
-        opt_eff, lto_eff = effective_flags(os.path.join(cfg, "build.log"))
-    sizes = report.get("sizes", {})
-    prov = report.get("provenance", {})
-    tool = prov.get("toolchain", {})
-    manifest = prov.get("target_manifest", {})
+        try:
+            with open(os.path.join(cfg, "meta.json")) as fh:
+                meta = json.load(fh)
+            with open(os.path.join(cfg, "adapter.json")) as fh:
+                adapter = json.load(fh)
+            with open(os.path.join(cfg, "memory-report.json")) as fh:
+                report0 = json.load(fh)
+        except (OSError, ValueError) as ex:
+            print("obs-eval: input unreadable: %s" % ex, file=sys.stderr)
+            return 2
+        metas, adapters, reports = [meta], [adapter], [report0]
+        logs = [os.path.join(cfg, "build.log")]
+        batch_effs = [effective_flags(logs[0])]
+        meta = dict(meta)
+        meta.setdefault("batch_count", 1)
 
     corpus = evaluator.load_corpus(args.corpus) if args.corpus \
         else evaluator.load_corpus()
     frame = evaluator.expected_frame(corpus)
+    if args.batches:
+        plan = corpus.get("batches")
+        if not isinstance(plan, list) or len(plan) != len(batch_dirs):
+            print("obs-eval: corpus batch plan does not match %d "
+                  "--batches dirs (fail-closed, no attribution guess)"
+                  % len(batch_dirs), file=sys.stderr)
+            return 2
+        case_batch = {}
+        for bi, ids in enumerate(plan):
+            for cid in ids:
+                if cid in case_batch:
+                    print("obs-eval: case %r in multiple batches" % cid,
+                          file=sys.stderr)
+                    return 2
+                case_batch[cid] = bi
+        executed_ids = {c["id"] for c in corpus["cases"]
+                        if c.get("executed", True)}
+        if set(case_batch) != executed_ids:
+            print("obs-eval: batch plan != executed cases", file=sys.stderr)
+            return 2
+    else:
+        case_batch = {}
     try:
         observed = bytes.fromhex(adapter.get("captured_hex", ""))
     except ValueError:
@@ -162,8 +181,7 @@ def main(argv):
                   and adapter.get("status") == "COMPLETE"
                   and len(observed) == len(frame))
 
-    # per-case hex slices: walk the frame layout (E + cases + !)
-    slices = []          # (case, start, end) offsets into the frame
+    slices = []
     off = 1
     for case in corpus["cases"]:
         if not case.get("executed", True):
@@ -173,6 +191,13 @@ def main(argv):
         off += 2 * w
 
     for case, start, end in slices:
+        bi = case_batch.get(case["id"], 0)
+        bmeta, badapter, breport = metas[bi], adapters[bi], reports[bi]
+        bsizes = breport.get("sizes", {})
+        bprov = breport.get("provenance", {})
+        btool = bprov.get("toolchain", {})
+        bmanifest = bprov.get("target_manifest", {})
+        opt_eff, lto_eff = batch_effs[bi]
         exp_slice = frame[start:end]
         obs_slice = (observed[start:end].decode("ascii", "replace")
                      if len(observed) == len(frame) else "")
@@ -189,36 +214,39 @@ def main(argv):
             "rule": case["rule"],
             "target": "model-b",
             "mode": 7,
-            "opt_requested": meta.get("opt_requested"),
-            "lto_requested": meta.get("lto_requested"),
+            "opt_requested": bmeta.get("opt_requested"),
+            "lto_requested": bmeta.get("lto_requested"),
             "opt_effective": opt_eff,
             "lto_effective": lto_eff,
-            "whole_program": meta.get("whole_program", True),
+            "whole_program": bmeta.get("whole_program", True),
             "batch_count": meta.get("batch_count", 1),
+            "batch_id": "batch-%d" % (bi + 1),
             "evidence_level": "C",
             "engine": "py65",
             "engine_version": "1.2.0",
             "revision": args.rev,
             "dirty": args.dirty,
-            "fixture_sha256": meta.get("fixture_sha256"),
-            "corpus_sha256": meta.get("corpus_sha256"),
-            "bin_sha256": meta.get("bin_sha256"),
-            "build_argv": meta.get("build_argv"),
-            "cwd": meta.get("cwd"),
-            "manifest_sha256": manifest.get("sha256"),
+            "fixture_sha256": bmeta.get("fixture_sha256"),
+            "batch_fixture_sha256": bmeta.get("fixture_sha256"),
+            "corpus_sha256": bmeta.get("corpus_sha256"),
+            "bin_sha256": bmeta.get("bin_sha256"),
+            "batch_bin_sha256": bmeta.get("bin_sha256"),
+            "build_argv": bmeta.get("build_argv"),
+            "cwd": bmeta.get("cwd"),
+            "manifest_sha256": bmanifest.get("sha256"),
             "linker_script": "targets/platform/bbc/link.ld",
-            "linker_sha256": meta.get("linker_sha256"),
-            "toolchain_clang": tool.get("clang"),
-            "llvm_mos_revision": tool.get("llvm_mos_revision"),
-            "sdk": tool.get("sdk"),
-            "file_size_bytes": (sizes.get("file_size_bytes") or {}).get(
+            "linker_sha256": bmeta.get("linker_sha256"),
+            "toolchain_clang": btool.get("clang"),
+            "llvm_mos_revision": btool.get("llvm_mos_revision"),
+            "sdk": btool.get("sdk"),
+            "file_size_bytes": (bsizes.get("file_size_bytes") or {}).get(
                 "raw_image"),
-            "runtime_footprint_bytes": sizes.get("runtime_footprint_bytes"),
-            "reserved_stack_bytes": (sizes.get("reserved_stack") or {}).get(
+            "runtime_footprint_bytes": bsizes.get("runtime_footprint_bytes"),
+            "reserved_stack_bytes": (bsizes.get("reserved_stack") or {}).get(
                 "bytes"),
-            "link_status": (report.get("checks") or {}).get("status"),
-            "completion": "__after_main@" + str(meta.get("after_main")),
-            "after_main_occurrences": meta.get("after_main_count"),
+            "link_status": (breport.get("checks") or {}).get("status"),
+            "completion": "__after_main@" + str(bmeta.get("after_main")),
+            "after_main_occurrences": bmeta.get("after_main_count"),
             "limit_steps": args.limit,
             "seed": args.seed,
             "oracle_version": evaluator.EVALUATOR_VERSION,
@@ -227,10 +255,10 @@ def main(argv):
             "expected_hex": exp_slice,
             "observed_hex": obs_slice,
             "frame_len": len(frame),
-            "adapter_status": adapter.get("status"),
-            "steps": adapter.get("steps"),
-            "cycles": adapter.get("cycles"),
-            "rc": rc_ok,
+            "adapter_status": badapter.get("status"),
+            "steps": badapter.get("steps"),
+            "cycles": badapter.get("cycles"),
+            "rc": bmeta.get("adapter_rc"),
             "verdict": verdict,
         }
         print(json.dumps(rec))

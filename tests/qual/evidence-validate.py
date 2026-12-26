@@ -147,7 +147,7 @@ def validate_manifest_scope(man, recs, partial=False):
     """Scope errors for summarizer use. partial=True: quota stop —
     present records must be a declared subset, missing is not an
     error here (the caller returns PARTIAL)."""
-    if man.get("manifest_schema") == 2:
+    if man.get("manifest_schema") in (2, 3):
         return rv.manifest_scope_errors(man, [("summary", recs)],
                                         partial=partial)
     if partial:

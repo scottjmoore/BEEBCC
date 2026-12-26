@@ -157,7 +157,8 @@ for cfgspec in $CONFIGS; do cfg_args="$cfg_args --config $cfgspec"; done
 python3 "$QUAL/gen-run-manifest.py" --corpus "$CORPUS" --work M9.2 \
     --plan run-qual-eval $cfg_args --batches 1 \
     --target model-b --mode 7 --engine py65 --engine-version 1.2.0 \
-    --evidence-level C --linker "$LINKLD" --fixture "$FIXTURE" \
+    --evidence-level C --linker "$LINKLD" \
+    --target-manifest "$ROOT/targets/model-b/manifest.txt" --fixture "$FIXTURE" \
     --out "$MANIFEST" \
     || { echo "run-qual-eval: MANIFEST GENERATION FAILED — refusing to run without a plan manifest" >&2; exit 1; }
 
