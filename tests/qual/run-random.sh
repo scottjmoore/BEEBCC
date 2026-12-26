@@ -381,6 +381,15 @@ print(h[2:-2] if len(h) >= 4 and h[:2] == '45' and h[-2:] == '21' else '')")
         > "$cfgdir/frame-cmp.txt" 2>&1
     frc=$?
     cat "$cfgdir/frame-cmp.txt"
+    # M9-F11: the frame comparison is a REQUIRED operation — a nonzero
+    # exit (mismatch 1, usage/parse 2, crash 126/127, timeout) FAILS
+    # this configuration; obs-eval must not be allowed to overwrite
+    # the failure with per-case verdicts derived from the same frame.
+    if [ $frc -ne 0 ]; then
+        fail_record "$cfg" "FRAME-CMP-FAIL(rc=$frc)"
+        echo "CONFIG $cfg: FAIL frame comparison (rc=$frc — $cfgdir/frame-cmp.txt)"
+        continue
+    fi
 
     python3 "$ROOT/tests/qual/obs-eval.py" \
         --batches "$blist" \
