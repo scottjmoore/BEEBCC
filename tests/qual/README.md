@@ -37,8 +37,8 @@ extend, don't replace):
 | fixtures/corpus30.c | THE PROGRAM UNDER TEST — 29 cases, volatile operands, `E` + per-case hex (width = result-type width) + `!`; expected values live OUTSIDE (evaluator over corpus30.json) |
 | compare-eval.py | corpus frame comparator — pre-declared `EVAL-DIAG` diagnostics; expected-side length checked against the CANONICAL frame length (M9.1 QA D-MED discipline) |
 | obs-eval.py | schema-2 observation writer (§3.3 fields; per-case type/value/rule; schema != 2 rejected) |
-| replay-check-eval.py | schema-2 clean-replay stable-field differ (schema 1 rejected — the M9.1 checker's field list does not apply; M9-F05 fix: same pre-comparison evidence validation as replay-check.py, 30-field codified set = 29 stable + seed; M9-F07 fix: versioned manifest v2 scope validation + three-concept reporting + key-aligned identity comparison — same discipline as replay-check.py) |
-| summarize-eval.py | summary + `QUAL-EVAL VERDICT:` line (§3.4; schema 2 only) |
+| replay-check-eval.py | schema-2 clean-replay stable-field differ (schema 1 rejected — the M9.1 checker's field list does not apply; M9-F05 fix: same pre-comparison evidence validation as replay-check.py, 30-field codified set = 29 stable + seed; M9-F07 fix: versioned manifest v2 scope validation + three-concept reporting + key-aligned identity comparison; PR-J: field-level encoding/counter/frame checks + optional `--corpus` oracle binding — requires --manifest — same discipline as replay-check.py) |
+| summarize-eval.py | summary + `QUAL-EVAL VERDICT:` line (§3.4; schema 2 only; PR-J: optional `--corpus` oracle/corpus binding — without it the semantic binding is explicitly NOT verified and the summary says so) |
 | run-qual-eval.sh | ONE-COMMAND corpus CPU regression — startup gates (target-assert / self-test / ledger sanity, fail-closed) + 6 configurations × 29 cases = 174 comparisons + 7 negative controls + replay |
 | run-host-divergence.sh | HOST C divergence demonstration (level H, SEPARATE verdict): 3 DIVERGENT + 2 UB-TARGET + 2 AGREE — documents the compatible-subset boundary |
 | impl-defined-ledger.md | dated implementation-defined/UB ledger (LD1–LD6; open pending contract fix) |
@@ -823,6 +823,50 @@ equally-broken sets are rejected, never IDENTICAL). Without
 --manifest completeness is UNVERIFIED and the output says so loudly
 (REPLAY-WARN). Replay IDENTITY stays distinct from test SUCCESS
 (K2: faithful replay of a FAILED run = IDENTICAL rc=0).
+
+**PR-J (v1.0.44) — evidence integrity and provenance (D-1, D-2, D-5,
+D-6, D-7).** The external audit reproduced type-valid but
+semantically impossible evidence receiving PASS (bogus==bogus hex,
+80-char hex for a 4-byte case, case_value 9999 against expected
+"00000001", steps -1, frame_len 999/null, absent target-manifest
+binding). Original reproductions: /tmp/opencode/m9-prj-repro
+(base 4ef56cb); post-fix re-runs: /tmp/opencode/m9-prj-verify.
+FIX (all reject rc=1/rc=2 with the pre-declared diagnostic):
+- Expected-side encodings ALWAYS validated (oracle-derived):
+  HEX-ENCODING (uppercase hex, width = 2×(case-type width in bytes)
+  from the evaluator ABI table; schema-1 fixed 4-digit),
+  CASE-TYPE-UNKNOWN, ORACLE-EXPECTED (expected_hex re-derived from
+  case_value+case_type: value mod 2^(8w), two's complement).
+- Counters (STATS-INVALID/STATS-LIMIT): non-negative ints (never
+  bool); COMPLETE ⇒ limit present; steps ≤ limit × batch_count.
+- Frame metadata (D-2): FRAME-LEN (PASS ⇒ positive int),
+  FRAME-LEN-UNIFORM (one frame per run), FRAME-WIDTH (== canonical
+  2 + Σ 2×width_bytes over executed corpus cases — uniformly-wrong
+  lengths detected where derivable).
+- Corpus + oracle binding (D-6): `--corpus PATH` on summarize-eval.py
+  and replay-check-eval.py (replay: requires --manifest). The corpus
+  is a committed oracle-side input: CORPUS-IO/SHA/MALFORMED/CASE/
+  FIELD/TYPE/VALUE/EXPECTED bind every record to the corpus +
+  evaluator re-derivation. WITHOUT --corpus the semantic/corpus
+  binding is explicitly NOT verified — the summary/replay output says
+  so (never a silent pass; limitation leg L1 pins the residual).
+- D-1 provenance: schema-3 manifests REQUIRE inputs.
+  target_manifest_sha256 (absent/null/malformed = MANIFEST-MALFORMED
+  at load; the record-side binding is UNCONDITIONAL —
+  MANIFEST-TARGET-MANIFEST); gen-run-manifest.py REQUIRES
+  --target-manifest (generation-side enforcement). Legacy v1/v2
+  manifests keep their labelled behaviour (LEGACY-V1/LEGACY-V2) and
+  never establish v3 guarantees.
+- Fixture alignment (documented, intent-preserving): F05/F07/F09/F10
+  synthetic expected_hex values now follow the emitter contract
+  (obs-eval.py emit_hex: int = 16-bit target type ⇒ "0002" for value
+  2); the previous "30303032"/"02" widths contradicted the ABI table.
+  Verified against genuine evidence: 30,180/30,180 records PASS the
+  new checks with corpus binding VERIFIED (corpus600) and
+  200/200 (random100 pilot).
+- Permanent regression: regression-m9prj-evidence-integrity.sh
+  (24 cases: every D-class mutation + legitimate neighbours +
+  E14 harness challenges + generation-side leg).
 
 **Regressions** (both fail on c6a0dcf by design; preserved evidence:
 artifacts/qual-m9-phase1/regression-f0{1,5}-run-c6a0dcf.txt +

@@ -50,6 +50,12 @@ def main(argv):
     ap.add_argument("--manifest", required=True,
                     help="pre-execution plan manifest (required: no "
                          "manifest, no completeness claim)")
+    ap.add_argument("--corpus", default=None,
+                    help="corpus JSON (PR-J D-6: binds every record to "
+                         "the authoritative corpus + oracle re-derivation "
+                         "of expected_hex and the canonical frame length; "
+                         "without it the semantic/corpus binding is "
+                         "explicitly NOT verified and the summary says so)")
     ap.add_argument("--expected-negctl", default="NC1,NC2,NC3,NC4,NC5,NC6,NC7")
     ap.add_argument("--replay-file", default="")
     ap.add_argument("--ledger-count", type=int, default=0)
@@ -91,6 +97,12 @@ def main(argv):
     scope_errors = ev.validate_manifest_scope(man, recs, partial=quota_stop)
     if scope_errors:
         return fail_validation(scope_errors, "manifest-scope")
+    # PR-J D-6/D-2 adjacent: corpus + oracle binding when a corpus is
+    # declared (never a silent skip — the summary states the state).
+    if args.corpus:
+        cerrs = ev.validate_corpus_binding(man, recs, args.corpus)
+        if cerrs:
+            return fail_validation(cerrs, "corpus-binding")
     expected_nc = [x for x in args.expected_negctl.split(",") if x]
     detected, skipped, nc_errors = ev.validate_negctl(
         args.negctl, expected_nc, quota_stop=quota_stop)
@@ -122,6 +134,15 @@ def main(argv):
           "(partial-scope=%s)" % (args.manifest, man.get("plan"),
                                   man.get("record_count"), quota_stop))
     print("# contract + pre-declared diagnostics: tests/qual/README.md (M9.2)")
+    if args.corpus:
+        print("# corpus-binding: VERIFIED — corpus file hash == manifest "
+              "corpus.sha256; case/type/value/expected_hex bound to the "
+              "corpus + oracle re-derivation; frame_len == canonical "
+              "corpus-derived length (%s)" % args.corpus)
+    else:
+        print("# corpus-binding: NOT-RUN (no --corpus) — corpus/semantic "
+              "binding UNVERIFIED (explicit limitation; encoding, counter "
+              "and frame-uniformity checks still applied)")
     try:
         for l in open(args.negctl):
             if l.strip():

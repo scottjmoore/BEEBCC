@@ -8806,3 +8806,80 @@ integrates into recon §7 + design on landing.
   **STOP: no promotion to main, no v1.1.0 preparation, no tags, no
   M10. External independent audit outstanding; promotion requires
   separate owner acceptance of the tested SHA.**
+
+## v1.0.44 — PR-J: evidence integrity and provenance (D-1, D-2, D-5, D-6, D-7)
+(2026-12-26, branch work/m9/19-evidence-integrity; base milestone/m9 @
+4ef56cb = v1.0.43; bump commit 9462e90 already on branch — NO re-bump
+per owner directive)
+
+- **Directive**: M9 final engineering directive (§4 PR-J) — external
+  audit findings D-1 (optional target-manifest binding), D-2 (invalid
+  frame metadata), D-5 (invalid hex evidence), D-6 (contradictory case
+  metadata), D-7 (impossible execution statistics). D-3/D-4 belong to
+  PR-K (reporting + final qualification).
+- **Original-revision reproductions (preserved, E11)**:
+  /tmp/opencode/m9-prj-repro (repro.sh, attempt1/2 logs, B0 + D*.txt):
+  at 4ef56cb ALL of D-1/D-2a/D-2b/D-5a/D-5b/D-6/D-7 produced false
+  QUAL-EVAL VERDICT: PASS on genuinely runner-generated evidence
+  (200-comparison random pilot + 12-cfg 30,180-record corpus600).
+  attempt1 harness bug (mutate undefined in first heredoc variant)
+  preserved; attempt2 clean.
+- **Fix (tests/qual, single-source E06)**:
+  - replay-validate.py: record_field_errors wired into validate_stream
+    (HEX-ENCODING charset+ABI width, CASE-TYPE-UNKNOWN, ORACLE-EXPECTED
+    value re-derivation mod 2^(8w) two's complement, STATS-INVALID/
+    STATS-LIMIT, FRAME-LEN on PASS); FRAME-LEN-UNIFORM stream check;
+    _v3_load REQUIRES inputs.target_manifest_sha256 (D-1: absent =
+    MANIFEST-MALFORMED, never a downgrade path); record-side
+    MANIFEST-TARGET-MANIFEST binding UNCONDITIONAL; new
+    corpus_binding_errors (CORPUS-IO/SHA/MALFORMED/CASE/FIELD/TYPE/
+    VALUE/EXPECTED + FRAME-WIDTH canonical 2+Σ2w — uniformly-wrong
+    lengths detected where derivable).
+  - evidence-validate.py: weak local frame_len check superseded by the
+    structural source; validate_corpus_binding entry point.
+  - summarize-eval.py / replay-check-eval.py: optional --corpus (replay:
+    requires --manifest); WITHOUT it the semantic/corpus binding is
+    explicitly NOT verified — output says so (never silent).
+  - gen-run-manifest.py: --target-manifest now REQUIRED (generation-
+    side enforcement of D-1).
+  - Runners (run-corpus600/run-random/run-corpus/run-qual-eval): pass
+    --corpus "$CORPUS" to replay-check-eval + summarize-eval (production
+    path gets full binding).
+  - Fixture alignment (documented, intent-preserving): F05/F07/F09/F10
+    synthetic expected_hex now follow the emitter contract (obs-eval
+    emit_hex; int = 16-bit target ⇒ "0002"); previous "30303032"/"02"
+    contradicted the ABI table (E07 derivation verified against
+    genuine evidence). F07 generator legs pass a dummy --target-manifest
+    (original missing-input/batch-union intent preserved); F10 G1 leg
+    hardened (E14: requires the attribution diagnostic, not just rc=2).
+- **Verification (exact commands in /tmp/opencode/m9-prj-verify/verify.sh)**:
+  - All 10 post-fix legs: every original mutation flips to the intended
+    rejection (MANIFEST-MALFORMED / MANIFEST-TARGET-MANIFEST /
+    HEX-ENCODING ×2 / ORACLE-EXPECTED / STATS-INVALID /
+    FRAME-LEN-UNIFORM / FRAME-LEN); genuine evidence PASSes with corpus
+    binding VERIFIED (200/200 random100; 30,180/30,180 corpus600).
+  - Battery (all rc=0): F02 28/28, F03 14/14, F04 17/17, F05 32/32,
+    F06 13/13, F07 46/46, F08 7/7, F09 20/20, F10 12/12, F11 6/6,
+    FQA1/FQA2 6/6, coverage-accounting 15/15.
+  - New permanent regression regression-m9prj-evidence-integrity.sh:
+    24/24 (D-class mutations, legitimate neighbours — signed boundary
+    FFFF, FAIL-record garbage, multi-config — E14 challenges,
+    coordinated-substitution limitation leg L1, corpus legs S2-S5,
+    generator leg G1).
+  - F01 sweep-accumulator: PENDING at record time (long suite; result
+    appended below when it completes).
+- **Adjacent review (§5)**: bounded table + disposition drafted at
+  /tmp/opencode/m9-prj-adjacent-draft.md (field classes → authoritative
+  sources → enforcement locations; 12 investigated classes; compare-
+  eval/exec-validate already derive canonical length from the evaluator
+  golden; obs.py schema-1 oracle-fixed-width).
+- **Limitations (explicit)**: no --corpus ⇒ semantic binding NOT-RUN
+  (output-labelled; L1 pins it); legacy v1/v2 manifests keep labelled
+  behaviour; null case_value has no derivable scalar emission (CORPUS-
+  VALUE binds it); corpus binding requires the committed corpus file.
+- **Owner-file separation**: AGENTS.md / opencode.json / .opencode/
+  agents deletions / .opencode/skills / opencode.json.bak /
+  repomix-output.md are owner work — NOT in this package's commits.
+- **Next**: engineering-qa (Qwen4) independent verification of the
+  frozen candidate; then Muse independent-qa per directive §7; merge
+  into milestone/m9 only after independent QA clears the exact tip.

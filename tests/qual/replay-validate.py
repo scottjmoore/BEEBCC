@@ -20,6 +20,22 @@ checkers' previous leniency (Phase-1 residual risk #4):
   schema-2: the 30 fields (the 29 stable fields + seed)
   plus record identity on every record: schema (gate), work, run.
 
+Field-level validity BEYOND types (M9 PR-J evidence integrity — the
+external audit showed type-valid but semantically impossible values
+passing): expected-side encodings are ALWAYS validated (they are
+oracle-derived: schema-1 expected_ascii is the fixed 4-digit uppercase
+hex slice from oracle.py — value-matched for known pilot cases;
+schema-2 expected_hex is uppercase hex of exactly the case-type width
+from the evaluator ABI table). Observed-side encodings are validated
+by the semantic layer where a PASS claim requires them (a FAIL record
+may legitimately carry garbage observed bytes — that is the failure
+evidence). Counters (steps/cycles/limit_steps/file_size_bytes) must be
+non-negative integers; a COMPLETE record carries a limit and its steps
+never exceed limit_steps x batch_count (adapter-py65 contract: the
+step loop breaks at the limit; obs-eval sums per-batch steps). A PASS
+record carries a positive frame_len. frame_len is uniform across a
+schema-2 stream (one frame per run).
+
 Type rules (null = explicit inapplicability / recorded crash, §3.3):
   str-ne  non-empty string          str     any string ("" allowed —
                                      a failed capture records "")
@@ -69,8 +85,21 @@ Diagnostics (pre-declared §3.1 style; all rc=2 validation rejects):
   MANIFEST-CONFIG-UNKNOWN / MANIFEST-CONFIG-MISSING / MANIFEST-MEMBERSHIP /
   MANIFEST-CONFIG-SETTINGS / MANIFEST-IDENTITY / MANIFEST-CORPUS /
   MANIFEST-SEED / MANIFEST-BATCH / MANIFEST-BATCHES / MANIFEST-FIXTURE /
-  STREAM-IO
+  STREAM-IO /
+  PR-J: HEX-ENCODING / CASE-TYPE-UNKNOWN / ORACLE-EXPECTED /
+  STATS-INVALID / STATS-LIMIT / FRAME-LEN / FRAME-LEN-UNIFORM /
+  FRAME-WIDTH / CORPUS-IO / CORPUS-SHA / CORPUS-MALFORMED /
+  CORPUS-ORACLE / CORPUS-CASE / CORPUS-FIELD / CORPUS-TYPE /
+  CORPUS-VALUE / CORPUS-EXPECTED
 """
+
+import os
+import sys
+
+# PR-J: oracle.py / evaluator.py are oracle-side modules imported lazily
+# from record_field_errors / corpus_binding_errors; they live next to
+# this file (same discipline as obs-eval.py).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # --- codified required-field sets (emitters + §3.3) --------------------------
 
@@ -132,6 +161,112 @@ def _type_ok(kind, v):
     raise ValueError("unknown type kind %r" % kind)
 
 
+# --- field-level validity beyond types (M9 PR-J evidence integrity) ----
+# The external audit reproduced: type-valid but semantically impossible
+# values passing validation — "bogus"=="bogus" hex evidence, an
+# 80-character hex result for a 4-byte case, case_value 9999 against
+# expected_hex "00000001", steps -1, frame_len 999/null. The expected
+# side of every comparison is ORACLE-DERIVED (never observation-
+# derived), so it is always validatable; the observed side carries
+# legitimate garbage only on FAIL records (the semantic layer enforces
+# PASS-side encodings via expected==observed + valid expected).
+
+_HEX_UPPER_RE = None   # lazy: re imported below with the helpers
+_ASCII4_RE = None
+
+
+def _lazy_res():
+    global _HEX_UPPER_RE, _ASCII4_RE
+    import re
+    if _HEX_UPPER_RE is None:
+        _HEX_UPPER_RE = re.compile(r"^[0-9A-F]*$")
+        _ASCII4_RE = re.compile(r"^[0-9A-F]{4}$")
+    return _HEX_UPPER_RE, _ASCII4_RE
+
+
+def record_field_errors(rec, schema, lineno):
+    """Encoding + counter sanity for ONE validated record. Returns a
+    list of pre-declared diagnostics (empty = valid)."""
+    hexre, ascii4re = _lazy_res()
+    errs = []
+    tag = "%s/%s" % (rec.get("case"), rec.get("config"))
+    where = "line %d:%s" % (lineno, tag)
+    if schema == 1:
+        exp = rec.get("expected_ascii")
+        if not (isinstance(exp, str) and ascii4re.match(exp)):
+            errs.append("HEX-ENCODING:expected_ascii:%s:%r (fixed "
+                        "4-digit uppercase hex slice)" % (where, exp))
+        else:
+            import oracle
+            for name, hexd, _d in oracle.CASES:
+                if name == rec.get("case") and exp != hexd:
+                    errs.append("ORACLE-EXPECTED:%s:expected_ascii %r != "
+                                "oracle %r for case %s"
+                                % (where, exp, hexd, name))
+    else:
+        import evaluator as EV
+        ct = rec.get("case_type")
+        try:
+            w = EV.ty(ct).width // 8
+        except KeyError:
+            errs.append("CASE-TYPE-UNKNOWN:%s:%r (not a target type — "
+                        "expected_hex width not derivable)" % (where, ct))
+            w = None
+        exp = rec.get("expected_hex")
+        if w is not None and not (isinstance(exp, str)
+                                  and hexre.match(exp)
+                                  and len(exp) == 2 * w):
+            errs.append("HEX-ENCODING:expected_hex:%s:%r (uppercase hex, "
+                        "width %d for case_type %r)"
+                        % (where, exp, 2 * w, ct))
+        # PR-J D-6: the expected side is oracle-derived — re-derive it
+        # from case_value + case_type (emit_hex contract: value mod
+        # 2^(8*w) as w*2 uppercase hex digits, two's complement for
+        # negatives) and reject contradictions. A null case_value has
+        # no derivable scalar emission (skip: the corpus binding —
+        # CORPUS-VALUE — is the authoritative check where a corpus is
+        # supplied); a malformed expected_hex is already rejected above.
+        cv = rec.get("case_value")
+        if w is not None and _is_int(cv) and isinstance(exp, str) \
+                and hexre.match(exp) and len(exp) == 2 * w:
+            want = "%0*X" % (2 * w, cv % (1 << (8 * w)))
+            if exp != want:
+                errs.append("ORACLE-EXPECTED:%s:expected_hex %r != derived "
+                            "%r from case_value %r / case_type %r "
+                            "(mod 2^%d)"
+                            % (where, exp, want, cv, ct, 8 * w))
+    # counter sanity (adapter contract: non-negative counters; COMPLETE
+    # carries a limit; per-batch steps sum bounded by limit x batches)
+    for f in ("steps", "cycles", "limit_steps", "file_size_bytes"):
+        v = rec.get(f)
+        if v is None:
+            continue
+        if not _is_int(v):
+            errs.append("STATS-INVALID:%s:%s=%r not int" % (where, f, v))
+        elif v < 0:
+            errs.append("STATS-INVALID:%s:%s=%r negative counter"
+                        % (where, f, v))
+    st = rec.get("adapter_status")
+    steps, lim = rec.get("steps"), rec.get("limit_steps")
+    if st == "COMPLETE":
+        if lim is None:
+            errs.append("STATS-LIMIT:%s:COMPLETE with null limit_steps "
+                        "(the adapter always ran with a limit)" % where)
+        elif _is_int(lim) and lim >= 0 and _is_int(steps) and steps >= 0:
+            bc = rec.get("batch_count")
+            bc = bc if _is_int(bc) and bc >= 1 else 1
+            if steps > lim * bc:
+                errs.append("STATS-LIMIT:%s:steps %d > limit_steps %d x %d "
+                            "batch(es) — adapter contract violated"
+                            % (where, steps, lim, bc))
+    if schema == 2 and rec.get("verdict") == "PASS":
+        fl = rec.get("frame_len")
+        if not _is_int(fl) or fl <= 0:
+            errs.append("FRAME-LEN:%s:PASS with frame_len %r (the frame "
+                        "was captured and compared)" % (where, fl))
+    return errs
+
+
 def validate_stream(path, schema, required):
     """Returns (recs, errors). recs is [] when errors is non-empty."""
     errors = []
@@ -150,6 +285,7 @@ def validate_stream(path, schema, required):
     runs = set()
     mans = set()
     corpus_versions = set()
+    frame_lens = set()   # PR-J D-2: one frame per run (schema 2)
     seen_keys = {}
     for lineno, line in nonblank:
         try:
@@ -177,11 +313,22 @@ def validate_stream(path, schema, required):
                 bad = True
         if bad:
             continue
+        # PR-J: field-level semantic validity beyond types (encoding,
+        # oracle-derived expected values, counter sanity, frame_len on
+        # PASS) — the external audit showed type-valid but impossible
+        # values passing (bogus==bogus, width-80 hex, case_value 9999,
+        # steps -1, frame_len 999/null).
+        ferrs = record_field_errors(rec, schema, lineno)
+        if ferrs:
+            errors.extend(ferrs)
+            continue
         runs.add(rec.get("run"))
         if rec.get("manifest_sha256") is not None:
             mans.add(rec.get("manifest_sha256"))
         if schema == 2 and rec.get("corpus_version") is not None:
             corpus_versions.add(rec.get("corpus_version"))
+        if schema == 2 and rec.get("frame_len") is not None:
+            frame_lens.add(rec.get("frame_len"))
         key = (rec.get("case"), rec.get("config"))
         if key in seen_keys:
             errors.append("DUPLICATE-RECORD:%s/%s:line %d (first at line %d)"
@@ -199,6 +346,17 @@ def validate_stream(path, schema, required):
     if len(corpus_versions) > 1:
         errors.append("IDENTITY-INCONSISTENT:corpus:%s"
                       % ",".join(sorted(str(c) for c in corpus_versions)))
+    # PR-J D-2: one frame per run — every record of a schema-2 stream
+    # carries the SAME frame length (batch runners concatenate per-batch
+    # frames; frame_len is the FULL frame length on every record).
+    # Uniform agreement alone is NOT the contract: where a corpus is
+    # supplied the canonical length is independently derived (FRAME-WIDTH
+    # in corpus_binding_errors) so uniformly-wrong lengths are caught too.
+    if schema == 2 and len(frame_lens) > 1:
+        errors.append("FRAME-LEN-UNIFORM:stream carries frame_len values "
+                      "%s (one frame per run; batch runners concatenate — "
+                      "frame_len is the FULL frame length on every record)"
+                      % sorted(frame_lens))
     if errors:
         return [], errors[:20]
     return recs, []
@@ -437,10 +595,17 @@ def _v3_load(man):
     if not _is_hex64(inputs.get("linker_sha256")):
         errs.append("MANIFEST-MALFORMED:inputs.linker_sha256 missing/not "
                     "lowercase hex64")
-    if "target_manifest_sha256" in inputs and not _is_hex64(
-            inputs["target_manifest_sha256"]):
+    # PR-J D-1: the target-manifest binding is MANDATORY for schema 3
+    # (the current production contract): absent / null / malformed is a
+    # load rejection, never a silently-downgraded "no binding declared"
+    # path. Legacy v2 manifests keep the pre-F10 behaviour and are
+    # labelled LEGACY-V2 by the checkers (they never establish v3
+    # provenance guarantees).
+    if not _is_hex64(inputs.get("target_manifest_sha256")):
         errs.append("MANIFEST-MALFORMED:inputs.target_manifest_sha256 "
-                    "not lowercase hex64")
+                    "missing/not lowercase hex64 (MANDATORY for schema 3 "
+                    "— PR-J D-1; a missing binding is not a downgrade "
+                    "path)")
     fixtures = inputs.get("fixtures")
     if not isinstance(fixtures, dict) or not fixtures or not all(
             isinstance(k, str) and k and _is_hex64(v)
@@ -583,8 +748,11 @@ def manifest_scope_errors(man, sides, partial=False):
                     errs.append("MANIFEST-LINKER:%s:record %r declared %r"
                                 % (tag, r.get("linker_sha256"),
                                    _inputs["linker_sha256"]))
-                if _is_hex64(_inputs.get("target_manifest_sha256")) and \
-                        r.get("manifest_sha256") != \
+                # PR-J D-1: _v3_load guarantees a valid hex64 binding, so
+                # the record-side comparison is UNCONDITIONAL — a record
+                # without manifest_sha256 (or with a substituted one) is
+                # rejected, never skipped via an absent-binding path.
+                if r.get("manifest_sha256") != \
                         _inputs["target_manifest_sha256"]:
                     errs.append("MANIFEST-TARGET-MANIFEST:%s:record %r "
                                 "declared %r"
@@ -638,6 +806,135 @@ def manifest_scope_errors(man, sides, partial=False):
             elif bc > 1:
                 errs.append("MANIFEST-BATCH:%s:batch_count absent "
                             "(plan declares %d)" % (tag, bc))
+    return errs[:20]
+
+
+def corpus_binding_errors(recs, man, corpus_path, schema=2):
+    """PR-J D-6 + D-2 adjacent — bind records to the AUTHORITATIVE corpus
+    and re-derive the expected side independently (E06/E07: the oracle
+    never trusts mutually consistent fields from the same observation).
+
+    The corpus JSON is a committed oracle-side input (like evaluator.py):
+    its file hash must equal the manifest's corpus.sha256. Then, per
+    record: case membership, category/expr_c/rule identity, case_type,
+    case_value, the expected_hex re-derivation (eval_case + emit_hex —
+    the evaluator over the corpus AST, never the recorded value), and
+    the CANONICAL frame length (2 + sum of 2*width_bytes over executed
+    cases in corpus order — derivable from the corpus types alone, so a
+    uniformly-wrong frame_len is detected too).
+
+    A null case_value has no scalar emission: CORPUS-VALUE still binds
+    it to the corpus entry; the hex re-derivation is skipped for that
+    record (explicit limitation, not a silent pass).
+
+    Schema 1 predates corpus identity — the caller must not invoke this
+    for schema 1 (returns CORPUS-MALFORMED if it does).
+    """
+    import hashlib
+    import json as _json
+    import evaluator as EV
+    errs = []
+    if schema != 2:
+        return ["CORPUS-MALFORMED:corpus binding applies to schema 2 "
+                "only (got schema %r)" % schema]
+    try:
+        with open(corpus_path, "rb") as fh:
+            raw = fh.read()
+    except OSError as ex:
+        return ["CORPUS-IO:%s" % ex]
+    want_sha = (man.get("corpus") or {}).get("sha256")
+    if not _is_hex64(want_sha):
+        return ["CORPUS-MALFORMED:manifest corpus.sha256 not lowercase "
+                "hex64 (%r)" % want_sha]
+    got_sha = hashlib.sha256(raw).hexdigest()
+    if got_sha != want_sha:
+        errs.append("CORPUS-SHA:corpus file %s hashes %s != manifest "
+                    "corpus.sha256 %s" % (corpus_path, got_sha, want_sha))
+    try:
+        corpus = _json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as ex:
+        errs.append("CORPUS-MALFORMED:corpus file not valid JSON: %s" % ex)
+        corpus = None
+    if errs:
+        return errs[:20]
+    try:
+        corpus = EV._gate_corpus(corpus)
+    except (ValueError, KeyError) as ex:
+        return ["CORPUS-MALFORMED:corpus failed evaluator gating: %s" % ex]
+    case_map = {}
+    exec_types = []
+    for c in corpus.get("cases", []):
+        if not isinstance(c, dict) or not c.get("executed", True):
+            continue
+        cid = c.get("id")
+        if not isinstance(cid, str) or cid in case_map:
+            errs.append("CORPUS-MALFORMED:executed case id %r missing or "
+                        "duplicate" % cid)
+            continue
+        case_map[cid] = c
+        try:
+            exec_types.append(EV.ty(c["type"]).width // 8)
+        except (KeyError, ValueError) as ex:
+            errs.append("CORPUS-ORACLE:case %r type %r not derivable: %s"
+                        % (cid, c.get("type"), ex))
+    canonical_len = 2 + sum(2 * w for w in exec_types)
+    if errs:
+        return errs[:20]
+    cache = {}
+
+    def derive(cid):
+        """(expected_hex, err) for one corpus case — cached, oracle-side."""
+        if cid in cache:
+            return cache[cid]
+        entry = case_map[cid]
+        try:
+            res = EV.eval_case(entry, corpus)
+            hexd = EV.emit_hex(entry, res)
+            out = (hexd, None)
+        except EV.Reject as ex:
+            out = (None, "CORPUS-ORACLE:case %r not emittable: %s"
+                   % (cid, ex))
+        except EV.Ledger as ex:
+            out = (None, "CORPUS-ORACLE:case %r impl-defined/ledgered: %s"
+                   % (cid, ex))
+        except Exception as ex:   # fail-closed: never guess
+            out = (None, "CORPUS-ORACLE:case %r derivation failed: %s: %s"
+                   % (cid, type(ex).__name__, ex))
+        cache[cid] = out
+        return out
+
+    for r in recs:
+        cid = r.get("case")
+        tag = "%s/%s" % (cid, r.get("config"))
+        entry = case_map.get(cid)
+        if entry is None:
+            errs.append("CORPUS-CASE:%s:case not in the corpus executed "
+                        "set" % tag)
+            continue
+        for f in ("category", "expr_c", "rule"):
+            if f in r and r.get(f) != entry.get(f):
+                errs.append("CORPUS-FIELD:%s:%s %r != corpus %r"
+                            % (tag, f, r.get(f), entry.get(f)))
+        if r.get("case_type") != entry.get("type"):
+            errs.append("CORPUS-TYPE:%s:case_type %r != corpus type %r"
+                        % (tag, r.get("case_type"), entry.get("type")))
+        if r.get("case_value") != entry.get("value"):
+            errs.append("CORPUS-VALUE:%s:case_value %r != corpus value %r"
+                        % (tag, r.get("case_value"), entry.get("value")))
+        # per record (a substitution may touch only some configs of a
+        # case): the derivation itself is cached per case id.
+        hexd, derr = derive(cid)
+        if derr:
+            errs.append(derr)
+        elif hexd is not None and r.get("expected_hex") != hexd:
+            errs.append("CORPUS-EXPECTED:%s:expected_hex %r != "
+                        "oracle re-derivation %r"
+                        % (tag, r.get("expected_hex"), hexd))
+        if r.get("frame_len") != canonical_len:
+            errs.append("FRAME-WIDTH:%s:frame_len %r != canonical %d "
+                        "(2 + sum of 2*width_bytes over executed corpus "
+                        "cases in corpus order)"
+                        % (tag, r.get("frame_len"), canonical_len))
     return errs[:20]
 
 

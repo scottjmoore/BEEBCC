@@ -386,7 +386,7 @@ if [ -n "$REPLAY_OF" ]; then
     # a diagnostic only and cannot satisfy the release gate).
     [ -s "$MANIFEST" ] || { echo "run-corpus600: replay REFUSED — no run manifest ($MANIFEST); complete-replay verification requires the plan manifest" >&2; exit 1; }
     REPLAY_FILE="$EV_RUN/replay-result.txt"
-    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" --manifest "$MANIFEST" \
+    python3 "$ROOT/tests/qual/replay-check-eval.py" --of "$REPLAY_OF/observations.jsonl" --new "$OBS" --manifest "$MANIFEST" --corpus "$CORPUS" \
         > "$REPLAY_FILE" 2>&1
     rr=$?
     echo "REPLAY: $(cat "$REPLAY_FILE")"
@@ -397,7 +397,7 @@ fi
 python3 "$ROOT/tests/qual/summarize-eval.py" --obs "$OBS" --negctl "$NEG" \
     --run-id "$RUN_ID" --rev "$REV" --dirty "$DIRTY" --limit "$STEPS" \
     --ev-dir "$EV_RUN" --build-dir "$BUILD_RUN" --replay-file "$REPLAY_FILE" \
-    --manifest "$MANIFEST" \
+    --manifest "$MANIFEST" --corpus "$CORPUS" \
     --ledger-count "$LEDGER_COUNT" --work M9.3 --verdict-prefix QUAL-CORPUS600 \
     > "$EV_RUN/summary.txt" 2>&1
 src=$?

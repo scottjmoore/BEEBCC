@@ -87,7 +87,15 @@ def main(argv):
                          "record-count + cases only, labelled LEGACY-V1); "
                          "without it, completeness is UNVERIFIED (loudly "
                          "marked — diagnostic only, not a release gate)")
+    ap.add_argument("--corpus", default=None,
+                    help="corpus JSON (PR-J D-6: requires --manifest; "
+                          "binds both sides to the authoritative corpus + "
+                          "oracle re-derivation + canonical frame length)")
     args = ap.parse_args(argv)
+    if args.corpus and not args.manifest:
+        print("REPLAY-ERROR: --corpus requires --manifest (the corpus sha "
+              "binding is declared by the manifest)")
+        return 2
 
     try:
         old, errs = rv.validate_stream(args.of, SCHEMA, rv.S2_REQUIRED)
@@ -117,6 +125,20 @@ def main(argv):
                 scope_state = "LEGACY-V1"
             if merrs:
                 return _reject(merrs, "execution scope (concept 2)")
+            # PR-J D-6/D-2 adjacent: corpus + oracle binding (both
+            # sides) when a corpus is declared — never a silent skip.
+            corpus_state = "NOT-APPLICABLE (v1 manifest predates corpus identity)"
+            if args.corpus and man.get("manifest_schema") in (2, 3):
+                cerrs = rv.corpus_binding_errors(old + new, man,
+                                                 args.corpus, SCHEMA)
+                if cerrs:
+                    return _reject(cerrs, "corpus binding")
+                corpus_state = "VERIFIED — corpus sha + case/type/value/" \
+                               "expected re-derivation + canonical frame " \
+                               "length on BOTH sides (%s)" % args.corpus
+        else:
+            corpus_state = "NOT-RUN (no --corpus) — semantic/corpus " \
+                           "binding UNVERIFIED (explicit limitation)"
     except Exception as ex:            # last resort: never a traceback
         print("REPLAY-ERROR: UNEXPECTED-ERROR:%s: %s"
               % (type(ex).__name__, ex))
@@ -158,6 +180,7 @@ def main(argv):
         print("REPLAY-CONCEPT-2-SCOPE: UNVERIFIED — no --manifest "
               "(standalone diagnostic comparison; cannot satisfy a "
               "complete-replay release gate)")
+    print("REPLAY-CORPUS-BINDING: %s" % corpus_state)
     print("REPLAY-CONCEPT-3-IDENTITY: IDENTICAL — key-aligned "
           "(case,config) comparison of stable fields")
     nf = rv.failed_verdict_count(old) + rv.failed_verdict_count(new)

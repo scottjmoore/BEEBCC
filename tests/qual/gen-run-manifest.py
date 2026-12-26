@@ -25,7 +25,8 @@ Usage:
       --config ID:OPT:LTO[:OPT_EFF:LTO_EFF] [--config ...]
       [--only CONFIG:CSV] [--batches N]
       --target T --mode M --engine E --engine-version V
-      --evidence-level L [--seed S] [--linker PATH] [--fixture PATH ...]
+      --evidence-level L --target-manifest PATH
+      [--seed S] [--linker PATH] [--fixture PATH ...]
       [--out PATH]
 
 Batch plan: corpus JSON "batches" (list of case-id lists) when present;
@@ -95,9 +96,12 @@ def main(argv):
     ap.add_argument("--evidence-level", required=True)
     ap.add_argument("--seed", default="N/A")
     ap.add_argument("--linker", default=None)
-    ap.add_argument("--target-manifest", default=None,
+    ap.add_argument("--target-manifest", required=True,
                     help="target manifest file (hashed as "
-                         "inputs.target_manifest_sha256)")
+                         "inputs.target_manifest_sha256 — MANDATORY: "
+                         "PR-J D-1 makes the binding part of the current "
+                         "production contract; the generator never emits "
+                         "a schema-3 manifest without it)")
     ap.add_argument("--fixture", action="append", default=[])
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
