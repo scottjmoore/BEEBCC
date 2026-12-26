@@ -8883,3 +8883,37 @@ per owner directive)
 - **Next**: engineering-qa (Qwen4) independent verification of the
   frozen candidate; then Muse independent-qa per directive §7; merge
   into milestone/m9 only after independent QA clears the exact tip.
+
+### PR-J record append (2026-12-26T22:1x — F01 result + engineering QA)
+- **F01 sweep-accumulator (long suite)**: run1 KILLED at ~590 s by an
+  explicit director background timeout (healthy at kill: 7 legs PASS;
+  log preserved: /tmp/opencode/m9-prj-verify/regression-m9f01-sweep-
+  accumulator.log; workspace 20261226T215903Z-264338-f01) — a harness
+  error against the directive's ≥3,600 s budget rule, accounted per
+  E11. run2 (no explicit timeout): **30/30 PASS, 0 FAIL, rc=0**
+  (log regression-m9f01-sweep-accumulator-run2.log; workspace
+  20261226T220906Z-293124-f01). Cosmetic: workspace tar warned about
+  the owner-deleted .opencode/agents/*.md files (no leg depends on
+  them). Battery now COMPLETE at candidate: F01 30/30, F02 28/28,
+  F03 14/14, F04 17/17, F05 32/32, F06 13/13, F07 46/46, F08 7/7,
+  F09 20/20, F10 12/12, F11 6/6, FQA1/2 6/6, covacct 15/15, m9prj
+  24/24.
+- **Engineering QA (Qwen4, independent session ses_d4ba19d21ffeNQKF3X
+  dRi2hUsv) — VERDICT: PASS** at 538c0b3 (scope: tests/qual evidence
+  integrity + battery; same-model peer review, NOT final independent
+  approval): identity confirmed (mirrors 1.0.44, owner files untouched,
+  no compiler/runtime change); 3 fresh base reproductions (frame_len
+  424242 / case_value 8888 / steps -100 — false PASS at 4ef56cb,
+  intended rejections at candidate); D-1 null/absent/malformed binding
+  + substituted-hex64 variants detected; 10 fresh adversarial cases
+  (mod-wrap/two's-complement boundaries, steps==limit edges, corpus
+  byte-flip, --corpus-without-manifest refusal, bool-steps FIELD-TYPE
+  layer note); genuine 200 + 30,180 evidence PASS with corpus binding
+  VERIFIED; mutation reintroduction M1/M2 detected — **0 surviving
+  mutants**; FQA1/2 + F09-E1 end-to-end UNAVAILABLE in QA environment
+  (pinned toolchain absent — honestly counted, not passed; toolchain-
+  present runs above are 6/6 and 20/20). Evidence: /tmp/opencode/
+  m9-prj-qa (35 artifacts).
+- **Docs-only note**: this append touches docs/progress.md only; the
+  engineering tree (tests/qual) is unchanged vs 538c0b3 (verified by
+  git diff before freeze).
