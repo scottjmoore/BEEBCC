@@ -217,6 +217,23 @@ print("G2 pins OK")
 PYEOF
 leg G2 python3 "$W/g2.py" "$QUAL"
 
+# ---- D5: presentation distinguishes shortfall from surplus (D-4, PR-K)
+cat > "$W/d5.py" <<'PYEOF'
+import subprocess, sys
+QUAL = sys.argv[1]
+out = subprocess.check_output(
+    [sys.executable, QUAL + "/coverage-account.py"]).decode()
+# floor met -> explicit shortfall/surplus wording; the ambiguous
+# "remaining >= -29" form must not read a surplus as a shortfall
+# (D-4: negative gaps are surplus coverage, goals are minima)
+assert "FLOOR MET" in out, out[:400]
+assert "shortfall 0" in out and "surplus +29" in out
+assert "remaining >=" not in out
+assert "NEGATIVE gap is surplus" in out
+print("D5 display pins OK")
+PYEOF
+leg D5 python3 "$W/d5.py" "$QUAL"
+
 # ---- C1: determinism + append-only stable identities --------------------
 cat > "$W/c1.sh" <<'SHEOF'
 set -u

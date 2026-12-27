@@ -59,6 +59,7 @@ def main(argv):
         args.obs, 1, ev.rv.S1_REQUIRED, args.run_id, args.rev)
     if errors:
         return fail_validation(errors, "evidence")
+    man = None
     if args.manifest:
         man, merrs = ev.load_manifest_checked(args.manifest)
         if merrs:
@@ -83,9 +84,31 @@ def main(argv):
             content = "REPLAY-ERROR (result file unreadable)"
         replay_state = content
         replay_bad = not content.startswith("IDENTICAL")
-    programs = 1
+    # D-3 (PR-K): ONE counting definition across all summarizers
+    # (summarize-eval.py F-QA2 included):
+    #   programs           = compiled program instances = batch_count x
+    #                        distinct executed configs (one fixture per
+    #                        batch; batch_count from the manifest, 1 for
+    #                        legacy/no manifest — the M9.1 pilot compiled
+    #                        one fixture per config, never a bare 1);
+    #   configs            = executed configs (distinct observed);
+    #   attempted-configs  = configs DECLARED by the manifest (v2/v3),
+    #                        else the observed count (distinguishable
+    #                        from executed under a quota stop);
+    #   expressions        = distinct executed cases; comparisons = total.
+    # Historical records are never rewritten (annotate, don't edit).
+    batch_count = 1
+    if isinstance(man, dict):
+        bc = man.get("batch_count")
+        if isinstance(bc, int) and not isinstance(bc, bool) and bc >= 1:
+            batch_count = bc
+    programs = batch_count * len({r.get("config") for r in recs
+                                  if r.get("config")})
     expressions = len({r.get("case") for r in comparisons})
     configs = len({r.get("config") for r in recs if r.get("config")})
+    declared = man.get("configs") if isinstance(man, dict) else None
+    attempted = len(declared) if isinstance(declared, list) and declared \
+        else configs
     npass = sum(1 for r in comparisons if r.get("verdict") == "PASS")
     ncmp = len(comparisons)
     print("# BeebCC M9.1 qual summary — run %s — %s"
@@ -113,7 +136,7 @@ def main(argv):
     print("# unique: programs=%d expressions=%d configs=%d "
           "attempted-configs=%d comparisons=%d checks=%d "
           "negative-controls=%d/%d"
-          % (programs, expressions, configs, configs, ncmp, ncmp,
+          % (programs, expressions, configs, attempted, ncmp, ncmp,
              len(detected), len(expected_nc)))
     if fail_recs or build_recs or replay_bad:
         print("QUAL VERDICT: FAIL — comparisons %d/%d PASS; negative controls "

@@ -156,13 +156,30 @@ def main(argv):
         print("# FAIL record: case=%s config=%s expected=%s observed=%s adapter=%s"
               % (r.get("case"), r.get("config"), r.get("expected_hex"),
                  r.get("observed_hex"), r.get("adapter_status")))
-    # F-QA2: programs = batch programs actually compiled
-    # (manifest batch_count x configs); schema-1 manifests predate
-    # batch_count and fall back to 1.
-    programs = man.get("batch_count", 1) * configs
+    # F-QA2 + D-3 (PR-K): ONE counting definition across all summarizers:
+    # programs = compiled program instances = manifest batch_count x
+    # distinct executed configs (one fixture per batch; schema-1/legacy
+    # manifests predate batch_count and fall back to 1). configs =
+    # executed (distinct observed); attempted-configs = configs DECLARED
+    # by the manifest (v2/v3), else the observed count (they diverge
+    # only under a quota stop). expressions = distinct executed cases;
+    # comparisons = total. Historical records are never rewritten.
+    # QA-PRK finding (LOW): mirror summarize.py's defensive guard — a
+    # malformed legacy v1 batch_count (non-int / bool / <1, e.g. "x" or
+    # 0) falls back to 1 batch instead of crashing (%d TypeError) or
+    # publishing a nonsensical programs=0. v2/v3 loaders already pin
+    # batch_count to int == len(batches) >= 1, so this changes nothing
+    # on the production path.
+    _bc = man.get("batch_count")
+    _batch_count = _bc if (isinstance(_bc, int) and not isinstance(_bc, bool)
+                           and _bc >= 1) else 1
+    programs = _batch_count * configs
+    declared = man.get("configs")
+    attempted = len(declared) if isinstance(declared, list) and declared \
+        else configs
     print("# unique: programs=%d expressions=%d configs=%d attempted-configs=%d "
           "comparisons=%d checks=%d negative-controls=%d/%d ledger-cases=%d"
-          % (programs, expressions, configs, configs, ncmp, ncmp,
+          % (programs, expressions, configs, attempted, ncmp, ncmp,
              len(detected), len(expected_nc), args.ledger_count))
 
     if fail_recs or build_recs or replay_bad:
