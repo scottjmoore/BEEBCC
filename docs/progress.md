@@ -8935,3 +8935,84 @@ per owner directive)
   20ae839 (README status).
 - No promotion to main, no v1.1.0 preparation, no tags, no M10.
   Owner acceptance of the tested SHA remains required.
+
+## v1.0.45 — PR-K: final qualification + reporting (D-3, D-4) + §9 battery
+(2026-12-26/27, branch work/m9/20-final-qualification; base milestone/m9
+@d6806e5 = PR-J integrated; bump 398843f dedicated +0.0.1 both mirrors,
+governance checker PASS at 398843f and at tip)
+
+- **D-3 (program counting)**: ONE definition across summarizers —
+  programs = batch_count × distinct executed configs (summarize.py
+  hardcode `programs = 1` removed; legacy/no-manifest fallback 1
+  batch); attempted-configs = manifest-DECLARED count (diverges from
+  executed only under quota stop); expressions = distinct executed
+  cases; comparisons = total. Historical records never rewritten
+  (FQA1/2 recorded-evidence pin re-run as a leg, unchanged).
+  Regression regression-m9prk-program-counting.sh 4/4; mutation
+  reintroduction (hardcode restored in a disposable copy) FAILS the
+  P3 leg — detector load-bearing.
+- **D-4 (stale dossier numbers)**: external audit CONFIRMED — under
+  the mandated distinct-checks primary-allocation semantics
+  (coverage-account.py), conversions 250/250, pointers 200/200, all
+  15 category goals met (arrays surplus +24; global distinctness
+  2,429 ≥ 2,400; surplus +29). The dossier's 248/250 & 196/200
+  conflated EXECUTED RECORDS with DISTINCT CHECKS — superseded in
+  docs/m9-final-acceptance-dossier.md item 5 with a dated note;
+  historical records elsewhere kept clearly identified. Coverage
+  presentation now distinguishes shortfall from surplus (new D5 leg;
+  covacct 16/16).
+- **Incident (E11, accounted)**: during D-4 mutation testing a mutant
+  was written THROUGH A SYMLINK to the tree copy of coverage-account.py
+  (harness error), overwriting the fix before commit a9623cb; the new
+  D5 leg caught it in the Stage-A battery (D5 FAIL, 15/16); restored
+  + fix-forward 78490aa (diff vs a9623cb = exactly the restored S1
+  block); covacct re-run 16/16. No evidence was modified; the battery
+  log preserves the failure.
+- **Owner-config commit (owner decision 2026-12-27, question tool)**:
+  the five legacy .opencode/agents/*.md deletions committed as a
+  DEDICATED owner-config commit 2197f0e on milestone/m9 (separate from
+  PR-J/PR-K engineering), merged into the PR-K branch (2328d45) —
+  resolves the release-gate manifest leg (tracked-but-deleted files).
+  AGENTS.md/opencode.json modifications + .opencode/skills/ +
+  opencode.json.bak + repomix-output.md remain uncommitted owner work.
+- **§9 battery at candidate (78490aa engineering content; logs
+  /tmp/opencode/m9-prk-battery, /tmp/opencode/m9-prk-stageC)**:
+  - Stage A regressions: F01 30/30 (1,596 s), F02 28/28 (737 s),
+    F03 14/14, F04 17/17, F05 32/32, F06 13/13, F07 46/46, F08 7/7,
+    F09 20/20, F10 12/12, F11 6/6, FQA1/2 6/6, covacct 16/16 (post-
+    fix re-run), m9prj 24/24, prk 4/4. audit-family-f02 9/9.
+  - Runners: qual 18/18, qual-eval 174/174, corpus150 447/447,
+    random pilot 200/200 NC 7/7, sweeps 8 checks nc 3/3, optlevels
+    12 configs, reducer PASS, host-divergence 7/7, evaluator
+    --self-test PASS + --assert-target PASS, goldens 4/4 exact
+    (+64-hex length check 4/4).
+  - corpus600 default: PASS 15,090/15,090 (6×2,515; 228 s), corpus
+    binding VERIFIED. 12-config promotion matrix: PASS 30,180/30,180
+    (442 s), corpus binding VERIFIED; replay (recorded --replay-of
+    argv verbatim): IDENTICAL 30,180 × 33 stable fields, binding
+    VERIFIED both sides (448 s).
+  - random-1000 (established seeds): 20261226 PASS 2,000/2,000 +
+    replay IDENTICAL; 20261227 PASS 2,000/2,000 + replay IDENTICAL.
+  - M3 suite: milestone-scope selection 13 legs 0 FAIL (4 PARTIAL =
+    recorded-unavailable classes); --all 41 legs: 24 PASS / 17 PARTIAL
+    / 0 FAIL — EXACT baseline match; integrity CLEAN (drift-delta and
+    contamination 0 bytes); fs-safety PASS, alias-preflight PASS,
+    pubif PARTIAL (2 unavailable), m2-runtime PARTIAL (unavailable
+    legs recorded, no FAILs), launcher PARTIAL (unavailable sections).
+    B-Em/ROM-dependent coverage remains recorded-unavailable in this
+    environment (established limitation, not a new gap; level-R
+    routes never run — py65 CPU evidence only).
+  - Release gate: r1 manifest leg FAIL (owner tracked-but-deleted
+    files — root-caused); after owner-config commit: build-only PASS
+    + FULL PASS; version governance PASS at tip (intermediate
+    1.0.44→1.0.45, both mirrors, matching milestone).
+  - Baseline expectations RECOMPUTED and confirmed: 2,534 records /
+    2,515 executed / 2,429 AST-distinct / 2,441 AST+state / surplus
+    86 (57+29) / 15 category goals met / 30,180 matrix comparisons.
+- **Limitations (unchanged owner deferrals)**: A1–A10, O-1, physical
+  BBC hardware, level-R/B-Em-ROM routes never run (recorded
+  UNAVAILABLE/PARTIAL, never passes). No promotion to main, no v1.1.0
+  preparation, no tags, no M10. Owner acceptance of the tested SHA
+  still required; external independent audit recommended.
+- **Next**: engineering-qa (Qwen4) on the frozen PR-K tip, then Muse
+  independent-qa final acceptance review, then merge into milestone/m9.

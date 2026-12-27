@@ -280,8 +280,9 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   leg `qual-eval`. M9.3a-i widens the corpus to 150 records (schema
   v2): `sh tests/qual/run-corpus.sh` (3 configs × 149 = 447
   comparisons, leg `qual-corpus`). M9.3a-ii standalone runners:
-  `sh tests/qual/run-corpus600.sh` (6 configs × 4 batches × 669 =
-  4,014 comparisons), `run-sweeps.sh` (unary 1,024 + 65,536-pair
+  `sh tests/qual/run-corpus600.sh` (6 configs × 2,515 executed =
+  15,090 comparisons; PR-K re-run 2026-12-27; the 12-config promotion
+  matrix `--configs` = 30,180 + replay IDENTICAL), `run-sweeps.sh` (unary 1,024 + 65,536-pair
   sweeps, independent oracle), `run-optlevels.sh` (12-config
   optimisation matrix, effective-flag check). M9.4a adds the seeded
   deterministic generator strand: `sh tests/qual/run-random.sh`
@@ -301,7 +302,12 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   (v2.1, load-bearing corpus cases).
 - M9 corrective (audit rework): Phase 1 (v1.0.26) added permanent
   regression tests for findings F01–F05 (`tests/qual/regression-m9f0*.sh`
-  — on-demand, fail by design until the fixes land). Fix-A (v1.0.27)
+  — on-demand, fail by design until the fixes land). PR-J (v1.0.44)
+  added `regression-m9prj-evidence-integrity.sh` (24 cases: D-1/D-2/
+  D-5/D-6/D-7 evidence-integrity mutations + legitimate neighbours +
+  harness challenges); PR-K (v1.0.45) added
+  `regression-m9prk-program-counting.sh` (4 cases: the one
+  program-counting definition across summarizers). Fix-A (v1.0.27)
   closed F01 (exact tuple-by-tuple sweep verification; the lossy
   accumulator + mirrored oracle removed) and F05 (replay evidence
   validated before comparison). Fix-B (v1.0.28) closed F02 with a
