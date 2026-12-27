@@ -159,11 +159,13 @@ progress.md v1.0.44/v1.0.45 sections; /tmp/opencode/m9-prj-verify/
 verify.sh; battery logs; artifacts/m3 evidence dirs).
 
 ## 20. Recommendation
-**READY FOR OWNER ACCEPTANCE** of milestone/m9 @ adcb29f (tested
-engineering content 8ea60c4; docs-only follow-ups 4183cc0/adcb29f
-re-verified). External independent audit recommended. Promotion to
-main (1.1.0) requires a dedicated minor bump + explicit owner
-acceptance of the tested SHA — NOT performed here.
+**READY FOR OWNER ACCEPTANCE** of milestone/m9 @ e0ac7dc (tested
+engineering content 8ea60c4; follow-ups: 4183cc0 — README count +
+cosmetic dead-assignment removal, re-verified covacct 16/16, prk 6/6,
+m9prj 24/24, FQA 6/6, goldens, self-test; adcb29f/e0ac7dc — docs).
+External independent audit recommended. Promotion to main (1.1.0)
+requires a dedicated minor bump + explicit owner acceptance of the
+tested SHA — NOT performed here.
 
 ---
 
