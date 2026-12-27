@@ -1,108 +1,177 @@
-# M9 final acceptance dossier — F09–F11 corrective round (PR-E…PR-I)
+# M9 final acceptance dossier — authoritative (PR-J + PR-K rounds)
 
-Integrated into `milestone/m9` @ `6400825` (v1.0.43) on 2026-12-26,
-per owner conditional acceptance. **STOP: no promotion to `main`,
-no v1.1.0 release preparation, no tags, no M10.** External
-independent audit remains outstanding. M9 acceptance for promotion
-still requires a separate owner acceptance of the tested SHA.
+Status: milestone/m9 @ adcb29f (v1.0.45). PR-E…PR-I corrective round
+integrated at 6400825 (v1.0.43, historical section retained below).
+PR-J (evidence integrity) + PR-K (final qualification + reporting)
+complete, two-stage QA PASS, §9 battery complete. **STOP: no promotion
+to main, no v1.1.0 preparation, no tags, no M10. Owner acceptance of
+the tested SHA is required before any promotion.**
 
 ## 1. Exact revisions
-
 | Package | Branch tip | Version | Content |
 |---|---|---|---|
-| PR-E | `dffd6ef` | 1.0.39 | F09 completeness (evidence-validate.py) |
-| PR-F | `c9ca4bc` | 1.0.40 | F10 replay provenance (manifest v3) |
-| PR-G | `29bba11` | 1.0.41 | F11 exit propagation |
-| PR-H | `44e8080` | 1.0.42 | Residual debt (batching, N3P, U2b/U2c, AR157–180) |
-| PR-I | `76cde71` | 1.0.43 | Full qualification + QA follow-ups |
-| Integrated | `6400825` | 1.0.43 | Merge of PR-E…PR-I into milestone/m9 |
+| PR-J bump | 9462e90 | 1.0.44 | +0.0.1 both mirrors (dedicated) |
+| PR-J content | 538c0b3 | 1.0.44 | D-1/D-2/D-5/D-6/D-7 fixes + regression |
+| PR-J records | 69c21c3 / 20ae839 | — | docs-only (F01+QA record; README) |
+| PR-J integrated | a4576ba (record d6806e5) | 1.0.44 | merge into milestone/m9 |
+| Owner-config | 2197f0e | — | 5 legacy agent deletions (owner decision, dedicated) |
+| PR-K bump | 398843f | 1.0.45 | +0.0.1 both mirrors (dedicated) |
+| PR-K D-3/D-4 | a9623cb + 78490aa | 1.0.45 | counting definition; dossier recomputation; fix-forward |
+| PR-K records/fix | df1f0aa / 8ea60c4 | 1.0.45 | battery record; QA guard fix + P5/P6 |
+| PR-K integrated | beff961 (+ adcb29f README status) | 1.0.45 | merge into milestone/m9 |
 
-Defective base: `da3ce79` (v1.0.38). `main` @ `fa05147` (v1.0.18),
-unchanged. Integrated tree verified byte-identical to the tested
-candidate `76cde71` (`git diff --quiet` clean). Version advanced
-exactly +0.0.1 per intermediate PR (both mirrors each time).
+Defective base (audit): 4ef56cb (v1.0.43). main fa05147 (v1.0.18),
+unchanged. Governance: intermediate +0.0.1 per PR, both mirrors,
+dedicated bump commits, matching-milestone targets; check-version-bump
+PASS at both pairs (manual Appendix-C equivalent; live CI not yet
+demonstrated for these pairs).
 
-## 2. Defects corrected and their evidence
+## 2. PR history
+PR-E…PR-I (v1.0.39–1.0.43, merged 6400825) → PR-J (v1.0.44, merged
+a4576ba) → owner-config 2197f0e → PR-K (v1.0.45, merged beff961).
 
-- **F09** (completeness): empty evidence produced PASS 0/0. Fix:
-  shared fail-closed `evidence-validate.py`; manifest-required
-  summarizer. Regression `regression-m9f09-completeness.sh` 20/20.
-- **F10** (replay provenance): linker/work/batch substitutions
-  accepted; first-fixture attribution. Fix: manifest schema 3,
-  per-batch attribution, v2 labelled LEGACY-V2. Regression 12/12.
-- **F11** (exit propagation): frame-comparator `frc` captured but
-  unused. Fix: nonzero `frc` → FRAME-CMP-FAIL. Regression 6/6.
-- **Residual debt**: shared batching constant 120 (random-1000
-  seeds 20261226/20261227 PASS 2000/2000); N3P promote-only mutant
-  detected 6/6 (F06-39..44); U2b/U2c diagnostic+phase pins;
-  24 distinct arrays cases AR157–AR180 (unique AST 2,429,
-  executed 2,515, append-only verified).
+## 3. D-1…D-7 disposition
+- **D-1** (PR-J, MEDIUM): schema-3 target-manifest binding now
+  MANDATORY at load (absent/null/malformed → MANIFEST-MALFORMED),
+  record-side comparison UNCONDITIONAL, generator requires
+  --target-manifest. Base repro: /tmp/opencode/m9-prj-repro (false
+  PASS at 4ef56cb); post-fix: /tmp/opencode/m9-prj-verify; Muse
+  verified null/absent/malformed/substituted variants.
+- **D-2** (PR-J, MEDIUM): frame contract — FRAME-LEN (PASS ⇒ positive
+  int), FRAME-LEN-UNIFORM (one frame per run), FRAME-WIDTH (canonical
+  2+Σ2w from corpus; uniformly-wrong lengths detected where
+  derivable). No-corpus limitation explicit (leg L1/S5).
+- **D-5** (PR-J, HIGH): expected-side hex always validated —
+  HEX-ENCODING (charset + ABI width), schema-1 4-digit + oracle value
+  match. "bogus"=="bogus" and 80-char hex rejected.
+- **D-6** (PR-J, MEDIUM): ORACLE-EXPECTED value re-derivation from
+  case_value/case_type (mod 2^(8w), two's complement) + CORPUS-*
+  binding (case/type/value/expected/field against the committed
+  corpus + evaluator re-derivation). Coordinated substitution caught
+  only with corpus (documented limitation, pinned).
+- **D-7** (PR-J, LOW): STATS-INVALID (non-negative ints, bool
+  excluded; type layer rejects bool-as-int first), STATS-LIMIT
+  (COMPLETE ⇒ limit; steps ≤ limit × batch_count).
+- **D-3** (PR-K): ONE program-counting definition across summarize.py
+  + summarize-eval.py (programs = batch_count × executed configs,
+  legacy fallback 1; attempted-configs = declared; expressions =
+  distinct executed cases; comparisons = total). Regression 6/6 +
+  mutation proofs (hardcode, guard divergence, conflation).
+- **D-4** (PR-K): external audit CONFIRMED — distinct-checks
+  primary-allocation recount: conversions 250/250, pointers 200/200,
+  15/15 goals (arrays surplus +24), global 2,534/2,515/2,429/2,441/
+  86 (57+29). Earlier 248/250 & 196/200 conflated executed records
+  with distinct checks — superseded (item 5 note). Coverage
+  presentation separates shortfall from surplus (D5 leg).
 
-## 3. Independent QA (Qwen4, independent-qa) — defects found
+## 4. Additional findings
+Fixture alignment class (F05/F07/F09/F10 expected_hex widths
+contradicted the ABI table — aligned to the emitter contract,
+documented, intent-preserving); N10 diagnostic-layer note (bool steps
+rejected via FIELD-TYPE before STATS — correct); director symlink
+write-through incident (caught by D5; fix-forward 78490aa); F01
+run1 director-timeout kill (accounted; run2 clean); release-gate
+manifest leg blocked by owner tracked-deleted files (owner decision:
+dedicated owner-config commit 2197f0e).
 
-QA was restored after the owner fixed the subagent API key. QA
-verified, at the candidate SHAs: 12-config matrix PASS 30,180/30,180
-+ replay IDENTICAL (be59ce6); F01 30/30, F02 28/28, random-1000
-2000/2000 + replay IDENTICAL, D4 re-confirmed (01c3315); F-QA1/F-QA2
-discriminatingly verified (29c1d18); D-A/D-B fixes verified
-(ae67645). Defects found independently by QA and their disposition:
+## 5. Root causes
+Type-layer-only validation (no field-level semantics); optional
+bindings silently downgrading guarantees; no oracle re-derivation of
+expected values; counting definitions diverging per summarizer;
+executed-records vs distinct-checks conflation in presentation.
 
-| Finding | Severity | Disposition |
-|---|---|---|
-| D1 identity gap (evidence pinned pre-bump) | MEDIUM | Closed by QA direct candidate re-run |
-| D2 evidence persistence (tmpfs only) | MEDIUM | Candidate evidence persisted to artifacts/qual-corpus600/qa-candidate-* |
-| D3 stale header numbers | LOW | Fixed (2515/15,090) |
-| D4 NC source hardcoded O0-flto | LOW | Derived from first $CONFIGS entry; verified |
-| F-QA1 recorded replay command bare | LOW | Full-argv record in run-random.sh |
-| F-QA2 programs=1 hardcoded | LOW | Derived from manifest batch_count × configs |
-| D-A fixes unpinned | MEDIUM | regression-m9fqa1fqa2-recorded-evidence.sh 5/5 |
-| D-B same class in 5 runners | MEDIUM | Full-argv pattern extended to all six runners |
-| D-C progress records missing | MEDIUM | Recorded |
-| D-D persisted summary programs=1 | LOW | Annotated in dossier; evidence never rewritten |
-| L-1/L-2 argv quoting (spaces) | LOW | POSIX single-quoting in all six records; P3 pin (6/6) |
-| L-3 merge governance | — | Merged one +0.0.1 step per PR, in dependency order |
+## 6. Independent oracles / contracts
+oracle.py (schema-1), evaluator.py ABI + eval_case/emit_hex (schema-2),
+obs-eval.py emitter contract, tests/qual/README.md (M9.2 + PR-J),
+ADR 0020, E01–E15, coverage-account.py counting policy.
 
-## 4. Verification evidence (integrated tree)
+## 7. Original-revision reproductions
+/tmp/opencode/m9-prj-repro (repro.sh + attempt logs + B0/D*.txt at
+4ef56cb); engineering-qa + Muse independent base reproductions
+(/tmp/opencode/m9-prj-qa, /tmp/opencode/indqa.XF1SMd).
 
-- 12-config promotion matrix: PASS 30,180/30,180, NC 7/7,
-  replay IDENTICAL 30,180 records × 33 stable fields (v3 VERIFIED).
-- Regression battery: 13 scripts green (coverage-accounting 15/15,
-  F01 30/30, F02 28/28, F03 14/14, F04 17/17, F05 32/32, F06 13
-  legs/44 cases, F07 46/46, F08 7/7, F09 20/20, F10 12/12,
-  F11 6/6, FQA1/FQA2 6/6).
-- Pilots: run-random 200/200 + replay, random-1000 2000/2000 +
-  replay, sweeps 8 checks, optlevels 12 configs, corpus150 447/447,
-  qual-eval 174/174, qual 18/18.
-- Corpus: 2,515 executed records, 2,429 distinct AST signatures
-  (≥ 2,400 target), duplicate surplus 86 (57 cross + 29 within),
-  append-only vs da3ce79 (0 missing, 0 changed, +24 added).
+## 8. Permanent regressions
+m9prj 24/24; prk 6/6; F01 30/30, F02 28/28, F03 14/14, F04 17/17,
+F05 32/32, F06 13/13, F07 46/46, F08 7/7, F09 20/20, F10 12/12,
+F11 6/6, FQA1/2 6/6, covacct 16/16, audit-family 9/9.
 
-## 5. Outstanding limitations
+## 9. Mutation results
+PR-J: M1/M2 (engineering-qa) + R1/R2 (Muse) detected, 0 survivors.
+PR-K: P3 hardcode, D5 display, batch_count guard, conflation (M1–M4)
+detected, 0 survivors. Surviving mutations: NONE recorded.
 
-1. **Promotion to main is NOT authorised** — requires a separate
-   owner acceptance of the tested SHA; no v1.1.0 preparation, no
-   tags, no M10.
-2. **External independent audit remains outstanding.**
-3. **Owner deferrals unchanged:** A1–A10, O-1, physical BBC
-   machine verification; level-R routes never run (no physical
-   claims). All evidence is py65 CPU route.
-4. QA did not re-execute the full 12-config matrix in the final
-   follow-up passes (covered by direct summarizer reproduction and
-   unchanged comparison logic).
-5. Per-category accounting — RECOMPUTED 2026-12-26 (D-4, PR-K): under
-   the mandated distinct-checks primary-allocation semantics
-   (coverage-account.py), conversions 250/250 and pointers 200/200 —
-   ALL 15 category goals met (arrays surplus +24; aggregate distinctness
-   2,429 ≥ 2,400 target; global surplus +29). The earlier v1.0.43 line
-   ("conversions 248/250, pointers 196/200") conflated EXECUTED RECORDS
-   with DISTINCT CHECKS and is superseded by this entry; the external
-   audit's recomputation (250/250, 200/200) is CONFIRMED by the
-   authoritative tool. Historical results elsewhere (v1.0.38 report,
-   earlier progress entries) are kept clearly identified and unchanged.
+## 10. Independent QA
+PR-J: engineering-qa PASS (538c0b3) + Muse PASS (69c21c3, 9 classes,
+0 survivors). PR-K: engineering-qa PASS (df1f0aa, 1 LOW finding —
+closed by 8ea60c4) + Muse PASS (8ea60c4, 0 survivors, READY FOR
+OWNER ACCEPTANCE). Same-model peer review disclosed for engineering
+stage; Muse independent stage both rounds.
 
-## 6. Recommendation
+## 11. Category and distinctness accounting
+2,534 records / 2,515 executed / 2,429 AST-distinct / 2,441
+AST+state / surplus 86 (57 cross + 29 within) / 15 goals met /
+representation 5 (outside plan table) / 2 semantic-duplicate groups
+disclosed (AST uniqueness is a minimum, not diversity proof).
 
-`milestone/m9` @ `6400825` is the integrated, independently
-verified acceptance candidate. The owner should decide separately
-whether to accept it for promotion to `main` (1.1.0); until then
-the milestone branch is held, with no tags and no M10 work.
+## 12. Full 12-configuration qualification
+PASS 30,180/30,180 (12 configs × 2,515; 442 s); corpus binding
+VERIFIED; replay (recorded --replay-of argv verbatim) IDENTICAL
+30,180 × 33 stable fields, binding VERIFIED both sides (448 s).
+corpus600 default 15,090/15,090 (228 s). Random-1000 seeds
+20261226/20261227: 2,000/2,000 each + replays IDENTICAL.
+
+## 13. Replay provenance / completeness / identity
+Manifest v3 (plan-derived, never observation-derived); three concepts
+reported separately (structure / scope / identity); LEGACY-V1/V2
+labels; corpus+oracle binding on both sides.
+
+## 14./15. Exact counts
+Batteries: as item 8 (all rc=0). M3 --all: 41 legs = 24 PASS /
+17 PARTIAL / 0 FAIL (baseline match; PARTIAL = recorded-unavailable
+classes, never passes); milestone-scope run 13 legs 0 FAIL.
+Release gate: build-only PASS + full PASS (post owner-config).
+Goldens 4/4 exact (+64-hex length). Governance PASS both pairs.
+UNAVAILABLE: FQA1/2 + F09-E1 in the engineering-qa PR-J environment
+(toolchain absent — honestly counted; toolchain-present runs 6/6,
+20/20). No MISSING required results.
+
+## 16. Integrity
+M3 integrity CLEAN (drift-delta/contamination 0 bytes ×2 runs);
+suite-run integrity discipline observed (no concurrent writers);
+evidence never rewritten (D-D class: annotate, don't edit).
+
+## 17. Runtime / resources
+F01 1,596 s; F02 737 s; matrix 442 s; replay 448 s; random-1000 ~35 s
+each; M3 --all 1,497 s. Evidence: artifacts/ (qual-corpus600,
+qual-random, m3) + /tmp/opencode (repro/verify/qa/battery/stageC
+logs) + build/qual-regression (private per-run scratch).
+
+## 18. Limitations / owner deferrals
+A1–A10, O-1, physical BBC hardware, level-R/B-Em-ROM routes never run
+(py65 CPU evidence only; recorded UNAVAILABLE/PARTIAL, never passes).
+No-corpus semantic binding explicitly NOT verified (labelled). Legacy
+v1/v2 manifests labelled, no v3 guarantees. Null case_value: no scalar
+emission (CORPUS-VALUE binds). Stale-base-on-live-PR is CI-side.
+
+## 19. Reproduction
+Progress records cite exact commands + evidence paths (docs/
+progress.md v1.0.44/v1.0.45 sections; /tmp/opencode/m9-prj-verify/
+verify.sh; battery logs; artifacts/m3 evidence dirs).
+
+## 20. Recommendation
+**READY FOR OWNER ACCEPTANCE** of milestone/m9 @ adcb29f (tested
+engineering content 8ea60c4; docs-only follow-ups 4183cc0/adcb29f
+re-verified). External independent audit recommended. Promotion to
+main (1.1.0) requires a dedicated minor bump + explicit owner
+acceptance of the tested SHA — NOT performed here.
+
+---
+
+## Historical: PR-E…PR-I round (v1.0.39–1.0.43, integrated 6400825)
+Kept unchanged as the historical record: F09 completeness
+(evidence-validate.py, regression 20/20), F10 replay provenance
+(manifest v3, 12/12), F11 exit propagation (6/6), residual debt
+(batching, N3P, U2b/U2c, AR157–180 → 2,429 distinct / 2,515
+executed), full qualification (12-config 30,180 + replay; random-1000
+2,000 + replay). QA findings D1–D4, F-QA1/2, D-A…D-D, L-1…L-3
+disposed (see docs/progress.md + git history at 6400825).
