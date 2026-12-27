@@ -136,6 +136,15 @@ def s1rec(case, cfg):
 R1 = [s1rec(c, cfg) for cfg in ("O0-flto", "O2-noflto") for c in CASES]
 MANV1 = {"record_count": 6, "cases": CASES}
 write("pilot", R1, GOOD_NC, MANV1)
+
+# --- legs 5/6 (QA-PRK LOW finding): malformed legacy v1 batch_count on
+# the schema-2 summarizer must fall back to 1 batch (D-3 legacy
+# semantics), never crash and never publish programs=0.
+R2B = [rec(c, "O0-flto") for c in ("A", "B")]
+MANV1X = {"record_count": 2, "cases": ["A", "B"], "batch_count": "x"}
+write("v1-badstr", R2B, GOOD_NC, MANV1X)
+MANV1Z = {"record_count": 2, "cases": ["A", "B"], "batch_count": 0}
+write("v1-zero", R2B, GOOD_NC, MANV1Z)
 print("prk fixtures written")
 PYEOF
 [ $? -eq 0 ] || { echo "FAIL: fixture generation"; exit 1; }
@@ -156,6 +165,16 @@ exec_chk "P3-pilot-programs-not-hardcoded" 0 "programs=2 expressions=3 configs=2
     python3 "$QUAL/summarize.py" --obs "$W/pilot.jsonl" \
     --negctl "$W/pilot.nc" --run-id RUN1 --rev REV1 --dirty 0 --limit 100 \
     --ev-dir "$W" --build-dir "$W" --manifest "$W/pilot.manifest.json"
+# Leg 5/6: malformed legacy v1 batch_count — fallback to 1, no crash,
+# never programs=0 (QA-PRK LOW finding regression).
+exec_chk "P5-v1-batchcount-str-fallback" 0 "programs=1 expressions=2 configs=1 attempted-configs=1 comparisons=2" \
+    python3 "$QUAL/summarize-eval.py" --obs "$W/v1-badstr.jsonl" \
+    --negctl "$W/v1-badstr.nc" --run-id RUN1 --rev REV1 --dirty 0 --limit 100 \
+    --ev-dir "$W" --build-dir "$W" --manifest "$W/v1-badstr.manifest.json"
+exec_chk "P6-v1-batchcount-zero-fallback" 0 "programs=1 expressions=2 configs=1 attempted-configs=1 comparisons=2" \
+    python3 "$QUAL/summarize-eval.py" --obs "$W/v1-zero.jsonl" \
+    --negctl "$W/v1-zero.nc" --run-id RUN1 --rev REV1 --dirty 0 --limit 100 \
+    --ev-dir "$W" --build-dir "$W" --manifest "$W/v1-zero.manifest.json"
 # Leg 4: historical recorded-evidence pin unchanged (FQA1/2)
 bash "$QUAL/regression-m9fqa1fqa2-recorded-evidence.sh" > "$W/fqa.log" 2>&1
 fqa_rc=$?

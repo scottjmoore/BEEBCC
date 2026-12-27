@@ -164,7 +164,16 @@ def main(argv):
     # by the manifest (v2/v3), else the observed count (they diverge
     # only under a quota stop). expressions = distinct executed cases;
     # comparisons = total. Historical records are never rewritten.
-    programs = man.get("batch_count", 1) * configs
+    # QA-PRK finding (LOW): mirror summarize.py's defensive guard — a
+    # malformed legacy v1 batch_count (non-int / bool / <1, e.g. "x" or
+    # 0) falls back to 1 batch instead of crashing (%d TypeError) or
+    # publishing a nonsensical programs=0. v2/v3 loaders already pin
+    # batch_count to int == len(batches) >= 1, so this changes nothing
+    # on the production path.
+    _bc = man.get("batch_count")
+    _batch_count = _bc if (isinstance(_bc, int) and not isinstance(_bc, bool)
+                           and _bc >= 1) else 1
+    programs = _batch_count * configs
     declared = man.get("configs")
     attempted = len(declared) if isinstance(declared, list) and declared \
         else configs
