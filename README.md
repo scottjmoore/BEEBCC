@@ -306,8 +306,9 @@ beebdisc opt4 prog.ssd 1                               # *OPT 4 boot option byte
   added `regression-m9prj-evidence-integrity.sh` (24 cases: D-1/D-2/
   D-5/D-6/D-7 evidence-integrity mutations + legitimate neighbours +
   harness challenges); PR-K (v1.0.45) added
-  `regression-m9prk-program-counting.sh` (4 cases: the one
-  program-counting definition across summarizers). Fix-A (v1.0.27)
+  `regression-m9prk-program-counting.sh` (6 cases: the one
+  program-counting definition across summarizers, incl. the legacy
+  batch_count guard P5/P6). Fix-A (v1.0.27)
   closed F01 (exact tuple-by-tuple sweep verification; the lossy
   accumulator + mirrored oracle removed) and F05 (replay evidence
   validated before comparison). Fix-B (v1.0.28) closed F02 with a

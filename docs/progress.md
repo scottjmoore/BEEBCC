@@ -9016,3 +9016,12 @@ governance checker PASS at 398843f and at tip)
   still required; external independent audit recommended.
 - **Next**: engineering-qa (Qwen4) on the frozen PR-K tip, then Muse
   independent-qa final acceptance review, then merge into milestone/m9.
+
+### PR-K post-Muse follow-up (2026-12-27T00:5xZ, docs+cosmetic)
+- Muse final QA PASS at 8ea60c4 (zero surviving mutants; READY FOR
+  OWNER ACCEPTANCE). Two pre-push nits fixed: README prk case count
+  4→6 (hard rule 6); cosmetic duplicate `rem =` line in
+  coverage-account.py removed (dead assignment, zero behavioural
+  effect — re-verified: covacct 16/16, prk 6/6, m9prj 24/24, FQA1/2
+  6/6, goldens 4/4, evaluator self-test PASS; logs
+  /tmp/opencode/m9-prk-postreview-*).

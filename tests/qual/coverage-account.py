@@ -231,7 +231,6 @@ def main(argv):
           % (acct["duplicate_surplus"], acct["surplus_cross"],
              acct["surplus_within"]))
     rem = acct["remaining_to_target"]
-    rem = acct["remaining_to_target"]
     if rem <= 0:
         print("  S1 target: %d DISTINCT logical checks -> FLOOR MET: "
               "shortfall 0, surplus +%d (primary-allocation gaps sum to "
