@@ -1,6 +1,7 @@
 # M9 final acceptance dossier — authoritative (PR-J + PR-K rounds)
 
-Status: milestone/m9 @ adcb29f (v1.0.45). PR-E…PR-I corrective round
+Status: milestone/m9 @ f0d3992 (v1.0.45; docs follow-ups after
+adcb29f — header/persistence note below). PR-E…PR-I corrective round
 integrated at 6400825 (v1.0.43, historical section retained below).
 PR-J (evidence integrity) + PR-K (final qualification + reporting)
 complete, two-stage QA PASS, §9 battery complete. **STOP: no promotion
@@ -157,6 +158,16 @@ emission (CORPUS-VALUE binds). Stale-base-on-live-PR is CI-side.
 Progress records cite exact commands + evidence paths (docs/
 progress.md v1.0.44/v1.0.45 sections; /tmp/opencode/m9-prj-verify/
 verify.sh; battery logs; artifacts/m3 evidence dirs).
+
+**Persistence note (2026-12-29, post server restart):** the
+/tmp/opencode scratch cited above (repro/verify/QA/battery logs) was
+wiped by the restart; it was always ephemeral and never part of the
+durable record. Durable evidence is unaffected: artifacts/ (12-config
+matrix 30,180 + replay IDENTICAL, random-1000 2,000 ×2 + replays,
+M3 suite dirs incl. integrity), build/qual-regression workspaces,
+and the in-tree permanent regressions. Re-verified green on the
+integrated tree 2026-12-29 @ f0d3992: m9prj 24/24, prk 6/6,
+covacct 16/16, FQA1/2 6/6, version-bump 46/46 (rc=0 each).
 
 ## 20. Recommendation
 **READY FOR OWNER ACCEPTANCE** of milestone/m9 @ e0ac7dc (tested

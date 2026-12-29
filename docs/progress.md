@@ -9025,3 +9025,22 @@ governance checker PASS at 398843f and at tip)
   effect — re-verified: covacct 16/16, prk 6/6, m9prj 24/24, FQA1/2
   6/6, goldens 4/4, evaluator self-test PASS; logs
   /tmp/opencode/m9-prk-postreview-*).
+
+### M9 final-boundary verification after server restart (2026-12-29, docs-only)
+- Director resumption check on milestone/m9 @ f0d3992 (v1.0.45):
+  post-Muse diff 8ea60c4..f0d3992 = docs + one dead-assignment removal
+  (cosmetic, verified); main fa05147 (v1.0.18) unchanged; no new tags;
+  origin in sync; worktree clean except owner modifications.
+- Regression re-runs green on the integrated tree (rc=0 each):
+  m9prj 24/24, prk 6/6, covacct 16/16, FQA1/2 6/6,
+  tests/ci/test-version-bump.sh 46/46. Durable battery evidence
+  (12-config 30,180 + replay IDENTICAL, random-1000 2,000 ×2 +
+  replays, M3 integrity CLEAN) confirmed present under artifacts/.
+- Incident: /tmp/opencode scratch (repro/verify/QA/battery logs cited
+  in dossier items 7/17/19) was wiped by the server restart.
+  Ephemeral by design; durable record unaffected. Dossier annotated
+  (header SHA + persistence note); engineering tree unchanged by this
+  docs-only follow-up.
+- M9 acceptance remains WITHHELD pending the OWNER decision on the
+  tested SHA (8ea60c4 engineering content; tip f0d3992 + docs note).
+  No promotion, no v1.1.0, no tags, no M10.
